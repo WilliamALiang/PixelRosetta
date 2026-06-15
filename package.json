@@ -1,0 +1,23 @@
+{
+  "name": "pixelrosetta",
+  "version": "1.0.0",
+  "description": "Design-to-agent-spec middleware engine for AI coding agents.",
+  "type": "module",
+  "bin": {
+    "pixelrosetta": "./src/cli.js"
+  },
+  "exports": {
+    ".": "./src/core/pipeline.js",
+    "./mcp": "./src/mcp/tools.js",
+    "./schema": "./src/schema/validate.js",
+    "./types": "./src/types.d.ts"
+  },
+  "types": "./src/types.d.ts",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

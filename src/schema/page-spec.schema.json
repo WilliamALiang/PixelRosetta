@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pixelrosetta.dev/schemas/page-spec-1.0.0.json",
+  "title": "PixelRosetta Agent Page Spec",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "metadata",
+    "capabilities",
+    "tokens",
+    "layoutTree",
+    "componentTree",
+    "assets",
+    "diagnostics"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "capabilities": {
+      "type": "object"
+    },
+    "tokens": {
+      "type": "object"
+    },
+    "layoutTree": {
+      "$ref": "#/$defs/layoutNode"
+    },
+    "componentTree": {
+      "$ref": "#/$defs/componentNode"
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "diagnostics": {
+      "type": "array"
+    }
+  },
+  "$defs": {
+    "sourceTrace": {
+      "type": "object",
+      "required": ["sourceLayerIds"],
+      "properties": {
+        "sourceLayerIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "geometry": {
+      "type": "object",
+      "required": ["x", "y", "width", "height"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "width": { "type": "number", "minimum": 0 },
+        "height": { "type": "number", "minimum": 0 }
+      }
+    },
+    "layoutNode": {
+      "allOf": [
+        { "$ref": "#/$defs/sourceTrace" },
+        {
+          "type": "object",
+          "required": ["id", "type", "name", "geometry", "children"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "type": "string" },
+            "name": { "type": "string" },
+            "geometry": { "$ref": "#/$defs/geometry" },
+            "children": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/layoutNode" }
+            }
+          }
+        }
+      ]
+    },
+    "componentNode": {
+      "allOf": [
+        { "$ref": "#/$defs/sourceTrace" },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "role",
+            "target",
+            "confidence",
+            "selectedRuleId",
+            "props",
+            "children",
+            "candidates"
+          ],
+          "properties": {
+            "id": { "type": "string" },
+            "role": { "type": "string" },
+            "target": { "type": ["string", "null"] },
+            "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+            "selectedRuleId": { "type": ["string", "null"] },
+            "props": { "type": "object" },
+            "children": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/componentNode" }
+            },
+            "candidates": {
+              "type": "array"
+            },
+            "unmapped": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "asset": {
+      "allOf": [
+        { "$ref": "#/$defs/sourceTrace" },
+        {
+          "type": "object",
+          "required": ["id", "type", "path", "width", "height", "hash"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "enum": ["image", "vector", "icon"] },
+            "path": { "type": "string", "minLength": 1 },
+            "width": { "type": "number", "exclusiveMinimum": 0 },
+            "height": { "type": "number", "exclusiveMinimum": 0 },
+            "hash": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}

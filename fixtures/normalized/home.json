@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "normalized-design-1.0.0",
+  "source": {
+    "file": "home.sketch",
+    "digest": "sha256:home-fixture"
+  },
+  "page": {
+    "id": "page-home",
+    "name": "Home"
+  },
+  "canvas": {
+    "width": 1440,
+    "height": 900
+  },
+  "root": {
+    "sourceId": "artboard-home",
+    "type": "frame",
+    "name": "Home",
+    "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900
+    },
+    "styles": {
+      "fills": ["#f8fafc"]
+    },
+    "children": [
+      {
+        "sourceId": "hero-title",
+        "type": "text",
+        "name": "Hero Title",
+        "geometry": {
+          "x": 96,
+          "y": 96,
+          "width": 640,
+          "height": 72
+        },
+        "text": {
+          "content": "PixelRosetta",
+          "fontFamily": "Inter",
+          "fontSize": 56,
+          "fontWeight": 700,
+          "lineHeight": 64
+        },
+        "styles": {
+          "fills": ["#111827"]
+        },
+        "children": []
+      },
+      {
+        "sourceId": "primary-button",
+        "type": "group",
+        "name": "Primary Button",
+        "roleHint": "button",
+        "geometry": {
+          "x": 96,
+          "y": 196,
+          "width": 168,
+          "height": 48
+        },
+        "styles": {
+          "radius": 8
+        },
+        "children": [
+          {
+            "sourceId": "button-bg",
+            "type": "shape",
+            "name": "Button Background",
+            "shape": "rounded-rect",
+            "geometry": {
+              "x": 96,
+              "y": 196,
+              "width": 168,
+              "height": 48
+            },
+            "styles": {
+              "fills": ["#2563eb"],
+              "radius": 8
+            },
+            "children": []
+          },
+          {
+            "sourceId": "button-label",
+            "type": "text",
+            "name": "Button Label",
+            "geometry": {
+              "x": 124,
+              "y": 210,
+              "width": 112,
+              "height": 20
+            },
+            "text": {
+              "content": "Get started",
+              "fontFamily": "Inter",
+              "fontSize": 16,
+              "fontWeight": 600,
+              "lineHeight": 20
+            },
+            "styles": {
+              "fills": ["#ffffff"]
+            },
+            "children": []
+          }
+        ]
+      },
+      {
+        "sourceId": "logo-image",
+        "type": "image",
+        "name": "Logo",
+        "geometry": {
+          "x": 96,
+          "y": 32,
+          "width": 64,
+          "height": 64
+        },
+        "asset": {
+          "id": "asset-logo",
+          "type": "image",
+          "path": "assets/logo.png",
+          "hash": "sha256:logo-fixture"
+        },
+        "children": []
+      }
+    ]
+  }
+}
