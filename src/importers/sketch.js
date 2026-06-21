@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 
 import { readNormalizedDesign, toFilePath } from './normalized.js';
+import { readZipEntries } from './zip.js';
 
 const SKETCH_BINARY_UNSUPPORTED = 'Binary .sketch archive parsing requires a zip parser and is outside this dependency-light v1 boundary.';
 
@@ -13,6 +14,892 @@ export const SKETCH_JSON_IMPORTER = {
   name: 'sketch-json',
   version: '1.0.0'
 };
+
+function toHexChannel(value) {
+  return Math.round(Math.max(0, Math.min(1, value ?? 0)) * 255)
+    .toString(16)
+    .padStart(2, '0');
+}
+
+function sketchColorToHex(color) {
+  if (!color) {
+    return undefined;
+  }
+
+  const rgb = `${toHexChannel(color.red)}${toHexChannel(color.green)}${toHexChannel(color.blue)}`;
+  if (typeof color.alpha === 'number' && color.alpha < 1) {
+    return `#${rgb}${toHexChannel(color.alpha)}`;
+  }
+
+  return `#${rgb}`;
+}
+
+function frameGeometry(frame, parentOffset) {
+  return {
+    x: (parentOffset?.x ?? 0) + (frame?.x ?? 0),
+    y: (parentOffset?.y ?? 0) + (frame?.y ?? 0),
+    width: frame?.width ?? 0,
+    height: frame?.height ?? 0
+  };
+}
+
+function fontWeightFromName(name = '') {
+  const lower = name.toLowerCase();
+  if (lower.includes('semibold') || lower.includes('semi-bold')) {
+    return 600;
+  }
+  if (lower.includes('bold')) {
+    return 700;
+  }
+  if (lower.includes('medium')) {
+    return 500;
+  }
+  return 400;
+}
+
+function fontStyleFromName(name = '') {
+  return name.toLowerCase().includes('italic') ? 'italic' : undefined;
+}
+
+function fontFamilyFromName(name = 'System') {
+  return name.split('-')[0] || name;
+}
+
+function paragraphAlignment(value) {
+  if (value === 0 || value === 'left') {
+    return 'left';
+  }
+  if (value === 1 || value === 'right') {
+    return 'right';
+  }
+  if (value === 2 || value === 'center') {
+    return 'center';
+  }
+  if (value === 3 || value === 'justify' || value === 'justified') {
+    return 'justify';
+  }
+  return undefined;
+}
+
+function textVerticalAlignment(value) {
+  if (value === 0 || value === 'top') {
+    return 'top';
+  }
+  if (value === 1 || value === 'middle' || value === 'center') {
+    return 'middle';
+  }
+  if (value === 2 || value === 'bottom') {
+    return 'bottom';
+  }
+  return undefined;
+}
+
+function textDecorations(run) {
+  const decorations = [];
+  if (typeof run.underlineStyle === 'number' && run.underlineStyle > 0) {
+    decorations.push('underline');
+  }
+  if (typeof run.strikethroughStyle === 'number' && run.strikethroughStyle > 0) {
+    decorations.push('line-through');
+  }
+  return decorations;
+}
+
+function textRunStyle(sourceText, range) {
+  const run = range.attributes ?? {};
+  const font = run.MSAttributedStringFontAttribute?.attributes ?? {};
+  const paragraph = run.paragraphStyle ?? {};
+  const style = {
+    content: sourceText.slice(range.location ?? 0, (range.location ?? 0) + (range.length ?? 0)),
+    fontFamily: fontFamilyFromName(font.name),
+    fontSize: font.size ?? 16,
+    fontWeight: fontWeightFromName(font.name),
+    lineHeight: paragraph.maximumLineHeight ?? paragraph.minimumLineHeight ?? font.size ?? 16
+  };
+  const fontStyle = fontStyleFromName(font.name);
+  if (fontStyle) {
+    style.fontStyle = fontStyle;
+  }
+  if (typeof run.kerning === 'number') {
+    style.letterSpacing = run.kerning;
+  }
+  const decorations = textDecorations(run);
+  if (decorations.length > 0) {
+    style.textDecorations = decorations;
+  }
+  const color = sketchColorToHex(run.MSAttributedStringColorAttribute);
+  if (color) {
+    style.color = color;
+  }
+  return style;
+}
+
+function textStyle(layer) {
+  const run = layer.attributedString?.attributes?.[0]?.attributes ?? {};
+  const font = run.MSAttributedStringFontAttribute?.attributes ?? {};
+  const paragraph = run.paragraphStyle ?? {};
+  const style = {
+    content: layer.attributedString?.string ?? '',
+    fontFamily: fontFamilyFromName(font.name),
+    fontSize: font.size ?? 16,
+    fontWeight: fontWeightFromName(font.name),
+    lineHeight: paragraph.maximumLineHeight ?? paragraph.minimumLineHeight ?? font.size ?? 16
+  };
+  const fontStyle = fontStyleFromName(font.name);
+  if (fontStyle) {
+    style.fontStyle = fontStyle;
+  }
+  const textAlign = paragraphAlignment(paragraph.alignment);
+  if (textAlign) {
+    style.textAlign = textAlign;
+  }
+  const verticalAlign = textVerticalAlignment(layer.verticalAlignment);
+  if (verticalAlign) {
+    style.verticalAlign = verticalAlign;
+  }
+  if (typeof run.kerning === 'number') {
+    style.letterSpacing = run.kerning;
+  }
+  const decorations = textDecorations(run);
+  if (decorations.length > 0) {
+    style.textDecorations = decorations;
+  }
+  const ranges = layer.attributedString?.attributes ?? [];
+  if (ranges.length > 1) {
+    style.runs = ranges.map((range) => textRunStyle(style.content, range));
+  }
+
+  return style;
+}
+
+function textStyles(layer) {
+  const color = sketchColorToHex(
+    layer.attributedString?.attributes?.[0]?.attributes?.MSAttributedStringColorAttribute
+  );
+  return color ? { fills: [color] } : {};
+}
+
+function sketchPoint(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+
+  const match = value.match(/\{\s*([-\d.]+)\s*,\s*([-\d.]+)\s*\}/);
+  if (!match) {
+    return null;
+  }
+
+  return {
+    x: Number(match[1]),
+    y: Number(match[2])
+  };
+}
+
+function linearGradientAngle(gradient) {
+  const from = sketchPoint(gradient.from);
+  const to = sketchPoint(gradient.to);
+  if (!from || !to) {
+    return 180;
+  }
+
+  if (from.x === to.x && from.y <= to.y) {
+    return 180;
+  }
+  if (from.x === to.x && from.y > to.y) {
+    return 0;
+  }
+  if (from.y === to.y && from.x <= to.x) {
+    return 90;
+  }
+  if (from.y === to.y && from.x > to.x) {
+    return 270;
+  }
+
+  return Math.round((Math.atan2(to.x - from.x, to.y - from.y) * 180) / Math.PI);
+}
+
+function gradientStops(gradient) {
+  return (gradient.stops ?? [])
+    .map((stop) => {
+      const color = sketchColorToHex(stop.color);
+      if (!color || typeof stop.position !== 'number') {
+        return null;
+      }
+      return `${color} ${Math.round(stop.position * 100)}%`;
+    })
+    .filter(Boolean);
+}
+
+function radialGradientCenter(gradient) {
+  const from = sketchPoint(gradient.from) ?? { x: 0.5, y: 0.5 };
+  return `${Math.round(from.x * 100)}% ${Math.round(from.y * 100)}%`;
+}
+
+function sketchGradientToCss(fill) {
+  const gradient = fill.gradient;
+  if (!gradient) {
+    return undefined;
+  }
+
+  const stops = gradientStops(gradient);
+
+  if (stops.length < 2) {
+    return undefined;
+  }
+
+  if (gradient.gradientType === 0) {
+    return `linear-gradient(${linearGradientAngle(gradient)}deg,${stops.join(',')})`;
+  }
+  if (gradient.gradientType === 1) {
+    return `radial-gradient(circle at ${radialGradientCenter(gradient)},${stops.join(',')})`;
+  }
+
+  return undefined;
+}
+
+function imageFillAsset(layer, fill, index) {
+  const sourceEntry = fill.image?._ref;
+  if (!sourceEntry) {
+    return undefined;
+  }
+  const fileName = assetFileName(sourceEntry, `${layer.do_objectID}-fill-${index}.png`);
+  const asset = {
+    id: `asset-${layer.do_objectID}-fill-${index}`,
+    type: 'image',
+    path: `assets/${fileName}`,
+    hash: sourceEntry,
+    sourceLayerIds: [layer.do_objectID]
+  };
+  Object.defineProperty(asset, 'sourceEntry', {
+    value: sourceEntry,
+    enumerable: false
+  });
+  return asset;
+}
+
+function sketchFillToCss(fill, layer, index) {
+  const imageAsset = imageFillAsset(layer, fill, index);
+  if (imageAsset) {
+    return `url(${imageAsset.path})`;
+  }
+  return sketchGradientToCss(fill) ?? sketchColorToHex(fill.color);
+}
+
+function artboardBackgroundFill(layer) {
+  if (layer._class !== 'artboard' || layer.hasBackgroundColor === false) {
+    return undefined;
+  }
+  return sketchColorToHex(layer.backgroundColor);
+}
+
+function shapeRadius(layer) {
+  if (typeof layer.fixedRadius === 'number') {
+    return layer.fixedRadius;
+  }
+  return (layer.layers ?? []).find((child) => typeof child.fixedRadius === 'number')?.fixedRadius;
+}
+
+function parsePathPoint(point) {
+  const anchor = sketchPoint(point.point);
+  if (!anchor) {
+    return null;
+  }
+
+  return {
+    point: anchor,
+    curveFrom: sketchPoint(point.curveFrom),
+    curveTo: sketchPoint(point.curveTo),
+    hasCurveFrom: point.hasCurveFrom === true,
+    hasCurveTo: point.hasCurveTo === true
+  };
+}
+
+function pathCommands(points, closed) {
+  const commands = [{ type: 'M', ...points[0].point }];
+  const segmentCount = closed ? points.length : points.length - 1;
+
+  for (let index = 0; index < segmentCount; index += 1) {
+    const current = points[index];
+    const next = points[(index + 1) % points.length];
+    if (current.hasCurveTo || next.hasCurveFrom) {
+      const firstControl = current.curveTo ?? current.point;
+      const secondControl = next.curveFrom ?? next.point;
+      commands.push({
+        type: 'C',
+        x1: firstControl.x,
+        y1: firstControl.y,
+        x2: secondControl.x,
+        y2: secondControl.y,
+        x: next.point.x,
+        y: next.point.y
+      });
+    } else {
+      commands.push({ type: 'L', ...next.point });
+    }
+  }
+
+  if (closed) {
+    commands.push({ type: 'Z' });
+  }
+  return commands;
+}
+
+function shapePath(layer) {
+  const pathLayer = (layer.layers ?? []).find((child) => child._class === 'shapePath');
+  const points = pathLayer?.points ?? [];
+  if (!pathLayer) {
+    return undefined;
+  }
+  const closed = pathLayer.isClosed !== false;
+
+  const parsedPoints = points.map(parsePathPoint);
+  if (parsedPoints.some((point) => !point)) {
+    return undefined;
+  }
+
+  const hasCurves = parsedPoints.some((point) => point.hasCurveFrom || point.hasCurveTo);
+  if (hasCurves) {
+    if (parsedPoints.length < 2) {
+      return undefined;
+    }
+    return {
+      type: 'path',
+      closed,
+      commands: pathCommands(parsedPoints, closed)
+    };
+  }
+
+  if (!closed) {
+    if (parsedPoints.length < 2) {
+      return undefined;
+    }
+    return {
+      type: 'path',
+      closed: false,
+      commands: pathCommands(parsedPoints, false)
+    };
+  }
+
+  if (parsedPoints.length < 3) {
+    return undefined;
+  }
+
+  return {
+    type: 'polygon',
+    closed: true,
+    points: parsedPoints.map((point) => point.point)
+  };
+}
+
+function blurStyle(layer) {
+  const blur = layer.style?.blur;
+  if (!blur || blur.isEnabled === false || typeof blur.radius !== 'number' || blur.radius <= 0) {
+    return undefined;
+  }
+  return {
+    type: blur.type === 3 ? 'background' : 'gaussian',
+    radius: blur.radius
+  };
+}
+
+function blendModeStyle(layer) {
+  const blendMode = layer.style?.contextSettings?.blendMode;
+  const modes = {
+    1: 'darken',
+    2: 'multiply',
+    4: 'lighten',
+    5: 'screen',
+    7: 'overlay',
+    8: 'soft-light',
+    9: 'hard-light',
+    10: 'difference',
+    11: 'exclusion',
+    12: 'hue',
+    13: 'saturation',
+    14: 'color',
+    15: 'luminosity'
+  };
+  return modes[blendMode];
+}
+
+function borderPosition(value) {
+  const positions = {
+    0: 'center',
+    1: 'inside',
+    2: 'outside'
+  };
+  return positions[value];
+}
+
+function lineCap(value) {
+  const caps = {
+    0: 'butt',
+    1: 'round',
+    2: 'square'
+  };
+  return caps[value];
+}
+
+function lineJoin(value) {
+  const joins = {
+    0: 'miter',
+    1: 'round',
+    2: 'bevel'
+  };
+  return joins[value];
+}
+
+function borderStyleName(border) {
+  return Array.isArray(border.style?.dashPattern) && border.style.dashPattern.length > 0 ? 'dashed' : undefined;
+}
+
+function borderDashPattern(border) {
+  return Array.isArray(border.style?.dashPattern) ? border.style.dashPattern.filter((value) => typeof value === 'number') : undefined;
+}
+
+function layerStyles(layer) {
+  const styles = {};
+  const fillAssets = [];
+  const enabledFills = (layer.style?.fills ?? []).filter((fill) => fill.isEnabled !== false);
+  const fills = [
+    ...enabledFills
+      .map((fill, index) => {
+        const fillAsset = imageFillAsset(layer, fill, index);
+        if (fillAsset) {
+          fillAssets.push(fillAsset);
+        }
+        return sketchFillToCss(fill, layer, index);
+      })
+      .filter(Boolean),
+    artboardBackgroundFill(layer)
+  ].filter(Boolean);
+  const borders = (layer.style?.borders ?? [])
+    .filter((border) => border.isEnabled !== false)
+    .map((border) => {
+      const normalizedBorder = {
+        color: sketchColorToHex(border.color),
+        width: border.thickness ?? 1
+      };
+      const position = borderPosition(border.position);
+      const style = borderStyleName(border);
+      const dashPattern = borderDashPattern(border);
+      const cap = lineCap(border.style?.lineCapStyle);
+      const join = lineJoin(border.style?.lineJoinStyle);
+
+      if (position) {
+        normalizedBorder.position = position;
+      }
+      if (style) {
+        normalizedBorder.style = style;
+      }
+      if (dashPattern?.length > 0) {
+        normalizedBorder.dashPattern = dashPattern;
+      }
+      if (cap) {
+        normalizedBorder.lineCap = cap;
+      }
+      if (join) {
+        normalizedBorder.lineJoin = join;
+      }
+      return normalizedBorder;
+    })
+    .filter((border) => border.color);
+  const shadows = (layer.style?.shadows ?? [])
+    .filter((shadow) => shadow.isEnabled !== false)
+    .map((shadow) => ({
+      x: shadow.offsetX ?? 0,
+      y: shadow.offsetY ?? 0,
+      blur: shadow.blurRadius ?? 0,
+      spread: shadow.spread ?? 0,
+      color: sketchColorToHex(shadow.color)
+    }))
+    .filter((shadow) => shadow.color);
+  const innerShadows = (layer.style?.innerShadows ?? [])
+    .filter((shadow) => shadow.isEnabled !== false)
+    .map((shadow) => ({
+      x: shadow.offsetX ?? 0,
+      y: shadow.offsetY ?? 0,
+      blur: shadow.blurRadius ?? 0,
+      spread: shadow.spread ?? 0,
+      color: sketchColorToHex(shadow.color)
+    }))
+    .filter((shadow) => shadow.color);
+
+  if (fills.length > 0) {
+    styles.fills = fills;
+  }
+  if (fillAssets.length > 0) {
+    Object.defineProperty(styles, 'fillAssets', {
+      value: fillAssets,
+      enumerable: false
+    });
+  }
+  if (borders.length > 0) {
+    styles.borders = borders;
+  }
+  if (shadows.length > 0) {
+    styles.shadows = shadows;
+  }
+  if (innerShadows.length > 0) {
+    styles.innerShadows = innerShadows;
+  }
+  const radius = shapeRadius(layer);
+  if (typeof radius === 'number') {
+    styles.radius = radius;
+  }
+  const blur = blurStyle(layer);
+  if (blur) {
+    styles.blur = blur;
+  }
+  const blendMode = blendModeStyle(layer);
+  if (blendMode) {
+    styles.blendMode = blendMode;
+  }
+
+  return styles;
+}
+
+function assetFileName(ref, fallback) {
+  const rawName = String(ref ?? fallback)
+    .split(/[\\/]/)
+    .filter(Boolean)
+    .pop() ?? fallback;
+  return rawName.includes('.') ? rawName : `${rawName}.png`;
+}
+
+function bitmapAsset(layer) {
+  const sourceEntry = layer.image?._ref;
+  const fileName = assetFileName(sourceEntry, `${layer.do_objectID}.png`);
+  const asset = {
+    id: `asset-${layer.do_objectID}`,
+    type: 'image',
+    path: `assets/${fileName}`,
+    hash: sourceEntry ?? layer.do_objectID
+  };
+
+  if (sourceEntry) {
+    Object.defineProperty(asset, 'sourceEntry', {
+      value: sourceEntry,
+      enumerable: false
+    });
+  }
+
+  return asset;
+}
+
+function shapeKind(layer) {
+  if ((layer.layers ?? []).some((child) => child._class === 'oval')) {
+    return 'ellipse';
+  }
+  if (typeof shapeRadius(layer) === 'number') {
+    return 'rounded-rect';
+  }
+  const path = shapePath(layer);
+  if (path) {
+    return path.type;
+  }
+  return 'shape';
+}
+
+function stringOverrides(layer) {
+  const overrides = new Map();
+  for (const override of layer.overrideValues ?? []) {
+    if (typeof override.overrideName !== 'string' || !override.overrideName.endsWith('_stringValue')) {
+      continue;
+    }
+    overrides.set(override.overrideName.slice(0, -'_stringValue'.length), String(override.value ?? ''));
+  }
+  return overrides;
+}
+
+function attributedStringWithText(attributedString, value) {
+  const firstRange = attributedString?.attributes?.[0];
+  return {
+    ...(attributedString ?? {}),
+    string: value,
+    attributes: firstRange
+      ? [
+          {
+            ...firstRange,
+            location: 0,
+            length: value.length
+          }
+        ]
+      : []
+  };
+}
+
+function scaleFrame(frame, scaleX, scaleY) {
+  if (!frame) {
+    return frame;
+  }
+  return {
+    ...frame,
+    x: (frame.x ?? 0) * scaleX,
+    y: (frame.y ?? 0) * scaleY,
+    width: (frame.width ?? 0) * scaleX,
+    height: (frame.height ?? 0) * scaleY
+  };
+}
+
+function scaleRadius(value, scaleX, scaleY) {
+  return typeof value === 'number' ? value * Math.min(scaleX, scaleY) : value;
+}
+
+function cloneSymbolLayer(layer, instanceId, overrides, scaleX = 1, scaleY = 1) {
+  const sourceId = layer.do_objectID ?? layer.name ?? 'layer';
+  const cloned = {
+    ...layer,
+    do_objectID: `${instanceId}:${sourceId}`,
+    frame: scaleFrame(layer.frame, scaleX, scaleY),
+    fixedRadius: scaleRadius(layer.fixedRadius, scaleX, scaleY),
+    layers: (layer.layers ?? []).map((child) => cloneSymbolLayer(child, instanceId, overrides, scaleX, scaleY))
+  };
+  const stringOverride = overrides.get(sourceId);
+  if (layer._class === 'text' && typeof stringOverride === 'string') {
+    cloned.attributedString = attributedStringWithText(layer.attributedString, stringOverride);
+  }
+  return cloned;
+}
+
+function symbolInstanceChildren(layer, geometry, context) {
+  const master = context.symbolMasters?.get(layer.symbolID);
+  if (!master) {
+    return [];
+  }
+  const overrides = stringOverrides(layer);
+  const instanceId = layer.do_objectID ?? layer.name ?? layer.symbolID;
+  const masterWidth = master.frame?.width || geometry.width || 1;
+  const masterHeight = master.frame?.height || geometry.height || 1;
+  const scaleX = geometry.width / masterWidth;
+  const scaleY = geometry.height / masterHeight;
+  const parentOffset = {
+    x: geometry.x - (master.frame?.x ?? 0),
+    y: geometry.y - (master.frame?.y ?? 0)
+  };
+  return (master.layers ?? []).map((child, childIndex) => (
+    convertLayer(cloneSymbolLayer(child, instanceId, overrides, scaleX, scaleY), parentOffset, childIndex, context)
+  ));
+}
+
+function convertLayer(layer, parentOffset = { x: 0, y: 0 }, index = 0, context = {}) {
+  const geometry = frameGeometry(layer.frame, parentOffset);
+  const childOffset = { x: geometry.x, y: geometry.y };
+  const base = {
+    sourceId: layer.do_objectID,
+    name: layer.name ?? layer.do_objectID,
+    geometry,
+    zIndex: index,
+    visible: layer.isVisible !== false,
+    opacity: layer.style?.contextSettings?.opacity ?? layer.opacity ?? 1,
+    rotation: typeof layer.rotation === 'number' ? layer.rotation : 0,
+    mask: layer.hasClippingMask === true,
+    children: (layer.layers ?? []).map((child, childIndex) => convertLayer(child, childOffset, childIndex, context))
+  };
+
+  if (layer._class === 'artboard') {
+    return {
+      ...base,
+      type: 'frame',
+      styles: layerStyles(layer)
+    };
+  }
+
+  if (layer._class === 'symbolInstance') {
+    return {
+      ...base,
+      type: 'group',
+      roleHint: 'symbol',
+      styles: layerStyles(layer),
+      children: symbolInstanceChildren(layer, geometry, context)
+    };
+  }
+
+  if (layer._class === 'group') {
+    return {
+      ...base,
+      type: 'group',
+      roleHint: layer.name?.toLowerCase().includes('button') ? 'button' : undefined,
+      styles: layerStyles(layer)
+    };
+  }
+
+  if (layer._class === 'text') {
+    return {
+      ...base,
+      type: 'text',
+      text: textStyle(layer),
+      styles: textStyles(layer),
+      children: []
+    };
+  }
+
+  if (layer._class === 'shapeGroup') {
+    const path = shapePath(layer);
+    return {
+      ...base,
+      type: 'shape',
+      shape: shapeKind(layer),
+      ...(path ? { path } : {}),
+      styles: layerStyles(layer),
+      children: []
+    };
+  }
+
+  if (layer._class === 'bitmap') {
+    return {
+      ...base,
+      type: 'image',
+      styles: layerStyles(layer),
+      asset: bitmapAsset(layer),
+      children: []
+    };
+  }
+
+  return {
+    ...base,
+    type: 'group',
+    styles: layerStyles(layer)
+  };
+}
+
+function countLayers(node) {
+  return 1 + (node.children ?? []).reduce((total, child) => total + countLayers(child), 0);
+}
+
+function attachAssetBytes(asset, nodeAsset, entries) {
+  const sourceEntry = nodeAsset.sourceEntry;
+  if (!sourceEntry) {
+    return asset;
+  }
+
+  Object.defineProperty(asset, 'sourceEntry', {
+    value: sourceEntry,
+    enumerable: false
+  });
+
+  const bytes = entries?.get(sourceEntry);
+  if (bytes) {
+    Object.defineProperty(asset, 'bytes', {
+      value: bytes,
+      enumerable: false
+    });
+  }
+
+  return asset;
+}
+
+function collectAssets(node, entries, assets = []) {
+  if (node.asset) {
+    assets.push(attachAssetBytes({
+      id: node.asset.id,
+      type: node.asset.type ?? 'image',
+      path: node.asset.path,
+      width: node.geometry.width,
+      height: node.geometry.height,
+      hash: node.asset.hash,
+      sourceLayerIds: [node.sourceId]
+    }, node.asset, entries));
+  }
+
+  for (const fillAsset of node.styles?.fillAssets ?? []) {
+    assets.push(attachAssetBytes({
+      id: fillAsset.id,
+      type: fillAsset.type ?? 'image',
+      path: fillAsset.path,
+      width: node.geometry.width,
+      height: node.geometry.height,
+      hash: fillAsset.hash,
+      sourceLayerIds: fillAsset.sourceLayerIds ?? [node.sourceId]
+    }, fillAsset, entries));
+  }
+
+  for (const child of node.children ?? []) {
+    collectAssets(child, entries, assets);
+  }
+
+  return assets;
+}
+
+function pageEntryName(ref) {
+  return ref.endsWith('.json') ? ref : `${ref}.json`;
+}
+
+function collectSymbolMastersFromLayers(layers = [], symbolMasters = new Map()) {
+  for (const layer of layers) {
+    if (layer._class === 'symbolMaster' && layer.symbolID) {
+      symbolMasters.set(layer.symbolID, layer);
+    }
+    collectSymbolMastersFromLayers(layer.layers ?? [], symbolMasters);
+  }
+  return symbolMasters;
+}
+
+function collectSymbolMasters(document, entries) {
+  const symbolMasters = new Map();
+  for (const pageRef of document.pages ?? []) {
+    const ref = pageRef?._ref;
+    if (!ref) {
+      continue;
+    }
+    const entry = entries.get(pageEntryName(ref));
+    if (!entry) {
+      continue;
+    }
+    const page = JSON.parse(entry.toString('utf8'));
+    collectSymbolMastersFromLayers(page.layers ?? [], symbolMasters);
+  }
+  return symbolMasters;
+}
+
+function parseJsonEntry(entries, name) {
+  const entry = entries.get(name);
+  if (!entry) {
+    throw new Error(`Sketch archive is missing ${name}`);
+  }
+
+  return JSON.parse(entry.toString('utf8'));
+}
+
+async function readSketchArchive(absolutePath) {
+  const entries = await readZipEntries(absolutePath);
+  const document = parseJsonEntry(entries, 'document.json');
+  const pageRef = document.pages?.[0]?._ref;
+  if (!pageRef) {
+    throw new Error('Sketch document.json does not reference a page');
+  }
+
+  const pageEntry = pageEntryName(pageRef);
+  const page = parseJsonEntry(entries, pageEntry);
+  const artboard = (page.layers ?? []).find((layer) => layer._class === 'artboard') ?? page.layers?.[0];
+  if (!artboard) {
+    throw new Error(`Sketch page ${pageEntry} does not contain an artboard`);
+  }
+
+  const symbolMasters = collectSymbolMasters(document, entries);
+  const root = convertLayer(artboard, { x: 0, y: 0 }, 0, { symbolMasters });
+  return {
+    schemaVersion: 'sketch-archive-1.0.0',
+    sourceFile: absolutePath,
+    source: {
+      file: absolutePath,
+      digest: null
+    },
+    importer: SKETCH_IMPORTER,
+    page: {
+      id: page.do_objectID ?? pageRef.split('/').pop(),
+      name: page.name ?? 'Sketch Page'
+    },
+    canvas: {
+      width: root.geometry.width,
+      height: root.geometry.height
+    },
+    root,
+    layerCount: countLayers(root),
+    assets: collectAssets(root, entries),
+    diagnostics: []
+  };
+}
 
 export function sketchUnsupportedDesign(filePath) {
   const absolutePath = toFilePath(filePath);
@@ -51,7 +938,7 @@ export async function readSketchDesign(filePath) {
   const bytes = await readFile(absolutePath);
   const isZipArchive = bytes[0] === 0x50 && bytes[1] === 0x4b;
   if (absolutePath.endsWith('.sketch') && isZipArchive) {
-    return sketchUnsupportedDesign(absolutePath);
+    return readSketchArchive(absolutePath);
   }
 
   return sketchUnsupportedDesign(absolutePath);

@@ -1,4 +1,5 @@
 export type DiagnosticSeverity = 'info' | 'warning' | 'error';
+export type CssPaint = string;
 
 export interface SourceTrace {
   sourceLayerIds: string[];
@@ -26,7 +27,13 @@ export interface LayoutNode extends SourceTrace {
   zIndex?: number;
   visible?: boolean;
   opacity?: number;
-  styles?: Record<string, unknown>;
+  rotation?: number;
+  mask?: boolean;
+  styles?: { fills?: CssPaint[] } & Record<string, unknown>;
+  text?: NormalizedTextStyle;
+  shape?: 'shape' | 'rounded-rect' | 'ellipse' | string;
+  path?: NormalizedVectorPath;
+  asset?: NormalizedAssetRef;
   layoutHints?: Record<string, unknown>;
   children: LayoutNode[];
 }
@@ -59,11 +66,171 @@ export interface Asset extends SourceTrace {
   hash: string;
 }
 
+export interface NormalizedTextStyle {
+  content: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: number;
+  fontStyle?: 'normal' | 'italic' | string;
+  lineHeight: number;
+  textAlign?: 'left' | 'center' | 'right' | 'justify' | string;
+  verticalAlign?: 'top' | 'middle' | 'bottom' | string;
+  letterSpacing?: number;
+  textDecorations?: Array<'underline' | 'line-through' | string>;
+  runs?: NormalizedTextRun[];
+}
+
+export interface NormalizedTextRun {
+  content: string;
+  fontFamily?: string;
+  fontSize?: number;
+  fontWeight?: number;
+  fontStyle?: 'normal' | 'italic' | string;
+  lineHeight?: number;
+  letterSpacing?: number;
+  textDecorations?: Array<'underline' | 'line-through' | string>;
+  color?: string;
+}
+
+export interface NormalizedAssetRef {
+  id: string;
+  type: Asset['type'];
+  path: string;
+  hash: string;
+}
+
+export type NormalizedPathCommand =
+  | { type: 'M' | 'L'; x: number; y: number }
+  | { type: 'C'; x1: number; y1: number; x2: number; y2: number; x: number; y: number }
+  | { type: 'Z' };
+
+export interface NormalizedVectorPath {
+  type: 'polygon' | 'path' | string;
+  closed?: boolean;
+  points?: Array<{ x: number; y: number }>;
+  commands?: NormalizedPathCommand[];
+}
+
+export interface NormalizedDesignNode {
+  sourceId: string;
+  type: string;
+  name: string;
+  geometry: Geometry;
+  text?: NormalizedTextStyle;
+  shape?: 'shape' | 'rounded-rect' | 'ellipse' | string;
+  path?: NormalizedVectorPath;
+  roleHint?: string;
+  styles: { fills?: CssPaint[] } & Record<string, unknown>;
+  asset?: NormalizedAssetRef;
+  zIndex: number;
+  visible: boolean;
+  opacity: number;
+  rotation: number;
+  mask?: boolean;
+  children: NormalizedDesignNode[];
+}
+
+export interface NormalizedDesign {
+  schemaVersion: string;
+  sourceFile: string;
+  source?: Record<string, unknown>;
+  importer: { name: string; version: string };
+  page: { id: string; name: string };
+  canvas: { width: number; height: number };
+  root: NormalizedDesignNode;
+  layerCount: number;
+  assets: Asset[];
+  diagnostics: Diagnostic[];
+}
+
+export interface MappingRule {
+  id: string;
+  match: {
+    layerName?: string;
+    type?: string;
+    roleHint?: string;
+    shape?: string;
+    hasTextChild?: boolean;
+  };
+  mapTo: {
+    role: string;
+    target: string;
+    props?: Record<string, unknown>;
+  };
+  confidence: number;
+}
+
+export interface MappingConfig {
+  confidenceThreshold?: number;
+  rules?: MappingRule[];
+}
+
+export interface ExportPageSpecOptions {
+  adapter?: 'html' | string;
+  profile?: string;
+  confidenceThreshold?: number;
+  config?: MappingConfig;
+  assetOutDir?: string;
+}
+
+export interface ColorToken extends SourceTrace {
+  id: string;
+  value: string;
+}
+
+export interface TypographyToken extends SourceTrace {
+  id: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: number;
+  lineHeight: number;
+}
+
+export interface SpacingToken extends SourceTrace {
+  id: string;
+  value: number;
+}
+
+export interface RadiusToken extends SourceTrace {
+  id: string;
+  value: number;
+}
+
+export interface ShadowToken extends SourceTrace {
+  id: string;
+  x: number;
+  y: number;
+  blur: number;
+  spread: number;
+  color: string;
+}
+
+export interface BorderToken extends SourceTrace {
+  id: string;
+  width: number;
+  color: string;
+}
+
+export interface OpacityToken extends SourceTrace {
+  id: string;
+  value: number;
+}
+
+export interface DesignTokens {
+  colors: ColorToken[];
+  typography: TypographyToken[];
+  spacing: SpacingToken[];
+  radii: RadiusToken[];
+  shadows: ShadowToken[];
+  borders: BorderToken[];
+  opacity: OpacityToken[];
+}
+
 export interface AgentPageSpec {
   schemaVersion: '1.0.0';
   metadata: Record<string, unknown>;
   capabilities: Record<string, unknown>;
-  tokens: Record<string, unknown[]>;
+  tokens: DesignTokens;
   layoutTree: LayoutNode;
   componentTree: ComponentNode;
   assets: Asset[];
@@ -80,3 +247,9 @@ export interface ValidationResult {
 }
 
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
+
+export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
+export function parseDesignFile(filePath: string | URL): Promise<NormalizedDesign>;
+export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
+export function renderHtmlPreview(spec: AgentPageSpec): string;
+export function writeHtmlPreview(spec: AgentPageSpec, outDir: string): Promise<{ previewPath: string }>;

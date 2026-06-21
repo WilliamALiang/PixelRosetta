@@ -1,0 +1,1274 @@
+import { deflateRawSync } from 'node:zlib';
+
+export const SKETCH_BITMAP_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
+  'base64'
+);
+
+function createZipArchive(entries, method = 0) {
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const [name, content] of entries) {
+    const nameBuffer = Buffer.from(name);
+    const raw = Buffer.isBuffer(content) ? content : Buffer.from(content);
+    const compressed = method === 8 ? deflateRawSync(raw) : raw;
+
+    const local = Buffer.alloc(30 + nameBuffer.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0, 6);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt16LE(0, 10);
+    local.writeUInt16LE(0, 12);
+    local.writeUInt32LE(0, 14);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBuffer.length, 26);
+    local.writeUInt16LE(0, 28);
+    nameBuffer.copy(local, 30);
+    localParts.push(local, compressed);
+
+    const central = Buffer.alloc(46 + nameBuffer.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(0, 8);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt16LE(0, 12);
+    central.writeUInt16LE(0, 14);
+    central.writeUInt32LE(0, 16);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(nameBuffer.length, 28);
+    central.writeUInt16LE(0, 30);
+    central.writeUInt16LE(0, 32);
+    central.writeUInt16LE(0, 34);
+    central.writeUInt16LE(0, 36);
+    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(offset, 42);
+    nameBuffer.copy(central, 46);
+    centralParts.push(central);
+
+    offset += local.length + compressed.length;
+  }
+
+  const centralDirectory = Buffer.concat(centralParts);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(centralDirectory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  end.writeUInt16LE(0, 20);
+
+  return Buffer.concat([...localParts, centralDirectory, end]);
+}
+
+function sketchDocument(pageRefs = ['pages/page-home']) {
+  return {
+    _class: 'document',
+    pages: pageRefs.map((ref) => ({ _class: 'MSJSONFileReference', _ref: ref }))
+  };
+}
+
+function bitmapLayer() {
+  return {
+    _class: 'bitmap',
+    do_objectID: 'logo-image',
+    name: 'Logo',
+    frame: { x: 96, y: 32, width: 64, height: 64 },
+    image: { _ref: 'images/logo.png' },
+    layers: []
+  };
+}
+
+function maskedBitmapGroupLayer() {
+  return {
+    _class: 'group',
+    do_objectID: 'masked-avatar',
+    name: 'Masked Avatar',
+    frame: { x: 1280, y: 320, width: 72, height: 72 },
+    layers: [
+      {
+        _class: 'shapeGroup',
+        do_objectID: 'masked-avatar-mask',
+        name: 'Masked Avatar Mask',
+        frame: { x: 0, y: 0, width: 72, height: 72 },
+        hasClippingMask: true,
+        layers: [
+          {
+            _class: 'oval',
+            do_objectID: 'masked-avatar-mask-path',
+            name: 'Masked Avatar Mask Path',
+            layers: []
+          }
+        ]
+      },
+      {
+        _class: 'bitmap',
+        do_objectID: 'masked-avatar-photo',
+        name: 'Masked Avatar Photo',
+        frame: { x: -12, y: 0, width: 96, height: 72 },
+        image: { _ref: 'images/avatar-mask.png' },
+        layers: []
+      }
+    ]
+  };
+}
+
+function ovalLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'avatar-oval',
+    name: 'Avatar Oval',
+    frame: { x: 320, y: 32, width: 72, height: 72 },
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.055, green: 0.647, blue: 0.914, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'oval',
+        do_objectID: 'avatar-oval-path',
+        name: 'Oval Path',
+        layers: []
+      }
+    ]
+  };
+}
+
+function rotatedShapeLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'rotated-badge',
+    name: 'Rotated Badge',
+    frame: { x: 480, y: 48, width: 120, height: 36 },
+    rotation: 15,
+    fixedRadius: 18,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.949, green: 0.204, blue: 0.204, alpha: 1 } }]
+    },
+    layers: []
+  };
+}
+
+function centeredTextLayer() {
+  return {
+    _class: 'text',
+    do_objectID: 'centered-caption',
+    name: 'Centered Caption',
+    frame: { x: 720, y: 96, width: 240, height: 40 },
+    attributedString: {
+      string: 'Centered',
+      attributes: [
+        {
+          location: 0,
+          length: 8,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-Medium', size: 20 }
+            },
+            paragraphStyle: { alignment: 2, minimumLineHeight: 28, maximumLineHeight: 28 },
+            MSAttributedStringColorAttribute: { red: 0.067, green: 0.094, blue: 0.153, alpha: 1 }
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function gradientCardLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'gradient-card',
+    name: 'Gradient Card',
+    frame: { x: 640, y: 240, width: 240, height: 120 },
+    fixedRadius: 16,
+    style: {
+      fills: [
+        {
+          isEnabled: true,
+          fillType: 1,
+          gradient: {
+            gradientType: 0,
+            from: '{0.5, 0}',
+            to: '{0.5, 1}',
+            stops: [
+              { position: 0, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } },
+              { position: 1, color: { red: 0.494, green: 0.227, blue: 0.929, alpha: 1 } }
+            ]
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function radialGradientGlowLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'radial-gradient-glow',
+    name: 'Radial Gradient Glow',
+    frame: { x: 1240, y: 384, width: 120, height: 120 },
+    style: {
+      fills: [
+        {
+          isEnabled: true,
+          fillType: 1,
+          gradient: {
+            gradientType: 1,
+            from: '{0.5, 0.5}',
+            to: '{1, 0.5}',
+            stops: [
+              { position: 0, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 0.85 } },
+              { position: 1, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 0 } }
+            ]
+          }
+        }
+      ]
+    },
+    layers: [
+      {
+        _class: 'oval',
+        do_objectID: 'radial-gradient-glow-path',
+        name: 'Radial Gradient Glow Path',
+        layers: []
+      }
+    ]
+  };
+}
+
+function multiFillCardLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'multi-fill-card',
+    name: 'Multi Fill Card',
+    frame: { x: 1040, y: 360, width: 180, height: 96 },
+    fixedRadius: 16,
+    style: {
+      fills: [
+        {
+          isEnabled: true,
+          fillType: 1,
+          gradient: {
+            gradientType: 0,
+            from: '{0.5, 0}',
+            to: '{0.5, 1}',
+            stops: [
+              { position: 0, color: { red: 1, green: 1, blue: 1, alpha: 0.45 } },
+              { position: 1, color: { red: 1, green: 1, blue: 1, alpha: 0 } }
+            ]
+          }
+        },
+        {
+          isEnabled: true,
+          color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function multiBorderCardLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'multi-border-card',
+    name: 'Multi Border Card',
+    frame: { x: 1040, y: 512, width: 180, height: 88 },
+    fixedRadius: 18,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }],
+      borders: [
+        { isEnabled: true, thickness: 1, color: { red: 0.067, green: 0.094, blue: 0.153, alpha: 1 } },
+        { isEnabled: true, thickness: 3, color: { red: 1, green: 1, blue: 1, alpha: 0.7 } }
+      ]
+    },
+    layers: []
+  };
+}
+
+function dashedBorderCardLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'dashed-outline-card',
+    name: 'Dashed Outline Card',
+    frame: { x: 1280, y: 432, width: 128, height: 64 },
+    fixedRadius: 10,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 1, green: 1, blue: 1, alpha: 1 } }],
+      borders: [
+        {
+          isEnabled: true,
+          thickness: 2,
+          position: 1,
+          color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 },
+          style: { dashPattern: [6, 3], lineCapStyle: 1, lineJoinStyle: 2 }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function symbolInstanceLayer() {
+  return {
+    _class: 'symbolInstance',
+    do_objectID: 'feature-chip-instance',
+    name: 'Feature Chip Instance',
+    frame: { x: 1280, y: 520, width: 160, height: 44 },
+    symbolID: 'feature-chip-symbol',
+    overrideValues: [
+      {
+        _class: 'overrideValue',
+        overrideName: 'feature-chip-label_stringValue',
+        value: 'Synced'
+      }
+    ],
+    layers: []
+  };
+}
+
+function scaledSymbolInstanceLayer() {
+  return {
+    _class: 'symbolInstance',
+    do_objectID: 'feature-chip-scaled-instance',
+    name: 'Feature Chip Scaled Instance',
+    frame: { x: 1280, y: 584, width: 320, height: 88 },
+    symbolID: 'feature-chip-symbol',
+    overrideValues: [
+      {
+        _class: 'overrideValue',
+        overrideName: 'feature-chip-label_stringValue',
+        value: 'Scaled'
+      }
+    ],
+    layers: []
+  };
+}
+
+function featureChipSymbolMaster() {
+  return {
+    _class: 'symbolMaster',
+    do_objectID: 'feature-chip-master',
+    symbolID: 'feature-chip-symbol',
+    name: 'Feature Chip',
+    frame: { x: 0, y: 0, width: 160, height: 44 },
+    layers: [
+      {
+        _class: 'shapeGroup',
+        do_objectID: 'feature-chip-bg',
+        name: 'Feature Chip Background',
+        frame: { x: 0, y: 0, width: 160, height: 44 },
+        fixedRadius: 22,
+        style: {
+          fills: [{ isEnabled: true, color: { red: 0.063, green: 0.725, blue: 0.506, alpha: 1 } }]
+        },
+        layers: []
+      },
+      {
+        _class: 'text',
+        do_objectID: 'feature-chip-label',
+        name: 'Feature Chip Label',
+        frame: { x: 16, y: 12, width: 128, height: 20 },
+        attributedString: {
+          string: 'Default',
+          attributes: [
+            {
+              location: 0,
+              length: 7,
+              attributes: {
+                MSAttributedStringFontAttribute: {
+                  attributes: { name: 'Inter-SemiBold', size: 15 }
+                },
+                paragraphStyle: { minimumLineHeight: 20, maximumLineHeight: 20, alignment: 2 },
+                MSAttributedStringColorAttribute: { red: 1, green: 1, blue: 1, alpha: 1 }
+              }
+            }
+          ]
+        },
+        layers: []
+      }
+    ]
+  };
+}
+
+function symbolsPage() {
+  return {
+    _class: 'page',
+    do_objectID: 'page-symbols',
+    name: 'Symbols',
+    layers: [featureChipSymbolMaster()]
+  };
+}
+
+function imageFillCardLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'image-fill-card',
+    name: 'Image Fill Card',
+    frame: { x: 1040, y: 640, width: 200, height: 112 },
+    fixedRadius: 20,
+    style: {
+      fills: [
+        {
+          isEnabled: true,
+          fillType: 4,
+          image: { _ref: 'images/card-texture.png' }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function polygonShapeLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'polygon-badge',
+    name: 'Polygon Badge',
+    frame: { x: 1280, y: 96, width: 96, height: 72 },
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.949, green: 0.204, blue: 0.204, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'shapePath',
+        do_objectID: 'polygon-badge-path',
+        name: 'Polygon Badge Path',
+        isClosed: true,
+        points: [
+          { point: '{0.5, 0}', hasCurveFrom: false, hasCurveTo: false },
+          { point: '{1, 1}', hasCurveFrom: false, hasCurveTo: false },
+          { point: '{0, 1}', hasCurveFrom: false, hasCurveTo: false }
+        ],
+        layers: []
+      }
+    ]
+  };
+}
+
+function openLinePathLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'open-line-path',
+    name: 'Open Line Path',
+    frame: { x: 1280, y: 704, width: 96, height: 48 },
+    style: {
+      borders: [
+        {
+          isEnabled: true,
+          thickness: 4,
+          color: { red: 0.961, green: 0.62, blue: 0.043, alpha: 1 },
+          style: { lineCapStyle: 1 }
+        }
+      ]
+    },
+    layers: [
+      {
+        _class: 'shapePath',
+        do_objectID: 'open-line-path-shape',
+        name: 'Open Line Path Shape',
+        isClosed: false,
+        points: [
+          { point: '{0, 0.5}', hasCurveFrom: false, hasCurveTo: false },
+          { point: '{1, 0.5}', hasCurveFrom: false, hasCurveTo: false }
+        ],
+        layers: []
+      }
+    ]
+  };
+}
+
+function curvedPathShapeLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'curve-leaf',
+    name: 'Curve Leaf',
+    frame: { x: 1280, y: 200, width: 96, height: 72 },
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.016, green: 0.718, blue: 0.545, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'shapePath',
+        do_objectID: 'curve-leaf-path',
+        name: 'Curve Leaf Path',
+        isClosed: true,
+        points: [
+          {
+            point: '{0.5, 0}',
+            curveFrom: '{0.276, 0}',
+            curveTo: '{0.724, 0}',
+            hasCurveFrom: true,
+            hasCurveTo: true
+          },
+          {
+            point: '{1, 0.5}',
+            curveFrom: '{1, 0.276}',
+            curveTo: '{1, 0.724}',
+            hasCurveFrom: true,
+            hasCurveTo: true
+          },
+          {
+            point: '{0.5, 1}',
+            curveFrom: '{0.724, 1}',
+            curveTo: '{0.276, 1}',
+            hasCurveFrom: true,
+            hasCurveTo: true
+          },
+          {
+            point: '{0, 0.5}',
+            curveFrom: '{0, 0.724}',
+            curveTo: '{0, 0.276}',
+            hasCurveFrom: true,
+            hasCurveTo: true
+          }
+        ],
+        layers: []
+      }
+    ]
+  };
+}
+
+function letterSpacedTextLayer() {
+  return {
+    _class: 'text',
+    do_objectID: 'tracking-label',
+    name: 'Tracking Label',
+    frame: { x: 720, y: 160, width: 260, height: 32 },
+    attributedString: {
+      string: 'TRACKING',
+      attributes: [
+        {
+          location: 0,
+          length: 8,
+          attributes: {
+            kerning: 1.5,
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-Medium', size: 18 }
+            },
+            paragraphStyle: { minimumLineHeight: 24, maximumLineHeight: 24 },
+            MSAttributedStringColorAttribute: { red: 0.067, green: 0.094, blue: 0.153, alpha: 1 }
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function decoratedTextLayer() {
+  return {
+    _class: 'text',
+    do_objectID: 'decorated-link',
+    name: 'Decorated Link',
+    frame: { x: 720, y: 208, width: 260, height: 32 },
+    attributedString: {
+      string: 'Terms',
+      attributes: [
+        {
+          location: 0,
+          length: 5,
+          attributes: {
+            underlineStyle: 1,
+            strikethroughStyle: 1,
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-Medium', size: 18 }
+            },
+            paragraphStyle: { minimumLineHeight: 24, maximumLineHeight: 24 },
+            MSAttributedStringColorAttribute: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 }
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function italicTextLayer() {
+  return {
+    _class: 'text',
+    do_objectID: 'italic-note',
+    name: 'Italic Note',
+    frame: { x: 720, y: 256, width: 280, height: 32 },
+    attributedString: {
+      string: 'Fine print',
+      attributes: [
+        {
+          location: 0,
+          length: 10,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-Italic', size: 16 }
+            },
+            paragraphStyle: { minimumLineHeight: 22, maximumLineHeight: 22 },
+            MSAttributedStringColorAttribute: { red: 0.279, green: 0.329, blue: 0.412, alpha: 1 }
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function richTextLayer() {
+  return {
+    _class: 'text',
+    do_objectID: 'rich-copy',
+    name: 'Rich Copy',
+    frame: { x: 720, y: 304, width: 320, height: 40 },
+    attributedString: {
+      string: 'Save 20%',
+      attributes: [
+        {
+          location: 0,
+          length: 5,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-Regular', size: 20 }
+            },
+            paragraphStyle: { minimumLineHeight: 28, maximumLineHeight: 28 },
+            MSAttributedStringColorAttribute: { red: 0.067, green: 0.094, blue: 0.153, alpha: 1 }
+          }
+        },
+        {
+          location: 5,
+          length: 3,
+          attributes: {
+            kerning: 0.5,
+            underlineStyle: 1,
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-BoldItalic', size: 20 }
+            },
+            paragraphStyle: { minimumLineHeight: 28, maximumLineHeight: 28 },
+            MSAttributedStringColorAttribute: { red: 0.863, green: 0.149, blue: 0.149, alpha: 1 }
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function verticallyCenteredTextLayer() {
+  return {
+    _class: 'text',
+    do_objectID: 'vertical-center-copy',
+    name: 'Vertical Center Copy',
+    frame: { x: 720, y: 360, width: 260, height: 72 },
+    verticalAlignment: 1,
+    attributedString: {
+      string: 'Middle',
+      attributes: [
+        {
+          location: 0,
+          length: 6,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-Medium', size: 18 }
+            },
+            paragraphStyle: { minimumLineHeight: 24, maximumLineHeight: 24 },
+            MSAttributedStringColorAttribute: { red: 0.067, green: 0.094, blue: 0.153, alpha: 1 }
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function hiddenGroupLayer() {
+  return {
+    _class: 'group',
+    do_objectID: 'hidden-panel',
+    name: 'Hidden Panel',
+    isVisible: false,
+    frame: { x: 900, y: 240, width: 220, height: 96 },
+    layers: [
+      {
+        _class: 'text',
+        do_objectID: 'hidden-panel-title',
+        name: 'Hidden Panel Title',
+        frame: { x: 16, y: 16, width: 160, height: 24 },
+        attributedString: {
+          string: 'Hidden Copy',
+          attributes: [
+            {
+              location: 0,
+              length: 11,
+              attributes: {
+                MSAttributedStringFontAttribute: {
+                  attributes: { name: 'Inter-Medium', size: 18 }
+                },
+                paragraphStyle: { minimumLineHeight: 24, maximumLineHeight: 24 },
+                MSAttributedStringColorAttribute: { red: 0.067, green: 0.094, blue: 0.153, alpha: 1 }
+              }
+            }
+          ]
+        },
+        layers: []
+      }
+    ]
+  };
+}
+
+function translucentGroupLayer() {
+  return {
+    _class: 'group',
+    do_objectID: 'translucent-panel',
+    name: 'Translucent Panel',
+    frame: { x: 960, y: 384, width: 220, height: 96 },
+    style: { contextSettings: { opacity: 0.5 } },
+    layers: [
+      {
+        _class: 'shapeGroup',
+        do_objectID: 'translucent-panel-bg',
+        name: 'Translucent Panel Background',
+        frame: { x: 0, y: 0, width: 220, height: 96 },
+        fixedRadius: 12,
+        style: {
+          contextSettings: { opacity: 0.8 },
+          fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]
+        },
+        layers: []
+      }
+    ]
+  };
+}
+
+function paintOrderOverlayLayer() {
+  return {
+    _class: 'group',
+    do_objectID: 'paint-order-overlay',
+    name: 'Paint Order Overlay',
+    frame: { x: 96, y: 196, width: 168, height: 48 },
+    layers: [
+      {
+        _class: 'shapeGroup',
+        do_objectID: 'paint-order-overlay-bg',
+        name: 'Paint Order Overlay Background',
+        frame: { x: 0, y: 0, width: 168, height: 48 },
+        fixedRadius: 8,
+        style: {
+          fills: [{ isEnabled: true, color: { red: 0.949, green: 0.204, blue: 0.204, alpha: 1 } }]
+        },
+        layers: []
+      }
+    ]
+  };
+}
+
+function rectanglePathRadiusLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'path-radius-card',
+    name: 'Path Radius Card',
+    frame: { x: 1040, y: 96, width: 180, height: 72 },
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.016, green: 0.718, blue: 0.545, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'rectangle',
+        do_objectID: 'path-radius-card-path',
+        name: 'Path Radius Card Path',
+        fixedRadius: 14,
+        layers: []
+      }
+    ]
+  };
+}
+
+function blurredShapeLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'blurred-glow',
+    name: 'Blurred Glow',
+    frame: { x: 1040, y: 208, width: 96, height: 96 },
+    style: {
+      blur: { isEnabled: true, type: 0, radius: 6 },
+      fills: [{ isEnabled: true, color: { red: 0.494, green: 0.227, blue: 0.929, alpha: 0.7 } }]
+    },
+    layers: [
+      {
+        _class: 'oval',
+        do_objectID: 'blurred-glow-path',
+        name: 'Blurred Glow Path',
+        layers: []
+      }
+    ]
+  };
+}
+
+function multiplyBlendLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'multiply-chip',
+    name: 'Multiply Chip',
+    frame: { x: 1160, y: 208, width: 96, height: 48 },
+    fixedRadius: 24,
+    style: {
+      contextSettings: { blendMode: 2 },
+      fills: [{ isEnabled: true, color: { red: 0.949, green: 0.204, blue: 0.204, alpha: 1 } }]
+    },
+    layers: []
+  };
+}
+
+function innerShadowLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'inner-shadow-field',
+    name: 'Inner Shadow Field',
+    frame: { x: 1160, y: 288, width: 180, height: 56 },
+    fixedRadius: 12,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 1, green: 1, blue: 1, alpha: 1 } }],
+      innerShadows: [
+        {
+          isEnabled: true,
+          offsetX: 0,
+          offsetY: 2,
+          blurRadius: 8,
+          spread: 0,
+          color: { red: 0, green: 0, blue: 0, alpha: 0.25 }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function sketchPage({
+  includeArtboardBackground = false,
+  includeBitmap = false,
+  includeMaskedBitmap = false,
+  includeOval = false,
+  includeRotatedShape = false,
+  includeCenteredText = false,
+  includeGradientFill = false,
+  includeRadialGradient = false,
+  includeMultiFillCard = false,
+  includeMultiBorderCard = false,
+  includeDashedBorderCard = false,
+  includeSymbolInstance = false,
+  includeScaledSymbolInstance = false,
+  includeImageFillCard = false,
+  includePolygonShape = false,
+  includeOpenLinePath = false,
+  includeCurvedPathShape = false,
+  includeLetterSpacing = false,
+  includeTextDecoration = false,
+  includeItalicText = false,
+  includeRichText = false,
+  includeVerticalCenterText = false,
+  includeHiddenGroup = false,
+  includeTranslucentGroup = false,
+  includePaintOrderOverlay = false,
+  includeRectanglePathRadius = false,
+  includeBlurredShape = false,
+  includeMultiplyBlend = false,
+  includeInnerShadow = false
+} = {}) {
+  const artboardLayers = [
+    {
+      _class: 'text',
+      do_objectID: 'hero-title',
+      name: 'Hero Title',
+      frame: { x: 96, y: 96, width: 640, height: 72 },
+      attributedString: {
+        string: 'PixelRosetta',
+        attributes: [
+          {
+            location: 0,
+            length: 12,
+            attributes: {
+              MSAttributedStringFontAttribute: {
+                attributes: { name: 'Inter-Bold', size: 56 }
+              },
+              paragraphStyle: { minimumLineHeight: 64, maximumLineHeight: 64 },
+              MSAttributedStringColorAttribute: { red: 0.066, green: 0.094, blue: 0.153, alpha: 1 }
+            }
+          }
+        ]
+      },
+      layers: []
+    },
+    {
+      _class: 'group',
+      do_objectID: 'primary-button',
+      name: 'Primary Button',
+      frame: { x: 96, y: 196, width: 168, height: 48 },
+      layers: [
+        {
+          _class: 'shapeGroup',
+          do_objectID: 'button-bg',
+          name: 'Button Background',
+          frame: { x: 0, y: 0, width: 168, height: 48 },
+          fixedRadius: 8,
+          style: {
+            fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }],
+            borders: [{ isEnabled: true, thickness: 1, color: { red: 0.114, green: 0.306, blue: 0.847, alpha: 1 } }],
+            shadows: [{ isEnabled: true, offsetX: 0, offsetY: 8, blurRadius: 20, spread: 0, color: { red: 0.114, green: 0.306, blue: 0.847, alpha: 0.2 } }]
+          },
+          layers: []
+        },
+        {
+          _class: 'text',
+          do_objectID: 'button-label',
+          name: 'Button Label',
+          frame: { x: 28, y: 14, width: 112, height: 20 },
+          attributedString: {
+            string: 'Get started',
+            attributes: [
+              {
+                location: 0,
+                length: 11,
+                attributes: {
+                  MSAttributedStringFontAttribute: {
+                    attributes: { name: 'Inter-SemiBold', size: 16 }
+                  },
+                  paragraphStyle: { minimumLineHeight: 20, maximumLineHeight: 20 },
+                  MSAttributedStringColorAttribute: { red: 1, green: 1, blue: 1, alpha: 1 }
+                }
+              }
+            ]
+          },
+          layers: []
+        }
+      ]
+    }
+  ];
+
+  if (includeBitmap) {
+    artboardLayers.push(bitmapLayer());
+  }
+  if (includeMaskedBitmap) {
+    artboardLayers.push(maskedBitmapGroupLayer());
+  }
+  if (includeOval) {
+    artboardLayers.push(ovalLayer());
+  }
+  if (includeRotatedShape) {
+    artboardLayers.push(rotatedShapeLayer());
+  }
+  if (includeCenteredText) {
+    artboardLayers.push(centeredTextLayer());
+  }
+  if (includeGradientFill) {
+    artboardLayers.push(gradientCardLayer());
+  }
+  if (includeRadialGradient) {
+    artboardLayers.push(radialGradientGlowLayer());
+  }
+  if (includeMultiFillCard) {
+    artboardLayers.push(multiFillCardLayer());
+  }
+  if (includeMultiBorderCard) {
+    artboardLayers.push(multiBorderCardLayer());
+  }
+  if (includeDashedBorderCard) {
+    artboardLayers.push(dashedBorderCardLayer());
+  }
+  if (includeSymbolInstance) {
+    artboardLayers.push(symbolInstanceLayer());
+  }
+  if (includeScaledSymbolInstance) {
+    artboardLayers.push(scaledSymbolInstanceLayer());
+  }
+  if (includeImageFillCard) {
+    artboardLayers.push(imageFillCardLayer());
+  }
+  if (includePolygonShape) {
+    artboardLayers.push(polygonShapeLayer());
+  }
+  if (includeOpenLinePath) {
+    artboardLayers.push(openLinePathLayer());
+  }
+  if (includeCurvedPathShape) {
+    artboardLayers.push(curvedPathShapeLayer());
+  }
+  if (includeLetterSpacing) {
+    artboardLayers.push(letterSpacedTextLayer());
+  }
+  if (includeTextDecoration) {
+    artboardLayers.push(decoratedTextLayer());
+  }
+  if (includeItalicText) {
+    artboardLayers.push(italicTextLayer());
+  }
+  if (includeRichText) {
+    artboardLayers.push(richTextLayer());
+  }
+  if (includeVerticalCenterText) {
+    artboardLayers.push(verticallyCenteredTextLayer());
+  }
+  if (includeHiddenGroup) {
+    artboardLayers.push(hiddenGroupLayer());
+  }
+  if (includeTranslucentGroup) {
+    artboardLayers.push(translucentGroupLayer());
+  }
+  if (includePaintOrderOverlay) {
+    artboardLayers.push(paintOrderOverlayLayer());
+  }
+  if (includeRectanglePathRadius) {
+    artboardLayers.push(rectanglePathRadiusLayer());
+  }
+  if (includeBlurredShape) {
+    artboardLayers.push(blurredShapeLayer());
+  }
+  if (includeMultiplyBlend) {
+    artboardLayers.push(multiplyBlendLayer());
+  }
+  if (includeInnerShadow) {
+    artboardLayers.push(innerShadowLayer());
+  }
+
+  return {
+    _class: 'page',
+    do_objectID: 'page-home',
+    name: 'Home',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-home',
+        name: 'Home',
+        frame: { x: 0, y: 0, width: 1440, height: 900 },
+        ...(includeArtboardBackground
+          ? {
+              hasBackgroundColor: true,
+              backgroundColor: { red: 0.973, green: 0.98, blue: 0.988, alpha: 1 }
+            }
+          : {}),
+        layers: artboardLayers
+      }
+    ]
+  };
+}
+
+export function minimalSketchArchive() {
+  const document = {
+    _class: 'document',
+    pages: [{ _class: 'MSJSONFileReference', _ref: 'pages/page-home' }]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(document)],
+    ['pages/page-home.json', JSON.stringify(sketchPage())]
+  ], 8);
+}
+
+export function sketchArchiveWithBitmap() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeBitmap: true }))],
+    ['images/logo.png', SKETCH_BITMAP_PNG]
+  ], 8);
+}
+
+export function sketchArchiveWithMaskedBitmap() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeMaskedBitmap: true }))],
+    ['images/avatar-mask.png', SKETCH_BITMAP_PNG]
+  ], 8);
+}
+
+export function sketchArchiveWithArtboardBackground() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeArtboardBackground: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithOval() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeOval: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithRotatedShape() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeRotatedShape: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithCenteredText() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeCenteredText: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithGradientFill() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeGradientFill: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithRadialGradient() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeRadialGradient: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithMultipleFills() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeMultiFillCard: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithMultipleBorders() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeMultiBorderCard: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithDashedBorder() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeDashedBorderCard: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithSymbolInstance() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-home', 'pages/page-symbols']))],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeSymbolInstance: true }))],
+    ['pages/page-symbols.json', JSON.stringify(symbolsPage())]
+  ], 8);
+}
+
+export function sketchArchiveWithScaledSymbolInstance() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-home', 'pages/page-symbols']))],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeScaledSymbolInstance: true }))],
+    ['pages/page-symbols.json', JSON.stringify(symbolsPage())]
+  ], 8);
+}
+
+export function sketchArchiveWithImageFill() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeImageFillCard: true }))],
+    ['images/card-texture.png', SKETCH_BITMAP_PNG]
+  ], 8);
+}
+
+export function sketchArchiveWithPolygonShape() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includePolygonShape: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithOpenLinePath() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeOpenLinePath: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithCurvedPathShape() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeCurvedPathShape: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithLetterSpacing() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeLetterSpacing: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithTextDecoration() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeTextDecoration: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithItalicText() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeItalicText: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithRichTextRuns() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeRichText: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithVerticalCenterText() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeVerticalCenterText: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithHiddenGroup() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeHiddenGroup: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithTranslucentGroup() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeTranslucentGroup: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithPaintOrderOverlay() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includePaintOrderOverlay: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithRectanglePathRadius() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeRectanglePathRadius: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithBlurredShape() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeBlurredShape: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithMultiplyBlend() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeMultiplyBlend: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithInnerShadow() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeInnerShadow: true }))]
+  ], 8);
+}

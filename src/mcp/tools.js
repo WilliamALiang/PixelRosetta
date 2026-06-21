@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../core/pipeline.js';
+import { writeHtmlPreview } from '../render/html-preview.js';
 import { validatePageSpec } from '../schema/validate.js';
 
 const designFileProperty = {
@@ -47,6 +48,19 @@ export const pixelRosettaTools = [
     }
   },
   {
+    name: 'render_ui_preview',
+    description: 'Export a design source into Agent Page Spec artifacts and a static HTML UI preview.',
+    inputSchema: {
+      type: 'object',
+      required: ['designFile', 'outDir'],
+      properties: {
+        designFile: designFileProperty,
+        outDir: outDirProperty,
+        profile: { type: 'string', description: 'Optional project profile name.' }
+      }
+    }
+  },
+  {
     name: 'validate_page_spec',
     description: 'Validate an Agent Page Spec artifact and return structured diagnostics.',
     inputSchema: {
@@ -77,7 +91,10 @@ async function parseTool(args) {
 
 async function exportTool(args) {
   await mkdir(args.outDir, { recursive: true });
-  const spec = await exportPageSpec(args.designFile, { profile: args.profile ?? 'default' });
+  const spec = await exportPageSpec(args.designFile, {
+    profile: args.profile ?? 'default',
+    assetOutDir: args.outDir
+  });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
 
@@ -88,6 +105,27 @@ async function exportTool(args) {
     pageSpecPath,
     diagnosticsPath,
     assetCount: spec.assets.length,
+    diagnostics: spec.diagnostics
+  });
+}
+
+async function previewTool(args) {
+  await mkdir(args.outDir, { recursive: true });
+  const spec = await exportPageSpec(args.designFile, {
+    profile: args.profile ?? 'default',
+    assetOutDir: args.outDir
+  });
+  const pageSpecPath = join(args.outDir, 'page-spec.json');
+  const diagnosticsPath = join(args.outDir, 'diagnostics.json');
+  const preview = await writeHtmlPreview(spec, args.outDir);
+
+  await writeJsonArtifact(pageSpecPath, spec);
+  await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+
+  return toolResult({
+    pageSpecPath,
+    diagnosticsPath,
+    previewPath: preview.previewPath,
     diagnostics: spec.diagnostics
   });
 }
@@ -103,6 +141,10 @@ export async function callPixelRosettaTool(name, args = {}) {
 
   if (name === 'export_page_spec') {
     return exportTool(args);
+  }
+
+  if (name === 'render_ui_preview') {
+    return previewTool(args);
   }
 
   if (name === 'validate_page_spec') {

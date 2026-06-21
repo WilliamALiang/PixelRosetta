@@ -148,6 +148,31 @@ test('requires layout and component nodes to preserve source traceability', () =
   );
 });
 
+test('requires every v1 token group to be present', () => {
+  const spec = validSpec({
+    tokens: {
+      colors: [],
+      spacing: [],
+      radii: [],
+      shadows: [],
+      borders: [],
+      opacity: []
+    }
+  });
+
+  const result = validatePageSpec(spec);
+
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.diagnostics, [
+    {
+      code: 'schema.required',
+      severity: 'error',
+      message: 'Missing required token group: typography',
+      path: 'tokens.typography'
+    }
+  ]);
+});
+
 test('rejects asset references without path, dimensions, hash, or layer usage', () => {
   const spec = validSpec({
     assets: [

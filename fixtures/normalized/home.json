@@ -76,7 +76,22 @@
             },
             "styles": {
               "fills": ["#2563eb"],
-              "radius": 8
+              "radius": 8,
+              "borders": [
+                {
+                  "color": "#1d4ed8",
+                  "width": 1
+                }
+              ],
+              "shadows": [
+                {
+                  "x": 0,
+                  "y": 8,
+                  "blur": 20,
+                  "spread": 0,
+                  "color": "#1d4ed833"
+                }
+              ]
             },
             "children": []
           },
@@ -114,6 +129,7 @@
           "width": 64,
           "height": 64
         },
+        "opacity": 0.92,
         "asset": {
           "id": "asset-logo",
           "type": "image",

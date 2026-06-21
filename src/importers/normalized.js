@@ -18,12 +18,14 @@ function normalizeNode(node, index = 0) {
     geometry: node.geometry,
     text: node.text,
     shape: node.shape,
+    path: node.path,
     roleHint: node.roleHint,
     styles: node.styles ?? {},
     asset: node.asset,
     zIndex: node.zIndex ?? index,
     visible: node.visible ?? true,
     opacity: node.opacity ?? 1,
+    mask: node.mask === true,
     children: (node.children ?? []).map((child, childIndex) => normalizeNode(child, childIndex))
   };
 }

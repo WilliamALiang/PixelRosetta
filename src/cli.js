@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from './core/pipeline.js';
+import { writeHtmlPreview } from './render/html-preview.js';
 import { validatePageSpec } from './schema/validate.js';
 
 function printJson(value) {
@@ -25,6 +26,7 @@ function usage() {
       'pixelrosetta inspect <design-file>',
       'pixelrosetta parse <design-file> --out <dir>',
       'pixelrosetta export <design-file> --profile <profile> --out <dir>',
+      'pixelrosetta preview <design-file> --profile <profile> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -62,7 +64,7 @@ async function exportCommand(args) {
   }
 
   await mkdir(outDir, { recursive: true });
-  const spec = await exportPageSpec(designFile, { profile });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
 
@@ -72,6 +74,30 @@ async function exportCommand(args) {
     pageSpecPath,
     diagnosticsPath,
     assetCount: spec.assets.length,
+    diagnostics: spec.diagnostics
+  });
+}
+
+async function previewCommand(args) {
+  const designFile = args[0];
+  const outDir = readFlag(args, '--out');
+  const profile = readFlag(args, '--profile', 'default');
+  if (!designFile || !outDir) {
+    throw new Error('preview requires <design-file> --out <dir>');
+  }
+
+  await mkdir(outDir, { recursive: true });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
+  const pageSpecPath = join(outDir, 'page-spec.json');
+  const diagnosticsPath = join(outDir, 'diagnostics.json');
+  const preview = await writeHtmlPreview(spec, outDir);
+
+  await writeJsonArtifact(pageSpecPath, spec);
+  await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+  printJson({
+    pageSpecPath,
+    diagnosticsPath,
+    previewPath: preview.previewPath,
     diagnostics: spec.diagnostics
   });
 }
@@ -105,6 +131,11 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'export') {
     await exportCommand(args);
+    return;
+  }
+
+  if (command === 'preview') {
+    await previewCommand(args);
     return;
   }
 

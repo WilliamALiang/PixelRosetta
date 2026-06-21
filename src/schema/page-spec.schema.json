@@ -24,7 +24,31 @@
       "type": "object"
     },
     "tokens": {
-      "type": "object"
+      "type": "object",
+      "required": ["colors", "typography", "spacing", "radii", "shadows", "borders", "opacity"],
+      "properties": {
+        "colors": {
+          "type": "array"
+        },
+        "typography": {
+          "type": "array"
+        },
+        "spacing": {
+          "type": "array"
+        },
+        "radii": {
+          "type": "array"
+        },
+        "shadows": {
+          "type": "array"
+        },
+        "borders": {
+          "type": "array"
+        },
+        "opacity": {
+          "type": "array"
+        }
+      }
     },
     "layoutTree": {
       "$ref": "#/$defs/layoutNode"

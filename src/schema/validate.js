@@ -9,6 +9,8 @@ const REQUIRED_TOP_LEVEL_FIELDS = [
   'diagnostics'
 ];
 
+const REQUIRED_TOKEN_GROUPS = ['colors', 'typography', 'spacing', 'radii', 'shadows', 'borders', 'opacity'];
+
 function diagnostic(code, severity, message, path, sourceLayerIds) {
   return {
     code,
@@ -117,6 +119,21 @@ function validateAssets(assets, diagnostics) {
   });
 }
 
+function validateTokens(tokens, diagnostics) {
+  if (!tokens || typeof tokens !== 'object') {
+    diagnostics.push(diagnostic('schema.type', 'error', 'tokens must be an object', 'tokens'));
+    return;
+  }
+
+  for (const group of REQUIRED_TOKEN_GROUPS) {
+    if (!Array.isArray(tokens[group])) {
+      diagnostics.push(
+        diagnostic('schema.required', 'error', `Missing required token group: ${group}`, `tokens.${group}`)
+      );
+    }
+  }
+}
+
 export function validatePageSpec(spec, options = {}) {
   const diagnostics = [];
   const threshold = options.confidenceThreshold ?? 0;
@@ -140,6 +157,10 @@ export function validatePageSpec(spec, options = {}) {
     diagnostics.push(
       diagnostic('schema.version', 'error', 'Unsupported Agent Page Spec schemaVersion', 'schemaVersion')
     );
+  }
+
+  if ('tokens' in spec) {
+    validateTokens(spec.tokens, diagnostics);
   }
 
   if (spec.layoutTree) {

@@ -1,0 +1,373 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function px(value) {
+  return `${value}px`;
+}
+
+function firstFill(node) {
+  return node.styles?.fills?.[0];
+}
+
+function backgroundStyle(node) {
+  const fills = node.styles?.fills ?? [];
+  return fills.length > 0 ? `background:${fills.join(',')};` : '';
+}
+
+function borderStyle(node) {
+  const border = node.styles?.borders?.[0];
+  if (!border) {
+    return '';
+  }
+  const style = border.style ?? 'solid';
+  return `border:${border.width}px ${style} ${border.color};`;
+}
+
+function borderShadowStyles(node) {
+  return (node.styles?.borders ?? [])
+    .slice(1)
+    .map((border) => `inset 0px 0px 0px ${px(border.width)} ${border.color}`);
+}
+
+function shadowStyle(node) {
+  const borderShadows = borderShadowStyles(node);
+  const shadows = (node.styles?.shadows ?? []).map(
+    (shadow) => `${px(shadow.x)} ${px(shadow.y)} ${px(shadow.blur)} ${px(shadow.spread)} ${shadow.color}`
+  );
+  const innerShadows = (node.styles?.innerShadows ?? []).map(
+    (shadow) => `inset ${px(shadow.x)} ${px(shadow.y)} ${px(shadow.blur)} ${px(shadow.spread)} ${shadow.color}`
+  );
+  const values = [...borderShadows, ...shadows, ...innerShadows];
+  return values.length > 0 ? `box-shadow:${values.join(',')};` : '';
+}
+
+function blurStyle(node) {
+  const blur = node.styles?.blur;
+  if (!blur || typeof blur.radius !== 'number' || blur.radius <= 0) {
+    return '';
+  }
+  if (blur.type === 'background') {
+    return `backdrop-filter:blur(${px(blur.radius)});-webkit-backdrop-filter:blur(${px(blur.radius)});`;
+  }
+  return `filter:blur(${px(blur.radius)});`;
+}
+
+function blendModeStyle(node) {
+  return node.styles?.blendMode ? `mix-blend-mode:${node.styles.blendMode};` : '';
+}
+
+function percent(value) {
+  return `${Number((value * 100).toFixed(4))}%`;
+}
+
+function clipPathStyle(node) {
+  const path = node.path;
+  if (path?.type !== 'polygon' || !Array.isArray(path.points) || path.points.length < 3) {
+    return '';
+  }
+
+  const points = path.points.map((point) => `${percent(point.x)} ${percent(point.y)}`);
+  return `clip-path:polygon(${points.join(',')});`;
+}
+
+function transformStyles(node) {
+  return typeof node.rotation === 'number' && node.rotation !== 0
+    ? [`transform:rotate(${node.rotation}deg);`, 'transform-origin:center center;']
+    : [];
+}
+
+function textVerticalAlignmentStyle(value) {
+  if (value === 'middle') {
+    return 'display:flex;align-items:center;';
+  }
+  if (value === 'bottom') {
+    return 'display:flex;align-items:flex-end;';
+  }
+  if (value === 'top') {
+    return 'display:flex;align-items:flex-start;';
+  }
+  return '';
+}
+
+function geometryStyle(node) {
+  const { x, y, width, height } = node.geometry;
+  return `position:absolute;left:${px(x)};top:${px(y)};width:${px(width)};height:${px(height)};`;
+}
+
+function visualStyle(node) {
+  const styles = [geometryStyle(node), `opacity:${node.opacity ?? 1};`];
+  styles.push(backgroundStyle(node));
+  if (node.shape === 'ellipse') {
+    styles.push('border-radius:50%;');
+  } else if (typeof node.styles?.radius === 'number') {
+    styles.push(`border-radius:${px(node.styles.radius)};`);
+  }
+  styles.push(borderStyle(node), shadowStyle(node), blurStyle(node), blendModeStyle(node));
+  styles.push(clipPathStyle(node));
+  styles.push(...transformStyles(node));
+  return styles.filter(Boolean).join('');
+}
+
+function svgShapeStyle(node) {
+  return [
+    geometryStyle(node),
+    `opacity:${node.opacity ?? 1};`,
+    blurStyle(node),
+    blendModeStyle(node),
+    ...transformStyles(node)
+  ].filter(Boolean).join('');
+}
+
+function textStyle(node) {
+  const text = node.text ?? {};
+  const styles = [visualStyle(node)];
+  if (text.fontFamily) {
+    styles.push(`font-family:${text.fontFamily};`);
+  }
+  if (text.fontSize) {
+    styles.push(`font-size:${px(text.fontSize)};`);
+  }
+  if (text.fontWeight) {
+    styles.push(`font-weight:${text.fontWeight};`);
+  }
+  if (text.fontStyle) {
+    styles.push(`font-style:${text.fontStyle};`);
+  }
+  if (text.lineHeight) {
+    styles.push(`line-height:${px(text.lineHeight)};`);
+  }
+  if (text.textAlign) {
+    styles.push(`text-align:${text.textAlign};`);
+  }
+  if (text.verticalAlign) {
+    styles.push(textVerticalAlignmentStyle(text.verticalAlign));
+  }
+  if (typeof text.letterSpacing === 'number') {
+    styles.push(`letter-spacing:${px(text.letterSpacing)};`);
+  }
+  if (Array.isArray(text.textDecorations) && text.textDecorations.length > 0) {
+    styles.push(`text-decoration-line:${text.textDecorations.join(' ')};`);
+  }
+  const color = firstFill(node);
+  if (color) {
+    styles.push(`color:${color};background:transparent;`);
+  }
+  return styles.join('');
+}
+
+function textRunStyle(run) {
+  const styles = [];
+  if (run.fontFamily) {
+    styles.push(`font-family:${run.fontFamily};`);
+  }
+  if (run.fontSize) {
+    styles.push(`font-size:${px(run.fontSize)};`);
+  }
+  if (run.fontWeight) {
+    styles.push(`font-weight:${run.fontWeight};`);
+  }
+  if (run.fontStyle) {
+    styles.push(`font-style:${run.fontStyle};`);
+  }
+  if (run.lineHeight) {
+    styles.push(`line-height:${px(run.lineHeight)};`);
+  }
+  if (typeof run.letterSpacing === 'number') {
+    styles.push(`letter-spacing:${px(run.letterSpacing)};`);
+  }
+  if (Array.isArray(run.textDecorations) && run.textDecorations.length > 0) {
+    styles.push(`text-decoration-line:${run.textDecorations.join(' ')};`);
+  }
+  if (run.color) {
+    styles.push(`color:${run.color};`);
+  }
+  return styles.join('');
+}
+
+function renderTextContent(node) {
+  const runs = node.text?.runs;
+  if (!Array.isArray(runs) || runs.length === 0) {
+    return escapeHtml(node.text?.content ?? node.name);
+  }
+  return runs.map((run) => {
+    const style = textRunStyle(run);
+    const styleAttr = style ? ` style="${escapeHtml(style)}"` : '';
+    return `<span${styleAttr}>${escapeHtml(run.content)}</span>`;
+  }).join('');
+}
+
+function commandNumber(value) {
+  return String(Number(Number(value).toFixed(4)));
+}
+
+function svgPathD(path) {
+  return (path.commands ?? []).map((command) => {
+    if (command.type === 'M' || command.type === 'L') {
+      return `${command.type} ${commandNumber(command.x)} ${commandNumber(command.y)}`;
+    }
+    if (command.type === 'C') {
+      return `C ${commandNumber(command.x1)} ${commandNumber(command.y1)} ${commandNumber(command.x2)} ${commandNumber(command.y2)} ${commandNumber(command.x)} ${commandNumber(command.y)}`;
+    }
+    return 'Z';
+  }).join(' ');
+}
+
+function svgPathFill(node) {
+  const fill = firstFill(node);
+  return fill?.startsWith('#') ? fill : 'transparent';
+}
+
+function maskChild(node) {
+  return (node.children ?? []).find((child) => child.mask === true);
+}
+
+function hasMask(node) {
+  return Boolean(maskChild(node));
+}
+
+function flattenNodes(node, nodes = [], inheritedOpacity = 1, state = { order: 0 }) {
+  if (node.visible === false) {
+    return nodes;
+  }
+
+  const nodeOpacity = inheritedOpacity * (node.opacity ?? 1);
+  for (const child of node.children ?? []) {
+    if (child.visible === false) {
+      continue;
+    }
+    const effectiveOpacity = nodeOpacity * (child.opacity ?? 1);
+    const flattenedChild = {
+      ...child,
+      opacity: Number(effectiveOpacity.toFixed(4)),
+      paintOrder: state.order
+    };
+    state.order += 1;
+    nodes.push(flattenedChild);
+    if (hasMask(child)) {
+      continue;
+    }
+    flattenNodes(child, nodes, nodeOpacity, state);
+  }
+  return nodes;
+}
+
+function relativeNode(node, origin) {
+  return {
+    ...node,
+    geometry: {
+      x: node.geometry.x - origin.x,
+      y: node.geometry.y - origin.y,
+      width: node.geometry.width,
+      height: node.geometry.height
+    }
+  };
+}
+
+function maskRadiusStyle(mask) {
+  if (mask.shape === 'ellipse') {
+    return 'border-radius:50%;';
+  }
+  if (typeof mask.styles?.radius === 'number') {
+    return `border-radius:${px(mask.styles.radius)};`;
+  }
+  return '';
+}
+
+function maskedGroupStyle(node, mask) {
+  const styles = [
+    geometryStyle(mask),
+    `opacity:${node.opacity ?? 1};`,
+    'overflow:hidden;',
+    maskRadiusStyle(mask),
+    ...transformStyles(node)
+  ];
+  return styles.filter(Boolean).join('');
+}
+
+function renderMaskedGroup(node, assetMap, sourceId) {
+  const mask = maskChild(node);
+  if (!mask) {
+    return '';
+  }
+
+  const content = (node.children ?? [])
+    .filter((child) => child.visible !== false && child.mask !== true)
+    .map((child) => renderNode(relativeNode(child, mask.geometry), assetMap))
+    .join('\n');
+
+  return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask)}">${content}</div>`;
+}
+
+function renderNode(node, assetMap) {
+  const sourceId = escapeHtml(node.sourceLayerIds?.[0] ?? node.id);
+  if (node.visible === false) {
+    return '';
+  }
+
+  if (node.type === 'text') {
+    return `<div class="pr-node pr-text" data-source="${sourceId}" style="${textStyle(node)}">${renderTextContent(node)}</div>`;
+  }
+
+  if (hasMask(node)) {
+    return renderMaskedGroup(node, assetMap, sourceId);
+  }
+
+  if (node.type === 'image') {
+    const asset = assetMap.get(node.asset?.id);
+    const src = escapeHtml(asset?.path ?? node.asset?.path ?? '');
+    return `<img class="pr-node pr-image" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${visualStyle(node)}object-fit:cover;" />`;
+  }
+
+  if (node.type === 'shape') {
+    if (node.path?.type === 'path') {
+      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node)}"><path d="${escapeHtml(svgPathD(node.path))}" fill="${escapeHtml(svgPathFill(node))}" /></svg>`;
+    }
+    return `<div class="pr-node pr-shape" data-source="${sourceId}" style="${visualStyle(node)}"></div>`;
+  }
+
+  return `<div class="pr-node pr-group" data-source="${sourceId}" style="${visualStyle(node)}pointer-events:none;"></div>`;
+}
+
+export function renderHtmlPreview(spec) {
+  const root = spec.layoutTree;
+  const rootFill = firstFill(root) ?? '#ffffff';
+  const assetMap = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
+  const nodes = flattenNodes(root).sort((left, right) => (left.paintOrder ?? 0) - (right.paintOrder ?? 0));
+  const renderedNodes = nodes.map((node) => renderNode(node, assetMap)).join('\n');
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(spec.metadata?.page?.name ?? 'PixelRosetta Preview')}</title>
+<style>
+html,body{margin:0;padding:0;background:#f3f4f6;}
+body{font-family:Inter,Arial,sans-serif;}
+.pr-canvas{position:relative;margin:0 auto;overflow:hidden;background:${rootFill};width:${px(root.geometry.width)};height:${px(root.geometry.height)};}
+.pr-node{box-sizing:border-box;white-space:pre-wrap;}
+</style>
+</head>
+<body>
+<main class="pr-canvas" data-source="${escapeHtml(root.sourceLayerIds?.[0] ?? root.id)}">
+${renderedNodes}
+</main>
+</body>
+</html>
+`;
+}
+
+export async function writeHtmlPreview(spec, outDir) {
+  await mkdir(outDir, { recursive: true });
+  const previewPath = join(outDir, 'preview.html');
+  await writeFile(previewPath, renderHtmlPreview(spec), 'utf8');
+  return { previewPath };
+}

@@ -1,3 +1,6 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+
 import { readNormalizedDesign } from '../importers/normalized.js';
 import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
@@ -7,8 +10,33 @@ function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;
 }
 
+function isColorTokenValue(value) {
+  return /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value);
+}
+
+function tokenKey(parts) {
+  return parts.map((part) => String(part).toLowerCase().replace('#', '').replace(/\./g, '_')).join('-');
+}
+
+function pushUniqueToken(tokens, key, createToken, sourceLayerIds) {
+  const existing = tokens.find((token) => token.id === key);
+  if (existing) {
+    existing.sourceLayerIds = [...new Set([...existing.sourceLayerIds, ...sourceLayerIds])];
+    return;
+  }
+
+  tokens.push({
+    ...createToken(),
+    sourceLayerIds
+  });
+}
+
 function collectColorTokens(node, tokens = [], seen = new Set()) {
   for (const color of node.styles?.fills ?? []) {
+    if (!isColorTokenValue(color)) {
+      continue;
+    }
+
     const normalized = color.toLowerCase();
     if (!seen.has(normalized)) {
       seen.add(normalized);
@@ -27,6 +55,125 @@ function collectColorTokens(node, tokens = [], seen = new Set()) {
   return tokens;
 }
 
+function collectTypographyTokens(node, tokens = []) {
+  if (node.text) {
+    const { fontFamily, fontSize, fontWeight, lineHeight } = node.text;
+    const id = tokenKey(['typography', fontFamily, fontSize, fontWeight, lineHeight]);
+    pushUniqueToken(
+      tokens,
+      id,
+      () => ({ id, fontFamily, fontSize, fontWeight, lineHeight }),
+      [node.sourceId]
+    );
+  }
+
+  for (const child of node.children ?? []) {
+    collectTypographyTokens(child, tokens);
+  }
+
+  return tokens;
+}
+
+function collectRadiusTokens(node, tokens = []) {
+  if (typeof node.styles?.radius === 'number') {
+    const id = tokenKey(['radius', node.styles.radius]);
+    pushUniqueToken(tokens, id, () => ({ id, value: node.styles.radius }), [node.sourceId]);
+  }
+
+  for (const child of node.children ?? []) {
+    collectRadiusTokens(child, tokens);
+  }
+
+  return tokens;
+}
+
+function collectShadowTokens(node, tokens = []) {
+  for (const shadow of node.styles?.shadows ?? []) {
+    const color = shadow.color.toLowerCase();
+    const id = tokenKey(['shadow', shadow.x, shadow.y, shadow.blur, shadow.spread, color]);
+    pushUniqueToken(
+      tokens,
+      id,
+      () => ({
+        id,
+        x: shadow.x,
+        y: shadow.y,
+        blur: shadow.blur,
+        spread: shadow.spread,
+        color
+      }),
+      [node.sourceId]
+    );
+  }
+
+  for (const child of node.children ?? []) {
+    collectShadowTokens(child, tokens);
+  }
+
+  return tokens;
+}
+
+function collectBorderTokens(node, tokens = []) {
+  for (const border of node.styles?.borders ?? []) {
+    const color = border.color.toLowerCase();
+    const id = tokenKey(['border', border.width, color]);
+    pushUniqueToken(tokens, id, () => ({ id, width: border.width, color }), [node.sourceId]);
+  }
+
+  for (const child of node.children ?? []) {
+    collectBorderTokens(child, tokens);
+  }
+
+  return tokens;
+}
+
+function collectOpacityTokens(node, tokens = []) {
+  if (typeof node.opacity === 'number' && node.opacity !== 1) {
+    const id = tokenKey(['opacity', node.opacity]);
+    pushUniqueToken(tokens, id, () => ({ id, value: node.opacity }), [node.sourceId]);
+  }
+
+  for (const child of node.children ?? []) {
+    collectOpacityTokens(child, tokens);
+  }
+
+  return tokens;
+}
+
+function collectSpacingTokens(node, tokens = []) {
+  const children = [...(node.children ?? [])].sort((left, right) => {
+    return left.geometry.y - right.geometry.y || left.geometry.x - right.geometry.x;
+  });
+
+  for (let index = 1; index < children.length; index += 1) {
+    const previous = children[index - 1];
+    const current = children[index];
+    const verticalGap = current.geometry.y - (previous.geometry.y + previous.geometry.height);
+    if (verticalGap > 0) {
+      const id = tokenKey(['spacing', verticalGap]);
+      pushUniqueToken(tokens, id, () => ({ id, value: verticalGap }), [previous.sourceId, current.sourceId]);
+    }
+  }
+
+  for (const child of node.children ?? []) {
+    collectSpacingTokens(child, tokens);
+  }
+
+  return tokens;
+}
+
+function extractTokens(root) {
+  return {
+    colors: collectColorTokens(root),
+    typography: collectTypographyTokens(root),
+    spacing: collectSpacingTokens(root),
+    radii: collectRadiusTokens(root),
+    shadows: collectShadowTokens(root),
+    borders: collectBorderTokens(root),
+    opacity: collectOpacityTokens(root)
+  };
+}
+
 function toLayoutNode(node) {
   return {
     id: `layout-${node.sourceId}`,
@@ -37,7 +184,13 @@ function toLayoutNode(node) {
     zIndex: node.zIndex,
     visible: node.visible,
     opacity: node.opacity,
+    rotation: node.rotation,
+    mask: node.mask,
     styles: node.styles,
+    text: node.text,
+    shape: node.shape,
+    path: node.path,
+    asset: node.asset,
     children: node.children.map(toLayoutNode)
   };
 }
@@ -155,6 +308,41 @@ function buildCapabilities(options) {
   };
 }
 
+function publicAsset(asset) {
+  return {
+    id: asset.id,
+    type: asset.type,
+    path: asset.path,
+    width: asset.width,
+    height: asset.height,
+    hash: asset.hash,
+    sourceLayerIds: asset.sourceLayerIds
+  };
+}
+
+function safeRelativeAssetPath(assetPath) {
+  return String(assetPath)
+    .split(/[\\/]/)
+    .filter((part) => part && part !== '.' && part !== '..')
+    .join('/');
+}
+
+async function writeAssetFiles(assets, assetOutDir) {
+  if (!assetOutDir) {
+    return;
+  }
+
+  for (const asset of assets) {
+    if (!asset.bytes) {
+      continue;
+    }
+
+    const assetPath = join(assetOutDir, safeRelativeAssetPath(asset.path));
+    await mkdir(dirname(assetPath), { recursive: true });
+    await writeFile(assetPath, asset.bytes);
+  }
+}
+
 async function readDesignFile(filePath) {
   const path = filePath instanceof URL ? filePath.pathname : String(filePath);
   if (path.endsWith('.sketch') || path.endsWith('.sketch.json')) {
@@ -207,23 +395,16 @@ export async function exportPageSpec(filePath, options = {}) {
   const diagnostics = [];
   const config = options.config ?? {};
   const threshold = confidenceThreshold(config, options.confidenceThreshold ?? 0.5);
+  await writeAssetFiles(design.assets, options.assetOutDir);
 
   return {
     schemaVersion: '1.0.0',
     metadata: buildMetadata(design),
     capabilities: buildCapabilities(options),
-    tokens: {
-      colors: collectColorTokens(design.root),
-      typography: [],
-      spacing: [],
-      radii: [],
-      shadows: [],
-      borders: [],
-      opacity: []
-    },
+    tokens: extractTokens(design.root),
     layoutTree: toLayoutNode(design.root),
     componentTree: toComponentNode(design.root, diagnostics, config, threshold, true),
-    assets: design.assets,
+    assets: design.assets.map(publicAsset),
     diagnostics
   };
 }

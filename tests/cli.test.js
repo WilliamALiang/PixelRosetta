@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
+import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
+
 const cliPath = new URL('../src/cli.js', import.meta.url);
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 
@@ -53,6 +55,46 @@ test('export writes Page Spec and diagnostics artifacts', async () => {
 
   const spec = JSON.parse(await readFile(output.pageSpecPath, 'utf8'));
   assert.equal(spec.componentTree.children[1].target, 'html.button');
+});
+
+test('export writes Page Spec artifacts for binary .sketch archives', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-sketch-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithBitmap());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-sketch-export-'));
+  const result = runCli(['export', sketchPath, '--profile', 'default', '--out', outDir]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  const spec = JSON.parse(await readFile(output.pageSpecPath, 'utf8'));
+
+  assert.equal(spec.metadata.source.importer.name, 'sketch');
+  assert.equal(spec.componentTree.children[1].target, 'html.button');
+  assert.equal(spec.assets[0].path, 'assets/logo.png');
+  assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
+  assert.deepEqual(output.diagnostics, []);
+});
+
+test('preview writes HTML preview artifacts for binary .sketch archives', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-preview-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithBitmap());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-preview-'));
+  const result = runCli(['preview', sketchPath, '--profile', 'default', '--out', outDir]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  assert.equal(output.pageSpecPath, join(outDir, 'page-spec.json'));
+  assert.equal(output.diagnosticsPath, join(outDir, 'diagnostics.json'));
+  assert.equal(output.previewPath, join(outDir, 'preview.html'));
+
+  const html = await readFile(output.previewPath, 'utf8');
+  assert.match(html, /PixelRosetta/);
+  assert.match(html, /Get started/);
+  assert.match(html, /src="assets\/logo\.png"/);
+  assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
 });
 
 test('validate returns status 0 for valid specs and status 1 for invalid specs', async () => {

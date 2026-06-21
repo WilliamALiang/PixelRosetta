@@ -5,6 +5,38 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
+import {
+  minimalSketchArchive,
+  sketchArchiveWithArtboardBackground,
+  sketchArchiveWithBitmap,
+  sketchArchiveWithBlurredShape,
+  sketchArchiveWithCenteredText,
+  sketchArchiveWithCurvedPathShape,
+  sketchArchiveWithGradientFill,
+  sketchArchiveWithHiddenGroup,
+  sketchArchiveWithInnerShadow,
+  sketchArchiveWithImageFill,
+  sketchArchiveWithItalicText,
+  sketchArchiveWithLetterSpacing,
+  sketchArchiveWithMaskedBitmap,
+  sketchArchiveWithMultiplyBlend,
+  sketchArchiveWithDashedBorder,
+  sketchArchiveWithMultipleBorders,
+  sketchArchiveWithMultipleFills,
+  sketchArchiveWithOpenLinePath,
+  sketchArchiveWithOval,
+  sketchArchiveWithPaintOrderOverlay,
+  sketchArchiveWithPolygonShape,
+  sketchArchiveWithRadialGradient,
+  sketchArchiveWithRectanglePathRadius,
+  sketchArchiveWithRichTextRuns,
+  sketchArchiveWithRotatedShape,
+  sketchArchiveWithScaledSymbolInstance,
+  sketchArchiveWithSymbolInstance,
+  sketchArchiveWithTextDecoration,
+  sketchArchiveWithTranslucentGroup,
+  sketchArchiveWithVerticalCenterText
+} from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 
@@ -20,26 +52,493 @@ test('accepts .sketch.json exports through the Sketch importer boundary', async 
   assert.deepEqual(ast.diagnostics, []);
 });
 
-test('binary .sketch archives return explicit unsupported diagnostics', async () => {
-  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-binary-'));
+test('parses binary .sketch archives into normalized Design AST', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-archive-'));
   const sketchPath = join(outDir, 'home.sketch');
-  await writeFile(sketchPath, Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  await writeFile(sketchPath, minimalSketchArchive());
 
+  const ast = await parseDesignFile(sketchPath);
   const summary = await inspectDesignFile(sketchPath);
 
-  assert.deepEqual(summary, {
-    importer: 'sketch',
-    sourceFile: sketchPath,
-    pages: [],
-    layerCount: 0,
-    assetCount: 0,
-    diagnostics: [
-      {
-        code: 'importer.sketchBinaryUnsupported',
-        severity: 'warning',
-        message: 'Binary .sketch archive parsing requires a zip parser and is outside this dependency-light v1 boundary.',
-        path: sketchPath
-      }
+  assert.equal(ast.importer.name, 'sketch');
+  assert.equal(ast.page.id, 'page-home');
+  assert.equal(ast.root.sourceId, 'artboard-home');
+  assert.equal(ast.root.children[0].type, 'text');
+  assert.equal(ast.root.children[0].text.content, 'PixelRosetta');
+  assert.deepEqual(ast.root.children[1].geometry, { x: 96, y: 196, width: 168, height: 48 });
+  assert.deepEqual(ast.root.children[1].children[0].geometry, { x: 96, y: 196, width: 168, height: 48 });
+  assert.equal(summary.layerCount, 5);
+  assert.deepEqual(ast.diagnostics, []);
+});
+
+test('parses bitmap assets from binary .sketch archives with public preview paths', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-bitmap-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithBitmap());
+
+  const ast = await parseDesignFile(sketchPath);
+
+  assert.equal(ast.assets.length, 1);
+  assert.equal(ast.assets[0].path, 'assets/logo.png');
+  assert.equal(ast.assets[0].sourceLayerIds[0], 'logo-image');
+});
+
+test('preserves Sketch clipping mask metadata from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-mask-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMaskedBitmap());
+
+  const ast = await parseDesignFile(sketchPath);
+  const group = ast.root.children.find((child) => child.sourceId === 'masked-avatar');
+  const mask = group.children.find((child) => child.sourceId === 'masked-avatar-mask');
+  const photo = group.children.find((child) => child.sourceId === 'masked-avatar-photo');
+
+  assert.equal(mask.type, 'shape');
+  assert.equal(mask.shape, 'ellipse');
+  assert.equal(mask.mask, true);
+  assert.deepEqual(mask.geometry, { x: 1280, y: 320, width: 72, height: 72 });
+  assert.deepEqual(photo.geometry, { x: 1268, y: 320, width: 96, height: 72 });
+  assert.equal(ast.assets.find((asset) => asset.id === 'asset-masked-avatar-photo').path, 'assets/avatar-mask.png');
+});
+
+test('expands local Sketch symbol instances with string overrides', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-symbol-instance-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSymbolInstance());
+
+  const ast = await parseDesignFile(sketchPath);
+  const instance = ast.root.children.find((child) => child.sourceId === 'feature-chip-instance');
+  const bg = instance.children.find((child) => child.sourceId === 'feature-chip-instance:feature-chip-bg');
+  const label = instance.children.find((child) => child.sourceId === 'feature-chip-instance:feature-chip-label');
+
+  assert.equal(instance.type, 'group');
+  assert.equal(instance.roleHint, 'symbol');
+  assert.deepEqual(instance.geometry, { x: 1280, y: 520, width: 160, height: 44 });
+  assert.equal(bg.type, 'shape');
+  assert.equal(bg.styles.fills[0], '#10b981');
+  assert.equal(bg.styles.radius, 22);
+  assert.deepEqual(bg.geometry, { x: 1280, y: 520, width: 160, height: 44 });
+  assert.equal(label.type, 'text');
+  assert.equal(label.text.content, 'Synced');
+  assert.deepEqual(label.geometry, { x: 1296, y: 532, width: 128, height: 20 });
+});
+
+test('scales expanded Sketch symbol instance child geometry', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-symbol-scale-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithScaledSymbolInstance());
+
+  const ast = await parseDesignFile(sketchPath);
+  const instance = ast.root.children.find((child) => child.sourceId === 'feature-chip-scaled-instance');
+  const bg = instance.children.find((child) => child.sourceId === 'feature-chip-scaled-instance:feature-chip-bg');
+  const label = instance.children.find((child) => child.sourceId === 'feature-chip-scaled-instance:feature-chip-label');
+
+  assert.deepEqual(instance.geometry, { x: 1280, y: 584, width: 320, height: 88 });
+  assert.deepEqual(bg.geometry, { x: 1280, y: 584, width: 320, height: 88 });
+  assert.equal(bg.styles.radius, 44);
+  assert.equal(label.text.content, 'Scaled');
+  assert.deepEqual(label.geometry, { x: 1312, y: 608, width: 256, height: 40 });
+});
+
+test('preserves artboard background color from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-artboard-background-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithArtboardBackground());
+
+  const ast = await parseDesignFile(sketchPath);
+
+  assert.equal(ast.root.type, 'frame');
+  assert.equal(ast.root.sourceId, 'artboard-home');
+  assert.equal(ast.root.styles.fills[0], '#f8fafc');
+});
+
+test('preserves oval shape groups from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-oval-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOval());
+
+  const ast = await parseDesignFile(sketchPath);
+  const oval = ast.root.children.find((child) => child.sourceId === 'avatar-oval');
+
+  assert.equal(oval.type, 'shape');
+  assert.equal(oval.shape, 'ellipse');
+  assert.deepEqual(oval.geometry, { x: 320, y: 32, width: 72, height: 72 });
+});
+
+test('preserves layer rotation from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-rotation-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRotatedShape());
+
+  const ast = await parseDesignFile(sketchPath);
+  const badge = ast.root.children.find((child) => child.sourceId === 'rotated-badge');
+
+  assert.equal(badge.rotation, 15);
+  assert.deepEqual(badge.geometry, { x: 480, y: 48, width: 120, height: 36 });
+});
+
+test('preserves paragraph text alignment from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-text-align-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithCenteredText());
+
+  const ast = await parseDesignFile(sketchPath);
+  const caption = ast.root.children.find((child) => child.sourceId === 'centered-caption');
+
+  assert.equal(caption.text.content, 'Centered');
+  assert.equal(caption.text.textAlign, 'center');
+  assert.deepEqual(caption.geometry, { x: 720, y: 96, width: 240, height: 40 });
+});
+
+test('preserves simple linear gradient fills from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-gradient-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithGradientFill());
+
+  const ast = await parseDesignFile(sketchPath);
+  const card = ast.root.children.find((child) => child.sourceId === 'gradient-card');
+
+  assert.equal(card.styles.fills[0], 'linear-gradient(180deg,#2563eb 0%,#7e3aed 100%)');
+  assert.equal(card.styles.radius, 16);
+});
+
+test('preserves radial gradient fills from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-radial-gradient-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRadialGradient());
+
+  const ast = await parseDesignFile(sketchPath);
+  const glow = ast.root.children.find((child) => child.sourceId === 'radial-gradient-glow');
+
+  assert.equal(glow.type, 'shape');
+  assert.equal(glow.shape, 'ellipse');
+  assert.equal(glow.styles.fills[0], 'radial-gradient(circle at 50% 50%,#2563ebd9 0%,#2563eb00 100%)');
+});
+
+test('preserves multiple enabled fills from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-multiple-fills-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultipleFills());
+
+  const ast = await parseDesignFile(sketchPath);
+  const card = ast.root.children.find((child) => child.sourceId === 'multi-fill-card');
+
+  assert.equal(card.type, 'shape');
+  assert.deepEqual(card.styles.fills, [
+    'linear-gradient(180deg,#ffffff73 0%,#ffffff00 100%)',
+    '#2563eb'
+  ]);
+  assert.equal(card.styles.radius, 16);
+});
+
+test('preserves multiple enabled borders from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-multiple-borders-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultipleBorders());
+
+  const ast = await parseDesignFile(sketchPath);
+  const card = ast.root.children.find((child) => child.sourceId === 'multi-border-card');
+
+  assert.equal(card.type, 'shape');
+  assert.deepEqual(card.styles.borders, [
+    { color: '#111827', width: 1 },
+    { color: '#ffffffb3', width: 3 }
+  ]);
+  assert.equal(card.styles.radius, 18);
+});
+
+test('preserves dashed border metadata from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-dashed-border-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithDashedBorder());
+
+  const ast = await parseDesignFile(sketchPath);
+  const card = ast.root.children.find((child) => child.sourceId === 'dashed-outline-card');
+
+  assert.equal(card.type, 'shape');
+  assert.deepEqual(card.styles.borders, [
+    {
+      color: '#2563eb',
+      width: 2,
+      position: 'inside',
+      style: 'dashed',
+      dashPattern: [6, 3],
+      lineCap: 'round',
+      lineJoin: 'bevel'
+    }
+  ]);
+  assert.equal(card.styles.radius, 10);
+});
+
+test('preserves shape image fills from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-image-fill-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithImageFill());
+
+  const ast = await parseDesignFile(sketchPath);
+  const card = ast.root.children.find((child) => child.sourceId === 'image-fill-card');
+
+  assert.equal(card.type, 'shape');
+  assert.equal(card.styles.fills[0], 'url(assets/card-texture.png)');
+  assert.equal(card.styles.radius, 20);
+  assert.equal(ast.assets[0].id, 'asset-image-fill-card-fill-0');
+  assert.equal(ast.assets[0].path, 'assets/card-texture.png');
+  assert.equal(ast.assets[0].sourceLayerIds[0], 'image-fill-card');
+});
+
+test('preserves simple vector path points from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-path-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPolygonShape());
+
+  const ast = await parseDesignFile(sketchPath);
+  const badge = ast.root.children.find((child) => child.sourceId === 'polygon-badge');
+
+  assert.equal(badge.type, 'shape');
+  assert.equal(badge.shape, 'polygon');
+  assert.deepEqual(badge.path, {
+    type: 'polygon',
+    closed: true,
+    points: [
+      { x: 0.5, y: 0 },
+      { x: 1, y: 1 },
+      { x: 0, y: 1 }
     ]
   });
+});
+
+test('preserves open vector path commands from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-open-path-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOpenLinePath());
+
+  const ast = await parseDesignFile(sketchPath);
+  const line = ast.root.children.find((child) => child.sourceId === 'open-line-path');
+
+  assert.equal(line.type, 'shape');
+  assert.equal(line.shape, 'path');
+  assert.deepEqual(line.path, {
+    type: 'path',
+    closed: false,
+    commands: [
+      { type: 'M', x: 0, y: 0.5 },
+      { type: 'L', x: 1, y: 0.5 }
+    ]
+  });
+  assert.deepEqual(line.styles.borders, [
+    { color: '#f59e0b', width: 4, lineCap: 'round' }
+  ]);
+});
+
+test('preserves curved vector path commands from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-curved-path-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithCurvedPathShape());
+
+  const ast = await parseDesignFile(sketchPath);
+  const leaf = ast.root.children.find((child) => child.sourceId === 'curve-leaf');
+
+  assert.equal(leaf.type, 'shape');
+  assert.equal(leaf.shape, 'path');
+  assert.deepEqual(leaf.path, {
+    type: 'path',
+    closed: true,
+    commands: [
+      { type: 'M', x: 0.5, y: 0 },
+      { type: 'C', x1: 0.724, y1: 0, x2: 1, y2: 0.276, x: 1, y: 0.5 },
+      { type: 'C', x1: 1, y1: 0.724, x2: 0.724, y2: 1, x: 0.5, y: 1 },
+      { type: 'C', x1: 0.276, y1: 1, x2: 0, y2: 0.724, x: 0, y: 0.5 },
+      { type: 'C', x1: 0, y1: 0.276, x2: 0.276, y2: 0, x: 0.5, y: 0 },
+      { type: 'Z' }
+    ]
+  });
+});
+
+test('preserves text kerning as letter spacing from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-letter-spacing-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLetterSpacing());
+
+  const ast = await parseDesignFile(sketchPath);
+  const label = ast.root.children.find((child) => child.sourceId === 'tracking-label');
+
+  assert.equal(label.text.content, 'TRACKING');
+  assert.equal(label.text.letterSpacing, 1.5);
+  assert.deepEqual(label.geometry, { x: 720, y: 160, width: 260, height: 32 });
+});
+
+test('preserves text decoration from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-text-decoration-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithTextDecoration());
+
+  const ast = await parseDesignFile(sketchPath);
+  const link = ast.root.children.find((child) => child.sourceId === 'decorated-link');
+
+  assert.equal(link.type, 'text');
+  assert.equal(link.text.content, 'Terms');
+  assert.deepEqual(link.text.textDecorations, ['underline', 'line-through']);
+  assert.equal(link.styles.fills[0], '#2563eb');
+});
+
+test('preserves italic font style from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-italic-text-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithItalicText());
+
+  const ast = await parseDesignFile(sketchPath);
+  const note = ast.root.children.find((child) => child.sourceId === 'italic-note');
+
+  assert.equal(note.type, 'text');
+  assert.equal(note.text.content, 'Fine print');
+  assert.equal(note.text.fontFamily, 'Inter');
+  assert.equal(note.text.fontStyle, 'italic');
+  assert.equal(note.text.fontWeight, 400);
+});
+
+test('preserves multiple attributed text runs from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-rich-text-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRichTextRuns());
+
+  const ast = await parseDesignFile(sketchPath);
+  const copy = ast.root.children.find((child) => child.sourceId === 'rich-copy');
+
+  assert.equal(copy.type, 'text');
+  assert.equal(copy.text.content, 'Save 20%');
+  assert.deepEqual(copy.text.runs, [
+    {
+      content: 'Save ',
+      fontFamily: 'Inter',
+      fontSize: 20,
+      fontWeight: 400,
+      lineHeight: 28,
+      color: '#111827'
+    },
+    {
+      content: '20%',
+      fontFamily: 'Inter',
+      fontSize: 20,
+      fontWeight: 700,
+      fontStyle: 'italic',
+      lineHeight: 28,
+      letterSpacing: 0.5,
+      textDecorations: ['underline'],
+      color: '#dc2626'
+    }
+  ]);
+});
+
+test('preserves text vertical alignment from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-text-vertical-align-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVerticalCenterText());
+
+  const ast = await parseDesignFile(sketchPath);
+  const copy = ast.root.children.find((child) => child.sourceId === 'vertical-center-copy');
+
+  assert.equal(copy.type, 'text');
+  assert.equal(copy.text.content, 'Middle');
+  assert.equal(copy.text.verticalAlign, 'middle');
+  assert.deepEqual(copy.geometry, { x: 720, y: 360, width: 260, height: 72 });
+});
+
+test('preserves hidden group visibility from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-hidden-group-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithHiddenGroup());
+
+  const ast = await parseDesignFile(sketchPath);
+  const panel = ast.root.children.find((child) => child.sourceId === 'hidden-panel');
+  const title = panel.children.find((child) => child.sourceId === 'hidden-panel-title');
+
+  assert.equal(panel.visible, false);
+  assert.equal(title.visible, true);
+  assert.equal(title.text.content, 'Hidden Copy');
+  assert.deepEqual(title.geometry, { x: 916, y: 256, width: 160, height: 24 });
+});
+
+test('preserves group and child opacity from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-opacity-group-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithTranslucentGroup());
+
+  const ast = await parseDesignFile(sketchPath);
+  const panel = ast.root.children.find((child) => child.sourceId === 'translucent-panel');
+  const background = panel.children.find((child) => child.sourceId === 'translucent-panel-bg');
+
+  assert.equal(panel.opacity, 0.5);
+  assert.equal(background.opacity, 0.8);
+  assert.deepEqual(background.geometry, { x: 960, y: 384, width: 220, height: 96 });
+});
+
+test('preserves Sketch sibling order for later overlay groups', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-paint-order-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPaintOrderOverlay());
+
+  const ast = await parseDesignFile(sketchPath);
+  const primaryIndex = ast.root.children.findIndex((child) => child.sourceId === 'primary-button');
+  const overlayIndex = ast.root.children.findIndex((child) => child.sourceId === 'paint-order-overlay');
+  const overlay = ast.root.children[overlayIndex];
+
+  assert.equal(primaryIndex > -1, true);
+  assert.equal(overlayIndex > primaryIndex, true);
+  assert.equal(overlay.children[0].sourceId, 'paint-order-overlay-bg');
+});
+
+test('preserves rectangle path fixedRadius from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-path-radius-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRectanglePathRadius());
+
+  const ast = await parseDesignFile(sketchPath);
+  const card = ast.root.children.find((child) => child.sourceId === 'path-radius-card');
+
+  assert.equal(card.type, 'shape');
+  assert.equal(card.shape, 'rounded-rect');
+  assert.equal(card.styles.radius, 14);
+  assert.deepEqual(card.geometry, { x: 1040, y: 96, width: 180, height: 72 });
+});
+
+test('preserves enabled Gaussian blur from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-blur-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithBlurredShape());
+
+  const ast = await parseDesignFile(sketchPath);
+  const glow = ast.root.children.find((child) => child.sourceId === 'blurred-glow');
+
+  assert.equal(glow.type, 'shape');
+  assert.equal(glow.shape, 'ellipse');
+  assert.deepEqual(glow.styles.blur, { type: 'gaussian', radius: 6 });
+  assert.equal(glow.styles.fills[0], '#7e3aedb3');
+});
+
+test('preserves multiply blend mode from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-blend-mode-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultiplyBlend());
+
+  const ast = await parseDesignFile(sketchPath);
+  const chip = ast.root.children.find((child) => child.sourceId === 'multiply-chip');
+
+  assert.equal(chip.type, 'shape');
+  assert.equal(chip.styles.blendMode, 'multiply');
+  assert.equal(chip.styles.radius, 24);
+});
+
+test('preserves enabled inner shadow from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-inner-shadow-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithInnerShadow());
+
+  const ast = await parseDesignFile(sketchPath);
+  const field = ast.root.children.find((child) => child.sourceId === 'inner-shadow-field');
+
+  assert.equal(field.type, 'shape');
+  assert.deepEqual(field.styles.innerShadows, [
+    { x: 0, y: 2, blur: 8, spread: 0, color: '#00000040' }
+  ]);
+  assert.equal(field.styles.radius, 12);
 });

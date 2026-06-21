@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { callPixelRosettaTool, pixelRosettaTools } from '../src/mcp/tools.js';
+import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 
 test('exports the v1 MCP tool definitions', () => {
   assert.deepEqual(
     pixelRosettaTools.map((tool) => tool.name),
-    ['inspect_design_file', 'parse_design_file', 'export_page_spec', 'validate_page_spec']
+    ['inspect_design_file', 'parse_design_file', 'export_page_spec', 'render_ui_preview', 'validate_page_spec']
   );
 
   for (const tool of pixelRosettaTools) {
@@ -52,6 +53,48 @@ test('export_page_spec writes Page Spec artifacts and returns references', async
   assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
   assert.equal(result.structuredContent.diagnosticsPath, join(outDir, 'diagnostics.json'));
   assert.equal(result.structuredContent.assetCount, 1);
+});
+
+test('export_page_spec writes Page Spec artifacts for binary .sketch archives', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-sketch-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithBitmap());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-sketch-export-'));
+  const result = await callPixelRosettaTool('export_page_spec', {
+    designFile: sketchPath,
+    profile: 'default',
+    outDir
+  });
+
+  const spec = JSON.parse(await readFile(result.structuredContent.pageSpecPath, 'utf8'));
+  assert.equal(spec.metadata.source.importer.name, 'sketch');
+  assert.equal(spec.componentTree.children[1].target, 'html.button');
+  assert.equal(spec.assets[0].path, 'assets/logo.png');
+  assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
+  assert.deepEqual(result.structuredContent.diagnostics, []);
+});
+
+test('render_ui_preview writes HTML preview artifacts for binary .sketch archives', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-preview-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithBitmap());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-preview-'));
+  const result = await callPixelRosettaTool('render_ui_preview', {
+    designFile: sketchPath,
+    profile: 'default',
+    outDir
+  });
+
+  assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
+  assert.equal(result.structuredContent.diagnosticsPath, join(outDir, 'diagnostics.json'));
+  assert.equal(result.structuredContent.previewPath, join(outDir, 'preview.html'));
+  const html = await readFile(result.structuredContent.previewPath, 'utf8');
+  assert.match(html, /PixelRosetta/);
+  assert.match(html, /Get started/);
+  assert.match(html, /src="assets\/logo\.png"/);
+  assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
 });
 
 test('validate_page_spec returns validation diagnostics for artifacts', async () => {

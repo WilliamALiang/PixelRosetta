@@ -1,0 +1,422 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { exportPageSpec } from '../src/core/pipeline.js';
+import { renderHtmlPreview, writeHtmlPreview } from '../src/render/html-preview.js';
+import {
+  SKETCH_BITMAP_PNG,
+  sketchArchiveWithArtboardBackground,
+  sketchArchiveWithBlurredShape,
+  sketchArchiveWithCenteredText,
+  sketchArchiveWithCurvedPathShape,
+  sketchArchiveWithDashedBorder,
+  sketchArchiveWithGradientFill,
+  sketchArchiveWithHiddenGroup,
+  sketchArchiveWithInnerShadow,
+  sketchArchiveWithImageFill,
+  sketchArchiveWithItalicText,
+  sketchArchiveWithLetterSpacing,
+  sketchArchiveWithMaskedBitmap,
+  sketchArchiveWithMultiplyBlend,
+  sketchArchiveWithMultipleBorders,
+  sketchArchiveWithMultipleFills,
+  sketchArchiveWithOpenLinePath,
+  sketchArchiveWithOval,
+  sketchArchiveWithPaintOrderOverlay,
+  sketchArchiveWithPolygonShape,
+  sketchArchiveWithRadialGradient,
+  sketchArchiveWithRectanglePathRadius,
+  sketchArchiveWithRichTextRuns,
+  sketchArchiveWithRotatedShape,
+  sketchArchiveWithScaledSymbolInstance,
+  sketchArchiveWithSymbolInstance,
+  sketchArchiveWithTextDecoration,
+  sketchArchiveWithTranslucentGroup,
+  sketchArchiveWithVerticalCenterText
+} from './helpers/sketch-archive.js';
+
+const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
+
+test('renderHtmlPreview turns Page Spec layout facts into visible absolute HTML', async () => {
+  const spec = await exportPageSpec(fixturePath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /<!doctype html>/);
+  assert.match(html, /PixelRosetta/);
+  assert.match(html, /Get started/);
+  assert.match(html, /position:absolute;left:96px;top:196px;width:168px;height:48px/);
+  assert.match(html, /background:#2563eb/);
+  assert.match(html, /border-radius:8px/);
+  assert.match(html, /box-shadow:0px 8px 20px 0px #1d4ed833/);
+  assert.match(html, /font-family:Inter/);
+});
+
+test('writeHtmlPreview writes preview.html and returns its artifact path', async () => {
+  const spec = await exportPageSpec(fixturePath, { adapter: 'html' });
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-'));
+
+  const result = await writeHtmlPreview(spec, outDir);
+
+  assert.equal(result.previewPath, join(outDir, 'preview.html'));
+  const html = await readFile(result.previewPath, 'utf8');
+  assert.match(html, /PixelRosetta/);
+});
+
+test('renderHtmlPreview renders Sketch artboard background color on the canvas', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-artboard-background-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithArtboardBackground());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /\.pr-canvas\{[^}]*background:#f8fafc/);
+});
+
+test('renderHtmlPreview renders Sketch oval shape groups as ellipses', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-oval-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOval());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="avatar-oval"/);
+  assert.match(html, /border-radius:50%/);
+  assert.match(html, /background:#0ea5e9/);
+});
+
+test('renderHtmlPreview clips masked Sketch bitmap groups', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-mask-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMaskedBitmap());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /class="pr-node pr-mask-group" data-source="masked-avatar"/);
+  assert.match(html, /data-source="masked-avatar"[^>]*left:1280px;top:320px;width:72px;height:72px;opacity:1;overflow:hidden;border-radius:50%/);
+  assert.match(html, /data-source="masked-avatar-photo"[^>]*left:-12px;top:0px;width:96px;height:72px/);
+  assert.doesNotMatch(html, /data-source="masked-avatar-mask"/);
+});
+
+test('renderHtmlPreview renders expanded Sketch symbol instances', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-symbol-instance-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSymbolInstance());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="feature-chip-instance"/);
+  assert.match(html, /data-source="feature-chip-instance:feature-chip-bg"/);
+  assert.match(html, /background:#10b981/);
+  assert.match(html, /border-radius:22px/);
+  assert.match(html, /data-source="feature-chip-instance:feature-chip-label"/);
+  assert.match(html, />Synced<\/div>/);
+});
+
+test('renderHtmlPreview renders scaled Sketch symbol instance geometry', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-symbol-scale-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithScaledSymbolInstance());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-bg"[^>]*left:1280px;top:584px;width:320px;height:88px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-bg"[^>]*border-radius:44px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-label"[^>]*left:1312px;top:608px;width:256px;height:40px/);
+  assert.match(html, />Scaled<\/div>/);
+});
+
+test('renderHtmlPreview renders Sketch layer rotation as CSS transform', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-rotation-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRotatedShape());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="rotated-badge"/);
+  assert.match(html, /transform:rotate\(15deg\)/);
+  assert.match(html, /transform-origin:center center/);
+});
+
+test('renderHtmlPreview renders Sketch paragraph text alignment', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-text-align-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithCenteredText());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="centered-caption"/);
+  assert.match(html, /text-align:center/);
+});
+
+test('renderHtmlPreview renders Sketch linear gradient fills as backgrounds', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-gradient-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithGradientFill());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="gradient-card"/);
+  assert.match(html, /background:linear-gradient\(180deg,#2563eb 0%,#7e3aed 100%\)/);
+});
+
+test('renderHtmlPreview renders Sketch radial gradient fills as backgrounds', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-radial-gradient-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRadialGradient());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="radial-gradient-glow"/);
+  assert.match(html, /background:radial-gradient\(circle at 50% 50%,#2563ebd9 0%,#2563eb00 100%\)/);
+});
+
+test('renderHtmlPreview renders multiple Sketch fills as layered backgrounds', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-multiple-fills-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultipleFills());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="multi-fill-card"/);
+  assert.match(html, /background:linear-gradient\(180deg,#ffffff73 0%,#ffffff00 100%\),#2563eb/);
+});
+
+test('renderHtmlPreview renders multiple Sketch borders as layered rings', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-multiple-borders-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultipleBorders());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="multi-border-card"/);
+  assert.match(html, /border:1px solid #111827/);
+  assert.match(html, /box-shadow:inset 0px 0px 0px 3px #ffffffb3/);
+});
+
+test('renderHtmlPreview renders Sketch dashed borders', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-dashed-border-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithDashedBorder());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="dashed-outline-card"/);
+  assert.match(html, /border:2px dashed #2563eb/);
+  assert.match(html, /border-radius:10px/);
+});
+
+test('renderHtmlPreview renders Sketch image fills as background images', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-image-fill-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithImageFill());
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-image-fill-'));
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html', assetOutDir: outDir });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="image-fill-card"/);
+  assert.match(html, /background:url\(assets\/card-texture\.png\)/);
+  assert.deepEqual(await readFile(join(outDir, 'assets/card-texture.png')), SKETCH_BITMAP_PNG);
+});
+
+test('renderHtmlPreview renders Sketch vector paths as clip-path polygons', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-vector-path-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPolygonShape());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="polygon-badge"/);
+  assert.match(html, /clip-path:polygon\(50% 0%,100% 100%,0% 100%\)/);
+});
+
+test('renderHtmlPreview renders Sketch open vector paths as stroked SVG paths', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-open-path-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOpenLinePath());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /<svg class="pr-node pr-shape"[^>]*data-source="open-line-path"[^>]*viewBox="0 0 1 1"/);
+  assert.match(html, /<path d="M 0 0.5 L 1 0.5" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/);
+});
+
+test('renderHtmlPreview renders Sketch curved vector paths as SVG paths', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-curved-path-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithCurvedPathShape());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="curve-leaf"/);
+  assert.match(html, /<svg class="pr-node pr-shape"[^>]*data-source="curve-leaf"[^>]*viewBox="0 0 1 1"/);
+  assert.match(html, /<path d="M 0.5 0 C 0.724 0 1 0.276 1 0.5 C 1 0.724 0.724 1 0.5 1 C 0.276 1 0 0.724 0 0.5 C 0 0.276 0.276 0 0.5 0 Z" fill="#04b78b"/);
+});
+
+test('renderHtmlPreview renders Sketch text kerning as letter spacing', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-letter-spacing-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLetterSpacing());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="tracking-label"/);
+  assert.match(html, /letter-spacing:1.5px/);
+});
+
+test('renderHtmlPreview renders Sketch text decoration', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-text-decoration-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithTextDecoration());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="decorated-link"/);
+  assert.match(html, /text-decoration-line:underline line-through/);
+});
+
+test('renderHtmlPreview renders Sketch italic font style', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-italic-text-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithItalicText());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="italic-note"/);
+  assert.match(html, /font-style:italic/);
+});
+
+test('renderHtmlPreview renders Sketch rich text runs as spans', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-rich-text-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRichTextRuns());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="rich-copy"/);
+  assert.match(html, /<span style="font-family:Inter;font-size:20px;font-weight:400;line-height:28px;color:#111827;">Save <\/span>/);
+  assert.match(html, /<span style="font-family:Inter;font-size:20px;font-weight:700;font-style:italic;line-height:28px;letter-spacing:0.5px;text-decoration-line:underline;color:#dc2626;">20%<\/span>/);
+});
+
+test('renderHtmlPreview renders Sketch text vertical alignment', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-text-vertical-align-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVerticalCenterText());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="vertical-center-copy"/);
+  assert.match(html, /display:flex/);
+  assert.match(html, /align-items:center/);
+});
+
+test('renderHtmlPreview suppresses descendants of hidden Sketch groups', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-hidden-group-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithHiddenGroup());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.doesNotMatch(html, /data-source="hidden-panel"/);
+  assert.doesNotMatch(html, /data-source="hidden-panel-title"/);
+  assert.doesNotMatch(html, /Hidden Copy/);
+});
+
+test('renderHtmlPreview applies inherited opacity to flattened descendants', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-opacity-group-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithTranslucentGroup());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="translucent-panel-bg"/);
+  assert.match(html, /data-source="translucent-panel-bg"[^>]*opacity:0\.4/);
+});
+
+test('renderHtmlPreview preserves tree paint order across flattened subtrees', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-paint-order-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPaintOrderOverlay());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+  const buttonLabelIndex = html.indexOf('data-source="button-label"');
+  const overlayBgIndex = html.indexOf('data-source="paint-order-overlay-bg"');
+
+  assert.equal(buttonLabelIndex > -1, true);
+  assert.equal(overlayBgIndex > -1, true);
+  assert.equal(overlayBgIndex > buttonLabelIndex, true);
+});
+
+test('renderHtmlPreview renders Sketch rectangle path radius', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-path-radius-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithRectanglePathRadius());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="path-radius-card"/);
+  assert.match(html, /border-radius:14px/);
+});
+
+test('renderHtmlPreview renders Sketch Gaussian blur as CSS filter', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-blur-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithBlurredShape());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="blurred-glow"/);
+  assert.match(html, /filter:blur\(6px\)/);
+});
+
+test('renderHtmlPreview renders Sketch multiply blend mode', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-blend-mode-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultiplyBlend());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="multiply-chip"/);
+  assert.match(html, /mix-blend-mode:multiply/);
+});
+
+test('renderHtmlPreview renders Sketch inner shadow as inset box-shadow', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-inner-shadow-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithInnerShadow());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="inner-shadow-field"/);
+  assert.match(html, /box-shadow:inset 0px 2px 8px 0px #00000040/);
+});
