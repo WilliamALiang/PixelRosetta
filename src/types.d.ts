@@ -275,6 +275,21 @@ export interface GenerateReactUiResult {
   diagnostics: Diagnostic[];
 }
 
+export type VueGenerationProfile = 'absolute' | 'component';
+
+export interface GenerateVueUiOptions {
+  outDir: string;
+  profile?: VueGenerationProfile;
+  componentBindingConfig?: string | Record<string, unknown> | null;
+}
+
+export interface GenerateVueUiResult {
+  target: 'vue';
+  profile: VueGenerationProfile;
+  files: GeneratedFile[];
+  diagnostics: Diagnostic[];
+}
+
 export interface ScreenshotViewport {
   width?: number;
   height?: number;
@@ -380,6 +395,7 @@ export function renderHtmlPreview(spec: AgentPageSpec): string;
 export function writeHtmlPreview(spec: AgentPageSpec, outDir: string): Promise<{ previewPath: string }>;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
+export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
 export function runHtmlRepairLoop(
   input: RunHtmlRepairLoopInput,
   dependencies?: RunHtmlRepairLoopDependencies

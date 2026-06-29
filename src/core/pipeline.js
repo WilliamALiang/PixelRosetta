@@ -10,6 +10,7 @@ import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js'
 // v1 中文：核心管线负责把设计事实导出为 Agent Page Spec，不直接生成应用代码。
 export { generateHtmlUi } from '../codegen/html.js';
 export { generateReactUi } from '../codegen/react.js';
+export { generateVueUi } from '../codegen/vue.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;
