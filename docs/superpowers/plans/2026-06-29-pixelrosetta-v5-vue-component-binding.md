@@ -1220,7 +1220,7 @@ git commit -m "feat: add vue component adapters and theme resolution"
   - `resolveStyleForComponent({ component, semanticNode, themeDelta }): StyleResolution`
   - `assignSlots({ component, semanticNode }): SlotAssignment[]`
   - `bindSemanticNode({ semanticNode, adapters, config, themeResults }): BindingDecision`
-  - `bindPageSpecComponents({ spec, adapters, config, themeResults }): BindingReport`
+  - `bindPageSpecComponents({ semanticNodes, adapters, config, themeResults }): BindingReport`
 
 - [ ] **Step 1: Add failing binding engine, style, and slot tests**
 
