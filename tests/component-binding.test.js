@@ -7,7 +7,10 @@ import {
   libraryBinding,
   normalizeBindingConfig
 } from '../src/codegen/binding/protocol.js';
+import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
+import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 import { semanticNodeFromLayoutNode, semanticTreeFromPageSpec } from '../src/codegen/binding/semantic.js';
+import { analyzeThemeDelta, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -90,4 +93,58 @@ test('semanticTreeFromPageSpec skips the layout root by default and can include 
   assert.equal(primaryButton.role, 'button');
   assert.equal(primaryButton.intent, 'primary-action');
   assert.equal(primaryButton.content.text, 'Get started');
+});
+
+test('built-in adapters expose declarative Ant Design Vue and Vant catalogs', () => {
+  const antButton = antDesignVueAdapter.components.find((component) => component.name === 'AButton');
+  const vanButton = vantAdapter.components.find((component) => component.name === 'VanButton');
+
+  assert.equal(antDesignVueAdapter.id, 'ant-design-vue');
+  assert.equal(antDesignVueAdapter.runtime, 'vue3');
+  assert.ok(antButton.roles.includes('button'));
+  assert.equal(antDesignVueAdapter.imports.AButton.source, 'ant-design-vue');
+
+  assert.equal(vantAdapter.id, 'vant');
+  assert.equal(vantAdapter.runtime, 'vue3');
+  assert.ok(vanButton.roles.includes('button'));
+  assert.equal(vantAdapter.imports.VanButton.source, 'vant');
+});
+
+test('effective theme prefers project theme over official adapter defaults', () => {
+  const result = resolveEffectiveTheme({
+    adapter: antDesignVueAdapter,
+    projectTheme: {
+      source: 'src/theme/antd.ts',
+      tokens: {
+        colorPrimary: '#0ea5e9',
+        controlHeight: 28
+      }
+    }
+  });
+
+  assert.equal(result.themeSource.projectConfig, 'src/theme/antd.ts');
+  assert.equal(result.effectiveTheme.colorPrimary, '#0ea5e9');
+  assert.equal(result.effectiveTheme.controlHeight, 28);
+  assert.equal(result.effectiveTheme.borderRadius, antDesignVueAdapter.defaultTheme.borderRadius);
+});
+
+test('theme delta maps theme-capable design differences before style overrides', () => {
+  const effective = resolveEffectiveTheme({
+    adapter: antDesignVueAdapter,
+    projectTheme: null
+  });
+  const delta = analyzeThemeDelta({
+    adapter: antDesignVueAdapter,
+    effectiveTheme: effective.effectiveTheme,
+    designTokens: {
+      colorPrimary: '#2563eb',
+      controlHeight: 28,
+      borderRadius: 4
+    }
+  });
+
+  assert.equal(delta.library, 'ant-design-vue');
+  assert.equal(delta.themeDelta.colorPrimary.strategy, 'theme-token');
+  assert.equal(delta.themeDelta.controlHeight.strategy, 'theme-token');
+  assert.deepEqual(delta.remainingDeltas, []);
 });
