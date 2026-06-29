@@ -9,7 +9,10 @@ import {
 } from '../src/codegen/binding/protocol.js';
 import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
+import { bindSemanticNode } from '../src/codegen/binding/engine.js';
 import { semanticNodeFromLayoutNode, semanticTreeFromPageSpec } from '../src/codegen/binding/semantic.js';
+import { assignSlots } from '../src/codegen/binding/slots.js';
+import { resolveStyleForComponent } from '../src/codegen/binding/style-policy.js';
 import { analyzeThemeDelta, builtInAdapters, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 
@@ -196,4 +199,102 @@ test('theme delta records unsupported design tokens as remaining deltas', () => 
       reason: 'No theme capability configured in adapter v1'
     }
   ]);
+});
+
+test('binding engine selects per-node library candidates with confidence and fallback', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 48, radius: 8, fill: '#2563eb' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter, vantAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [
+        { id: 'ant-design-vue', priority: 80 },
+        { id: 'vant', priority: 60 }
+      ],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+
+  assert.equal(decision.selected.library, 'ant-design-vue');
+  assert.equal(decision.selected.component, 'AButton');
+  assert.equal(decision.binding.fallback, false);
+  assert.ok(decision.candidates.length >= 2);
+  assert.ok(decision.candidates[0].confidence >= 0.82);
+});
+
+test('binding engine falls back when confidence is below threshold', () => {
+  const semanticNode = {
+    id: 'semantic-unknown',
+    role: 'container',
+    intent: 'container',
+    content: { text: '' },
+    visual: { width: 400, height: 300 },
+    sourceLayerIds: ['unknown-panel']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter, vantAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+
+  assert.equal(decision.binding.kind, 'dom-fallback');
+  assert.equal(decision.binding.fallback, true);
+  assert.ok(decision.reasons.includes('below-threshold'));
+});
+
+test('style policy prefers theme and safe props before blocked overrides', () => {
+  const button = antDesignVueAdapter.components.find((component) => component.name === 'AButton');
+  const result = resolveStyleForComponent({
+    component: button,
+    semanticNode: {
+      role: 'button',
+      intent: 'primary-action',
+      visual: { width: 168, height: 28, internalPadding: 2 }
+    },
+    themeDelta: {
+      controlHeight: { target: 28, strategy: 'theme-token' }
+    }
+  });
+
+  assert.deepEqual(result.themeTokensApplied, { controlHeight: 28 });
+  assert.deepEqual(result.propsApplied, { type: 'primary' });
+  assert.ok(result.ignored.includes('internal-padding'));
+  assert.equal(result.fallback, false);
+});
+
+test('slot assignment maps card header and action regions to named slots', () => {
+  const card = {
+    name: 'ACard',
+    slots: [
+      { name: 'title', accepts: ['text'], regionHints: ['top', 'header'] },
+      { name: 'extra', accepts: ['button'], regionHints: ['top-right', 'actions'] },
+      { name: 'default', accepts: ['text', 'image', 'container'], regionHints: ['body', 'center'] }
+    ]
+  };
+  const assignments = assignSlots({
+    component: card,
+    semanticNode: {
+      role: 'card',
+      regions: [
+        { role: 'header', position: 'top', children: ['card-title'], sourceLayerIds: ['card-title'] },
+        { role: 'actions', position: 'top-right', children: ['more-button'], sourceLayerIds: ['more-button'] },
+        { role: 'body', position: 'center', children: ['summary-text'], sourceLayerIds: ['summary-text'] }
+      ]
+    }
+  });
+
+  assert.deepEqual(assignments.map((assignment) => assignment.slot), ['title', 'extra', 'default']);
+  assert.ok(assignments.every((assignment) => assignment.confidence >= 0.8));
 });

@@ -49,7 +49,16 @@ export const antDesignVueAdapter = {
       }
     },
     { name: 'AInput', roles: ['input', 'text-input'], props: { size: ['large', 'middle', 'small'], disabled: 'boolean' } },
-    { name: 'ACard', roles: ['card', 'panel'], props: { bordered: 'boolean', size: ['default', 'small'] } },
+    {
+      name: 'ACard',
+      roles: ['card', 'panel'],
+      props: { bordered: 'boolean', size: ['default', 'small'] },
+      slots: [
+        { name: 'title', accepts: ['text', 'icon-text'], required: false, regionHints: ['top', 'header'], maxNodes: 2 },
+        { name: 'extra', accepts: ['button', 'link', 'tag'], required: false, regionHints: ['top-right', 'actions'] },
+        { name: 'default', accepts: ['text', 'image', 'container', 'list', 'form'], required: true, regionHints: ['body', 'center'] }
+      ]
+    },
     { name: 'AImage', roles: ['image'], props: { preview: 'boolean' } },
     { name: 'ATag', roles: ['tag', 'status'], props: { color: 'string' } },
     { name: 'ABadge', roles: ['badge', 'notification-count'], props: { count: 'number', status: ['success', 'processing', 'default', 'error', 'warning'] } }

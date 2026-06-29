@@ -1,0 +1,145 @@
+import { bindingFallback, libraryBinding } from './protocol.js';
+import { assignSlots } from './slots.js';
+import { resolveStyleForComponent } from './style-policy.js';
+
+function libraryPriority(config, adapterId) {
+  return config.componentLibraries.find((library) => library.id === adapterId)?.priority ?? 0;
+}
+
+function componentMatches(component, semanticNode) {
+  return component.roles?.includes(semanticNode.role) || component.roles?.includes(semanticNode.intent);
+}
+
+function confidenceFor({ adapter, component, semanticNode, config }) {
+  if (!componentMatches(component, semanticNode)) {
+    return 0;
+  }
+  const priorityScore = Math.min(0.1, libraryPriority(config, adapter.id) / 1000);
+  const intentScore = component.roles?.includes(semanticNode.intent) ? 0.1 : 0;
+  const visualScore = semanticNode.visual?.fill ? 0.05 : 0;
+  return Math.min(0.99, 0.76 + priorityScore + intentScore + visualScore);
+}
+
+function importFor(adapter, componentName) {
+  return adapter.imports?.[componentName] ?? {
+    source: adapter.id,
+    name: componentName,
+    as: componentName
+  };
+}
+
+function publicCandidates(candidates) {
+  return candidates.map(({ library, component, confidence, reasons }) => ({
+    library,
+    component,
+    confidence,
+    reasons
+  }));
+}
+
+function fallbackElement(semanticNode) {
+  if (semanticNode.role === 'button') {
+    return 'button';
+  }
+  if (semanticNode.role === 'image') {
+    return 'img';
+  }
+  return 'div';
+}
+
+export function bindSemanticNode({ semanticNode, adapters, config, themeResults = {} }) {
+  const candidates = [];
+  for (const adapter of adapters) {
+    if (!config.componentLibraries.some((library) => library.id === adapter.id)) {
+      continue;
+    }
+    for (const component of adapter.components ?? []) {
+      const confidence = confidenceFor({ adapter, component, semanticNode, config });
+      if (confidence <= 0) {
+        continue;
+      }
+      candidates.push({
+        library: adapter.id,
+        component: component.name,
+        confidence,
+        adapter,
+        componentCatalog: component,
+        priority: libraryPriority(config, adapter.id),
+        reasons: [
+          component.roles?.includes(semanticNode.role) ? `role.${semanticNode.role}` : null,
+          component.roles?.includes(semanticNode.intent) ? `intent.${semanticNode.intent}` : null
+        ].filter(Boolean)
+      });
+    }
+  }
+
+  candidates.sort((a, b) => b.confidence - a.confidence || b.priority - a.priority);
+  const publicCandidateList = publicCandidates(candidates);
+  const best = candidates[0];
+  if (!best || best.confidence < config.threshold) {
+    return {
+      semanticNode,
+      candidates: publicCandidateList,
+      selected: null,
+      binding: bindingFallback({
+        node: semanticNode,
+        element: fallbackElement(semanticNode),
+        confidence: best?.confidence ?? 0,
+        reasons: ['below-threshold'],
+        candidates: publicCandidateList
+      }),
+      styleResolution: null,
+      slotAssignments: [],
+      fallback: true,
+      reasons: ['below-threshold']
+    };
+  }
+
+  const styleResolution = resolveStyleForComponent({
+    component: best.componentCatalog,
+    semanticNode,
+    themeDelta: themeResults[best.library]?.themeDelta ?? {}
+  });
+  const slotAssignments = assignSlots({ component: best.componentCatalog, semanticNode });
+  const binding = libraryBinding({
+    library: best.library,
+    component: best.component,
+    importSpec: importFor(best.adapter, best.component),
+    props: styleResolution.propsApplied,
+    attrs: { 'data-source-layer-ids': (semanticNode.sourceLayerIds ?? []).join(' ') },
+    slots: semanticNode.content?.text ? { default: semanticNode.content.text } : {},
+    confidence: best.confidence,
+    reasons: best.reasons,
+    candidates: publicCandidateList
+  });
+
+  return {
+    semanticNode,
+    candidates: publicCandidateList,
+    selected: { library: best.library, component: best.component },
+    binding,
+    styleResolution,
+    slotAssignments,
+    fallback: false,
+    reasons: best.reasons
+  };
+}
+
+export function bindPageSpecComponents({ semanticNodes, adapters, config, themeResults = {} }) {
+  const decisions = semanticNodes.map((semanticNode) => bindSemanticNode({
+    semanticNode,
+    adapters,
+    config,
+    themeResults
+  }));
+
+  return {
+    decisions,
+    diagnostics: [],
+    summary: {
+      total: decisions.length,
+      libraryComponentCount: decisions.filter((decision) => !decision.fallback).length,
+      fallbackCount: decisions.filter((decision) => decision.fallback).length
+    }
+  };
+}

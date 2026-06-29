@@ -53,7 +53,17 @@ export const vantAdapter = {
       }
     },
     { name: 'VanField', roles: ['input', 'text-input'], props: { placeholder: 'string', disabled: 'boolean' } },
-    { name: 'VanCell', roles: ['cell', 'list-row'], props: { title: 'string', value: 'string', label: 'string' } },
+    {
+      name: 'VanCell',
+      roles: ['cell', 'list-row'],
+      props: { title: 'string', value: 'string', label: 'string' },
+      slots: [
+        { name: 'title', accepts: ['text', 'icon-text'], regionHints: ['left', 'main'] },
+        { name: 'value', accepts: ['text', 'tag', 'status'], regionHints: ['right'] },
+        { name: 'label', accepts: ['text'], regionHints: ['below-title', 'subtitle'] },
+        { name: 'right-icon', accepts: ['icon'], regionHints: ['far-right'] }
+      ]
+    },
     { name: 'VanCard', roles: ['card', 'panel'], props: { title: 'string', desc: 'string' } },
     { name: 'VanImage', roles: ['image'], props: { fit: ['contain', 'cover', 'fill', 'none', 'scale-down'] } },
     { name: 'VanTag', roles: ['tag', 'status'], props: { type: ['primary', 'success', 'danger', 'warning'] } },
