@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { generateHtmlUi } from './codegen/html.js';
 import { generateReactUi } from './codegen/react.js';
+import { generateVueUi } from './codegen/vue.js';
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from './core/pipeline.js';
 import { applyHtmlRepairPlan } from './repair/apply-html.js';
 import { runHtmlRepairLoop } from './repair/loop.js';
@@ -42,11 +43,28 @@ function usage() {
       'pixelrosetta repair-plan <page-spec-json> <diff-report-json> --out <dir>',
       'pixelrosetta repair-html <generated-dir> <repair-plan-json> --max-patches <n>',
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
-      'pixelrosetta generate <design-file> --target html|react --profile <profile> --out <dir>',
-      'pixelrosetta convert <design-file> --target react --react-profile absolute|component --out <dir>',
+      'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --out <dir>',
+      'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
+}
+
+async function readOptionalJson(filePath) {
+  return filePath ? JSON.parse(await readFile(filePath, 'utf8')) : null;
+}
+
+function generatorForTarget(target) {
+  if (target === 'html') {
+    return generateHtmlUi;
+  }
+  if (target === 'react') {
+    return generateReactUi;
+  }
+  if (target === 'vue') {
+    return generateVueUi;
+  }
+  throw new Error(`Unsupported generate target: ${target}`);
 }
 
 async function inspectCommand(args) {
@@ -198,14 +216,11 @@ async function generateCommand(args) {
   if (!designFile || !outDir) {
     throw new Error('generate requires <design-file> --out <dir>');
   }
-  if (!['html', 'react'].includes(target)) {
-    throw new Error(`Unsupported generate target: ${target}`);
-  }
 
   const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
   // v2/v3 EN: The CLI exports Page Spec first, then dispatches target-specific generators.
   // v2/v3 中文：CLI 先导出 Page Spec，再分发到具体目标代码生成器。
-  const generator = target === 'react' ? generateReactUi : generateHtmlUi;
+  const generator = generatorForTarget(target);
   printJson(await generator(spec, { outDir }));
 }
 
@@ -215,10 +230,12 @@ async function convertCommand(args) {
   const target = readFlag(args, '--target', 'react');
   const profile = readFlag(args, '--profile', 'default');
   const reactProfile = readFlag(args, '--react-profile', 'absolute');
+  const vueProfile = readFlag(args, '--vue-profile', 'absolute');
+  const componentBindingConfigPath = readFlag(args, '--component-binding-config');
   if (!designFile || !outDir) {
     throw new Error('convert requires <design-file> --out <dir>');
   }
-  if (target !== 'react') {
+  if (!['react', 'vue'].includes(target)) {
     throw new Error(`Unsupported convert target: ${target}`);
   }
 
@@ -228,9 +245,12 @@ async function convertCommand(args) {
   const diagnosticsPath = join(outDir, 'diagnostics.json');
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
-  // v4 EN: One-shot conversion preserves the Page Spec artifact boundary before React codegen.
-  // v4 中文：一键转换会先保留 Page Spec 产物边界，再执行 React 代码生成。
-  const codegen = await generateReactUi(spec, { outDir, profile: reactProfile });
+  // v4/v5 EN: One-shot conversion preserves the Page Spec artifact boundary before target codegen.
+  // v4/v5 中文：一键转换会先保留 Page Spec 产物边界，再执行目标代码生成。
+  const componentBindingConfig = await readOptionalJson(componentBindingConfigPath);
+  const codegen = target === 'vue'
+    ? await generateVueUi(spec, { outDir, profile: vueProfile, componentBindingConfig })
+    : await generateReactUi(spec, { outDir, profile: reactProfile });
   printJson({ pageSpecPath, diagnosticsPath, codegen });
 }
 

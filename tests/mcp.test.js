@@ -24,6 +24,7 @@ test('exports the v1 MCP tool definitions', () => {
       'create_repair_plan',
       'apply_html_repair_plan',
       'run_repair_loop',
+      'convert_design_to_code',
       'convert_design_to_react',
       'validate_page_spec'
     ]
@@ -135,5 +136,31 @@ test('convert_design_to_react exports Page Spec and React artifacts for agents',
 
   assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
   assert.equal(result.structuredContent.codegen.target, 'react');
+  assert.equal(result.structuredContent.codegen.profile, 'component');
+});
+
+test('generate_ui_code MCP tool supports Vue target', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-vue-'));
+  const result = await callPixelRosettaTool('generate_ui_code', {
+    designFile: fixturePath.pathname,
+    target: 'vue',
+    outDir
+  });
+
+  assert.equal(result.structuredContent.target, 'vue');
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('App.vue')));
+});
+
+test('convert_design_to_code exports Page Spec and Vue artifacts for agents', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-convert-vue-'));
+  const result = await callPixelRosettaTool('convert_design_to_code', {
+    designFile: fixturePath.pathname,
+    outDir,
+    target: 'vue',
+    vueProfile: 'component'
+  });
+
+  assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
+  assert.equal(result.structuredContent.codegen.target, 'vue');
   assert.equal(result.structuredContent.codegen.profile, 'component');
 });

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { generateHtmlUi } from '../codegen/html.js';
 import { generateReactUi } from '../codegen/react.js';
+import { generateVueUi } from '../codegen/vue.js';
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../core/pipeline.js';
 import { applyHtmlRepairPlan } from '../repair/apply-html.js';
 import { runHtmlRepairLoop } from '../repair/loop.js';
@@ -126,8 +127,11 @@ export const pixelRosettaTools = [
       properties: {
         designFile: designFileProperty,
         outDir: outDirProperty,
-        target: { type: 'string', description: 'Code generation target. Supports html or react.' },
-        profile: { type: 'string', description: 'Optional project profile name.' }
+        target: { type: 'string', description: 'Code generation target. Supports html, react, or vue.' },
+        profile: { type: 'string', description: 'Optional project profile name.' },
+        reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
+        vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
+        componentBindingConfig: { type: 'object', description: 'Optional Vue Component Binding Protocol v1 config.' }
       }
     }
   },
@@ -182,6 +186,23 @@ export const pixelRosettaTools = [
     }
   },
   {
+    name: 'convert_design_to_code',
+    description: 'Export Page Spec and html, React, or Vue artifacts from a design source in one agent-friendly call.',
+    inputSchema: {
+      type: 'object',
+      required: ['designFile', 'outDir'],
+      properties: {
+        designFile: designFileProperty,
+        outDir: outDirProperty,
+        target: { type: 'string', description: 'Code generation target: html, react, or vue.' },
+        profile: { type: 'string' },
+        reactProfile: { type: 'string' },
+        vueProfile: { type: 'string' },
+        componentBindingConfig: { type: 'object' }
+      }
+    }
+  },
+  {
     name: 'convert_design_to_react',
     description: 'Export Page Spec and React artifacts from a design source in one agent-friendly call.',
     inputSchema: {
@@ -214,6 +235,19 @@ async function writeJsonArtifact(filePath, value) {
 
 function toolResult(structuredContent) {
   return { structuredContent };
+}
+
+function generatorForTarget(target) {
+  if (target === 'html') {
+    return generateHtmlUi;
+  }
+  if (target === 'react') {
+    return generateReactUi;
+  }
+  if (target === 'vue') {
+    return generateVueUi;
+  }
+  throw new Error(`Unsupported generate target: ${target}`);
 }
 
 async function parseTool(args) {
@@ -267,9 +301,6 @@ async function previewTool(args) {
 
 async function generateTool(args) {
   const target = args.target ?? 'html';
-  if (!['html', 'react'].includes(target)) {
-    throw new Error(`Unsupported generate target: ${target}`);
-  }
 
   await mkdir(args.outDir, { recursive: true });
   const spec = await exportPageSpec(args.designFile, {
@@ -278,8 +309,18 @@ async function generateTool(args) {
   });
   // v2/v3 EN: MCP keeps generation source-traceable by routing every target through Page Spec.
   // v2/v3 中文：MCP 的代码生成统一经过 Page Spec，以保留来源追踪。
-  const generator = target === 'react' ? generateReactUi : generateHtmlUi;
-  return toolResult(await generator(spec, { outDir: args.outDir }));
+  const generator = generatorForTarget(target);
+  const codegen = target === 'vue'
+    ? await generator(spec, {
+      outDir: args.outDir,
+      profile: args.vueProfile ?? 'absolute',
+      componentBindingConfig: args.componentBindingConfig ?? null
+    })
+    : await generator(spec, {
+      outDir: args.outDir,
+      profile: target === 'react' ? (args.reactProfile ?? 'absolute') : undefined
+    });
+  return toolResult(codegen);
 }
 
 async function repairPlanTool(args) {
@@ -330,6 +371,32 @@ async function convertDesignToReactTool(args) {
   return toolResult({ pageSpecPath, diagnosticsPath, codegen });
 }
 
+async function convertDesignToCodeTool(args) {
+  await mkdir(args.outDir, { recursive: true });
+  const target = args.target ?? 'react';
+  const spec = await exportPageSpec(args.designFile, {
+    profile: args.profile ?? 'default',
+    assetOutDir: args.outDir
+  });
+  const pageSpecPath = join(args.outDir, 'page-spec.json');
+  const diagnosticsPath = join(args.outDir, 'diagnostics.json');
+  await writeJsonArtifact(pageSpecPath, spec);
+  await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+
+  const generator = generatorForTarget(target);
+  const codegen = target === 'vue'
+    ? await generator(spec, {
+      outDir: args.outDir,
+      profile: args.vueProfile ?? 'absolute',
+      componentBindingConfig: args.componentBindingConfig ?? null
+    })
+    : await generator(spec, {
+      outDir: args.outDir,
+      profile: target === 'react' ? (args.reactProfile ?? 'absolute') : undefined
+    });
+  return toolResult({ pageSpecPath, diagnosticsPath, codegen });
+}
+
 export async function callPixelRosettaTool(name, args = {}) {
   if (name === 'inspect_design_file') {
     return toolResult(await inspectDesignFile(args.designFile));
@@ -377,6 +444,10 @@ export async function callPixelRosettaTool(name, args = {}) {
 
   if (name === 'convert_design_to_react') {
     return convertDesignToReactTool(args);
+  }
+
+  if (name === 'convert_design_to_code') {
+    return convertDesignToCodeTool(args);
   }
 
   if (name === 'validate_page_spec') {
