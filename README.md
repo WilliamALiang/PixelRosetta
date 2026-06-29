@@ -61,9 +61,10 @@ agent can implement.
 - CLI commands for inspect, parse, export, and validate.
 - MCP tool wrappers over the same core engine.
 
-PixelRosetta does not generate React, Vue, or HTML apps directly in v1. It emits
-traceable data for coding agents. Screenshot diffing and pixel-repair loops are
-still outside the current implementation.
+PixelRosetta started as a traceable Agent Page Spec exporter. Current versions
+also emit source-traceable HTML, React, and Vue artifacts for agent handoff, with
+screenshot diffing and bounded repair loops layered on the same Page Spec
+boundary.
 
 ## CLI
 
@@ -78,7 +79,9 @@ node src/cli.js diff /tmp/pixelrosetta-screenshot/preview.png path/to/expected.p
 node src/cli.js analyze-diff /tmp/pixelrosetta-screenshot/preview.png path/to/expected.png --out /tmp/pixelrosetta-analysis --threshold 0.01
 node src/cli.js generate path/to/file.sketch --target html --profile default --out /tmp/pixelrosetta-codegen
 node src/cli.js generate path/to/file.sketch --target react --profile default --out /tmp/pixelrosetta-react
+node src/cli.js generate path/to/file.sketch --target vue --profile default --out /tmp/pixelrosetta-vue
 node src/cli.js convert path/to/file.sketch --target react --react-profile component --out /tmp/pixelrosetta-convert-react
+node src/cli.js convert path/to/file.sketch --target vue --vue-profile component --component-binding-config pixelrosetta.components.json --out /tmp/pixelrosetta-vue
 node src/cli.js repair-plan /tmp/pixelrosetta-export/page-spec.json /tmp/pixelrosetta-diff/report.json --out /tmp/pixelrosetta-repair
 node src/cli.js repair-html /tmp/pixelrosetta-codegen /tmp/pixelrosetta-repair/repair-plan.json --max-patches 5
 node src/cli.js repair-loop /tmp/pixelrosetta-codegen /tmp/pixelrosetta-export/page-spec.json path/to/expected.png --out /tmp/pixelrosetta-loop --max-iterations 3 --threshold 0.01
@@ -134,6 +137,7 @@ Available tools:
 - `create_repair_plan`
 - `apply_html_repair_plan`
 - `run_repair_loop`
+- `convert_design_to_code`
 - `convert_design_to_react`
 - `validate_page_spec`
 
@@ -177,14 +181,16 @@ agents can distinguish no-op, localized, and global visual drift before planning
 repairs.
 
 `generate_ui_code` and the `generate` CLI command create source-traceable code
-artifacts from Agent Page Spec. Targets currently include `html` and `react`.
-Both targets preserve source ids for generated nodes. Code generation consumes
-Page Spec output; it does not read Sketch internals directly.
+artifacts from Agent Page Spec. Targets currently include `html`, `react`, and
+`vue`. All targets preserve source ids for generated nodes. Code generation
+consumes Page Spec output; it does not read Sketch internals directly.
 
-`convert_design_to_react` and the `convert` CLI command provide a one-shot
-agent handoff: they export `page-spec.json`, `diagnostics.json`, and React
-artifacts in a single call. React conversion currently supports
-`--react-profile absolute|component`.
+`convert_design_to_code` and the `convert` CLI command provide a one-shot agent
+handoff: they export `page-spec.json`, `diagnostics.json`, and target code
+artifacts in a single call. `convert_design_to_react` remains available for
+backward compatibility. React conversion supports
+`--react-profile absolute|component`; Vue conversion supports
+`--vue-profile absolute|component` and `--component-binding-config`.
 
 `create_repair_plan` converts clustered diff reports and Page Spec geometry into
 repair suggestions with `sourceLayerIds`, patch type, confidence, and
@@ -241,6 +247,37 @@ node src/cli.js convert path/to/file.sketch --target react --react-profile compo
 ```
 
 Agents can call `convert_design_to_react` for the same one-shot flow.
+
+## v5 Vue Component Binding
+
+Vue generation emits `App.vue`, `generation-report.json`, and, in `component`
+profile, `theme-delta-report.json` and `component-bindings-report.json`.
+
+The Component Binding Protocol v1 registers multiple libraries instead of a
+single global component library. Each source node can independently bind to
+project-local components, Ant Design Vue, Vant, or DOM fallback. Decisions are
+auditable through candidates, confidence, reasons, selected component, and
+fallback status.
+
+Theme resolution order is project theme first, adapter official defaults second,
+then design-token delta analysis. Theme-capable deltas are reported as theme
+changes before any shared style override is considered. Deep selectors are not
+emitted by default.
+
+Example component binding config:
+
+```json
+{
+  "componentLibraries": [
+    { "id": "ant-design-vue", "priority": 80 },
+    { "id": "vant", "priority": 60 }
+  ],
+  "threshold": 0.82
+}
+```
+
+Agents can call `convert_design_to_code` with `target: "vue"` and
+`vueProfile: "component"` for the same one-shot flow.
 
 ## Golden Updates
 

@@ -251,6 +251,38 @@ export interface GeneratedFile {
   role: string;
 }
 
+export interface ComponentLibraryRegistration {
+  id: string;
+  priority?: number;
+}
+
+export interface ComponentBindingConfig {
+  componentLibraries?: ComponentLibraryRegistration[];
+  threshold?: number;
+  overrides?: Array<Record<string, unknown>>;
+  disable?: Array<Record<string, unknown>>;
+  style?: Record<string, unknown>;
+}
+
+export interface ComponentBindingCandidate {
+  library: string;
+  component: string;
+  confidence: number;
+  reasons?: string[];
+}
+
+export interface ComponentBindingDecision {
+  sourceLayerIds?: string[];
+  semanticRole?: string;
+  candidates: ComponentBindingCandidate[];
+  selected: null | {
+    library: string;
+    component: string;
+  };
+  fallback: boolean;
+  reasons: string[];
+}
+
 export interface GenerateHtmlUiOptions {
   outDir: string;
 }
@@ -280,7 +312,7 @@ export type VueGenerationProfile = 'absolute' | 'component';
 export interface GenerateVueUiOptions {
   outDir: string;
   profile?: VueGenerationProfile;
-  componentBindingConfig?: string | Record<string, unknown> | null;
+  componentBindingConfig?: ComponentBindingConfig | null;
 }
 
 export interface GenerateVueUiResult {
