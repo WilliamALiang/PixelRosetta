@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "pixelrosetta-evaluation-1.0.0",
+  "goldenPolicy": {
+    "browserChannel": "chromium-or-local-chrome",
+    "viewport": { "width": 390, "height": 844 },
+    "threshold": 0.01
+  },
+  "fixtures": [
+    {
+      "id": "typography-rich-text",
+      "category": "typography-heavy artboard",
+      "archiveFactory": "sketchArchiveWithRichTextRuns",
+      "expected": {
+        "importer": "sketch",
+        "minAssetCount": 0,
+        "sourceLayerIds": ["artboard-home", "hero-title", "rich-copy"]
+      }
+    },
+    {
+      "id": "image-mask",
+      "category": "image and mask artboard",
+      "archiveFactory": "sketchArchiveWithMaskedBitmap",
+      "expected": {
+        "importer": "sketch",
+        "minAssetCount": 1,
+        "sourceLayerIds": ["artboard-home", "masked-avatar", "masked-avatar-mask", "masked-avatar-photo"]
+      }
+    },
+    {
+      "id": "symbol-overrides",
+      "category": "symbols and overrides artboard",
+      "archiveFactory": "sketchArchiveWithSymbolInstance",
+      "expected": {
+        "importer": "sketch",
+        "minAssetCount": 0,
+        "sourceLayerIds": [
+          "artboard-home",
+          "feature-chip-instance",
+          "feature-chip-instance:feature-chip-bg",
+          "feature-chip-instance:feature-chip-label"
+        ]
+      }
+    },
+    {
+      "id": "vector-curved-path",
+      "category": "vector path artboard",
+      "archiveFactory": "sketchArchiveWithCurvedPathShape",
+      "expected": {
+        "importer": "sketch",
+        "minAssetCount": 0,
+        "sourceLayerIds": ["artboard-home", "curve-leaf"]
+      }
+    },
+    {
+      "id": "effects-blur",
+      "category": "effects artboard",
+      "archiveFactory": "sketchArchiveWithBlurredShape",
+      "expected": {
+        "importer": "sketch",
+        "minAssetCount": 0,
+        "sourceLayerIds": ["artboard-home", "blurred-glow"]
+      }
+    }
+  ]
+}

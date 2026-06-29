@@ -1,10 +1,19 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { generateHtmlUi } from '../codegen/html.js';
+import { generateReactUi } from '../codegen/react.js';
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../core/pipeline.js';
+import { applyHtmlRepairPlan } from '../repair/apply-html.js';
+import { runHtmlRepairLoop } from '../repair/loop.js';
+import { createRepairPlan } from '../repair/plan.js';
 import { writeHtmlPreview } from '../render/html-preview.js';
 import { validatePageSpec } from '../schema/validate.js';
+import { compareScreenshots } from '../visual/diff.js';
+import { capturePreviewScreenshot } from '../visual/screenshot.js';
 
+// v2/v3 EN: MCP tools are thin wrappers; core modules own parsing, rendering, diffing, and repair behavior.
+// v2/v3 中文：MCP 工具保持薄封装；解析、渲染、diff 和修复逻辑由核心模块负责。
 const designFileProperty = {
   type: 'string',
   description: 'Path to a normalized design file or supported design export.'
@@ -57,6 +66,132 @@ export const pixelRosettaTools = [
         designFile: designFileProperty,
         outDir: outDirProperty,
         profile: { type: 'string', description: 'Optional project profile name.' }
+      }
+    }
+  },
+  {
+    name: 'render_ui_screenshot',
+    description: 'Render a static PixelRosetta HTML preview into a deterministic PNG screenshot artifact.',
+    inputSchema: {
+      type: 'object',
+      required: ['previewPath', 'outDir'],
+      properties: {
+        previewPath: { type: 'string', description: 'Path to a PixelRosetta preview.html artifact.' },
+        outDir: outDirProperty,
+        viewport: {
+          type: 'object',
+          description: 'Optional screenshot viewport in CSS pixels.',
+          properties: {
+            width: { type: 'number' },
+            height: { type: 'number' }
+          }
+        }
+      }
+    }
+  },
+  {
+    name: 'compare_ui_preview',
+    description: 'Compare two PNG screenshots and write a structured diff report with a diff image artifact.',
+    inputSchema: {
+      type: 'object',
+      required: ['actualPath', 'expectedPath', 'outDir'],
+      properties: {
+        actualPath: { type: 'string', description: 'Path to the actual PNG screenshot.' },
+        expectedPath: { type: 'string', description: 'Path to the expected PNG screenshot.' },
+        outDir: outDirProperty,
+        threshold: { type: 'number', description: 'Allowed changed pixel ratio before the report is invalid.' }
+      }
+    }
+  },
+  {
+    name: 'analyze_ui_diff',
+    description: 'Compare two PNG screenshots and include clustered visual-drift analysis for repair planning.',
+    inputSchema: {
+      type: 'object',
+      required: ['actualPath', 'expectedPath', 'outDir'],
+      properties: {
+        actualPath: { type: 'string', description: 'Path to the actual PNG screenshot.' },
+        expectedPath: { type: 'string', description: 'Path to the expected PNG screenshot.' },
+        outDir: outDirProperty,
+        threshold: { type: 'number', description: 'Allowed changed pixel ratio before the report is invalid.' }
+      }
+    }
+  },
+  {
+    name: 'generate_ui_code',
+    description: 'Generate source-traceable static UI code artifacts from a design source through Agent Page Spec.',
+    inputSchema: {
+      type: 'object',
+      required: ['designFile', 'outDir'],
+      properties: {
+        designFile: designFileProperty,
+        outDir: outDirProperty,
+        target: { type: 'string', description: 'Code generation target. Supports html or react.' },
+        profile: { type: 'string', description: 'Optional project profile name.' }
+      }
+    }
+  },
+  {
+    name: 'create_repair_plan',
+    description: 'Create source-traceable repair suggestions from an Agent Page Spec and a visual diff report.',
+    inputSchema: {
+      type: 'object',
+      required: ['pageSpecFile', 'diffReportFile', 'outDir'],
+      properties: {
+        pageSpecFile: { type: 'string', description: 'Path to an Agent Page Spec JSON artifact.' },
+        diffReportFile: { type: 'string', description: 'Path to a PixelRosetta diff report JSON artifact.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
+    name: 'apply_html_repair_plan',
+    description: 'Apply bounded, source-matched repair suggestions to generated HTML/CSS artifacts.',
+    inputSchema: {
+      type: 'object',
+      required: ['generatedDir', 'repairPlanFile'],
+      properties: {
+        generatedDir: { type: 'string', description: 'Directory containing generated index.html and styles.css.' },
+        repairPlanFile: { type: 'string', description: 'Path to a PixelRosetta repair-plan JSON artifact.' },
+        maxPatches: { type: 'number', description: 'Maximum number of repair suggestions to apply.' }
+      }
+    }
+  },
+  {
+    name: 'run_repair_loop',
+    description: 'Run a bounded screenshot, diff, repair, and verify loop over generated HTML artifacts.',
+    inputSchema: {
+      type: 'object',
+      required: ['generatedDir', 'pageSpecFile', 'expectedPath', 'outDir'],
+      properties: {
+        generatedDir: { type: 'string' },
+        pageSpecFile: { type: 'string' },
+        expectedPath: { type: 'string' },
+        outDir: outDirProperty,
+        maxIterations: { type: 'number' },
+        maxPatchesPerIteration: { type: 'number' },
+        threshold: { type: 'number' },
+        viewport: {
+          type: 'object',
+          properties: {
+            width: { type: 'number' },
+            height: { type: 'number' }
+          }
+        }
+      }
+    }
+  },
+  {
+    name: 'convert_design_to_react',
+    description: 'Export Page Spec and React artifacts from a design source in one agent-friendly call.',
+    inputSchema: {
+      type: 'object',
+      required: ['designFile', 'outDir'],
+      properties: {
+        designFile: designFileProperty,
+        outDir: outDirProperty,
+        profile: { type: 'string' },
+        reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' }
       }
     }
   },
@@ -130,6 +265,71 @@ async function previewTool(args) {
   });
 }
 
+async function generateTool(args) {
+  const target = args.target ?? 'html';
+  if (!['html', 'react'].includes(target)) {
+    throw new Error(`Unsupported generate target: ${target}`);
+  }
+
+  await mkdir(args.outDir, { recursive: true });
+  const spec = await exportPageSpec(args.designFile, {
+    profile: args.profile ?? 'default',
+    assetOutDir: args.outDir
+  });
+  // v2/v3 EN: MCP keeps generation source-traceable by routing every target through Page Spec.
+  // v2/v3 中文：MCP 的代码生成统一经过 Page Spec，以保留来源追踪。
+  const generator = target === 'react' ? generateReactUi : generateHtmlUi;
+  return toolResult(await generator(spec, { outDir: args.outDir }));
+}
+
+async function repairPlanTool(args) {
+  const pageSpec = JSON.parse(await readFile(args.pageSpecFile, 'utf8'));
+  const diffReport = JSON.parse(await readFile(args.diffReportFile, 'utf8'));
+  return toolResult(await createRepairPlan({ pageSpec, diffReport, outDir: args.outDir }));
+}
+
+async function applyHtmlRepairTool(args) {
+  const repairPlan = JSON.parse(await readFile(args.repairPlanFile, 'utf8'));
+  return toolResult(await applyHtmlRepairPlan({
+    generatedDir: args.generatedDir,
+    repairPlan,
+    maxPatches: args.maxPatches ?? 5
+  }));
+}
+
+async function repairLoopTool(args) {
+  const pageSpec = JSON.parse(await readFile(args.pageSpecFile, 'utf8'));
+  return toolResult(await runHtmlRepairLoop({
+    generatedDir: args.generatedDir,
+    pageSpec,
+    expectedPath: args.expectedPath,
+    outDir: args.outDir,
+    maxIterations: args.maxIterations ?? 3,
+    maxPatchesPerIteration: args.maxPatchesPerIteration ?? 5,
+    threshold: args.threshold ?? 0.01,
+    viewport: args.viewport
+  }));
+}
+
+async function convertDesignToReactTool(args) {
+  await mkdir(args.outDir, { recursive: true });
+  const spec = await exportPageSpec(args.designFile, {
+    profile: args.profile ?? 'default',
+    assetOutDir: args.outDir
+  });
+  const pageSpecPath = join(args.outDir, 'page-spec.json');
+  const diagnosticsPath = join(args.outDir, 'diagnostics.json');
+  await writeJsonArtifact(pageSpecPath, spec);
+  await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+  // v4 EN: Agent conversion keeps the Page Spec artifact boundary and then emits React files.
+  // v4 中文：Agent 一键转换会先保留 Page Spec 产物边界，再输出 React 文件。
+  const codegen = await generateReactUi(spec, {
+    outDir: args.outDir,
+    profile: args.reactProfile ?? 'absolute'
+  });
+  return toolResult({ pageSpecPath, diagnosticsPath, codegen });
+}
+
 export async function callPixelRosettaTool(name, args = {}) {
   if (name === 'inspect_design_file') {
     return toolResult(await inspectDesignFile(args.designFile));
@@ -145,6 +345,38 @@ export async function callPixelRosettaTool(name, args = {}) {
 
   if (name === 'render_ui_preview') {
     return previewTool(args);
+  }
+
+  if (name === 'render_ui_screenshot') {
+    return toolResult(await capturePreviewScreenshot(args));
+  }
+
+  if (name === 'compare_ui_preview') {
+    return toolResult(await compareScreenshots(args));
+  }
+
+  if (name === 'analyze_ui_diff') {
+    return toolResult(await compareScreenshots(args));
+  }
+
+  if (name === 'generate_ui_code') {
+    return generateTool(args);
+  }
+
+  if (name === 'create_repair_plan') {
+    return repairPlanTool(args);
+  }
+
+  if (name === 'apply_html_repair_plan') {
+    return applyHtmlRepairTool(args);
+  }
+
+  if (name === 'run_repair_loop') {
+    return repairLoopTool(args);
+  }
+
+  if (name === 'convert_design_to_react') {
+    return convertDesignToReactTool(args);
   }
 
   if (name === 'validate_page_spec') {

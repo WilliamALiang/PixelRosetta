@@ -246,6 +246,131 @@ export interface ValidationResult {
   diagnostics: Diagnostic[];
 }
 
+export interface GeneratedFile {
+  path: string;
+  role: string;
+}
+
+export interface GenerateHtmlUiOptions {
+  outDir: string;
+}
+
+export interface GenerateHtmlUiResult {
+  target: 'html';
+  files: GeneratedFile[];
+  diagnostics: Diagnostic[];
+}
+
+export type ReactGenerationProfile = 'absolute' | 'component';
+
+export interface GenerateReactUiOptions {
+  outDir: string;
+  profile?: ReactGenerationProfile;
+}
+
+export interface GenerateReactUiResult {
+  target: 'react';
+  profile: ReactGenerationProfile;
+  files: GeneratedFile[];
+  diagnostics: Diagnostic[];
+}
+
+export interface ScreenshotViewport {
+  width?: number;
+  height?: number;
+}
+
+export interface ScreenshotCluster {
+  bounds: Geometry;
+  changedPixels: number;
+  changedRatio: number;
+}
+
+export interface ScreenshotDiffReport {
+  valid: boolean;
+  changedRatio: number;
+  diffImagePath?: string;
+  diagnostics: Diagnostic[];
+  analysis?: {
+    classification: string;
+    clusters: ScreenshotCluster[];
+  };
+}
+
+export interface RepairPlanSuggestion extends SourceTrace {
+  id: string;
+  patchType: string;
+  confidence?: number;
+  reason?: string;
+  patch: Record<string, unknown>;
+}
+
+export interface RepairPlan {
+  schemaVersion?: string;
+  planPath?: string;
+  suggestions: RepairPlanSuggestion[];
+  diagnostics: Diagnostic[];
+}
+
+export interface ApplyHtmlRepairPlanResult {
+  applied: Array<{ id: string; selector?: string; patchType?: string }>;
+  skipped: Array<{ id: string; reason: string }>;
+  diagnostics: Diagnostic[];
+  reportPath: string;
+}
+
+export interface RepairLoopIteration {
+  index: number;
+  screenshotPath: string;
+  diffReportPath?: string;
+  repairPlanPath?: string;
+  repairReportPath?: string;
+  valid: boolean;
+  changedRatio: number | null;
+  diagnostics: Diagnostic[];
+}
+
+export interface RunHtmlRepairLoopInput {
+  generatedDir: string;
+  pageSpec: AgentPageSpec | Record<string, unknown>;
+  expectedPath: string;
+  outDir: string;
+  viewport?: ScreenshotViewport;
+  threshold?: number;
+  maxIterations?: number;
+  maxPatchesPerIteration?: number;
+}
+
+export interface RunHtmlRepairLoopResult {
+  status: 'passed' | 'repaired' | 'blocked' | 'failed';
+  iterations: RepairLoopIteration[];
+  diagnostics: Diagnostic[];
+}
+
+export interface RunHtmlRepairLoopDependencies {
+  capturePreviewScreenshot?: (input: {
+    previewPath: string;
+    outDir: string;
+    viewport?: ScreenshotViewport;
+  }) => Promise<{ screenshotPath: string; viewport?: ScreenshotViewport; diagnostics?: Diagnostic[] }>;
+  compareScreenshots?: (input: {
+    actualPath: string;
+    expectedPath: string;
+    outDir: string;
+    threshold: number;
+  }) => Promise<ScreenshotDiffReport>;
+  createRepairPlan?: (input: {
+    pageSpec: AgentPageSpec | Record<string, unknown>;
+    diffReport: ScreenshotDiffReport;
+    outDir: string;
+  }) => Promise<RepairPlan>;
+  applyHtmlRepairPlan?: (input: {
+    generatedDir: string;
+    repairPlan: RepairPlan;
+    maxPatches: number;
+  }) => Promise<ApplyHtmlRepairPlanResult>;
+}
+
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
@@ -253,3 +378,9 @@ export function parseDesignFile(filePath: string | URL): Promise<NormalizedDesig
 export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
 export function renderHtmlPreview(spec: AgentPageSpec): string;
 export function writeHtmlPreview(spec: AgentPageSpec, outDir: string): Promise<{ previewPath: string }>;
+export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
+export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
+export function runHtmlRepairLoop(
+  input: RunHtmlRepairLoopInput,
+  dependencies?: RunHtmlRepairLoopDependencies
+): Promise<RunHtmlRepairLoopResult>;

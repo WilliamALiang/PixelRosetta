@@ -18,8 +18,8 @@ agent can implement.
     oval/ellipse shape groups; rounded rectangle radius is preserved from either
     `shapeGroup.fixedRadius` or an inner `rectangle.fixedRadius`.
   - supported `shapeGroup` vector paths preserve simple closed straight paths as
-    polygon clips and simple closed Bezier paths as SVG paths in the static
-    preview.
+    polygon clips, simple closed Bezier paths as SVG paths, and simple open
+    stroked paths as SVG paths in the static preview.
   - supported clipping masks preserve simple ellipse and rounded-rectangle masks
     for direct child content in the static preview.
   - supported artboards preserve explicit Sketch background colors in the static
@@ -73,6 +73,15 @@ node src/cli.js parse fixtures/normalized/home.json --out /tmp/pixelrosetta-pars
 node src/cli.js export fixtures/normalized/home.json --profile default --out /tmp/pixelrosetta-export
 node src/cli.js export path/to/file.sketch --profile default --out /tmp/pixelrosetta-sketch-export
 node src/cli.js preview path/to/file.sketch --profile default --out /tmp/pixelrosetta-preview
+node src/cli.js screenshot /tmp/pixelrosetta-preview/preview.html --out /tmp/pixelrosetta-screenshot --width 390 --height 844
+node src/cli.js diff /tmp/pixelrosetta-screenshot/preview.png path/to/expected.png --out /tmp/pixelrosetta-diff --threshold 0.01
+node src/cli.js analyze-diff /tmp/pixelrosetta-screenshot/preview.png path/to/expected.png --out /tmp/pixelrosetta-analysis --threshold 0.01
+node src/cli.js generate path/to/file.sketch --target html --profile default --out /tmp/pixelrosetta-codegen
+node src/cli.js generate path/to/file.sketch --target react --profile default --out /tmp/pixelrosetta-react
+node src/cli.js convert path/to/file.sketch --target react --react-profile component --out /tmp/pixelrosetta-convert-react
+node src/cli.js repair-plan /tmp/pixelrosetta-export/page-spec.json /tmp/pixelrosetta-diff/report.json --out /tmp/pixelrosetta-repair
+node src/cli.js repair-html /tmp/pixelrosetta-codegen /tmp/pixelrosetta-repair/repair-plan.json --max-patches 5
+node src/cli.js repair-loop /tmp/pixelrosetta-codegen /tmp/pixelrosetta-export/page-spec.json path/to/expected.png --out /tmp/pixelrosetta-loop --max-iterations 3 --threshold 0.01
 node src/cli.js validate /tmp/pixelrosetta-export/page-spec.json
 ```
 
@@ -118,18 +127,190 @@ Available tools:
 - `parse_design_file`
 - `export_page_spec`
 - `render_ui_preview`
+- `render_ui_screenshot`
+- `compare_ui_preview`
+- `analyze_ui_diff`
+- `generate_ui_code`
+- `create_repair_plan`
+- `apply_html_repair_plan`
+- `run_repair_loop`
+- `convert_design_to_react`
 - `validate_page_spec`
 
 Large artifacts are written to disk and returned by path.
+
+## Agent MCP Server
+
+When installed as a package, PixelRosetta exposes a stdio MCP server for local
+agent runtimes:
+
+```bash
+pixelrosetta-mcp
+```
+
+For local development against this repository, point the agent MCP command at:
+
+```bash
+node /absolute/path/to/PixelRosetta/src/mcp/server.js
+```
+
+The server exposes the same deterministic engine as the CLI and returns large
+artifacts by file path. It currently supports design inspection, AST export,
+Agent Page Spec export, static preview rendering, screenshot capture, visual
+diff analysis, source-traceable code generation, and bounded HTML repair.
 
 `render_ui_preview` writes `page-spec.json`, `diagnostics.json`, and a static
 absolute-positioned `preview.html`. When the input is a supported binary
 `.sketch` archive, extractable bitmap images are written to `assets/` and
 referenced from the preview. Hidden layer and group visibility is honored when
 flattening the preview tree, parent opacity is applied to descendants, and
-Sketch tree paint order is preserved during that flattening pass. This preview
-is useful for inspection and future screenshot comparison, but it is not yet a
-screenshot-diff validated production UI.
+Sketch tree paint order is preserved during that flattening pass.
+
+`render_ui_screenshot` and the `screenshot` CLI command render an existing
+`preview.html` into `preview.png` using a deterministic viewport. Screenshot
+capture requires local Playwright/browser support; unsupported environments
+return structured diagnostics instead of silently guessing.
+
+`compare_ui_preview`, `diff`, and `analyze-diff` compare two PNG screenshots and
+write a machine-readable report plus `diff.png`. v3 adds clustered analysis so
+agents can distinguish no-op, localized, and global visual drift before planning
+repairs.
+
+`generate_ui_code` and the `generate` CLI command create source-traceable code
+artifacts from Agent Page Spec. Targets currently include `html` and `react`.
+Both targets preserve source ids for generated nodes. Code generation consumes
+Page Spec output; it does not read Sketch internals directly.
+
+`convert_design_to_react` and the `convert` CLI command provide a one-shot
+agent handoff: they export `page-spec.json`, `diagnostics.json`, and React
+artifacts in a single call. React conversion currently supports
+`--react-profile absolute|component`.
+
+`create_repair_plan` converts clustered diff reports and Page Spec geometry into
+repair suggestions with `sourceLayerIds`, patch type, confidence, and
+diagnostics. `apply_html_repair_plan` applies only bounded, source-matched CSS
+repairs to generated HTML/CSS artifacts.
+
+## v3 Pixel Repair Workflow
+
+```text
+export/preview -> screenshot -> diff/analyze -> repair-plan -> apply repair -> regenerate/verify
+```
+
+The workflow is deterministic at each artifact boundary:
+
+- `export` or `render_ui_preview` creates Page Spec and preview artifacts.
+- `screenshot` or `render_ui_screenshot` captures visual evidence when a local
+  Playwright-compatible browser is available.
+- `diff` or `analyze-diff` writes `diff.png`, changed pixel counts, and clustered
+  visual drift analysis.
+- `repair-plan` or `create_repair_plan` maps localized drift back to Page Spec
+  source ids and emits suggestions only.
+- `repair-html` or `apply_html_repair_plan` applies a configured maximum number
+  of supported CSS patches to generated HTML/CSS.
+- `generate --target react` emits a React MVP (`App.jsx`, `styles.css`, and
+  `generation-report.json`) for agent handoff.
+
+## v4 Production Repair Loop
+
+The v4 loop is bounded and evidence-driven:
+
+```text
+generated HTML -> screenshot -> diff/analyze -> repair-plan -> apply repair -> repeat until valid or bounded
+```
+
+Use:
+
+```bash
+node src/cli.js repair-loop /tmp/generated /tmp/page-spec.json /tmp/reference.png --out /tmp/loop --max-iterations 3 --threshold 0.01
+```
+
+Agents can call the same flow through `run_repair_loop`.
+
+## React Fidelity Profiles
+
+`generate --target react` supports:
+
+- `absolute`: flat source-traceable React markup plus CSS.
+- `component`: source-traceable component functions for agent handoff.
+
+Use:
+
+```bash
+node src/cli.js convert path/to/file.sketch --target react --react-profile component --out /tmp/react
+```
+
+Agents can call `convert_design_to_react` for the same one-shot flow.
+
+## Golden Updates
+
+Run:
+
+```bash
+pnpm run golden:update
+```
+
+This command updates only fixtures with `referenceScreenshot` in the evaluation
+manifest. If no Playwright-compatible browser is available, it writes explicit
+diagnostics such as `visual.browserUnavailable` and does not create fake PNG
+baselines.
+
+## Agent Smoke Test
+
+Run the local MCP smoke test after installation or local changes:
+
+```bash
+pnpm run smoke:agent
+```
+
+The smoke starts `pixelrosetta-mcp`, calls `tools/list`, `render_ui_preview`,
+`render_ui_screenshot`, `compare_ui_preview`, and `generate_ui_code`, then writes
+a concise JSON report. Browserless environments are valid when they return
+`visual.playwrightMissing` or `visual.browserUnavailable` diagnostics.
+
+Example Codex MCP configuration:
+
+```toml
+[mcp_servers.pixelrosetta]
+command = "node"
+args = ["/absolute/path/to/PixelRosetta/src/mcp/server.js"]
+```
+
+Example Claude Desktop MCP configuration:
+
+```json
+{
+  "mcpServers": {
+    "pixelrosetta": {
+      "command": "node",
+      "args": ["/absolute/path/to/PixelRosetta/src/mcp/server.js"]
+    }
+  }
+}
+```
+
+## v2 Runtime Boundaries
+
+- Agents can call PixelRosetta through the stdio MCP server.
+- Static previews are inspectable and can be rendered to screenshots when the
+  local browser environment supports Playwright.
+- Screenshot diff reports changed pixels and writes `diff.png`; it does not yet
+  repair implementation code automatically.
+- HTML/CSS generation is an MVP intended for traceable agent handoff, not a
+  complete production app generator.
+- Unsupported design features and unavailable browser dependencies are surfaced
+  through diagnostics rather than silent fallbacks.
+
+## v3 Runtime Boundaries
+
+- Repair suggestions are bounded and source-traceable; unsupported diff cases
+  emit diagnostics.
+- `apply_html_repair_plan` only patches generated CSS blocks with matching
+  source-derived selectors and a caller-provided `maxPatches` limit.
+- React generation is an MVP static component target, not a full application
+  framework integration.
+- Browser screenshots require local Playwright/browser support. When unavailable,
+  the runtime returns diagnostics instead of claiming pixel verification.
 
 ## Normalized Fixture Format
 
@@ -143,7 +324,20 @@ See `fixtures/normalized/home.json` for the current contract fixture.
 
 ```bash
 pnpm test
+pnpm run test:visual
+pnpm run test:evaluation
+pnpm run smoke:agent
+pnpm run golden:update
 ```
 
 The test suite uses Node's built-in test runner and has no runtime dependency
 installation requirement.
+
+Evaluation fixtures live under `fixtures/evaluation/`. The current harness uses
+manifest-driven synthetic `.sketch` archives to verify `inspect -> export ->
+preview -> validate` across typography, image/mask, symbols, vector paths, and
+effects categories. Reference screenshot goldens can be added once the visual
+diff workflow has durable browser screenshots in the target environment.
+Golden visual tests live in `tests/golden-visual.test.js`; until reference
+screenshots are committed, they assert an explicit `golden.noReferenceScreenshots`
+diagnostic path.

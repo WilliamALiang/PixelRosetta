@@ -1,0 +1,243 @@
+#!/usr/bin/env node
+
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
+
+const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const serverPath = join(repoRoot, 'src/mcp/server.js');
+const fixturePath = join(repoRoot, 'fixtures/normalized/home.json');
+
+function startServer() {
+  const server = spawn(process.execPath, [serverPath], {
+    cwd: repoRoot,
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  server.stdout.setEncoding('utf8');
+  server.stderr.setEncoding('utf8');
+  return server;
+}
+
+function createJsonRpcClient(server) {
+  let nextId = 1;
+  let buffer = '';
+  const pending = new Map();
+
+  server.stdout.on('data', (chunk) => {
+    buffer += chunk;
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.trim()) {
+        continue;
+      }
+      const message = JSON.parse(line);
+      const request = pending.get(message.id);
+      if (!request) {
+        continue;
+      }
+      pending.delete(message.id);
+      clearTimeout(request.timeout);
+      if (message.error) {
+        request.reject(new Error(message.error.message));
+      } else {
+        request.resolve(message.result);
+      }
+    }
+  });
+
+  function request(method, params = {}) {
+    const id = nextId;
+    nextId += 1;
+    server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`Timed out waiting for ${method}`));
+      }, 15000);
+      pending.set(id, { resolve, reject, timeout });
+    });
+  }
+
+  function notify(method, params = {}) {
+    server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
+  }
+
+  return { request, notify };
+}
+
+const crcTable = new Uint32Array(256).map((_, index) => {
+  let value = index;
+  for (let bit = 0; bit < 8; bit += 1) {
+    value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+  }
+  return value >>> 0;
+});
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) {
+    crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data = Buffer.alloc(0)) {
+  const name = Buffer.from(type);
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length, 0);
+  name.copy(chunk, 4);
+  data.copy(chunk, 8);
+  chunk.writeUInt32BE(crc32(Buffer.concat([name, data])), 8 + data.length);
+  return chunk;
+}
+
+function rgbaPng(width, height, pixels) {
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+
+  const scanlines = [];
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * width * 4;
+    scanlines.push(Buffer.from([0]), Buffer.from(pixels.slice(rowStart, rowStart + width * 4)));
+  }
+
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', deflateSync(Buffer.concat(scanlines))),
+    pngChunk('IEND')
+  ]);
+}
+
+async function writeFallbackPngs(outDir) {
+  const actualPath = join(outDir, 'fallback-actual.png');
+  const expectedPath = join(outDir, 'fallback-expected.png');
+  const png = rgbaPng(1, 1, [0, 0, 0, 255]);
+  await writeFile(actualPath, png);
+  await writeFile(expectedPath, png);
+  return { actualPath, expectedPath, source: 'synthetic-browser-unavailable' };
+}
+
+function compactDiagnostics(diagnostics = []) {
+  return diagnostics.map((diagnostic) => ({
+    code: diagnostic.code,
+    severity: diagnostic.severity,
+    message: diagnostic.message
+  }));
+}
+
+async function stopServer(server) {
+  if (server.exitCode !== null) {
+    return;
+  }
+  server.kill();
+  await Promise.race([
+    once(server, 'exit'),
+    new Promise((resolve) => setTimeout(resolve, 1000))
+  ]);
+}
+
+async function main() {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-agent-smoke-'));
+  const previewDir = join(outDir, 'preview');
+  const screenshotDir = join(outDir, 'screenshot');
+  const diffDir = join(outDir, 'diff');
+  const codegenDir = join(outDir, 'react');
+  await Promise.all([previewDir, screenshotDir, diffDir, codegenDir].map((dir) => mkdir(dir, { recursive: true })));
+
+  const server = startServer();
+  const stderr = [];
+  server.stderr.on('data', (chunk) => stderr.push(chunk));
+
+  try {
+    const client = createJsonRpcClient(server);
+    const initialized = await client.request('initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'pixelrosetta-smoke-agent', version: '0.0.0' }
+    });
+    client.notify('notifications/initialized');
+
+    const tools = await client.request('tools/list');
+    const preview = await client.request('tools/call', {
+      name: 'render_ui_preview',
+      arguments: { designFile: fixturePath, profile: 'default', outDir: previewDir }
+    });
+    const screenshot = await client.request('tools/call', {
+      name: 'render_ui_screenshot',
+      arguments: {
+        previewPath: preview.structuredContent.previewPath,
+        outDir: screenshotDir,
+        viewport: { width: 390, height: 844 }
+      }
+    });
+
+    // v3 EN: Keep the smoke test usable in browserless agent sandboxes.
+    // v3 中文：在无浏览器的 agent 沙箱中，smoke 测试仍要可运行并保留诊断。
+    const comparisonInput = screenshot.structuredContent.diagnostics.length === 0
+      ? {
+          actualPath: screenshot.structuredContent.screenshotPath,
+          expectedPath: screenshot.structuredContent.screenshotPath,
+          source: 'rendered-screenshot'
+        }
+      : await writeFallbackPngs(outDir);
+
+    const diff = await client.request('tools/call', {
+      name: 'compare_ui_preview',
+      arguments: {
+        actualPath: comparisonInput.actualPath,
+        expectedPath: comparisonInput.expectedPath,
+        outDir: diffDir,
+        threshold: 0.01
+      }
+    });
+    const codegen = await client.request('tools/call', {
+      name: 'generate_ui_code',
+      arguments: { designFile: fixturePath, profile: 'default', target: 'react', outDir: codegenDir }
+    });
+
+    process.stdout.write(`${JSON.stringify({
+      ok: true,
+      outDir,
+      server: initialized.serverInfo,
+      tools: tools.tools.map((tool) => tool.name),
+      previewPath: preview.structuredContent.previewPath,
+      screenshot: {
+        screenshotPath: screenshot.structuredContent.screenshotPath,
+        viewport: screenshot.structuredContent.viewport,
+        diagnostics: compactDiagnostics(screenshot.structuredContent.diagnostics)
+      },
+      comparisonSource: comparisonInput.source,
+      diff: {
+        valid: diff.structuredContent.valid,
+        changedPixels: diff.structuredContent.changedPixels,
+        analysis: diff.structuredContent.analysis
+      },
+      codegen: {
+        target: codegen.structuredContent.target,
+        files: codegen.structuredContent.files
+      }
+    }, null, 2)}\n`);
+  } finally {
+    await stopServer(server);
+  }
+
+  const stderrOutput = stderr.join('');
+  if (stderrOutput) {
+    throw new Error(stderrOutput);
+  }
+}
+
+main().catch((error) => {
+  process.stderr.write(`${JSON.stringify({ ok: false, error: error.message }, null, 2)}\n`);
+  process.exitCode = 1;
+});

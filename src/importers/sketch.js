@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { readNormalizedDesign, toFilePath } from './normalized.js';
 import { readZipEntries } from './zip.js';
 
+// v1 EN: Sketch importing normalizes supported layer facts while preserving source ids.
+// v1 中文：Sketch 导入器把已支持的图层事实规范化，同时保留 source id。
 const SKETCH_BINARY_UNSUPPORTED = 'Binary .sketch archive parsing requires a zip parser and is outside this dependency-light v1 boundary.';
 
 export const SKETCH_IMPORTER = {
@@ -683,6 +685,8 @@ function symbolInstanceChildren(layer, geometry, context) {
 }
 
 function convertLayer(layer, parentOffset = { x: 0, y: 0 }, index = 0, context = {}) {
+  // v1 EN: Convert each Sketch layer into the normalized tree used by Page Spec export.
+  // v1 中文：把每个 Sketch 图层转换为 Page Spec 导出所需的规范化树节点。
   const geometry = frameGeometry(layer.frame, parentOffset);
   const childOffset = { x: geometry.x, y: geometry.y };
   const base = {
@@ -925,6 +929,8 @@ export function sketchUnsupportedDesign(filePath) {
 }
 
 export async function readSketchDesign(filePath) {
+  // v1 EN: Accept both normalized Sketch JSON fixtures and binary .sketch zip archives.
+  // v1 中文：同时支持规范化 Sketch JSON 夹具和二进制 .sketch zip 归档。
   const absolutePath = toFilePath(filePath);
 
   if (absolutePath.endsWith('.sketch.json')) {

@@ -12,7 +12,21 @@ const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url)
 test('exports the v1 MCP tool definitions', () => {
   assert.deepEqual(
     pixelRosettaTools.map((tool) => tool.name),
-    ['inspect_design_file', 'parse_design_file', 'export_page_spec', 'render_ui_preview', 'validate_page_spec']
+    [
+      'inspect_design_file',
+      'parse_design_file',
+      'export_page_spec',
+      'render_ui_preview',
+      'render_ui_screenshot',
+      'compare_ui_preview',
+      'analyze_ui_diff',
+      'generate_ui_code',
+      'create_repair_plan',
+      'apply_html_repair_plan',
+      'run_repair_loop',
+      'convert_design_to_react',
+      'validate_page_spec'
+    ]
   );
 
   for (const tool of pixelRosettaTools) {
@@ -109,4 +123,17 @@ test('validate_page_spec returns validation diagnostics for artifacts', async ()
   });
 
   assert.deepEqual(result.structuredContent, { valid: true, diagnostics: [] });
+});
+
+test('convert_design_to_react exports Page Spec and React artifacts for agents', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-convert-react-'));
+  const result = await callPixelRosettaTool('convert_design_to_react', {
+    designFile: fixturePath.pathname,
+    outDir,
+    reactProfile: 'component'
+  });
+
+  assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
+  assert.equal(result.structuredContent.codegen.target, 'react');
+  assert.equal(result.structuredContent.codegen.profile, 'component');
 });

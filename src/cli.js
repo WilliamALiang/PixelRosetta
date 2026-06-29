@@ -3,10 +3,19 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { generateHtmlUi } from './codegen/html.js';
+import { generateReactUi } from './codegen/react.js';
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from './core/pipeline.js';
+import { applyHtmlRepairPlan } from './repair/apply-html.js';
+import { runHtmlRepairLoop } from './repair/loop.js';
+import { createRepairPlan } from './repair/plan.js';
 import { writeHtmlPreview } from './render/html-preview.js';
 import { validatePageSpec } from './schema/validate.js';
+import { compareScreenshots } from './visual/diff.js';
+import { capturePreviewScreenshot } from './visual/screenshot.js';
 
+// v1/v2/v3 EN: CLI commands mirror MCP capabilities for local debugging and agent smoke tests.
+// v1/v2/v3 中文：CLI 命令与 MCP 能力保持一致，便于本地调试和 agent 冒烟测试。
 function printJson(value) {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
 }
@@ -27,6 +36,14 @@ function usage() {
       'pixelrosetta parse <design-file> --out <dir>',
       'pixelrosetta export <design-file> --profile <profile> --out <dir>',
       'pixelrosetta preview <design-file> --profile <profile> --out <dir>',
+      'pixelrosetta screenshot <preview-html> --out <dir> --width <px> --height <px>',
+      'pixelrosetta diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
+      'pixelrosetta analyze-diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
+      'pixelrosetta repair-plan <page-spec-json> <diff-report-json> --out <dir>',
+      'pixelrosetta repair-html <generated-dir> <repair-plan-json> --max-patches <n>',
+      'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
+      'pixelrosetta generate <design-file> --target html|react --profile <profile> --out <dir>',
+      'pixelrosetta convert <design-file> --target react --react-profile absolute|component --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -116,6 +133,156 @@ async function validateCommand(args) {
   }
 }
 
+async function screenshotCommand(args) {
+  const previewPath = args[0];
+  const outDir = readFlag(args, '--out');
+  const width = readFlag(args, '--width');
+  const height = readFlag(args, '--height');
+  if (!previewPath || !outDir) {
+    throw new Error('screenshot requires <preview-html> --out <dir>');
+  }
+
+  printJson(await capturePreviewScreenshot({
+    previewPath,
+    outDir,
+    viewport: {
+      width: width ? Number(width) : undefined,
+      height: height ? Number(height) : undefined
+    }
+  }));
+}
+
+async function diffCommand(args) {
+  const actualPath = args[0];
+  const expectedPath = args[1];
+  const outDir = readFlag(args, '--out');
+  const threshold = readFlag(args, '--threshold', '0.01');
+  if (!actualPath || !expectedPath || !outDir) {
+    throw new Error('diff requires <actual-png> <expected-png> --out <dir>');
+  }
+
+  const result = await compareScreenshots({
+    actualPath,
+    expectedPath,
+    outDir,
+    threshold: Number(threshold)
+  });
+  printJson(result);
+  if (!result.valid) {
+    process.exitCode = 1;
+  }
+}
+
+async function analyzeDiffCommand(args) {
+  const actualPath = args[0];
+  const expectedPath = args[1];
+  const outDir = readFlag(args, '--out');
+  const threshold = readFlag(args, '--threshold', '0.01');
+  if (!actualPath || !expectedPath || !outDir) {
+    throw new Error('analyze-diff requires <actual-png> <expected-png> --out <dir>');
+  }
+
+  printJson(await compareScreenshots({
+    actualPath,
+    expectedPath,
+    outDir,
+    threshold: Number(threshold)
+  }));
+}
+
+async function generateCommand(args) {
+  const designFile = args[0];
+  const outDir = readFlag(args, '--out');
+  const target = readFlag(args, '--target', 'html');
+  const profile = readFlag(args, '--profile', 'default');
+  if (!designFile || !outDir) {
+    throw new Error('generate requires <design-file> --out <dir>');
+  }
+  if (!['html', 'react'].includes(target)) {
+    throw new Error(`Unsupported generate target: ${target}`);
+  }
+
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
+  // v2/v3 EN: The CLI exports Page Spec first, then dispatches target-specific generators.
+  // v2/v3 中文：CLI 先导出 Page Spec，再分发到具体目标代码生成器。
+  const generator = target === 'react' ? generateReactUi : generateHtmlUi;
+  printJson(await generator(spec, { outDir }));
+}
+
+async function convertCommand(args) {
+  const designFile = args[0];
+  const outDir = readFlag(args, '--out');
+  const target = readFlag(args, '--target', 'react');
+  const profile = readFlag(args, '--profile', 'default');
+  const reactProfile = readFlag(args, '--react-profile', 'absolute');
+  if (!designFile || !outDir) {
+    throw new Error('convert requires <design-file> --out <dir>');
+  }
+  if (target !== 'react') {
+    throw new Error(`Unsupported convert target: ${target}`);
+  }
+
+  await mkdir(outDir, { recursive: true });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
+  const pageSpecPath = join(outDir, 'page-spec.json');
+  const diagnosticsPath = join(outDir, 'diagnostics.json');
+  await writeJsonArtifact(pageSpecPath, spec);
+  await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+  // v4 EN: One-shot conversion preserves the Page Spec artifact boundary before React codegen.
+  // v4 中文：一键转换会先保留 Page Spec 产物边界，再执行 React 代码生成。
+  const codegen = await generateReactUi(spec, { outDir, profile: reactProfile });
+  printJson({ pageSpecPath, diagnosticsPath, codegen });
+}
+
+async function repairPlanCommand(args) {
+  const pageSpecFile = args[0];
+  const diffReportFile = args[1];
+  const outDir = readFlag(args, '--out');
+  if (!pageSpecFile || !diffReportFile || !outDir) {
+    throw new Error('repair-plan requires <page-spec-json> <diff-report-json> --out <dir>');
+  }
+
+  const pageSpec = JSON.parse(await readFile(pageSpecFile, 'utf8'));
+  const diffReport = JSON.parse(await readFile(diffReportFile, 'utf8'));
+  printJson(await createRepairPlan({ pageSpec, diffReport, outDir }));
+}
+
+async function repairHtmlCommand(args) {
+  const generatedDir = args[0];
+  const repairPlanFile = args[1];
+  const maxPatches = Number(readFlag(args, '--max-patches', '5'));
+  if (!generatedDir || !repairPlanFile) {
+    throw new Error('repair-html requires <generated-dir> <repair-plan-json>');
+  }
+
+  const repairPlan = JSON.parse(await readFile(repairPlanFile, 'utf8'));
+  printJson(await applyHtmlRepairPlan({ generatedDir, repairPlan, maxPatches }));
+}
+
+async function repairLoopCommand(args) {
+  const generatedDir = args[0];
+  const pageSpecFile = args[1];
+  const expectedPath = args[2];
+  const outDir = readFlag(args, '--out');
+  const maxIterations = Number(readFlag(args, '--max-iterations', '3'));
+  const maxPatchesPerIteration = Number(readFlag(args, '--max-patches-per-iteration', '5'));
+  const threshold = Number(readFlag(args, '--threshold', '0.01'));
+  if (!generatedDir || !pageSpecFile || !expectedPath || !outDir) {
+    throw new Error('repair-loop requires <generated-dir> <page-spec-json> <expected-png> --out <dir>');
+  }
+
+  const pageSpec = JSON.parse(await readFile(pageSpecFile, 'utf8'));
+  printJson(await runHtmlRepairLoop({
+    generatedDir,
+    pageSpec,
+    expectedPath,
+    outDir,
+    maxIterations,
+    maxPatchesPerIteration,
+    threshold
+  }));
+}
+
 export async function runCli(argv = process.argv.slice(2)) {
   const [command, ...args] = argv;
 
@@ -136,6 +303,46 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'preview') {
     await previewCommand(args);
+    return;
+  }
+
+  if (command === 'screenshot') {
+    await screenshotCommand(args);
+    return;
+  }
+
+  if (command === 'diff') {
+    await diffCommand(args);
+    return;
+  }
+
+  if (command === 'analyze-diff') {
+    await analyzeDiffCommand(args);
+    return;
+  }
+
+  if (command === 'generate') {
+    await generateCommand(args);
+    return;
+  }
+
+  if (command === 'convert') {
+    await convertCommand(args);
+    return;
+  }
+
+  if (command === 'repair-plan') {
+    await repairPlanCommand(args);
+    return;
+  }
+
+  if (command === 'repair-html') {
+    await repairHtmlCommand(args);
+    return;
+  }
+
+  if (command === 'repair-loop') {
+    await repairLoopCommand(args);
     return;
   }
 

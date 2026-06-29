@@ -136,7 +136,7 @@ Expected: the new tests fail because open Sketch paths are currently dropped by 
 **Files:**
 - Modify: `src/importers/sketch.js`
 
-- [ ] **Step 1: Replace closed-only path command helper**
+- [x] **Step 1: Replace closed-only path command helper**
 
 Replace `cubicPathCommands(points)` with:
 
@@ -172,7 +172,7 @@ function pathCommands(points, closed) {
 }
 ```
 
-- [ ] **Step 2: Allow open shape paths**
+- [x] **Step 2: Allow open shape paths**
 
 Replace the start and command branch inside `shapePath(layer)` with:
 
@@ -205,7 +205,7 @@ Before the polygon branch, add:
   }
 ```
 
-- [ ] **Step 3: Run tests**
+- [x] **Step 3: Run tests**
 
 Run:
 
@@ -221,7 +221,7 @@ Expected: importer open path assertion passes; preview assertion may still fail 
 - Modify: `src/render/html-preview.js`
 - Modify: `README.md`
 
-- [ ] **Step 1: Add SVG path stroke helpers**
+- [x] **Step 1: Add SVG path stroke helpers**
 
 Add these helpers after `svgPathFill(node)`:
 
@@ -248,7 +248,7 @@ function svgPathAttributes(node) {
 }
 ```
 
-- [ ] **Step 2: Use SVG path attributes in `renderNode()`**
+- [x] **Step 2: Use SVG path attributes in `renderNode()`**
 
 Replace the path render string with:
 
@@ -256,7 +256,7 @@ Replace the path render string with:
       return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node)}"><path d="${escapeHtml(svgPathD(node.path))}" ${svgPathAttributes(node)} /></svg>`;
 ```
 
-- [ ] **Step 3: Document open vector path support**
+- [x] **Step 3: Document open vector path support**
 
 Change the vector path bullet in `README.md` to:
 
@@ -266,7 +266,7 @@ Change the vector path bullet in `README.md` to:
     stroked paths as SVG paths in the static preview.
 ```
 
-- [ ] **Step 4: Run full tests**
+- [x] **Step 4: Run full tests**
 
 Run:
 
@@ -281,7 +281,7 @@ Expected: all tests pass.
 **Files:**
 - Modify: `docs/superpowers/plans/2026-06-16-pixelrosetta-sketch-open-vector-path-fidelity.md`
 
-- [ ] **Step 1: Run syntax checks**
+- [x] **Step 1: Run syntax checks**
 
 Run:
 
@@ -295,7 +295,7 @@ node --check tests/preview.test.js
 
 Expected: every command exits 0.
 
-- [ ] **Step 2: Run full regression tests**
+- [x] **Step 2: Run full regression tests**
 
 Run:
 
@@ -305,7 +305,7 @@ pnpm test
 
 Expected: all tests pass.
 
-- [ ] **Step 3: Confirm plan checkboxes are current**
+- [x] **Step 3: Confirm plan checkboxes are current**
 
 Run:
 
@@ -316,7 +316,7 @@ rg -n -- "^- \[ \]" docs/superpowers/plans
 
 Expected: no unchecked items remain after implementation and verification are complete.
 
-- [ ] **Step 4: Confirm worktree without committing**
+- [x] **Step 4: Confirm worktree without committing**
 
 Run:
 

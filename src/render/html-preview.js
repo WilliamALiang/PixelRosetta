@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+// v2 EN: Static preview renders Page Spec layout facts into inspectable HTML evidence.
+// v2 中文：静态预览把 Page Spec 布局事实渲染成可检查的 HTML 证据。
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -225,6 +227,27 @@ function svgPathFill(node) {
   return fill?.startsWith('#') ? fill : 'transparent';
 }
 
+function svgPathStroke(node) {
+  return node.styles?.borders?.[0];
+}
+
+function svgPathAttributes(node) {
+  const stroke = svgPathStroke(node);
+  const fill = node.path?.closed === false ? 'none' : svgPathFill(node);
+  const attributes = [`fill="${escapeHtml(fill)}"`];
+  if (stroke) {
+    attributes.push(`stroke="${escapeHtml(stroke.color)}"`);
+    attributes.push(`stroke-width="${escapeHtml(stroke.width)}"`);
+    if (stroke.lineCap) {
+      attributes.push(`stroke-linecap="${escapeHtml(stroke.lineCap)}"`);
+    }
+    if (stroke.lineJoin) {
+      attributes.push(`stroke-linejoin="${escapeHtml(stroke.lineJoin)}"`);
+    }
+  }
+  return attributes.join(' ');
+}
+
 function maskChild(node) {
   return (node.children ?? []).find((child) => child.mask === true);
 }
@@ -234,6 +257,8 @@ function hasMask(node) {
 }
 
 function flattenNodes(node, nodes = [], inheritedOpacity = 1, state = { order: 0 }) {
+  // v2 EN: Flatten visible layers while carrying parent opacity and Sketch paint order.
+  // v2 中文：扁平化可见图层，同时继承父级透明度并保留 Sketch 绘制顺序。
   if (node.visible === false) {
     return nodes;
   }
@@ -328,7 +353,7 @@ function renderNode(node, assetMap) {
 
   if (node.type === 'shape') {
     if (node.path?.type === 'path') {
-      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node)}"><path d="${escapeHtml(svgPathD(node.path))}" fill="${escapeHtml(svgPathFill(node))}" /></svg>`;
+      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node)}"><path d="${escapeHtml(svgPathD(node.path))}" ${svgPathAttributes(node)} /></svg>`;
     }
     return `<div class="pr-node pr-shape" data-source="${sourceId}" style="${visualStyle(node)}"></div>`;
   }
@@ -337,6 +362,8 @@ function renderNode(node, assetMap) {
 }
 
 export function renderHtmlPreview(spec) {
+  // v2 EN: Preview HTML is deterministic and source-traceable, not an editable runtime.
+  // v2 中文：预览 HTML 是确定性、可追踪来源的证据，不是可编辑运行时。
   const root = spec.layoutTree;
   const rootFill = firstFill(root) ?? '#ffffff';
   const assetMap = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));

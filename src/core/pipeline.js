@@ -6,6 +6,11 @@ import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
 import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js';
 
+// v1 EN: Core pipeline exports design facts into Agent Page Spec without generating app code.
+// v1 中文：核心管线负责把设计事实导出为 Agent Page Spec，不直接生成应用代码。
+export { generateHtmlUi } from '../codegen/html.js';
+export { generateReactUi } from '../codegen/react.js';
+
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;
 }
@@ -388,6 +393,8 @@ export async function parseDesignFile(filePath) {
 }
 
 export async function exportPageSpec(filePath, options = {}) {
+  // v1 EN: Page Spec is the stable factual contract consumed by previews, MCP tools, and generators.
+  // v1 中文：Page Spec 是预览、MCP 工具和代码生成器共同消费的稳定事实协议。
   const design = await readDesignFile(filePath);
   if (design.unsupported) {
     throw new Error(design.diagnostics[0].message);
