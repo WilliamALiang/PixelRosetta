@@ -27,7 +27,8 @@ export function libraryBinding({
   attrs = {},
   slots = {},
   confidence,
-  reasons = []
+  reasons = [],
+  candidates = []
 }) {
   return {
     protocolVersion: COMPONENT_BINDING_PROTOCOL_VERSION,
@@ -40,7 +41,8 @@ export function libraryBinding({
     slots,
     confidence,
     fallback: false,
-    reasons
+    reasons,
+    candidates
   };
 }
 
@@ -49,7 +51,8 @@ export function bindingFallback({
   element = 'div',
   className = null,
   confidence = 0,
-  reasons = []
+  reasons = [],
+  candidates = []
 }) {
   return {
     protocolVersion: COMPONENT_BINDING_PROTOCOL_VERSION,
@@ -59,6 +62,7 @@ export function bindingFallback({
     sourceLayerIds: node.sourceLayerIds ?? [],
     confidence,
     fallback: true,
-    reasons
+    reasons,
+    candidates
   };
 }

@@ -7,7 +7,10 @@ import {
   libraryBinding,
   normalizeBindingConfig
 } from '../src/codegen/binding/protocol.js';
-import { semanticNodeFromLayoutNode } from '../src/codegen/binding/semantic.js';
+import { semanticNodeFromLayoutNode, semanticTreeFromPageSpec } from '../src/codegen/binding/semantic.js';
+import { exportPageSpec } from '../src/core/pipeline.js';
+
+const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 
 test('binding protocol normalizes a multi-library registry', () => {
   const config = normalizeBindingConfig({
@@ -24,6 +27,10 @@ test('binding protocol normalizes a multi-library registry', () => {
 });
 
 test('binding protocol creates auditable library and fallback results', () => {
+  const candidates = [
+    { library: 'ant-design-vue', component: 'AButton', confidence: 0.91 },
+    { library: 'vant', component: 'VanButton', confidence: 0.64 }
+  ];
   const selected = libraryBinding({
     library: 'ant-design-vue',
     component: 'AButton',
@@ -32,50 +39,55 @@ test('binding protocol creates auditable library and fallback results', () => {
     attrs: { 'data-source-layer-ids': 'primary-button' },
     slots: { default: 'Submit' },
     confidence: 0.91,
-    reasons: ['role.button']
+    reasons: ['role.button'],
+    candidates
   });
 
   assert.equal(selected.kind, 'library-component');
   assert.equal(selected.protocolVersion, COMPONENT_BINDING_PROTOCOL_VERSION);
   assert.equal(selected.fallback, false);
   assert.equal(selected.import.as, 'AButton');
+  assert.deepEqual(selected.candidates, candidates);
 
   const fallback = bindingFallback({
     node: { sourceLayerIds: ['primary-button'] },
     element: 'button',
     confidence: 0.5,
-    reasons: ['below-threshold']
+    reasons: ['below-threshold'],
+    candidates
   });
 
   assert.equal(fallback.kind, 'dom-fallback');
   assert.equal(fallback.fallback, true);
   assert.deepEqual(fallback.sourceLayerIds, ['primary-button']);
+  assert.deepEqual(fallback.candidates, candidates);
+  assert.deepEqual(bindingFallback({ node: { sourceLayerIds: ['primary-button'] } }).candidates, []);
 });
 
-test('semantic nodes are framework-neutral and source-traceable', () => {
-  const semantic = semanticNodeFromLayoutNode({
-    id: 'layout-primary-button',
-    sourceLayerIds: ['primary-button'],
-    role: 'button',
-    target: 'html.button',
-    geometry: { x: 96, y: 196, width: 168, height: 48 },
-    styles: { fills: ['#2563eb'], radius: 8 },
-    children: [
-      {
-        id: 'layout-label',
-        sourceLayerIds: ['button-label'],
-        text: { content: 'Submit', fontSize: 16, fontWeight: 600, lineHeight: 20 },
-        styles: { fills: ['#ffffff'] },
-        geometry: { x: 124, y: 210, width: 112, height: 20 },
-        children: []
-      }
-    ]
-  });
+test('semantic nodes infer button semantics from real Page Spec layout facts', async () => {
+  const spec = await exportPageSpec(fixturePath, { adapter: 'html', profile: 'default' });
+  const primaryButton = spec.layoutTree.children.find((node) => node.sourceLayerIds?.includes('primary-button'));
+  const semantic = semanticNodeFromLayoutNode(primaryButton);
 
   assert.equal(semantic.role, 'button');
   assert.equal(semantic.intent, 'primary-action');
-  assert.equal(semantic.content.text, 'Submit');
+  assert.equal(semantic.content.text, 'Get started');
   assert.equal(semantic.visual.width, 168);
   assert.equal(semantic.visual.fill, '#2563eb');
   assert.deepEqual(semantic.sourceLayerIds, ['primary-button']);
+});
+
+test('semanticTreeFromPageSpec skips the layout root by default and can include it explicitly', async () => {
+  const spec = await exportPageSpec(fixturePath, { adapter: 'html', profile: 'default' });
+
+  const defaultTree = semanticTreeFromPageSpec(spec);
+  const withRoot = semanticTreeFromPageSpec(spec, { includeRoot: true });
+
+  assert.equal(defaultTree.some((node) => node.sourceLayerIds.includes('artboard-home')), false);
+  assert.equal(withRoot.some((node) => node.sourceLayerIds.includes('artboard-home')), true);
+
+  const primaryButton = defaultTree.find((node) => node.sourceLayerIds.includes('primary-button'));
+  assert.equal(primaryButton.role, 'button');
+  assert.equal(primaryButton.intent, 'primary-action');
+  assert.equal(primaryButton.content.text, 'Get started');
 });
