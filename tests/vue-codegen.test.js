@@ -42,3 +42,37 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.equal(report.profile, 'absolute');
   assert.deepEqual(report.diagnostics, []);
 });
+
+test('generateVueUi component profile writes binding and theme reports', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-component-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+
+  const result = await generateVueUi(spec, {
+    outDir,
+    profile: 'component',
+    componentBindingConfig: {
+      componentLibraries: [
+        { id: 'ant-design-vue', priority: 80 },
+        { id: 'vant', priority: 60 }
+      ],
+      threshold: 0.82
+    }
+  });
+
+  const appPath = filePath(result, 'App.vue');
+  const bindingsPath = filePath(result, 'component-bindings-report.json');
+  const themePath = filePath(result, 'theme-delta-report.json');
+
+  const app = await readFile(appPath, 'utf8');
+  const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
+  const theme = JSON.parse(await readFile(themePath, 'utf8'));
+
+  assert.match(app, /import \{ Button as AButton \} from 'ant-design-vue';/);
+  assert.match(app, /<AButton/);
+  assert.match(app, /data-source-layer-ids="primary-button"/);
+  assert.ok(bindings.decisions.some((decision) => decision.selected?.component === 'AButton'));
+  assert.ok(theme.libraryFit.some((fit) => fit.library === 'ant-design-vue'));
+});
