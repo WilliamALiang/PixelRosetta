@@ -1,123 +1,28 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// v2 EN: HTML generation emits source-traceable static artifacts from Page Spec only.
-// v2 中文：HTML 生成器只基于 Page Spec 输出可追踪来源的静态产物。
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function cssIdentifier(value) {
-  return String(value ?? 'node')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'node';
-}
-
-function px(value) {
-  return `${Number(value)}px`;
-}
-
-function sourceId(node) {
-  return node.sourceLayerIds?.[0] ?? node.id;
-}
-
-function className(node) {
-  return `pr-${cssIdentifier(sourceId(node))}`;
-}
-
-function firstFill(node) {
-  return node.styles?.fills?.[0];
-}
-
-function cssBlock(selector, declarations) {
-  return `${selector} {\n${declarations.filter(Boolean).map((line) => `  ${line}`).join('\n')}\n}`;
-}
-
-function geometryDeclarations(node) {
-  const { x, y, width, height } = node.geometry;
-  return [
-    'position: absolute;',
-    `left: ${px(x)};`,
-    `top: ${px(y)};`,
-    `width: ${px(width)};`,
-    `height: ${px(height)};`,
-    'box-sizing: border-box;'
-  ];
-}
-
-function visualDeclarations(node) {
-  const declarations = [...geometryDeclarations(node)];
-  const fill = firstFill(node);
-  if (fill) {
-    declarations.push(`background: ${fill};`);
-  }
-  if (typeof node.opacity === 'number') {
-    declarations.push(`opacity: ${node.opacity};`);
-  }
-  if (node.shape === 'ellipse') {
-    declarations.push('border-radius: 50%;');
-  } else if (typeof node.styles?.radius === 'number') {
-    declarations.push(`border-radius: ${px(node.styles.radius)};`);
-  }
-  const border = node.styles?.borders?.[0];
-  if (border) {
-    declarations.push(`border: ${px(border.width)} ${border.style ?? 'solid'} ${border.color};`);
-  }
-  if (typeof node.rotation === 'number' && node.rotation !== 0) {
-    declarations.push(`transform: rotate(${node.rotation}deg);`);
-    declarations.push('transform-origin: center center;');
-  }
-  return declarations;
-}
-
-function textDeclarations(node) {
-  const text = node.text ?? {};
-  const declarations = [...visualDeclarations(node), 'overflow: hidden;'];
-  if (text.fontFamily) {
-    declarations.push(`font-family: ${JSON.stringify(text.fontFamily)};`);
-  }
-  if (text.fontSize) {
-    declarations.push(`font-size: ${px(text.fontSize)};`);
-  }
-  if (text.fontWeight) {
-    declarations.push(`font-weight: ${text.fontWeight};`);
-  }
-  if (text.lineHeight) {
-    declarations.push(`line-height: ${px(text.lineHeight)};`);
-  }
-  if (text.textAlign) {
-    declarations.push(`text-align: ${text.textAlign};`);
-  }
-  const fill = firstFill(node);
-  if (fill) {
-    declarations.push(`color: ${fill};`);
-    declarations.push('background: transparent;');
-  }
-  return declarations;
-}
-
-function nodeCss(node) {
-  const declarations = node.text ? textDeclarations(node) : visualDeclarations(node);
-  return cssBlock(`.${className(node)}`, declarations);
-}
-
-function flattenNodes(node) {
-  return [node, ...(node.children ?? []).flatMap(flattenNodes)];
-}
+import {
+  className,
+  cssBlock,
+  escapeAttribute,
+  escapeHtml,
+  firstFill,
+  flattenNodes,
+  nodeCss,
+  px,
+  renderPlainText,
+  sourceId,
+  writeGenerationReport
+} from './shared.js';
 
 function renderNode(node) {
-  const id = escapeHtml(sourceId(node));
+  const id = escapeAttribute(sourceId(node));
   const classes = `pr-node ${className(node)}`;
   if (node.asset?.path) {
-    return `<img class="${classes}" data-source-id="${id}" src="${escapeHtml(node.asset.path)}" alt="" />`;
+    return `<img class="${classes}" data-source-id="${id}" src="${escapeAttribute(node.asset.path)}" alt="" />`;
   }
   if (node.text?.content) {
-    return `<div class="${classes}" data-source-id="${id}">${escapeHtml(node.text.content)}</div>`;
+    return `<div class="${classes}" data-source-id="${id}">${renderPlainText(node, escapeHtml)}</div>`;
   }
   return `<div class="${classes}" data-source-id="${id}"></div>`;
 }
@@ -135,7 +40,7 @@ function renderHtml(spec) {
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <main class="pr-page" data-source-id="${escapeHtml(sourceId(root))}">
+  <main class="pr-page" data-source-id="${escapeAttribute(sourceId(root))}">
 ${children.map((node) => `    ${renderNode(node)}`).join('\n')}
   </main>
 </body>
@@ -187,7 +92,7 @@ export async function generateHtmlUi(spec, { outDir }) {
 
   await writeFile(indexPath, renderHtml(spec), 'utf8');
   await writeFile(stylesPath, renderCss(spec), 'utf8');
-  await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  await writeGenerationReport({ reportPath, report });
 
   return {
     target: 'html',

@@ -1,6 +1,20 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import {
+  className,
+  componentNameForNode,
+  cssBlock,
+  escapeAttribute,
+  firstFill,
+  flattenNodes,
+  nodeCss,
+  px,
+  renderPlainText,
+  sourceId,
+  writeGenerationReport
+} from './shared.js';
+
 function escapeJsx(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -8,137 +22,15 @@ function escapeJsx(value) {
     .replace(/>/g, '&gt;');
 }
 
-function escapeJsxAttribute(value) {
-  return escapeJsx(value).replace(/"/g, '&quot;');
-}
-
-function cssIdentifier(value) {
-  return String(value ?? 'node')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'node';
-}
-
-function pascalCase(value) {
-  const name = String(value ?? 'Component')
-    .split(/[^a-zA-Z0-9]+/)
-    .filter(Boolean)
-    .map((part) => `${part[0].toUpperCase()}${part.slice(1)}`)
-    .join('');
-  return /^[A-Z]/.test(name) ? name : `Generated${name}`;
-}
-
-function px(value) {
-  return `${Number(value)}px`;
-}
-
-function sourceId(node) {
-  return node.sourceLayerIds?.[0] ?? node.id;
-}
-
-function componentNameForNode(node) {
-  return pascalCase(sourceId(node));
-}
-
-function className(node) {
-  return `pr-${cssIdentifier(sourceId(node))}`;
-}
-
-function firstFill(node) {
-  return node.styles?.fills?.[0];
-}
-
-function flattenNodes(node) {
-  return [node, ...(node.children ?? []).flatMap(flattenNodes)];
-}
-
-function cssBlock(selector, declarations) {
-  return `${selector} {\n${declarations.filter(Boolean).map((line) => `  ${line}`).join('\n')}\n}`;
-}
-
-function geometryDeclarations(node) {
-  const { x, y, width, height } = node.geometry;
-  return [
-    'position: absolute;',
-    `left: ${px(x)};`,
-    `top: ${px(y)};`,
-    `width: ${px(width)};`,
-    `height: ${px(height)};`,
-    'box-sizing: border-box;'
-  ];
-}
-
-function visualDeclarations(node) {
-  const fill = firstFill(node);
-  const declarations = [...geometryDeclarations(node)];
-  if (fill) {
-    declarations.push(`background: ${fill};`);
-  }
-  if (typeof node.opacity === 'number') {
-    declarations.push(`opacity: ${node.opacity};`);
-  }
-  if (node.shape === 'ellipse') {
-    declarations.push('border-radius: 50%;');
-  } else if (typeof node.styles?.radius === 'number') {
-    declarations.push(`border-radius: ${px(node.styles.radius)};`);
-  }
-  const border = node.styles?.borders?.[0];
-  if (border) {
-    declarations.push(`border: ${px(border.width)} ${border.style ?? 'solid'} ${border.color};`);
-  }
-  if (typeof node.rotation === 'number' && node.rotation !== 0) {
-    declarations.push(`transform: rotate(${node.rotation}deg);`);
-    declarations.push('transform-origin: center center;');
-  }
-  return declarations;
-}
-
-function textDeclarations(node) {
-  const text = node.text ?? {};
-  const declarations = [...visualDeclarations(node), 'overflow: hidden;'];
-  if (text.fontFamily) {
-    declarations.push(`font-family: ${JSON.stringify(text.fontFamily)};`);
-  }
-  if (text.fontSize) {
-    declarations.push(`font-size: ${px(text.fontSize)};`);
-  }
-  if (text.fontWeight) {
-    declarations.push(`font-weight: ${text.fontWeight};`);
-  }
-  if (text.lineHeight) {
-    declarations.push(`line-height: ${px(text.lineHeight)};`);
-  }
-  if (text.textAlign) {
-    declarations.push(`text-align: ${text.textAlign};`);
-  }
-  const fill = firstFill(node);
-  if (fill) {
-    declarations.push(`color: ${fill};`);
-    declarations.push('background: transparent;');
-  }
-  return declarations;
-}
-
-function nodeCss(node) {
-  const declarations = node.text ? textDeclarations(node) : visualDeclarations(node);
-  return cssBlock(`.${className(node)}`, declarations);
-}
-
 function renderText(node) {
-  if (Array.isArray(node.text?.runs) && node.text.runs.length > 0) {
-    return node.text.runs.map((run, index) => {
-      return `<span data-run-index="${index}">${escapeJsx(run.content ?? '')}</span>`;
-    }).join('');
-  }
-
-  return escapeJsx(node.text?.content ?? '');
+  return renderPlainText(node, escapeJsx);
 }
 
 function renderElement(node) {
-  const id = escapeJsxAttribute(sourceId(node));
+  const id = escapeAttribute(sourceId(node));
   const classAttr = `pr-node ${className(node)}`;
   if (node.asset?.path) {
-    return `<img className="${classAttr}" data-source-id="${id}" src="${escapeJsxAttribute(node.asset.path)}" alt="" />`;
+    return `<img className="${classAttr}" data-source-id="${id}" src="${escapeAttribute(node.asset.path)}" alt="" />`;
   }
   return `<div className="${classAttr}" data-source-id="${id}">${renderText(node)}</div>`;
 }
@@ -201,13 +93,16 @@ export async function generateReactUi(spec, { outDir, profile = 'absolute' }) {
 
   await writeFile(appPath, profile === 'component' ? renderComponentProfile(spec) : renderApp(spec), 'utf8');
   await writeFile(stylesPath, renderCss(spec), 'utf8');
-  await writeFile(reportPath, `${JSON.stringify({
-    target: 'react',
-    profile,
-    files,
-    diagnostics,
-    sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? []
-  }, null, 2)}\n`, 'utf8');
+  await writeGenerationReport({
+    reportPath,
+    report: {
+      target: 'react',
+      profile,
+      files,
+      diagnostics,
+      sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? []
+    }
+  });
 
   return {
     target: 'react',
