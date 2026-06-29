@@ -10,7 +10,7 @@ import {
 import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 import { semanticNodeFromLayoutNode, semanticTreeFromPageSpec } from '../src/codegen/binding/semantic.js';
-import { analyzeThemeDelta, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
+import { analyzeThemeDelta, builtInAdapters, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -99,6 +99,8 @@ test('built-in adapters expose declarative Ant Design Vue and Vant catalogs', ()
   const antButton = antDesignVueAdapter.components.find((component) => component.name === 'AButton');
   const vanButton = vantAdapter.components.find((component) => component.name === 'VanButton');
 
+  assert.equal(builtInAdapters['ant-design-vue'], antDesignVueAdapter);
+  assert.equal(builtInAdapters.vant, vantAdapter);
   assert.equal(antDesignVueAdapter.id, 'ant-design-vue');
   assert.equal(antDesignVueAdapter.runtime, 'vue3');
   assert.ok(antButton.roles.includes('button'));
@@ -147,4 +149,51 @@ test('theme delta maps theme-capable design differences before style overrides',
   assert.equal(delta.themeDelta.colorPrimary.strategy, 'theme-token');
   assert.equal(delta.themeDelta.controlHeight.strategy, 'theme-token');
   assert.deepEqual(delta.remainingDeltas, []);
+});
+
+test('theme delta maps Vant theme-capable design differences to css variables', () => {
+  const effective = resolveEffectiveTheme({
+    adapter: vantAdapter,
+    projectTheme: null
+  });
+  const delta = analyzeThemeDelta({
+    adapter: vantAdapter,
+    effectiveTheme: effective.effectiveTheme,
+    designTokens: {
+      primaryColor: '#2563eb',
+      buttonBorderRadius: '4px',
+      buttonDefaultHeight: '40px'
+    }
+  });
+
+  assert.equal(delta.library, 'vant');
+  assert.equal(delta.strategy, 'css-var');
+  assert.equal(delta.themeDelta.primaryColor.strategy, 'css-var');
+  assert.equal(delta.themeDelta.primaryColor.variable, '--van-primary-color');
+  assert.equal(delta.themeDelta.buttonBorderRadius.variable, '--van-button-border-radius');
+  assert.deepEqual(delta.remainingDeltas, []);
+});
+
+test('theme delta records unsupported design tokens as remaining deltas', () => {
+  const effective = resolveEffectiveTheme({
+    adapter: antDesignVueAdapter,
+    projectTheme: null
+  });
+  const delta = analyzeThemeDelta({
+    adapter: antDesignVueAdapter,
+    effectiveTheme: effective.effectiveTheme,
+    designTokens: {
+      unsupportedPaddingInline: 12
+    }
+  });
+
+  assert.deepEqual(delta.themeDelta, {});
+  assert.deepEqual(delta.remainingDeltas, [
+    {
+      property: 'unsupportedPaddingInline',
+      current: undefined,
+      target: 12,
+      reason: 'No theme capability configured in adapter v1'
+    }
+  ]);
 });
