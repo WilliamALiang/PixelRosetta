@@ -30,16 +30,6 @@ function hasFlag(args, flagName) {
   return args.includes(flagName);
 }
 
-function readRepeatedFlag(args, flagName) {
-  const values = [];
-  for (let index = 0; index < args.length; index += 1) {
-    if (args[index] === flagName && args[index + 1]) {
-      values.push(args[index + 1]);
-    }
-  }
-  return values;
-}
-
 async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
@@ -59,7 +49,6 @@ function usage() {
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
       'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
-      'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> --dry-run --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };

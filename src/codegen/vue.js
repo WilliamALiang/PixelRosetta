@@ -244,7 +244,9 @@ export async function generateVueUi(spec, {
     config: componentBindingConfig ?? {}
   });
   const semanticNodes = semanticTreeFromPageSpec(spec);
-  const bindingMemory = await readComponentMap(bindingMemoryFile);
+  const bindingMemory = integrationPack && projectContext
+    ? await readComponentMap(bindingMemoryFile)
+    : null;
   const bindingReport = profile === 'component'
     ? bindPageSpecComponents({
       semanticNodes,

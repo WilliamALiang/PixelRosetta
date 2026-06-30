@@ -180,6 +180,23 @@ test('generate_ui_code MCP tool passes projectRoot to Vue generation', async () 
   assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('shared-overrides-plan.json')));
 });
 
+test('generate_ui_code MCP tool writes integration pack artifacts when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-generate-v6-pack-'));
+  const projectRoot = await createMcpVueProject();
+  const result = await callPixelRosettaTool('generate_ui_code', {
+    designFile: fixturePath.pathname,
+    target: 'vue',
+    vueProfile: 'component',
+    projectRoot,
+    outDir,
+    integrationPack: true
+  });
+
+  assert.equal(result.structuredContent.target, 'vue');
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('pixelrosetta.integration-plan.json')));
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('component-map.generated.json')));
+});
+
 test('convert_design_to_code exports Page Spec and Vue artifacts for agents', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-convert-vue-'));
   const result = await callPixelRosettaTool('convert_design_to_code', {

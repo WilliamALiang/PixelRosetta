@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { generateVueUi } from '../src/codegen/vue.js';
+import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -258,6 +259,65 @@ test('generateVueUi still omits v6 integration pack when integrationPack is fals
   assert.equal(filePath(result, 'integration-validation-report.json'), undefined);
 });
 
+test('generateVueUi ignores bindingMemoryFile unless integrationPack is enabled', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-memory-off-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+
+  const baselineResult = await generateVueUi(spec, {
+    outDir,
+    profile: 'component',
+    projectRoot
+  });
+  const baselineBindings = JSON.parse(await readFile(filePath(baselineResult, 'component-bindings-report.json'), 'utf8'));
+  const baselineButton = baselineBindings.decisions.find((decision) => decision.selected?.component === 'BaseButton');
+  assert.ok(baselineButton);
+
+  const memoryPath = join(outDir, 'memory.json');
+  await writeFile(memoryPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: [{
+      signature: signatureForSemanticNode(baselineButton.semanticNode),
+      binding: {
+        library: 'ant-design-vue',
+        component: 'AButton',
+        props: { type: 'primary' },
+        slots: { default: 'text' },
+        stylePolicy: {
+          themeFirst: true,
+          allowSharedOverride: true,
+          allowComponentOverride: false
+        }
+      },
+      evidence: ['test-memory'],
+      confidence: 0.99,
+      sourceRefs: []
+    }]
+  }), 'utf8');
+
+  const ignoredMemoryOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-memory-ignored-'));
+  const ignoredMemoryResult = await generateVueUi(spec, {
+    outDir: ignoredMemoryOutDir,
+    profile: 'component',
+    projectRoot,
+    bindingMemoryFile: memoryPath
+  });
+
+  const ignoredBindings = JSON.parse(await readFile(filePath(ignoredMemoryResult, 'component-bindings-report.json'), 'utf8'));
+  const ignoredApp = await readFile(filePath(ignoredMemoryResult, 'App.vue'), 'utf8');
+  const baselineApp = await readFile(filePath(baselineResult, 'App.vue'), 'utf8');
+  const ignoredButton = ignoredBindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(ignoredButton.selected?.library, 'project-local');
+  assert.equal(ignoredButton.selected?.component, 'BaseButton');
+  assert.equal(ignoredButton.selected?.memoryMatched, undefined);
+  assert.equal(ignoredApp, baselineApp);
+  assert.deepEqual(ignoredBindings, baselineBindings);
+});
+
 test('CLI generate supports Vue target', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-'));
   const result = spawnSync(process.execPath, [
@@ -303,6 +363,39 @@ test('CLI generate passes project root to Vue project-aware generation', async (
   assert.ok(output.files.some((file) => file.path === join(outDir, 'project-component-adapter.json')));
   assert.ok(output.files.some((file) => file.path === join(outDir, 'theme-patch-plan.json')));
   assert.ok(output.files.some((file) => file.path === join(outDir, 'shared-overrides-plan.json')));
+});
+
+test('CLI generate passes integration pack and binding memory options to Vue generation', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-generate-v6-pack-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const memoryPath = join(outDir, 'memory.json');
+  await writeFile(memoryPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: []
+  }), 'utf8');
+
+  const result = spawnSync(process.execPath, [
+    cliPath.pathname,
+    'generate',
+    fixturePath.pathname,
+    '--target',
+    'vue',
+    '--vue-profile',
+    'component',
+    '--project-root',
+    projectRoot,
+    '--integration-pack',
+    '--binding-memory-file',
+    memoryPath,
+    '--out',
+    outDir
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  const output = JSON.parse(result.stdout);
+  assert.ok(output.files.some((file) => file.path === join(outDir, 'pixelrosetta.integration-plan.json')));
+  assert.ok(output.files.some((file) => file.path === join(outDir, 'component-map.generated.json')));
 });
 
 test('CLI convert supports Vue component profile and binding config', async () => {
