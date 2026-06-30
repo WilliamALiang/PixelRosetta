@@ -138,3 +138,48 @@ fix: harden integration plan apply paths
 ```
 
 Implementation fix commit hash: `c642533`
+
+## Final Review Fixes
+
+Addressed the final Task 6 review findings in the same worktree.
+
+### Fixes applied
+
+- Tightened apply root-entry safety in `src/codegen/integration/apply.js`.
+  - `planFile` itself must be a real file, not a symlink.
+  - `planDir` itself must be a real directory, not a symlink.
+  - `projectRoot` itself must be a real directory, not a symlink.
+- Kept the prior descendant-path symlink and containment checks for:
+  - target paths under `projectRoot`
+  - `contentFile` paths under `planDir`
+- Added an apply-specific acceptance gate:
+  - every supported `write-file` action now requires its id in `acceptedActionIds`
+  - `autoSafe: true` no longer bypasses explicit acceptance for apply
+- Added regression coverage for:
+  - core apply rejection of symlinked `projectRoot`
+  - core apply rejection of symlinked `planDir`
+  - core apply rejection of `autoSafe` supported writes without accepted ids
+  - MCP rejection of `autoSafe` supported writes without accepted ids
+
+### Verification
+
+Ran the required focused suite:
+
+```bash
+pnpm exec node --test tests/integration-pack.test.js tests/vue-codegen.test.js tests/mcp.test.js
+```
+
+Result:
+
+- 62 tests passed
+- 0 failed
+
+### Final Review Fix Commit
+
+Commit message:
+
+```bash
+fix: require accepted apply actions
+```
+
+Implementation final-fix commit hash: `c2223e4`
