@@ -135,7 +135,7 @@ export function matchBindingMemory({ semanticNode, candidate, bindingMemory, pro
   if (!bindingMemory?.entries?.length) {
     return null;
   }
-  if (projectFingerprint && bindingMemory.projectFingerprint && bindingMemory.projectFingerprint !== projectFingerprint) {
+  if (projectFingerprint && bindingMemory.projectFingerprint !== projectFingerprint) {
     return null;
   }
   const signature = signatureForSemanticNode(semanticNode);

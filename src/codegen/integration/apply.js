@@ -1,7 +1,7 @@
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, parse, resolve, sep } from 'node:path';
 
-import { validateIntegrationPlan } from './validate.js';
+import { isApplyableSupportedWriteAction, validateIntegrationPlan } from './validate.js';
 
 export const APPLY_REPORT_SCHEMA_VERSION = 'pixelrosetta.apply-report.v1';
 
@@ -12,14 +12,6 @@ function assertInsideRoot(rootDir, relativePath, label) {
     throw new Error(`path escapes ${label}: ${relativePath}`);
   }
   return target;
-}
-
-function supportedWriteAction(action) {
-  return action?.supported === true &&
-    ['create-generated-file', 'update-generated-file', 'shared-style-override'].includes(action.kind) &&
-    action.operation === 'write-file' &&
-    typeof action.contentFile === 'string' &&
-    action.contentFile.length > 0;
 }
 
 async function pathInfo(filePath) {
@@ -180,7 +172,7 @@ export async function applyIntegrationPlan({
   const accepted = new Set(acceptedActionIds);
 
   for (const action of plan.actions ?? []) {
-    if (!supportedWriteAction(action)) {
+    if (!isApplyableSupportedWriteAction(action)) {
       skipped.push({ actionId: action.id, reason: 'unsupported', kind: action.kind });
       continue;
     }

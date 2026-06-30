@@ -346,6 +346,7 @@ export interface ProjectLocalComponent extends ProjectAwareMetadata {
 
 export interface ProjectContextReport {
   projectRoot: string;
+  projectFingerprint: string;
   filesRead: string[];
   dependencies: Record<string, string>;
   entryFiles: string[];

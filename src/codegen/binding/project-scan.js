@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 
@@ -19,6 +20,23 @@ const defaultFs = { lstat, readdir, readFile, realpath, stat };
 
 function diagnostic(code, message, path = null, severity = 'warning') {
   return { code, severity, message, ...(path ? { path } : {}) };
+}
+
+function stableJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableJson).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function hashValue(value) {
+  return `sha256:${createHash('sha256').update(stableJson(value)).digest('hex')}`;
 }
 
 function normalizeInsideRoot(projectRoot, filePath) {
@@ -281,6 +299,53 @@ function parseLocalComponent(file) {
   };
 }
 
+function fingerprintThemeSources(themeSources) {
+  return [...themeSources]
+    .map((theme) => ({
+      library: theme.library,
+      source: theme.source,
+      cssVars: theme.cssVars ?? {}
+    }))
+    .sort((left, right) => (
+      left.library.localeCompare(right.library) ||
+      left.source.localeCompare(right.source)
+    ));
+}
+
+function fingerprintLocalComponents(localComponents) {
+  return [...localComponents]
+    .map((component) => ({
+      name: component.name,
+      file: component.file,
+      roles: [...(component.roles ?? [])].sort(),
+      props: component.props ?? {},
+      slots: [...(component.slots ?? [])]
+        .map((slot) => ({
+          name: slot.name,
+          accepts: [...(slot.accepts ?? [])].sort()
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name))
+    }))
+    .sort((left, right) => (
+      left.name.localeCompare(right.name) ||
+      left.file.localeCompare(right.file)
+    ));
+}
+
+function buildProjectFingerprint({ dependencies, entries, themeSources, localComponents }) {
+  return hashValue({
+    dependencies,
+    entryFiles: [...entries]
+      .map((entry) => ({
+        path: entry.path,
+        contentHash: hashValue(entry.content)
+      }))
+      .sort((left, right) => left.path.localeCompare(right.path)),
+    themeSources: fingerprintThemeSources(themeSources),
+    localComponents: fingerprintLocalComponents(localComponents)
+  });
+}
+
 export async function scanVueProject({ projectRoot, maxFiles = DEFAULT_MAX_FILES, maxFileBytes = DEFAULT_MAX_FILE_BYTES, fs = defaultFs } = {}) {
   if (!projectRoot) {
     throw new Error('projectRoot is required');
@@ -326,15 +391,23 @@ export async function scanVueProject({ projectRoot, maxFiles = DEFAULT_MAX_FILES
       }
     }
   }
+  const themeSources = detectThemeSources(styleFiles);
+  const localComponents = componentFiles.map(parseLocalComponent).sort((a, b) => a.name.localeCompare(b.name));
 
   return {
     projectRoot: root,
+    projectFingerprint: buildProjectFingerprint({
+      dependencies,
+      entries,
+      themeSources,
+      localComponents
+    }),
     filesRead: [...new Set(filesRead)].sort(),
     dependencies,
     entryFiles: entries.map((entry) => entry.path).sort(),
     uiLibraries: detectUiLibraries({ dependencies, entries }),
-    themeSources: detectThemeSources(styleFiles),
-    localComponents: componentFiles.map(parseLocalComponent).sort((a, b) => a.name.localeCompare(b.name)),
+    themeSources,
+    localComponents,
     diagnostics
   };
 }

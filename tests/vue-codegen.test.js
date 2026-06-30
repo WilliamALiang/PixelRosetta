@@ -85,7 +85,11 @@ test('generateVueUi component profile writes binding and theme reports', async (
   assert.ok(theme.libraryFit.some((fit) => fit.library === 'ant-design-vue'));
 });
 
-async function createProjectAwareVueProject() {
+async function createProjectAwareVueProject({
+  includeLocalComponent = true,
+  dependencyOverrides = {},
+  vantPrimaryColor = '#1989fa'
+} = {}) {
   const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-target-'));
   await mkdir(join(projectRoot, 'src/components'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
@@ -93,18 +97,21 @@ async function createProjectAwareVueProject() {
     dependencies: {
       vue: '^3.5.0',
       'ant-design-vue': '^4.2.0',
-      vant: '^4.9.0'
+      vant: '^4.9.0',
+      ...dependencyOverrides
     }
   }), 'utf8');
   await writeFile(join(projectRoot, 'src/main.ts'), "import Antd from 'ant-design-vue';\nimport 'vant/lib/index.css';\n", 'utf8');
-  await writeFile(join(projectRoot, 'src/styles/vant.css'), ':root { --van-primary-color: #1989fa; }\n', 'utf8');
-  await writeFile(join(projectRoot, 'src/components/BaseButton.vue'), [
-    '<script setup lang="ts">',
-    'defineOptions({ name: "BaseButton" });',
-    'defineProps<{ type?: "primary" | "default"; disabled?: boolean }>();',
-    '</script>',
-    '<template><button><slot /></button></template>'
-  ].join('\n'), 'utf8');
+  await writeFile(join(projectRoot, 'src/styles/vant.css'), `:root { --van-primary-color: ${vantPrimaryColor}; }\n`, 'utf8');
+  if (includeLocalComponent) {
+    await writeFile(join(projectRoot, 'src/components/BaseButton.vue'), [
+      '<script setup lang="ts">',
+      'defineOptions({ name: "BaseButton" });',
+      'defineProps<{ type?: "primary" | "default"; disabled?: boolean }>();',
+      '</script>',
+      '<template><button><slot /></button></template>'
+    ].join('\n'), 'utf8');
+  }
   return projectRoot;
 }
 
@@ -270,6 +277,7 @@ test('public types document v6 Vue integration options and reports', async () =>
   assert.match(types, /componentLibraries\?: ComponentLibraryRegistration\[\]/);
   assert.match(types, /integrationPack\?: boolean/);
   assert.match(types, /bindingMemoryFile\?: string \| null/);
+  assert.match(types, /projectFingerprint: string/);
   assert.match(types, /interface IntegrationPlan/);
   assert.match(types, /interface ApplyIntegrationPlanOptions/);
   assert.match(types, /interface ApplyIntegrationPlanReport/);
@@ -398,6 +406,73 @@ test('generateVueUi ignores bindingMemoryFile unless integrationPack is enabled'
   assert.equal(ignoredButton.selected?.memoryMatched, undefined);
   assert.equal(ignoredApp, baselineApp);
   assert.deepEqual(ignoredBindings, baselineBindings);
+});
+
+test('generateVueUi does not reuse generated binding memory across different project fingerprints', async () => {
+  const specOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-memory-spec-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: specOutDir
+  });
+  const projectRootA = await createProjectAwareVueProject({ includeLocalComponent: false });
+  const outDirA = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-memory-a-'));
+  const projectARun = await generateVueUi(spec, {
+    outDir: outDirA,
+    profile: 'component',
+    projectRoot: projectRootA,
+    integrationPack: true,
+    componentBindingConfig: {
+      componentLibraries: [
+        { id: 'vant', priority: 100 },
+        { id: 'ant-design-vue', priority: 80 }
+      ],
+      threshold: 0.82
+    }
+  });
+  const projectAMapPath = filePath(projectARun, 'component-map.generated.json');
+  const projectAMap = JSON.parse(await readFile(projectAMapPath, 'utf8'));
+  const projectABindings = JSON.parse(await readFile(filePath(projectARun, 'component-bindings-report.json'), 'utf8'));
+  const projectAButton = projectABindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(projectAButton.selected?.library, 'vant');
+  assert.equal(projectAButton.selected?.component, 'VanButton');
+  assert.match(projectAMap.projectFingerprint, /^sha256:[0-9a-f]{64}$/);
+
+  const projectRootB = await createProjectAwareVueProject({
+    includeLocalComponent: false,
+    dependencyOverrides: { 'project-fingerprint-marker': '^1.0.0' }
+  });
+  const baselineOutDirB = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-memory-b-base-'));
+  const baselineRunB = await generateVueUi(spec, {
+    outDir: baselineOutDirB,
+    profile: 'component',
+    projectRoot: projectRootB,
+    integrationPack: true
+  });
+  const baselineBindingsB = JSON.parse(await readFile(filePath(baselineRunB, 'component-bindings-report.json'), 'utf8'));
+  const baselineMapB = JSON.parse(await readFile(filePath(baselineRunB, 'component-map.generated.json'), 'utf8'));
+  const baselineButtonB = baselineBindingsB.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(baselineButtonB.selected?.library, 'ant-design-vue');
+  assert.equal(baselineButtonB.selected?.component, 'AButton');
+  assert.notEqual(baselineMapB.projectFingerprint, projectAMap.projectFingerprint);
+
+  const memoryOutDirB = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-memory-b-memory-'));
+  const memoryRunB = await generateVueUi(spec, {
+    outDir: memoryOutDirB,
+    profile: 'component',
+    projectRoot: projectRootB,
+    integrationPack: true,
+    bindingMemoryFile: projectAMapPath
+  });
+  const memoryBindingsB = JSON.parse(await readFile(filePath(memoryRunB, 'component-bindings-report.json'), 'utf8'));
+  const memoryMapB = JSON.parse(await readFile(filePath(memoryRunB, 'component-map.generated.json'), 'utf8'));
+  const memoryButtonB = memoryBindingsB.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(memoryButtonB.selected?.library, 'ant-design-vue');
+  assert.equal(memoryButtonB.selected?.component, 'AButton');
+  assert.equal(memoryButtonB.selected?.memoryMatched, undefined);
+  assert.equal(memoryMapB.projectFingerprint, baselineMapB.projectFingerprint);
 });
 
 test('CLI generate supports Vue target', async () => {

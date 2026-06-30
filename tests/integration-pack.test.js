@@ -294,6 +294,44 @@ test('matchBindingMemory finds a compatible previous binding for a semantic cand
   assert.equal(match.binding.component, 'VanButton');
 });
 
+test('matchBindingMemory rejects memory without a fingerprint when current project fingerprint is known', () => {
+  const bindingMemory = {
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: [
+      {
+        signature: {
+          role: 'button',
+          intent: 'primary-action',
+          visualBucket: { height: 'small', radius: 'medium', fillFamily: 'primary' }
+        },
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary', size: 'small' },
+          slots: { default: 'text' },
+          stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+        },
+        confidence: 0.91,
+        evidence: ['previous.accepted.binding']
+      }
+    ]
+  };
+  const semanticNode = {
+    role: 'button',
+    intent: 'primary-action',
+    visual: { height: 30, radius: 6, fill: '#2563eb' }
+  };
+
+  const match = matchBindingMemory({
+    semanticNode,
+    candidate: { library: 'vant', component: 'VanButton' },
+    bindingMemory,
+    projectFingerprint: 'project-current'
+  });
+
+  assert.equal(match, null);
+});
+
 test('matchBindingMemory does not reuse memory from a different project fingerprint', () => {
   const bindingMemory = {
     schemaVersion: 'pixelrosetta.component-map.v1',
@@ -370,6 +408,7 @@ test('writeIntegrationPack writes integration plan, component map, adapter lock,
   const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-pack-project-'));
   const projectContext = {
     projectRoot,
+    projectFingerprint: 'sha256:project-fingerprint',
     dependencies: { vue: '^3.5.0', 'ant-design-vue': '^4.2.0' },
     uiLibraries: [{ id: 'ant-design-vue', version: '^4.2.0', installed: true, evidence: ['package.json'] }],
     themeSources: [{ library: 'ant-design-vue', source: 'src/theme/antd.ts', tokens: { colorPrimary: '#1677ff' }, confidence: 0.8 }],
@@ -457,6 +496,7 @@ test('writeIntegrationPack writes integration plan, component map, adapter lock,
   assert.ok(plan.actions.some((action) => action.kind === 'theme-patch'));
   assert.ok(plan.actions.some((action) => action.kind === 'shared-style-override' && action.contentFile === 'patches/shared-overrides.generated.css'));
   assert.equal(componentMap.schemaVersion, 'pixelrosetta.component-map.v1');
+  assert.equal(componentMap.projectFingerprint, projectContext.projectFingerprint);
   assert.equal(adapterLock.adapters[0].adapterSdkVersion, 2);
   assert.match(adapterLock.adapters[0].catalogHash, /^sha256:/);
   assert.match(overrideCss, /\.pr-bind-a-button/);
@@ -560,7 +600,7 @@ test('validateIntegrationPlan blocks path escapes and unaccepted required action
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.actionNotAccepted'));
 });
 
-test('validateIntegrationPlan requires acceptance for supported write actions in apply mode, including autoSafe', async () => {
+test('validateIntegrationPlan only requires acceptance for apply-supported write kinds', async () => {
   const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-project-'));
   const plan = {
     schemaVersion: 'pixelrosetta.integration-plan.v1',
@@ -593,7 +633,55 @@ test('validateIntegrationPlan requires acceptance for supported write actions in
     .filter((diagnostic) => diagnostic.code === 'integration.actionNotAccepted')
     .map((diagnostic) => diagnostic.actionId)
     .sort();
-  assert.deepEqual(notAccepted, ['action.auto-safe', 'action.requires-acceptance-by-default']);
+  assert.deepEqual(notAccepted, ['action.requires-acceptance-by-default']);
+  assert.ok(report.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'integration.actionUnsupported' &&
+    diagnostic.actionId === 'action.auto-safe'
+  )));
+});
+
+test('validateIntegrationPlan and applyIntegrationPlan agree to skip unsupported write-file kinds', async () => {
+  const outDir = await applyTempDir('pixelrosetta-unsupported-plan-');
+  const projectRoot = await applyTempDir('pixelrosetta-unsupported-project-');
+  const planPath = join(outDir, 'pixelrosetta.integration-plan.json');
+  const plan = {
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.theme.review-only',
+        kind: 'theme-patch',
+        targetPath: 'src/styles/theme.css',
+        operation: 'write-file',
+        contentFile: 'patches/theme.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  };
+  await writeFile(planPath, JSON.stringify(plan, null, 2), 'utf8');
+
+  const validation = await validateIntegrationPlan({ plan, projectRoot, acceptedActionIds: [] });
+  const applied = await applyIntegrationPlan({
+    planFile: planPath,
+    projectRoot,
+    acceptedActionIds: [],
+    outDir
+  });
+
+  assert.equal(validation.status, 'warn');
+  assert.equal(validation.diagnostics.some((diagnostic) => diagnostic.code === 'integration.actionNotAccepted'), false);
+  assert.ok(validation.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'integration.actionUnsupported' &&
+    diagnostic.actionId === 'action.theme.review-only'
+  )));
+  assert.equal(applied.status, 'warn');
+  assert.deepEqual(applied.applied, []);
+  assert.deepEqual(applied.skipped, [{
+    actionId: 'action.theme.review-only',
+    reason: 'unsupported',
+    kind: 'theme-patch'
+  }]);
 });
 
 test('validateIntegrationPlan detects preflight hash mismatch', async () => {

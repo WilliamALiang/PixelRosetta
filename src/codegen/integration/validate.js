@@ -3,6 +3,11 @@ import { readFile, stat } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
 export const INTEGRATION_VALIDATION_SCHEMA_VERSION = 'pixelrosetta.integration-validation.v1';
+export const SUPPORTED_APPLY_WRITE_ACTION_KINDS = new Set([
+  'create-generated-file',
+  'update-generated-file',
+  'shared-style-override'
+]);
 
 function diagnostic(code, severity, message, actionId = null, path = null) {
   return { code, severity, message, ...(actionId ? { actionId } : {}), ...(path ? { path } : {}) };
@@ -36,8 +41,16 @@ function statusFromDiagnostics(diagnostics) {
   return 'pass';
 }
 
-function isApplyableSupportedWriteAction(action) {
+function isReviewableWriteAction(action) {
   return action?.supported === true &&
+    action.operation === 'write-file' &&
+    typeof action.contentFile === 'string' &&
+    action.contentFile.length > 0;
+}
+
+export function isApplyableSupportedWriteAction(action) {
+  return action?.supported === true &&
+    SUPPORTED_APPLY_WRITE_ACTION_KINDS.has(action.kind) &&
     action.operation === 'write-file' &&
     typeof action.contentFile === 'string' &&
     action.contentFile.length > 0;
@@ -99,6 +112,17 @@ export async function validateIntegrationPlan({
           )
         );
       }
+    }
+    if (mode === 'apply' && isReviewableWriteAction(action) && !isApplyableSupportedWriteAction(action)) {
+      diagnostics.push(
+        diagnostic(
+          'integration.actionUnsupported',
+          'warn',
+          `Action is review-only in v6 apply mode: ${action.id}`,
+          action.id,
+          action.targetPath ?? null
+        )
+      );
     }
     if (mode === 'apply' && isApplyableSupportedWriteAction(action) && !accepted.has(action.id)) {
       diagnostics.push(

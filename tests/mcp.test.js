@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { callPixelRosettaTool, pixelRosettaTools } from '../src/mcp/tools.js';
+import { scanVueProject } from '../src/codegen/binding/project-scan.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
 import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
 
@@ -313,9 +314,11 @@ test('generate_ui_code MCP tool writes integration pack artifacts when requested
 test('generate_ui_code MCP tool accepts bindingMemoryFile for integration-pack dry run', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-generate-v6-memory-'));
   const projectRoot = await createMcpVueProject();
+  const projectContext = await scanVueProject({ projectRoot });
   const memoryPath = join(outDir, 'memory.json');
   await writeFile(memoryPath, JSON.stringify({
     schemaVersion: 'pixelrosetta.component-map.v1',
+    projectFingerprint: projectContext.projectFingerprint,
     entries: [{
       signature: signatureForSemanticNode({
         role: 'button',

@@ -60,6 +60,7 @@ test('scanVueProject reads dependencies, entries, Vant CSS vars, and local compo
   const projectRoot = await createVueProject();
   const report = await scanVueProject({ projectRoot });
 
+  assert.match(report.projectFingerprint, /^sha256:[0-9a-f]{64}$/);
   assert.equal(report.dependencies.vue, '^3.5.0');
   assert.equal(report.dependencies['ant-design-vue'], '^4.2.0');
   assert.equal(report.dependencies.vant, '^4.9.0');
@@ -76,6 +77,28 @@ test('scanVueProject reads dependencies, entries, Vant CSS vars, and local compo
     assert.ok(Array.isArray(item.sourceRefs));
   }
   assert.deepEqual(report.diagnostics.filter((diagnostic) => diagnostic.severity === 'error'), []);
+});
+
+test('scanVueProject fingerprint is path-independent for equivalent projects and changes when binding facts change', async () => {
+  const projectRootA = await createVueProject();
+  const projectRootB = await createVueProject();
+
+  const reportA = await scanVueProject({ projectRoot: projectRootA });
+  const reportB = await scanVueProject({ projectRoot: projectRootB });
+
+  assert.equal(reportA.projectFingerprint, reportB.projectFingerprint);
+
+  await writeFile(join(projectRootB, 'package.json'), JSON.stringify({
+    dependencies: {
+      vue: '^3.5.0',
+      'ant-design-vue': '^4.2.0',
+      vant: '^4.9.1'
+    }
+  }, null, 2), 'utf8');
+
+  const changedReport = await scanVueProject({ projectRoot: projectRootB });
+
+  assert.notEqual(changedReport.projectFingerprint, reportA.projectFingerprint);
 });
 
 test('scanVueProject rejects a missing project root', async () => {
