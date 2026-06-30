@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { generateHtmlUi } from './codegen/html.js';
+import { applyIntegrationPlan } from './codegen/integration/apply.js';
 import { generateReactUi } from './codegen/react.js';
 import { generateVueUi } from './codegen/vue.js';
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from './core/pipeline.js';
@@ -30,6 +31,17 @@ function hasFlag(args, flagName) {
   return args.includes(flagName);
 }
 
+function readRepeatedFlag(args, flagName) {
+  const values = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === flagName && index + 1 < args.length) {
+      values.push(args[index + 1]);
+      index += 1;
+    }
+  }
+  return values;
+}
+
 async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
@@ -49,6 +61,7 @@ function usage() {
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
       'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -153,6 +166,25 @@ async function validateCommand(args) {
   if (!result.valid) {
     process.exitCode = 1;
   }
+}
+
+async function applyPlanCommand(args) {
+  const planFile = args[0];
+  const projectRoot = readFlag(args, '--project-root');
+  const acceptedActionIds = readRepeatedFlag(args, '--accept');
+  const dryRun = hasFlag(args, '--dry-run');
+  const outDir = readFlag(args, '--out');
+  if (!planFile || !projectRoot) {
+    throw new Error('apply-plan requires <integration-plan-json> --project-root <dir>');
+  }
+
+  printJson(await applyIntegrationPlan({
+    planFile,
+    projectRoot,
+    acceptedActionIds,
+    dryRun,
+    outDir
+  }));
 }
 
 async function screenshotCommand(args) {
@@ -383,6 +415,11 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'repair-loop') {
     await repairLoopCommand(args);
+    return;
+  }
+
+  if (command === 'apply-plan') {
+    await applyPlanCommand(args);
     return;
   }
 

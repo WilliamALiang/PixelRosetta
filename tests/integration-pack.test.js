@@ -12,9 +12,35 @@ import {
 } from '../src/codegen/binding/adapter-sdk-v2.js';
 import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
+import { applyIntegrationPlan } from '../src/codegen/integration/apply.js';
 import { buildComponentMap, matchBindingMemory, readComponentMap } from '../src/codegen/integration/component-map.js';
 import { fileHash, validateIntegrationPlan } from '../src/codegen/integration/validate.js';
 import { writeIntegrationPack } from '../src/codegen/integration/pack.js';
+
+async function writeApplyFixture() {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-pack-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-project-'));
+  await mkdir(join(outDir, 'patches'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.pr-bind-a-button {\n  height: 28px;\n}\n', 'utf8');
+  const planPath = join(outDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.styles.shared-overrides',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  }, null, 2), 'utf8');
+  return { outDir, projectRoot, planPath };
+}
 
 test('normalizeAdapterToV2 converts v1 Ant Design Vue catalog into Adapter SDK v2 data', () => {
   const adapter = normalizeAdapterToV2(antDesignVueAdapter);
@@ -589,4 +615,49 @@ test('validateIntegrationPlan detects preflight hash mismatch', async () => {
 
   assert.equal(report.status, 'block');
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.preflightHashMismatch'));
+});
+
+test('applyIntegrationPlan dry run reports accepted writes without mutating project', async () => {
+  const { outDir, projectRoot, planPath } = await writeApplyFixture();
+  const result = await applyIntegrationPlan({
+    planFile: planPath,
+    projectRoot,
+    acceptedActionIds: ['action.styles.shared-overrides'],
+    dryRun: true,
+    outDir
+  });
+
+  assert.equal(result.status, 'pass');
+  assert.equal(result.applied.length, 0);
+  assert.equal(result.skipped[0].reason, 'dry-run');
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan writes only accepted supported actions under projectRoot', async () => {
+  const { outDir, projectRoot, planPath } = await writeApplyFixture();
+  const result = await applyIntegrationPlan({
+    planFile: planPath,
+    projectRoot,
+    acceptedActionIds: ['action.styles.shared-overrides'],
+    dryRun: false,
+    outDir
+  });
+
+  const target = join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css');
+  const css = await readFile(target, 'utf8');
+  const report = JSON.parse(await readFile(join(outDir, 'pixelrosetta.apply-report.json'), 'utf8'));
+
+  assert.equal(result.status, 'pass');
+  assert.equal(result.applied[0].actionId, 'action.styles.shared-overrides');
+  assert.match(css, /\.pr-bind-a-button/);
+  assert.equal(report.applied[0].path, target);
+});
+
+test('applyIntegrationPlan rejects unaccepted action', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+
+  await assert.rejects(
+    () => applyIntegrationPlan({ planFile: planPath, projectRoot, acceptedActionIds: [] }),
+    /Integration plan validation failed/
+  );
 });

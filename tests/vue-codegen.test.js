@@ -398,6 +398,49 @@ test('CLI generate passes integration pack and binding memory options to Vue gen
   assert.ok(output.files.some((file) => file.path === join(outDir, 'component-map.generated.json')));
 });
 
+test('CLI apply-plan dry run returns apply report without writing target project', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-pack-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-project-'));
+  await mkdir(join(outDir, 'patches'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.x { height: 28px; }\n', 'utf8');
+  const planPath = join(outDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.styles.shared-overrides',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  }), 'utf8');
+
+  const result = spawnSync(process.execPath, [
+    cliPath.pathname,
+    'apply-plan',
+    planPath,
+    '--project-root',
+    projectRoot,
+    '--accept',
+    'action.styles.shared-overrides',
+    '--dry-run',
+    '--out',
+    outDir
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 0);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.status, 'pass');
+  assert.equal(output.applied.length, 0);
+  assert.equal(output.skipped[0].reason, 'dry-run');
+});
+
 test('CLI convert supports Vue component profile and binding config', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-convert-'));
   const configPath = join(outDir, 'binding-config.json');

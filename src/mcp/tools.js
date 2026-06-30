@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { generateHtmlUi } from '../codegen/html.js';
+import { applyIntegrationPlan } from '../codegen/integration/apply.js';
 import { generateReactUi } from '../codegen/react.js';
 import { generateVueUi } from '../codegen/vue.js';
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../core/pipeline.js';
@@ -219,6 +220,25 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         profile: { type: 'string' },
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' }
+      }
+    }
+  },
+  {
+    name: 'apply_integration_plan',
+    description: 'Apply explicitly accepted, validated PixelRosetta Vue integration-plan actions to a target project.',
+    inputSchema: {
+      type: 'object',
+      required: ['planFile', 'projectRoot'],
+      properties: {
+        planFile: { type: 'string', description: 'Path to pixelrosetta.integration-plan.json.' },
+        projectRoot: { type: 'string', description: 'Target Vue project root. Must match the plan project root.' },
+        acceptedActionIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Action ids explicitly accepted for apply.'
+        },
+        dryRun: { type: 'boolean', description: 'When true, validate and report without writing project files.' },
+        outDir: outDirProperty
       }
     }
   },
@@ -460,6 +480,16 @@ export async function callPixelRosettaTool(name, args = {}) {
 
   if (name === 'convert_design_to_code') {
     return convertDesignToCodeTool(args);
+  }
+
+  if (name === 'apply_integration_plan') {
+    return toolResult(await applyIntegrationPlan({
+      planFile: args.planFile,
+      projectRoot: args.projectRoot,
+      acceptedActionIds: args.acceptedActionIds ?? [],
+      dryRun: Boolean(args.dryRun),
+      outDir: args.outDir ?? null
+    }));
   }
 
   if (name === 'validate_page_spec') {

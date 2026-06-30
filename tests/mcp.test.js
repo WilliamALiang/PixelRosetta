@@ -27,6 +27,7 @@ test('exports the v1 MCP tool definitions', () => {
       'run_repair_loop',
       'convert_design_to_code',
       'convert_design_to_react',
+      'apply_integration_plan',
       'validate_page_spec'
     ]
   );
@@ -135,6 +136,40 @@ test('validate_page_spec returns validation diagnostics for artifacts', async ()
   });
 
   assert.deepEqual(result.structuredContent, { valid: true, diagnostics: [] });
+});
+
+test('apply_integration_plan MCP tool applies accepted supported integration action', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-pack-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-project-'));
+  await mkdir(join(outDir, 'patches'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.mcp { height: 28px; }\n', 'utf8');
+  const planFile = join(outDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.styles.shared-overrides',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  }), 'utf8');
+
+  const result = await callPixelRosettaTool('apply_integration_plan', {
+    planFile,
+    projectRoot,
+    acceptedActionIds: ['action.styles.shared-overrides'],
+    outDir
+  });
+
+  assert.equal(result.structuredContent.status, 'pass');
+  assert.ok(result.structuredContent.applied.some((item) => item.actionId === 'action.styles.shared-overrides'));
 });
 
 test('convert_design_to_react exports Page Spec and React artifacts for agents', async () => {
