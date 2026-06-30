@@ -30,12 +30,14 @@ function importFor(adapter, componentName) {
 }
 
 function publicCandidates(candidates) {
-  return candidates.map(({ library, component, confidence, reasons, evidence }) => ({
+  return candidates.map(({ library, component, confidence, reasons, evidence, diagnostics, sourceRefs }) => ({
     library,
     component,
     confidence,
     reasons,
-    ...(evidence?.length ? { evidence } : {})
+    ...(evidence?.length ? { evidence } : {}),
+    ...(diagnostics?.length ? { diagnostics } : {}),
+    ...(sourceRefs?.length ? { sourceRefs } : {})
   }));
 }
 
@@ -68,6 +70,8 @@ export function bindSemanticNode({ semanticNode, adapters, config, themeResults 
         componentCatalog: component,
         priority: libraryPriority(config, adapter.id),
         evidence: component.evidence ?? [],
+        diagnostics: component.diagnostics ?? [],
+        sourceRefs: component.sourceRefs ?? [],
         reasons: [
           component.roles?.includes(semanticNode.role) ? `role.${semanticNode.role}` : null,
           component.roles?.includes(semanticNode.intent) ? `intent.${semanticNode.intent}` : null,
@@ -120,7 +124,7 @@ export function bindSemanticNode({ semanticNode, adapters, config, themeResults 
   return {
     semanticNode,
     candidates: publicCandidateList,
-    selected: { library: best.library, component: best.component },
+    selected: publicCandidates([best])[0],
     binding,
     styleResolution,
     slotAssignments,

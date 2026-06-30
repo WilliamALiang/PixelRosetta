@@ -16,6 +16,10 @@ function componentStylePolicy() {
   };
 }
 
+function evidenceFor(localComponent) {
+  return Array.isArray(localComponent.evidence) ? localComponent.evidence : [localComponent.file];
+}
+
 export function buildProjectAdapter(projectContext) {
   const imports = {};
   const components = [];
@@ -30,9 +34,12 @@ export function buildProjectAdapter(projectContext) {
       roles: localComponent.roles ?? ['container'],
       props: localComponent.props ?? {},
       slots: localComponent.slots ?? [],
-      evidence: [localComponent.file],
+      evidence: evidenceFor(localComponent),
+      confidence: localComponent.confidence ?? 0.5,
       projectConfidence: localComponent.confidence ?? 0.5,
       reasons: localComponent.reasons ?? [],
+      diagnostics: localComponent.diagnostics ?? [],
+      sourceRefs: localComponent.sourceRefs ?? [],
       stylePolicy: componentStylePolicy(localComponent)
     });
   }

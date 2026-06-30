@@ -103,6 +103,10 @@ test('scanVueProject does not read symlink targets outside projectRoot', async (
 test('buildProjectAdapter emits declarative project-local components from scan results', async () => {
   const projectRoot = await createVueProject();
   const context = await scanVueProject({ projectRoot });
+  const scannedButton = context.localComponents.find((component) => component.name === 'BaseButton');
+  scannedButton.diagnostics = [{ code: 'project.component.note', severity: 'warning', message: 'scanner diagnostic', path: scannedButton.file }];
+  scannedButton.sourceRefs = [{ path: scannedButton.file, line: 2 }];
+  scannedButton.evidence = ['src/components/BaseButton.vue', 'src/main.ts'];
   const adapter = buildProjectAdapter(context);
   const button = adapter.components.find((component) => component.name === 'BaseButton');
 
@@ -112,12 +116,18 @@ test('buildProjectAdapter emits declarative project-local components from scan r
   assert.ok(button.roles.includes('button'));
   assert.equal(button.props.disabled, 'boolean');
   assert.ok(button.slots.some((slot) => slot.name === 'icon'));
-  assert.deepEqual(button.evidence, ['src/components/BaseButton.vue']);
+  assert.deepEqual(button.evidence, scannedButton.evidence);
+  assert.deepEqual(button.diagnostics, scannedButton.diagnostics);
+  assert.deepEqual(button.sourceRefs, scannedButton.sourceRefs);
 });
 
-test('binding engine prefers high-confidence project-local component and preserves evidence', async () => {
+test('binding engine prefers high-confidence project-local component and preserves scanner metadata', async () => {
   const projectRoot = await createVueProject();
   const context = await scanVueProject({ projectRoot });
+  const scannedButton = context.localComponents.find((component) => component.name === 'BaseButton');
+  scannedButton.diagnostics = [{ code: 'project.component.note', severity: 'warning', message: 'scanner diagnostic', path: scannedButton.file }];
+  scannedButton.sourceRefs = [{ path: scannedButton.file, line: 2 }];
+  scannedButton.evidence = ['src/components/BaseButton.vue', 'src/main.ts'];
   const projectAdapter = buildProjectAdapter(context);
   const decision = bindSemanticNode({
     semanticNode: {
@@ -141,6 +151,14 @@ test('binding engine prefers high-confidence project-local component and preserv
 
   assert.equal(decision.selected.library, 'project-local');
   assert.equal(decision.selected.component, 'BaseButton');
-  assert.deepEqual(decision.candidates[0].evidence, ['src/components/BaseButton.vue']);
+  assert.deepEqual(decision.selected.evidence, scannedButton.evidence);
+  assert.deepEqual(decision.selected.diagnostics, scannedButton.diagnostics);
+  assert.deepEqual(decision.selected.sourceRefs, scannedButton.sourceRefs);
+  assert.deepEqual(decision.candidates[0].evidence, scannedButton.evidence);
+  assert.deepEqual(decision.candidates[0].diagnostics, scannedButton.diagnostics);
+  assert.deepEqual(decision.candidates[0].sourceRefs, scannedButton.sourceRefs);
+  assert.deepEqual(decision.binding.candidates[0].evidence, scannedButton.evidence);
+  assert.deepEqual(decision.binding.candidates[0].diagnostics, scannedButton.diagnostics);
+  assert.deepEqual(decision.binding.candidates[0].sourceRefs, scannedButton.sourceRefs);
   assert.equal(decision.binding.import.source, '@/components/BaseButton.vue');
 });
