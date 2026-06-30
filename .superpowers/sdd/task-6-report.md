@@ -183,3 +183,50 @@ fix: require accepted apply actions
 ```
 
 Implementation final-fix commit hash: `c2223e4`
+
+## Additional Final Review Fixes
+
+Addressed the remaining Task 6 final review finding in the same worktree.
+
+### Fixes applied
+
+- Replaced the root-entry guard with a stricter absolute-path ancestry walk in `src/codegen/integration/apply.js`.
+  - The helper now walks the supplied absolute path segments with `lstat`.
+  - It rejects symlinks anywhere in the supplied ancestry, including ancestors and leaf.
+  - This now covers:
+    - `projectRoot`
+    - `planFile`
+    - `planDir`
+- Kept the existing descendant-path protections for:
+  - target paths under `projectRoot`
+  - `contentFile` paths under `planDir`
+  - mixed-plan preflight before any write
+  - explicit acceptance for every applyable write action, including `autoSafe`
+- Canonicalized normal apply test fixtures onto `realpath(tmpdir())` so the default fixture base does not accidentally rely on macOS `/var -> /private/var`.
+- Added regression coverage for:
+  - core apply rejection of a symlinked ancestor in `projectRoot`
+  - core apply rejection of a symlinked ancestor in `planFile` / `planDir`
+  - CLI rejection of a symlinked ancestor in `projectRoot`
+
+### Verification
+
+Ran the required focused suite:
+
+```bash
+pnpm exec node --test tests/integration-pack.test.js tests/vue-codegen.test.js tests/mcp.test.js
+```
+
+Result:
+
+- 65 tests passed
+- 0 failed
+
+### Additional Final Review Fix Commit
+
+Commit message:
+
+```bash
+fix: reject apply symlink ancestors
+```
+
+Implementation additional-final-fix commit hash: `f08b50e`
