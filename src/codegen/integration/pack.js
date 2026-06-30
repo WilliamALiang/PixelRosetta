@@ -4,6 +4,7 @@ import { join, relative, sep } from 'node:path';
 
 import { adapterCatalogHash, normalizeAdapterToV2, validateAdapterV2 } from '../binding/adapter-sdk-v2.js';
 import { buildComponentMap } from './component-map.js';
+import { validateIntegrationPlan } from './validate.js';
 
 export const INTEGRATION_PLAN_SCHEMA_VERSION = 'pixelrosetta.integration-plan.v1';
 export const ADAPTER_LOCK_SCHEMA_VERSION = 'pixelrosetta.adapter-lock.v1';
@@ -113,6 +114,16 @@ function validateAdaptersForPack(adapters = []) {
   };
 }
 
+function statusFromDiagnostics(diagnostics = []) {
+  if (diagnostics.some((item) => item.severity === 'block' || item.severity === 'error')) {
+    return 'block';
+  }
+  if (diagnostics.some((item) => item.severity === 'warn')) {
+    return 'warn';
+  }
+  return 'pass';
+}
+
 export function buildIntegrationPackPayload({
   outDir,
   designFile = null,
@@ -186,6 +197,24 @@ export function buildIntegrationPackPayload({
 
 export async function writeIntegrationPack(options = {}) {
   const payload = buildIntegrationPackPayload(options);
+  const planValidationReport = await validateIntegrationPlan({
+    plan: payload.integrationPlan,
+    projectRoot: options.projectContext?.projectRoot,
+    acceptedActionIds: [],
+    mode: 'dry-run'
+  });
+  payload.validationReport = {
+    ...payload.validationReport,
+    ...planValidationReport,
+    diagnostics: [
+      ...payload.validationReport.diagnostics,
+      ...planValidationReport.diagnostics
+    ],
+    status: statusFromDiagnostics([
+      ...payload.validationReport.diagnostics,
+      ...planValidationReport.diagnostics
+    ])
+  };
   const patchDir = join(options.outDir, 'patches');
   await mkdir(patchDir, { recursive: true });
 

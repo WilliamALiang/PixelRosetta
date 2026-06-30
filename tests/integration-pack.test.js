@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 
@@ -13,6 +13,7 @@ import {
 import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 import { buildComponentMap, matchBindingMemory, readComponentMap } from '../src/codegen/integration/component-map.js';
+import { fileHash, validateIntegrationPlan } from '../src/codegen/integration/validate.js';
 import { writeIntegrationPack } from '../src/codegen/integration/pack.js';
 
 test('normalizeAdapterToV2 converts v1 Ant Design Vue catalog into Adapter SDK v2 data', () => {
@@ -483,4 +484,72 @@ test('writeIntegrationPack keeps artifacts under outDir and away from projectRoo
 
   const writtenProjectEntries = await readdir(projectRoot, { recursive: true });
   assert.equal(writtenProjectEntries.length, 0);
+});
+
+test('validateIntegrationPlan blocks path escapes and unaccepted required actions', async () => {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-project-'));
+  const plan = {
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.escape',
+        kind: 'shared-style-override',
+        targetPath: '../outside.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      },
+      {
+        id: 'action.not-accepted',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  };
+
+  const report = await validateIntegrationPlan({ plan, projectRoot, acceptedActionIds: [] });
+
+  assert.equal(report.status, 'block');
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.pathEscapesProject'));
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.actionNotAccepted'));
+});
+
+test('validateIntegrationPlan detects preflight hash mismatch', async () => {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-hash-'));
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  const targetPath = join(projectRoot, 'src/styles/pixelrosetta.css');
+  await writeFile(targetPath, '.old { color: red; }\\n', 'utf8');
+  const originalHash = await fileHash(targetPath);
+  await writeFile(targetPath, '.changed { color: blue; }\\n', 'utf8');
+  const plan = {
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.styles.shared-overrides',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true,
+        preflight: { targetHash: originalHash }
+      }
+    ]
+  };
+
+  const report = await validateIntegrationPlan({
+    plan,
+    projectRoot,
+    acceptedActionIds: ['action.styles.shared-overrides']
+  });
+
+  assert.equal(report.status, 'block');
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.preflightHashMismatch'));
 });

@@ -1,0 +1,125 @@
+import { createHash } from 'node:crypto';
+import { readFile, stat } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
+
+export const INTEGRATION_VALIDATION_SCHEMA_VERSION = 'pixelrosetta.integration-validation.v1';
+
+function diagnostic(code, severity, message, actionId = null, path = null) {
+  return { code, severity, message, ...(actionId ? { actionId } : {}), ...(path ? { path } : {}) };
+}
+
+export function assertInsideProject(projectRoot, relativePath) {
+  const root = resolve(projectRoot);
+  const target = resolve(root, relativePath);
+  if (target !== root && !target.startsWith(`${root}${sep}`)) {
+    throw new Error(`path escapes projectRoot: ${relativePath}`);
+  }
+  return target;
+}
+
+export async function fileHash(filePath) {
+  const info = await stat(filePath).catch(() => null);
+  if (!info?.isFile()) {
+    return null;
+  }
+  const content = await readFile(filePath);
+  return `sha256:${createHash('sha256').update(content).digest('hex')}`;
+}
+
+function statusFromDiagnostics(diagnostics) {
+  if (diagnostics.some((item) => item.severity === 'block')) {
+    return 'block';
+  }
+  if (diagnostics.some((item) => item.severity === 'warn')) {
+    return 'warn';
+  }
+  return 'pass';
+}
+
+export async function validateIntegrationPlan({
+  plan,
+  projectRoot = plan?.project?.root,
+  acceptedActionIds = [],
+  mode = 'apply'
+} = {}) {
+  const diagnostics = [];
+  if (plan?.schemaVersion !== 'pixelrosetta.integration-plan.v1') {
+    diagnostics.push(
+      diagnostic(
+        'integration.schemaInvalid',
+        'block',
+        'Integration plan schemaVersion is invalid'
+      )
+    );
+  }
+  if (!projectRoot || !plan?.project?.root || resolve(projectRoot) !== resolve(plan.project.root)) {
+    diagnostics.push(
+      diagnostic(
+        'integration.projectRootMismatch',
+        'block',
+        'Plan project root must match requested projectRoot'
+      )
+    );
+  }
+
+  const accepted = new Set(acceptedActionIds);
+  for (const action of plan?.actions ?? []) {
+    if (action.targetPath) {
+      try {
+        const target = assertInsideProject(projectRoot, action.targetPath);
+        if (action.preflight?.targetHash) {
+          const currentHash = await fileHash(target);
+          if (currentHash !== action.preflight.targetHash) {
+            diagnostics.push(
+              diagnostic(
+                'integration.preflightHashMismatch',
+                'block',
+                `Preflight hash mismatch for ${action.targetPath}`,
+                action.id,
+                action.targetPath
+              )
+            );
+          }
+        }
+      } catch {
+        diagnostics.push(
+          diagnostic(
+            'integration.pathEscapesProject',
+            'block',
+            `Action target escapes projectRoot: ${action.targetPath}`,
+            action.id,
+            action.targetPath
+          )
+        );
+      }
+    }
+    if (mode === 'apply' && action.requiresAcceptance && !action.autoSafe && !accepted.has(action.id)) {
+      diagnostics.push(
+        diagnostic(
+          'integration.actionNotAccepted',
+          'block',
+          `Action requires explicit acceptance: ${action.id}`,
+          action.id,
+          action.targetPath ?? null
+        )
+      );
+    }
+    if (mode === 'apply' && action.supported === false) {
+      diagnostics.push(
+        diagnostic(
+          'integration.actionUnsupported',
+          'warn',
+          `Action is review-only in v6: ${action.id}`,
+          action.id,
+          action.targetPath ?? null
+        )
+      );
+    }
+  }
+
+  return {
+    schemaVersion: INTEGRATION_VALIDATION_SCHEMA_VERSION,
+    status: statusFromDiagnostics(diagnostics),
+    diagnostics
+  };
+}
