@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { callPixelRosettaTool, pixelRosettaTools } from '../src/mcp/tools.js';
+import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
 import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -195,6 +196,54 @@ test('generate_ui_code MCP tool writes integration pack artifacts when requested
   assert.equal(result.structuredContent.target, 'vue');
   assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('pixelrosetta.integration-plan.json')));
   assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('component-map.generated.json')));
+});
+
+test('generate_ui_code MCP tool accepts bindingMemoryFile for integration-pack dry run', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-generate-v6-memory-'));
+  const projectRoot = await createMcpVueProject();
+  const memoryPath = join(outDir, 'memory.json');
+  await writeFile(memoryPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: [{
+      signature: signatureForSemanticNode({
+        role: 'button',
+        intent: 'primary-action',
+        visual: { height: 48, radius: 8, fill: '#2563eb' }
+      }),
+      binding: {
+        library: 'ant-design-vue',
+        component: 'AButton',
+        props: { type: 'primary' },
+        slots: { default: 'text' },
+        stylePolicy: {
+          themeFirst: true,
+          allowSharedOverride: true,
+          allowComponentOverride: false
+        }
+      },
+      evidence: ['mcp-binding-memory'],
+      confidence: 0.99,
+      sourceRefs: []
+    }]
+  }), 'utf8');
+
+  const result = await callPixelRosettaTool('generate_ui_code', {
+    designFile: fixturePath.pathname,
+    target: 'vue',
+    vueProfile: 'component',
+    projectRoot,
+    outDir,
+    integrationPack: true,
+    bindingMemoryFile: memoryPath
+  });
+
+  assert.equal(result.structuredContent.target, 'vue');
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('pixelrosetta.integration-plan.json')));
+  const bindings = JSON.parse(await readFile(join(outDir, 'component-bindings-report.json'), 'utf8'));
+  const buttonDecision = bindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+  const memoryCandidate = buttonDecision.candidates.find((candidate) => candidate.library === 'ant-design-vue' && candidate.component === 'AButton');
+  assert.equal(memoryCandidate?.memoryMatched, true);
+  assert.ok((memoryCandidate?.reasons ?? []).includes('binding-memory.match'));
 });
 
 test('convert_design_to_code exports Page Spec and Vue artifacts for agents', async () => {

@@ -423,6 +423,8 @@ test('writeIntegrationPack writes integration plan, component map, adapter lock,
   assert.match(adapterLock.adapters[0].catalogHash, /^sha256:/);
   assert.match(overrideCss, /\.pr-bind-a-button/);
   assert.match(notes, /Project Integration Pack/);
+  assert.doesNotMatch(notes, /apply-plan/);
+  assert.doesNotMatch(notes, /apply_integration_plan/);
   assert.ok(result.files.some((file) => file.role === 'shared-overrides-css'));
   assert.ok(result.files.some((file) => file.role === 'integration-plan'));
   assert.ok(result.files.every((file) => file.path === join(outDir, 'pixelrosetta.integration-plan.json') || resolve(file.path) === resolve(outDir) || resolve(file.path).startsWith(resolve(outDir) + sep)));

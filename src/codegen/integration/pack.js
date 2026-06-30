@@ -80,15 +80,15 @@ function usageNotes({ integrationPlan }) {
   return [
     '# PixelRosetta Project Integration Pack',
     '',
-    'This pack is dry-run output. It does not modify the target project until `apply-plan` or `apply_integration_plan` is called explicitly.',
+    'This pack is dry-run output for review. It does not modify the target project.',
     '',
     '## Actions',
     '',
     actionLines || '- No project actions were suggested.',
     '',
-    '## Apply',
+    '## Next Steps',
     '',
-    'Use `pixelrosetta apply-plan <plan> --project-root <project> --accept <action-id>` for accepted supported actions.'
+    'Review the suggested actions, validate the generated component map and adapter lock, and integrate accepted changes manually in the target project.'
   ].join('\n');
 }
 
