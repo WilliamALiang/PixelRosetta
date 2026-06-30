@@ -43,8 +43,8 @@ function usage() {
       'pixelrosetta repair-plan <page-spec-json> <diff-report-json> --out <dir>',
       'pixelrosetta repair-html <generated-dir> <repair-plan-json> --max-patches <n>',
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
-      'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --out <dir>',
-      'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --out <dir>',
+      'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --project-root <dir> --out <dir>',
+      'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -213,6 +213,7 @@ async function generateCommand(args) {
   const outDir = readFlag(args, '--out');
   const target = readFlag(args, '--target', 'html');
   const profile = readFlag(args, '--profile', 'default');
+  const projectRoot = readFlag(args, '--project-root');
   if (!designFile || !outDir) {
     throw new Error('generate requires <design-file> --out <dir>');
   }
@@ -221,7 +222,7 @@ async function generateCommand(args) {
   // v2/v3 EN: The CLI exports Page Spec first, then dispatches target-specific generators.
   // v2/v3 中文：CLI 先导出 Page Spec，再分发到具体目标代码生成器。
   const generator = generatorForTarget(target);
-  printJson(await generator(spec, { outDir }));
+  printJson(await generator(spec, target === 'vue' ? { outDir, projectRoot } : { outDir }));
 }
 
 async function convertCommand(args) {
@@ -232,6 +233,7 @@ async function convertCommand(args) {
   const reactProfile = readFlag(args, '--react-profile', 'absolute');
   const vueProfile = readFlag(args, '--vue-profile', 'absolute');
   const componentBindingConfigPath = readFlag(args, '--component-binding-config');
+  const projectRoot = readFlag(args, '--project-root');
   if (!designFile || !outDir) {
     throw new Error('convert requires <design-file> --out <dir>');
   }
@@ -249,7 +251,7 @@ async function convertCommand(args) {
   // v4/v5 中文：一键转换会先保留 Page Spec 产物边界，再执行目标代码生成。
   const componentBindingConfig = await readOptionalJson(componentBindingConfigPath);
   const codegen = target === 'vue'
-    ? await generateVueUi(spec, { outDir, profile: vueProfile, componentBindingConfig })
+    ? await generateVueUi(spec, { outDir, profile: vueProfile, componentBindingConfig, projectRoot })
     : await generateReactUi(spec, { outDir, profile: reactProfile });
   printJson({ pageSpecPath, diagnosticsPath, codegen });
 }

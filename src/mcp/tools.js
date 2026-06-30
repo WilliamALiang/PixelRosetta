@@ -131,7 +131,8 @@ export const pixelRosettaTools = [
         profile: { type: 'string', description: 'Optional project profile name.' },
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
-        componentBindingConfig: { type: 'object', description: 'Optional Vue Component Binding Protocol v1 config.' }
+        componentBindingConfig: { type: 'object', description: 'Optional Vue Component Binding Protocol v1 config.' },
+        projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' }
       }
     }
   },
@@ -198,7 +199,8 @@ export const pixelRosettaTools = [
         profile: { type: 'string' },
         reactProfile: { type: 'string' },
         vueProfile: { type: 'string' },
-        componentBindingConfig: { type: 'object' }
+        componentBindingConfig: { type: 'object' },
+        projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' }
       }
     }
   },
@@ -314,7 +316,8 @@ async function generateTool(args) {
     ? await generator(spec, {
       outDir: args.outDir,
       profile: args.vueProfile ?? 'absolute',
-      componentBindingConfig: args.componentBindingConfig ?? null
+      componentBindingConfig: args.componentBindingConfig ?? null,
+      projectRoot: args.projectRoot ?? null
     })
     : await generator(spec, {
       outDir: args.outDir,
@@ -388,7 +391,8 @@ async function convertDesignToCodeTool(args) {
     ? await generator(spec, {
       outDir: args.outDir,
       profile: args.vueProfile ?? 'absolute',
-      componentBindingConfig: args.componentBindingConfig ?? null
+      componentBindingConfig: args.componentBindingConfig ?? null,
+      projectRoot: args.projectRoot ?? null
     })
     : await generator(spec, {
       outDir: args.outDir,

@@ -257,3 +257,27 @@ test('CLI convert supports Vue component profile and binding config', async () =
   assert.equal(output.codegen.profile, 'component');
   assert.ok(output.codegen.files.some((file) => file.path === join(outDir, 'component-bindings-report.json')));
 });
+
+test('CLI convert passes project root to Vue component generation', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-project-root-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const result = spawnSync(process.execPath, [
+    cliPath.pathname,
+    'convert',
+    fixturePath.pathname,
+    '--target',
+    'vue',
+    '--vue-profile',
+    'component',
+    '--project-root',
+    projectRoot,
+    '--out',
+    outDir
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.codegen.target, 'vue');
+  assert.ok(output.codegen.files.some((file) => file.path === join(outDir, 'project-context-report.json')));
+});

@@ -283,6 +283,35 @@ export interface ComponentBindingDecision {
   reasons: string[];
 }
 
+export interface ProjectAwareBindingDiagnostic {
+  code: string;
+  severity: DiagnosticSeverity;
+  message: string;
+  path?: string;
+}
+
+export interface ProjectContextReport {
+  projectRoot: string;
+  filesRead: string[];
+  dependencies: Record<string, string>;
+  entryFiles: string[];
+  uiLibraries: Array<{
+    id: string;
+    version: string | null;
+    installed: boolean;
+    evidence: string[];
+  }>;
+  themeSources: Array<Record<string, unknown>>;
+  localComponents: Array<Record<string, unknown>>;
+  diagnostics: ProjectAwareBindingDiagnostic[];
+}
+
+export interface ProjectPatchPlan {
+  patches: Array<Record<string, unknown>>;
+  diagnostics?: ProjectAwareBindingDiagnostic[];
+  rejected?: Array<Record<string, unknown>>;
+}
+
 export interface GenerateHtmlUiOptions {
   outDir: string;
 }
@@ -313,6 +342,7 @@ export interface GenerateVueUiOptions {
   outDir: string;
   profile?: VueGenerationProfile;
   componentBindingConfig?: ComponentBindingConfig | null;
+  projectRoot?: string | null;
 }
 
 export interface GenerateVueUiResult {

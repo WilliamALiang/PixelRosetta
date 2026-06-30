@@ -279,6 +279,20 @@ Example component binding config:
 Agents can call `convert_design_to_code` with `target: "vue"` and
 `vueProfile: "component"` for the same one-shot flow.
 
+### v5.1 Project-Aware Binding
+
+Vue component generation can inspect an existing Vue project without mutating it:
+
+```bash
+node src/cli.js convert path/to/file.sketch --target vue --vue-profile component --project-root /path/to/vue-project --out /tmp/pixelrosetta-vue
+```
+
+When `projectRoot` is provided, PixelRosetta writes `project-context-report.json`,
+`project-component-adapter.json`, `theme-patch-plan.json`, and
+`shared-overrides-plan.json` in addition to the v5 Vue reports. These are
+read-only analysis and patch suggestions; PixelRosetta does not apply them to
+the project.
+
 ## Golden Updates
 
 Run:

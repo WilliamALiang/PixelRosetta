@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -163,4 +163,36 @@ test('convert_design_to_code exports Page Spec and Vue artifacts for agents', as
   assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
   assert.equal(result.structuredContent.codegen.target, 'vue');
   assert.equal(result.structuredContent.codegen.profile, 'component');
+});
+
+async function createMcpVueProject() {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-vue-target-'));
+  await mkdir(join(projectRoot, 'src/components'), { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({
+    dependencies: { vue: '^3.5.0', 'ant-design-vue': '^4.2.0' }
+  }), 'utf8');
+  await writeFile(join(projectRoot, 'src/main.ts'), "import Antd from 'ant-design-vue';\n", 'utf8');
+  await writeFile(join(projectRoot, 'src/components/BaseButton.vue'), [
+    '<script setup lang="ts">',
+    'defineOptions({ name: "BaseButton" });',
+    'defineProps<{ disabled?: boolean }>();',
+    '</script>',
+    '<template><button><slot /></button></template>'
+  ].join('\n'), 'utf8');
+  return projectRoot;
+}
+
+test('convert_design_to_code MCP tool passes projectRoot to Vue generation', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-project-root-'));
+  const projectRoot = await createMcpVueProject();
+  const result = await callPixelRosettaTool('convert_design_to_code', {
+    designFile: fixturePath.pathname,
+    outDir,
+    target: 'vue',
+    vueProfile: 'component',
+    projectRoot
+  });
+
+  assert.equal(result.structuredContent.codegen.target, 'vue');
+  assert.ok(result.structuredContent.codegen.files.some((file) => file.path.endsWith('project-context-report.json')));
 });
