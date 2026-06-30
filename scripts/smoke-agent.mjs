@@ -2,16 +2,16 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const serverPath = join(repoRoot, 'src/mcp/server.js');
 const fixturePath = join(repoRoot, 'fixtures/normalized/home.json');
-const requiredIntegrationPackArtifacts = [
+export const requiredIntegrationPackArtifacts = [
   'pixelrosetta.integration-plan.json',
   'component-map.generated.json',
   'adapter-lock.generated.json',
@@ -168,6 +168,76 @@ function verifyArtifacts(files = [], requiredArtifacts = [], label) {
   return paths.filter((path) => requiredArtifacts.some((artifact) => path.endsWith(artifact)));
 }
 
+async function readNonEmptyJson(filePath, label) {
+  let content;
+  try {
+    content = await readFile(filePath, 'utf8');
+  } catch (error) {
+    throw new Error(`${label} missing artifact on disk: ${filePath} (${error.code ?? error.message})`);
+  }
+  if (content.trim().length === 0) {
+    throw new Error(`${label} artifact is empty: ${filePath}`);
+  }
+  try {
+    return JSON.parse(content);
+  } catch (error) {
+    throw new Error(`${label} artifact is not valid JSON: ${filePath} (${error.message})`);
+  }
+}
+
+function assertArtifactShape(condition, label, artifact, detail) {
+  if (!condition) {
+    throw new Error(`${label} invalid ${artifact}: ${detail}`);
+  }
+}
+
+export async function verifyIntegrationPackArtifacts({
+  files = [],
+  outDir,
+  requiredArtifacts = requiredIntegrationPackArtifacts,
+  label = 'Vue integration pack smoke'
+} = {}) {
+  if (!outDir) {
+    throw new Error(`${label} requires outDir`);
+  }
+
+  const returnedArtifacts = verifyArtifacts(files, requiredArtifacts, `${label} MCP result`);
+  const diskArtifacts = [];
+
+  for (const artifact of requiredArtifacts) {
+    const expectedPath = join(outDir, artifact);
+    if (!returnedArtifacts.some((path) => resolve(path) === resolve(expectedPath))) {
+      throw new Error(`${label} MCP result path mismatch for ${artifact}: expected ${expectedPath}`);
+    }
+    diskArtifacts.push(expectedPath);
+  }
+
+  const plan = await readNonEmptyJson(join(outDir, 'pixelrosetta.integration-plan.json'), label);
+  assertArtifactShape(Array.isArray(plan.actions), label, 'pixelrosetta.integration-plan.json', 'missing actions array');
+  assertArtifactShape(Array.isArray(plan.files), label, 'pixelrosetta.integration-plan.json', 'missing files array');
+  assertArtifactShape(Array.isArray(plan.diagnostics), label, 'pixelrosetta.integration-plan.json', 'missing diagnostics array');
+
+  const componentMap = await readNonEmptyJson(join(outDir, 'component-map.generated.json'), label);
+  assertArtifactShape(Array.isArray(componentMap.entries), label, 'component-map.generated.json', 'missing entries array');
+
+  const adapterLock = await readNonEmptyJson(join(outDir, 'adapter-lock.generated.json'), label);
+  assertArtifactShape(Array.isArray(adapterLock.adapters), label, 'adapter-lock.generated.json', 'missing adapters array');
+  assertArtifactShape(typeof adapterLock.runtime === 'string' && adapterLock.runtime.length > 0, label, 'adapter-lock.generated.json', 'missing runtime');
+
+  const validationReport = await readNonEmptyJson(join(outDir, 'integration-validation-report.json'), label);
+  assertArtifactShape(typeof validationReport.status === 'string' && validationReport.status.length > 0, label, 'integration-validation-report.json', 'missing status');
+  assertArtifactShape(Array.isArray(validationReport.diagnostics), label, 'integration-validation-report.json', 'missing diagnostics array');
+
+  return {
+    returnedArtifacts,
+    diskArtifacts,
+    plan,
+    componentMap,
+    adapterLock,
+    validationReport
+  };
+}
+
 function compactDiagnostics(diagnostics = []) {
   return diagnostics.map((diagnostic) => ({
     code: diagnostic.code,
@@ -265,11 +335,12 @@ async function main() {
         outDir: integrationPackDir
       }
     });
-    const verifiedIntegrationArtifacts = verifyArtifacts(
-      integrationPack.structuredContent.codegen.files,
-      requiredIntegrationPackArtifacts,
-      'Vue integration pack smoke'
-    );
+    const verifiedIntegrationArtifacts = await verifyIntegrationPackArtifacts({
+      files: integrationPack.structuredContent.codegen.files,
+      outDir: integrationPackDir,
+      requiredArtifacts: requiredIntegrationPackArtifacts,
+      label: 'Vue integration pack smoke'
+    });
 
     process.stdout.write(`${JSON.stringify({
       ok: true,
@@ -295,7 +366,15 @@ async function main() {
       integrationPack: {
         target: integrationPack.structuredContent.codegen.target,
         files: integrationPack.structuredContent.codegen.files,
-        verifiedArtifacts: verifiedIntegrationArtifacts
+        verifiedArtifacts: verifiedIntegrationArtifacts.returnedArtifacts,
+        verifiedDiskArtifacts: verifiedIntegrationArtifacts.diskArtifacts,
+        verificationSummary: {
+          planActions: verifiedIntegrationArtifacts.plan.actions.length,
+          componentMapEntries: verifiedIntegrationArtifacts.componentMap.entries.length,
+          adapterLockAdapters: verifiedIntegrationArtifacts.adapterLock.adapters.length,
+          validationStatus: verifiedIntegrationArtifacts.validationReport.status,
+          validationDiagnostics: verifiedIntegrationArtifacts.validationReport.diagnostics.length
+        }
       }
     }, null, 2)}\n`);
   } finally {
@@ -308,7 +387,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  process.stderr.write(`${JSON.stringify({ ok: false, error: error.message }, null, 2)}\n`);
-  process.exitCode = 1;
-});
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    process.stderr.write(`${JSON.stringify({ ok: false, error: error.message }, null, 2)}\n`);
+    process.exitCode = 1;
+  });
+}

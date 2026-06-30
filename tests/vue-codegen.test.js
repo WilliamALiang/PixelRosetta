@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { generateVueUi } from '../src/codegen/vue.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
+import { requiredIntegrationPackArtifacts, verifyIntegrationPackArtifacts } from '../scripts/smoke-agent.mjs';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 const cliPath = new URL('../src/cli.js', import.meta.url);
@@ -286,19 +287,58 @@ test('README documents v6 project integration pack dry-run and guarded apply', a
   assert.match(readme, /never installs dependencies or executes target project code/i);
 });
 
-test('smoke agent verifies Vue integration-pack dry-run artifacts', async () => {
-  const smoke = await readFile(new URL('../scripts/smoke-agent.mjs', import.meta.url), 'utf8');
+test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-smoke-helper-'));
+  const files = requiredIntegrationPackArtifacts.map((artifact) => ({ path: join(outDir, artifact) }));
 
-  assert.match(smoke, /convert_design_to_code/);
-  assert.match(smoke, /integrationPack: true/);
-  for (const artifact of [
-    'pixelrosetta.integration-plan.json',
-    'component-map.generated.json',
-    'adapter-lock.generated.json',
-    'integration-validation-report.json'
-  ]) {
-    assert.match(smoke, new RegExp(artifact.replaceAll('.', '\\.')));
-  }
+  await writeFile(join(outDir, 'pixelrosetta.integration-plan.json'), JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    actions: [],
+    files: [],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(join(outDir, 'component-map.generated.json'), JSON.stringify({
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: []
+  }), 'utf8');
+  await writeFile(join(outDir, 'adapter-lock.generated.json'), JSON.stringify({
+    schemaVersion: 'pixelrosetta.adapter-lock.v1',
+    runtime: 'vue3',
+    adapters: []
+  }), 'utf8');
+  await writeFile(join(outDir, 'integration-validation-report.json'), JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-validation.v1',
+    status: 'pass',
+    diagnostics: []
+  }), 'utf8');
+
+  const verified = await verifyIntegrationPackArtifacts({
+    files,
+    outDir,
+    requiredArtifacts: requiredIntegrationPackArtifacts,
+    label: 'test smoke'
+  });
+
+  assert.equal(verified.returnedArtifacts.length, requiredIntegrationPackArtifacts.length);
+  assert.equal(verified.diskArtifacts.length, requiredIntegrationPackArtifacts.length);
+  assert.deepEqual(verified.plan.actions, []);
+  assert.deepEqual(verified.componentMap.entries, []);
+  assert.deepEqual(verified.adapterLock.adapters, []);
+  assert.equal(verified.validationReport.status, 'pass');
+});
+
+test('smoke helper rejects when MCP result lists artifacts that are missing on disk', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-smoke-helper-missing-'));
+
+  await assert.rejects(
+    () => verifyIntegrationPackArtifacts({
+      files: requiredIntegrationPackArtifacts.map((artifact) => ({ path: join(outDir, artifact) })),
+      outDir,
+      requiredArtifacts: requiredIntegrationPackArtifacts,
+      label: 'test smoke'
+    }),
+    /missing artifact on disk|missing artifact/i
+  );
 });
 
 test('generateVueUi ignores bindingMemoryFile unless integrationPack is enabled', async () => {
