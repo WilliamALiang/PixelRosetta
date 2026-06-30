@@ -279,3 +279,42 @@ fix: contain apply report writes
 ```
 
 Implementation independent-final-fix commit hash: `6ccbd70`
+
+## Validation Contract Fix
+
+Addressed the remaining validator-contract mismatch in the same worktree.
+
+### Fixes applied
+
+- Aligned `validateIntegrationPlan(..., mode: 'apply')` with the actual apply contract in `src/codegen/integration/validate.js`.
+  - Every supported applyable `write-file` action now requires explicit inclusion in `acceptedActionIds`.
+  - This now includes `autoSafe: true` write actions in apply mode.
+  - Unaccepted autoSafe supported writes now emit:
+    - `integration.actionNotAccepted`
+    - severity `block`
+- Kept the apply-side explicit acceptance guard in `src/codegen/integration/apply.js` as defense in depth.
+- Updated validator coverage to assert the new apply-mode contract directly.
+- Preserved non-apply behavior outside `mode: 'apply'`.
+
+### Verification
+
+Ran the required focused suite:
+
+```bash
+pnpm exec node --test tests/integration-pack.test.js tests/vue-codegen.test.js tests/mcp.test.js
+```
+
+Result:
+
+- 70 tests passed
+- 0 failed
+
+### Validation Contract Fix Commit
+
+Commit message:
+
+```bash
+fix: align apply validation acceptance
+```
+
+Implementation validation-contract-fix commit hash: `aa1db25`
