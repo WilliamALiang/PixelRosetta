@@ -212,9 +212,94 @@ test('theme patch plan is emitted before shared override plan', async () => {
     }
   });
 
-  assert.equal(themePlan.patches[0].strategy, 'css-var');
-  assert.equal(themePlan.patches[0].targetFile, 'src/styles/vant.css');
-  assert.equal(themePlan.patches[0].suggested, '#2563eb');
+  const primaryColorPatch = themePlan.patches.find((patch) => patch.path === '--van-primary-color');
+  assert.equal(primaryColorPatch.strategy, 'css-var');
+  assert.equal(primaryColorPatch.targetFile, 'src/styles/vant.css');
+  assert.equal(primaryColorPatch.suggested, '#2563eb');
   assert.ok(overridesPlan.patches.some((patch) => patch.selector === '.pr-bind-van-button'));
   assert.ok(overridesPlan.rejected.some((rejection) => rejection.property === 'internal-padding'));
+});
+
+test('patch plans preserve project-aware metadata on patches and rejections', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const themeSource = context.themeSources.find((theme) => theme.library === 'vant');
+  themeSource.confidence = 0.93;
+  themeSource.reasons = ['theme.cssVars.detected'];
+  themeSource.diagnostics = [{ code: 'theme.note', severity: 'info', message: 'theme source diagnostic', path: themeSource.source }];
+  themeSource.sourceRefs = [{ path: themeSource.source, line: 2 }];
+  const delta = analyzeThemeDelta({
+    adapter: vantAdapter,
+    effectiveTheme: {
+      primaryColor: '#1989fa',
+      buttonBorderRadius: '2px'
+    },
+    designTokens: {
+      primaryColor: '#2563eb',
+      buttonBorderRadius: '4px'
+    }
+  });
+
+  const themePlan = createThemePatchPlan({
+    themeResults: { vant: delta },
+    projectContext: context
+  });
+  const sharedPlan = createSharedOverridesPlan({
+    bindingReport: {
+      decisions: [{
+        selected: {
+          library: 'vant',
+          component: 'VanButton',
+          confidence: 0.88,
+          reasons: ['role.button'],
+          diagnostics: [{ code: 'binding.note', severity: 'info', message: 'binding diagnostic' }],
+          sourceRefs: [{ path: 'src/components/BaseButton.vue', line: 1 }]
+        },
+        styleResolution: { ignored: ['internal-padding'], wrapperStyle: { width: '168px' } },
+        candidates: []
+      }]
+    }
+  });
+
+  for (const entry of [...themePlan.patches, ...sharedPlan.patches, ...sharedPlan.rejected]) {
+    assert.equal(typeof entry.confidence, 'number');
+    assert.ok(Array.isArray(entry.reasons));
+    assert.ok(Array.isArray(entry.diagnostics));
+    assert.ok(Array.isArray(entry.sourceRefs));
+  }
+  const primaryColorPatch = themePlan.patches.find((patch) => patch.path === '--van-primary-color');
+  assert.equal(primaryColorPatch.confidence, themeSource.confidence);
+  assert.ok(primaryColorPatch.reasons.includes('theme.cssVars.detected'));
+  assert.deepEqual(primaryColorPatch.diagnostics, themeSource.diagnostics);
+  assert.deepEqual(primaryColorPatch.sourceRefs, themeSource.sourceRefs);
+  assert.ok(sharedPlan.patches[0].reasons.includes('role.button'));
+  assert.deepEqual(sharedPlan.patches[0].diagnostics, sharedPlan.rejected[0].diagnostics);
+  assert.deepEqual(sharedPlan.patches[0].sourceRefs, sharedPlan.rejected[0].sourceRefs);
+});
+
+test('shared override plan is report-only data and does not require projectRoot', () => {
+  const bindingReport = Object.freeze({
+    decisions: Object.freeze([Object.freeze({
+      selected: Object.freeze({ library: 'vant', component: 'VanButton' }),
+      styleResolution: Object.freeze({
+        ignored: Object.freeze(['internal-padding']),
+        wrapperStyle: Object.freeze({ width: '168px' })
+      }),
+      candidates: Object.freeze([])
+    })])
+  });
+
+  const plan = createSharedOverridesPlan({ bindingReport });
+
+  assert.equal(plan.projectRoot, undefined);
+  assert.deepEqual(plan.patches[0].properties, { width: '168px' });
+  assert.equal(typeof plan.patches[0].confidence, 'number');
+  assert.ok(Array.isArray(plan.patches[0].reasons));
+  assert.deepEqual(plan.patches[0].diagnostics, []);
+  assert.deepEqual(plan.patches[0].sourceRefs, []);
+  assert.deepEqual(plan.rejected[0].property, 'internal-padding');
+  assert.equal(typeof plan.rejected[0].confidence, 'number');
+  assert.ok(Array.isArray(plan.rejected[0].reasons));
+  assert.deepEqual(plan.rejected[0].diagnostics, []);
+  assert.deepEqual(plan.rejected[0].sourceRefs, []);
 });

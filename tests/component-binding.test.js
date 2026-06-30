@@ -133,6 +133,15 @@ test('effective theme prefers project theme over official adapter defaults', () 
   assert.equal(result.effectiveTheme.borderRadius, antDesignVueAdapter.defaultTheme.borderRadius);
 });
 
+test('effective theme preserves adapter defaults without project theme or project root', () => {
+  const result = resolveEffectiveTheme({ adapter: vantAdapter });
+
+  assert.equal(result.themeSource.projectConfig, null);
+  assert.equal(result.themeSource.libraryDefaults, 'adapter:vant@4');
+  assert.equal(result.effectiveTheme.primaryColor, vantAdapter.defaultTheme.primaryColor);
+  assert.deepEqual(result.effectiveTheme, vantAdapter.defaultTheme);
+});
+
 test('theme delta maps theme-capable design differences before style overrides', () => {
   const effective = resolveEffectiveTheme({
     adapter: antDesignVueAdapter,

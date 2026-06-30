@@ -6,28 +6,48 @@ function kebab(value) {
     .replace(/^-+|-+$/g, '');
 }
 
-function sourceForLibrary(projectContext, library) {
-  return projectContext?.themeSources?.find((theme) => theme.library === library)?.source ?? null;
+function themeSourceForLibrary(projectContext, library) {
+  return projectContext?.themeSources?.find((theme) => theme.library === library) ?? null;
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function metadataFrom(...sources) {
+  const metadataSources = sources.filter(Boolean);
+  return {
+    confidence: metadataSources.findLast((source) => typeof source.confidence === 'number')?.confidence ?? 0,
+    reasons: metadataSources.flatMap((source) => asArray(source.reasons)),
+    diagnostics: metadataSources.flatMap((source) => asArray(source.diagnostics)),
+    sourceRefs: metadataSources.flatMap((source) => asArray(source.sourceRefs))
+  };
 }
 
 export function createThemePatchPlan({ themeResults = {}, projectContext = null } = {}) {
   const patches = [];
   for (const [library, result] of Object.entries(themeResults)) {
+    const themeSource = themeSourceForLibrary(projectContext, library);
     for (const [property, delta] of Object.entries(result.themeDelta ?? {})) {
+      const fallbackReasons = [
+        `design.${property}`,
+        delta.strategy === 'css-var' ? `css-var.${delta.variable}` : `theme-token.${delta.path}`
+      ];
       patches.push({
         id: `theme-${kebab(library)}-${kebab(property)}`,
         library,
-        targetFile: sourceForLibrary(projectContext, library),
+        targetFile: themeSource?.source ?? null,
         strategy: delta.strategy,
         operation: delta.strategy === 'css-var' ? 'set-css-var' : 'set-token',
         path: delta.path ?? delta.variable,
         current: delta.current,
         suggested: delta.target,
-        confidence: 0.86,
-        reasons: [
-          `design.${property}`,
-          delta.strategy === 'css-var' ? `css-var.${delta.variable}` : `theme-token.${delta.path}`
-        ]
+        ...metadataFrom(
+          { confidence: 0.86, reasons: fallbackReasons, diagnostics: [], sourceRefs: [] },
+          result,
+          themeSource,
+          delta
+        )
       });
     }
   }
@@ -48,6 +68,12 @@ export function createSharedOverridesPlan({ bindingReport } = {}) {
     }
     const selector = `.pr-bind-${kebab(component)}`;
     const wrapperStyle = decision.styleResolution.wrapperStyle ?? {};
+    const metadata = metadataFrom(
+      { confidence: 0.72, reasons: ['theme.token.unavailable', 'stylePolicy.allowSharedOverride'], diagnostics: [], sourceRefs: [] },
+      decision,
+      decision.selected,
+      decision.styleResolution
+    );
     if (Object.keys(wrapperStyle).length > 0) {
       patches.push({
         id: `override-${kebab(component)}`,
@@ -56,15 +82,15 @@ export function createSharedOverridesPlan({ bindingReport } = {}) {
         properties: wrapperStyle,
         component,
         library,
-        confidence: 0.72,
-        reasons: ['theme.token.unavailable', 'stylePolicy.allowSharedOverride']
+        ...metadata
       });
     }
     for (const property of decision.styleResolution.ignored ?? []) {
       rejected.push({
         component,
         property,
-        reason: 'Deep selectors are disabled by default'
+        reason: 'Deep selectors are disabled by default',
+        ...metadata
       });
     }
   }
