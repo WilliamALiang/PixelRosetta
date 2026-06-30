@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 
 import {
   ADAPTER_SDK_V2_SCHEMA_VERSION,
@@ -422,4 +422,65 @@ test('writeIntegrationPack writes integration plan, component map, adapter lock,
   assert.match(adapterLock.adapters[0].catalogHash, /^sha256:/);
   assert.match(overrideCss, /\.pr-bind-a-button/);
   assert.match(notes, /Project Integration Pack/);
+  assert.ok(result.files.some((file) => file.role === 'shared-overrides-css'));
+  assert.ok(result.files.some((file) => file.role === 'integration-plan'));
+  assert.ok(result.files.every((file) => file.path === join(outDir, 'pixelrosetta.integration-plan.json') || resolve(file.path) === resolve(outDir) || resolve(file.path).startsWith(resolve(outDir) + sep)));
+  const planArtifacts = plan.files ?? [];
+  assert.ok(planArtifacts.some((item) => item.path === 'pixelrosetta.integration-plan.json'));
+  assert.ok(planArtifacts.some((item) => item.path === 'patches/shared-overrides.generated.css'));
+});
+
+test('writeIntegrationPack surfaces adapter validation failures in validation report', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-pack-invalid-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-pack-invalid-project-'));
+  const result = await writeIntegrationPack({
+    outDir,
+    designFile: 'fixtures/normalized/home.json',
+    projectContext: { projectRoot, dependencies: {}, uiLibraries: [], themeSources: [], diagnostics: [] },
+    adapters: [{
+      schemaVersion: ADAPTER_SDK_V2_SCHEMA_VERSION,
+      adapterSdkVersion: 1,
+      id: 'ant-design-vue',
+      runtime: 'vue3',
+      components: []
+    }],
+    bindingReport: { decisions: [] },
+    themePatchPlan: { patches: [] },
+    sharedOverridesPlan: { patches: [] },
+    generatedFiles: []
+  });
+
+  const report = await readFile(join(outDir, 'integration-validation-report.json'), 'utf8');
+  const parsed = JSON.parse(report);
+
+  assert.equal(parsed.status, 'block');
+  assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.sdkVersionInvalid'));
+  assert.ok(parsed.diagnostics.some((diagnostic) => diagnostic.adapterId === 'ant-design-vue'));
+  assert.ok(Array.isArray(result.validationReport.diagnostics));
+});
+
+test('writeIntegrationPack keeps artifacts under outDir and away from projectRoot', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-pack-safety-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-pack-safety-project-'));
+  const appPath = join(outDir, 'App.vue');
+  const result = await writeIntegrationPack({
+    outDir,
+    designFile: 'fixtures/normalized/home.json',
+    projectContext: { projectRoot, dependencies: {}, uiLibraries: [], themeSources: [], diagnostics: [] },
+    adapters: [normalizeAdapterToV2(antDesignVueAdapter)],
+    bindingReport: { decisions: [] },
+    themePatchPlan: { patches: [] },
+    sharedOverridesPlan: { patches: [] },
+    generatedFiles: [{ path: appPath, role: 'vue-sfc' }]
+  });
+
+  const normalizedOutDir = resolve(outDir);
+  for (const file of result.files) {
+    const filePath = resolve(file.path);
+    assert.ok(filePath === normalizedOutDir || filePath.startsWith(`${normalizedOutDir}${sep}`));
+    assert.ok(!filePath.startsWith(resolve(projectRoot)));
+  }
+
+  const writtenProjectEntries = await readdir(projectRoot, { recursive: true });
+  assert.equal(writtenProjectEntries.length, 0);
 });

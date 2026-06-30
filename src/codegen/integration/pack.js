@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
-import { adapterCatalogHash, normalizeAdapterToV2 } from '../binding/adapter-sdk-v2.js';
+import { adapterCatalogHash, normalizeAdapterToV2, validateAdapterV2 } from '../binding/adapter-sdk-v2.js';
 import { buildComponentMap } from './component-map.js';
 
 export const INTEGRATION_PLAN_SCHEMA_VERSION = 'pixelrosetta.integration-plan.v1';
@@ -91,6 +91,28 @@ function usageNotes({ integrationPlan }) {
   ].join('\n');
 }
 
+function validateAdaptersForPack(adapters = []) {
+  const diagnostics = [];
+  for (const adapter of adapters) {
+    const adapterResult = validateAdapterV2(adapter);
+    if (adapterResult.valid) {
+      continue;
+    }
+    for (const diagnostic of adapterResult.diagnostics) {
+      diagnostics.push({
+        ...diagnostic,
+        adapterId: adapter.id
+      });
+    }
+  }
+
+  return {
+    schemaVersion: 'pixelrosetta.integration-validation.v1',
+    status: diagnostics.some((item) => item.severity === 'error') ? 'block' : 'pass',
+    diagnostics
+  };
+}
+
 export function buildIntegrationPackPayload({
   outDir,
   designFile = null,
@@ -138,6 +160,8 @@ export function buildIntegrationPackPayload({
     },
     actions,
     files: [
+      { path: 'pixelrosetta.integration-plan.json', role: 'integration-plan' },
+      { path: 'patches/shared-overrides.generated.css', role: 'shared-overrides-css' },
       ...generatedFiles.map((file) => ({
         ...file,
         path: file.path?.startsWith(outDir) ? unixRelative(outDir, file.path) : file.path
@@ -155,11 +179,7 @@ export function buildIntegrationPackPayload({
     componentMap: resolvedComponentMap,
     adapterLock,
     sharedOverridesCss: cssFromSharedOverrides(sharedOverridesPlan),
-    validationReport: {
-      schemaVersion: 'pixelrosetta.integration-validation.v1',
-      status: 'pass',
-      diagnostics: []
-    },
+    validationReport: validateAdaptersForPack(normalizedAdapters),
     usageNotes: usageNotes({ integrationPlan })
   };
 }
