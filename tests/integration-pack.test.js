@@ -297,6 +297,7 @@ test('readComponentMap parses valid maps and ignores invalid ones', async () => 
   const validPath = join(dir, 'valid-map.json');
   const invalidSchemaPath = join(dir, 'invalid-schema.json');
   const malformedPath = join(dir, 'malformed.json');
+  const malformedEntriesPath = join(dir, 'malformed-entries.json');
   const missingPath = join(dir, 'missing.json');
   const validMap = {
     schemaVersion: 'pixelrosetta.component-map.v1',
@@ -307,13 +308,19 @@ test('readComponentMap parses valid maps and ignores invalid ones', async () => 
     schemaVersion: 'pixelrosetta.component-map.v0',
     entries: []
   };
+  const malformedEntriesMap = {
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: {}
+  };
 
   await writeFile(validPath, JSON.stringify(validMap), 'utf8');
   await writeFile(invalidSchemaPath, JSON.stringify(invalidMap), 'utf8');
   await writeFile(malformedPath, '{bad json', 'utf8');
+  await writeFile(malformedEntriesPath, JSON.stringify(malformedEntriesMap), 'utf8');
 
   assert.deepEqual(await readComponentMap(validPath), validMap);
   assert.equal(await readComponentMap(invalidSchemaPath), null);
   assert.equal(await readComponentMap(malformedPath), null);
+  assert.equal(await readComponentMap(malformedEntriesPath), null);
   assert.equal(await readComponentMap(missingPath), null);
 });

@@ -122,7 +122,10 @@ export async function readComponentMap(filePath) {
   }
   try {
     const parsed = JSON.parse(await readFile(filePath, 'utf8'));
-    return parsed?.schemaVersion === COMPONENT_MAP_SCHEMA_VERSION ? parsed : null;
+    if (parsed?.schemaVersion !== COMPONENT_MAP_SCHEMA_VERSION) {
+      return null;
+    }
+    return Array.isArray(parsed.entries) ? parsed : null;
   } catch {
     return null;
   }
