@@ -244,7 +244,8 @@ export async function generateVueUi(spec, {
       semanticNodes,
       adapters,
       config: normalizedConfig,
-      themeResults: themeReport.themeResults
+      themeResults: themeReport.themeResults,
+      projectFingerprint: projectContext?.projectFingerprint ?? null
     })
     : null;
   const themePatchPlan = projectContext

@@ -33,6 +33,39 @@ function fillFamily(fill = '') {
   return 'custom';
 }
 
+function stylePolicyForDecision(decision = {}) {
+  const sourcePolicy = decision.binding?.stylePolicy ??
+    decision.styleResolution?.stylePolicy ??
+    decision.stylePolicy ??
+    decision.selected?.stylePolicy ??
+    decision.componentCatalog?.stylePolicy;
+
+  const stylePolicy = sourcePolicy && typeof sourcePolicy === 'object'
+    ? { ...sourcePolicy }
+    : {
+      themeFirst: true,
+      allowSharedOverride: true,
+      allowComponentOverride: false
+    };
+
+  if (!Object.prototype.hasOwnProperty.call(stylePolicy, 'themeFirst')) {
+    if (stylePolicy.mode === 'theme-first') {
+      stylePolicy.themeFirst = true;
+    } else if (stylePolicy.mode === 'component-first') {
+      stylePolicy.themeFirst = false;
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(stylePolicy, 'themeFirst')) {
+    return stylePolicy;
+  }
+
+  return {
+    ...stylePolicy,
+    themeFirst: true
+  };
+}
+
 export function signatureForSemanticNode(semanticNode) {
   return {
     role: semanticNode.role,
@@ -66,11 +99,7 @@ export function buildComponentMap({ bindingReport, projectContext = null } = {})
         component: decision.binding.component,
         props: decision.binding.props ?? {},
         slots: Object.fromEntries(Object.keys(decision.binding.slots ?? { default: true }).map((slot) => [slot, slot === 'default' ? 'text' : 'node'])),
-        stylePolicy: {
-          themeFirst: true,
-          allowSharedOverride: true,
-          allowComponentOverride: false
-        }
+        stylePolicy: stylePolicyForDecision(decision)
       },
       evidence: [
         ...(decision.reasons ?? []),
@@ -91,12 +120,19 @@ export async function readComponentMap(filePath) {
   if (!filePath) {
     return null;
   }
-  const parsed = JSON.parse(await readFile(filePath, 'utf8'));
-  return parsed?.schemaVersion === COMPONENT_MAP_SCHEMA_VERSION ? parsed : null;
+  try {
+    const parsed = JSON.parse(await readFile(filePath, 'utf8'));
+    return parsed?.schemaVersion === COMPONENT_MAP_SCHEMA_VERSION ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
-export function matchBindingMemory({ semanticNode, candidate, bindingMemory }) {
+export function matchBindingMemory({ semanticNode, candidate, bindingMemory, projectFingerprint = null }) {
   if (!bindingMemory?.entries?.length) {
+    return null;
+  }
+  if (projectFingerprint && bindingMemory.projectFingerprint && bindingMemory.projectFingerprint !== projectFingerprint) {
     return null;
   }
   const signature = signatureForSemanticNode(semanticNode);

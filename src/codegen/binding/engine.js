@@ -53,7 +53,14 @@ function fallbackElement(semanticNode) {
   return 'div';
 }
 
-export function bindSemanticNode({ semanticNode, adapters, config, themeResults = {}, bindingMemory = null }) {
+export function bindSemanticNode({
+  semanticNode,
+  adapters,
+  config,
+  themeResults = {},
+  bindingMemory = null,
+  projectFingerprint = null
+}) {
   const candidates = [];
   for (const adapter of adapters) {
     if (!config.componentLibraries.some((library) => library.id === adapter.id)) {
@@ -67,7 +74,8 @@ export function bindSemanticNode({ semanticNode, adapters, config, themeResults 
       const memoryMatch = matchBindingMemory({
         semanticNode,
         candidate: { library: adapter.id, component: component.name },
-        bindingMemory
+        bindingMemory,
+        projectFingerprint
       });
       candidates.push({
         library: adapter.id,
@@ -146,13 +154,21 @@ export function bindSemanticNode({ semanticNode, adapters, config, themeResults 
   };
 }
 
-export function bindPageSpecComponents({ semanticNodes, adapters, config, themeResults = {}, bindingMemory = null }) {
+export function bindPageSpecComponents({
+  semanticNodes,
+  adapters,
+  config,
+  themeResults = {},
+  bindingMemory = null,
+  projectFingerprint = null
+}) {
   const decisions = semanticNodes.map((semanticNode) => bindSemanticNode({
     semanticNode,
     adapters,
     config,
     themeResults,
-    bindingMemory
+    bindingMemory,
+    projectFingerprint
   }));
 
   return {

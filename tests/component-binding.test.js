@@ -357,3 +357,55 @@ test('binding engine uses binding memory to break otherwise close library ties',
   assert.equal(decision.selected.component, 'VanButton');
   assert.ok(decision.selected.reasons.includes('binding-memory.match'));
 });
+
+test('binding engine ignores binding memory when projectFingerprint does not match', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 30, radius: 6, fill: '#2563eb' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const bindingMemory = {
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    projectFingerprint: 'project-old',
+    entries: [
+      {
+        signature: {
+          role: 'button',
+          intent: 'primary-action',
+          visualBucket: { height: 'small', radius: 'medium', fillFamily: 'primary' }
+        },
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary', size: 'small' },
+          slots: { default: 'text' },
+          stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+        },
+        confidence: 0.95,
+        evidence: ['component-map.generated.json']
+      }
+    ]
+  };
+
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter, vantAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [
+        { id: 'ant-design-vue', priority: 80 },
+        { id: 'vant', priority: 60 }
+      ],
+      threshold: 0.82
+    }),
+    themeResults: {},
+    bindingMemory,
+    projectFingerprint: 'project-new'
+  });
+
+  assert.equal(decision.selected.library, 'ant-design-vue');
+  assert.equal(decision.selected.component, 'AButton');
+  assert.equal(decision.selected.reasons.includes('binding-memory.match'), false);
+});
