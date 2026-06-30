@@ -93,7 +93,7 @@ export async function validateIntegrationPlan({
         );
       }
     }
-    if (mode === 'apply' && action.requiresAcceptance && !action.autoSafe && !accepted.has(action.id)) {
+    if (mode === 'apply' && action.supported !== false && !action.autoSafe && !accepted.has(action.id)) {
       diagnostics.push(
         diagnostic(
           'integration.actionNotAccepted',

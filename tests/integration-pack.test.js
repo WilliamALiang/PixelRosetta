@@ -520,6 +520,41 @@ test('validateIntegrationPlan blocks path escapes and unaccepted required action
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.actionNotAccepted'));
 });
 
+test('validateIntegrationPlan requires acceptance for supported actions when requiresAcceptance is omitted', async () => {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-project-'));
+  const plan = {
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.requires-acceptance-by-default',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        supported: true
+      },
+      {
+        id: 'action.auto-safe',
+        kind: 'theme-patch',
+        targetPath: 'src/styles/autosafe.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        supported: true,
+        autoSafe: true
+      }
+    ]
+  };
+
+  const report = await validateIntegrationPlan({ plan, projectRoot, acceptedActionIds: [] });
+
+  assert.equal(report.status, 'block');
+  const notAccepted = report.diagnostics.find((diagnostic) => diagnostic.code === 'integration.actionNotAccepted');
+  assert.ok(notAccepted, 'supported actions without acceptance should be blocked');
+  assert.equal(notAccepted?.actionId, 'action.requires-acceptance-by-default');
+  assert.ok(!report.diagnostics.some((diagnostic) => diagnostic.actionId === 'action.auto-safe'));
+});
+
 test('validateIntegrationPlan detects preflight hash mismatch', async () => {
   const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-hash-'));
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
