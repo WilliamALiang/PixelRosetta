@@ -18,9 +18,12 @@ import {
 import { antDesignVueAdapter } from './binding/adapters/ant-design-vue.js';
 import { vantAdapter } from './binding/adapters/vant.js';
 import { bindPageSpecComponents } from './binding/engine.js';
+import { createSharedOverridesPlan, createThemePatchPlan } from './binding/patch-plan.js';
+import { buildProjectAdapter } from './binding/project-adapter.js';
+import { scanVueProject } from './binding/project-scan.js';
 import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
-import { analyzeThemeDelta, resolveEffectiveTheme } from './binding/theme.js';
+import { analyzeThemeDelta, projectThemeForAdapter, resolveEffectiveTheme } from './binding/theme.js';
 
 const builtInAdapters = [antDesignVueAdapter, vantAdapter];
 
@@ -51,24 +54,31 @@ function designTokensForBinding(spec) {
   };
 }
 
-function buildThemeReports({ adapters, designTokens }) {
+function buildThemeReports({ adapters, designTokens, projectContext = null, config = {} }) {
   const libraryFit = [];
   const themeResults = {};
 
   for (const adapter of adapters) {
-    const effective = resolveEffectiveTheme({ adapter, projectTheme: null });
+    const projectTheme = projectThemeForAdapter({ adapter, projectContext, config });
+    const effective = resolveEffectiveTheme({ adapter, projectTheme });
     const delta = analyzeThemeDelta({
       adapter,
       effectiveTheme: effective.effectiveTheme,
       designTokens
     });
-    themeResults[adapter.id] = delta;
+    themeResults[adapter.id] = {
+      ...delta,
+      effectiveTheme: effective.effectiveTheme,
+      themeSource: effective.themeSource,
+      projectThemeConfidence: projectTheme?.confidence ?? null
+    };
     libraryFit.push({
       library: adapter.id,
-      overallConfidence: adapter.id === 'ant-design-vue' ? 0.86 : 0.62,
-      componentCoverage: adapter.id === 'ant-design-vue' ? 0.74 : 0.58,
+      overallConfidence: adapter.id === 'project-local' ? 0.9 : (adapter.id === 'ant-design-vue' ? 0.86 : 0.62),
+      componentCoverage: adapter.id === 'project-local' ? 0.82 : (adapter.id === 'ant-design-vue' ? 0.74 : 0.58),
       themeDeltaCost: Object.keys(delta.themeDelta).length / 10,
-      recommended: adapter.id === 'ant-design-vue'
+      recommended: adapter.id === 'project-local' || adapter.id === 'ant-design-vue',
+      themeSource: effective.themeSource
     });
   }
 
@@ -157,12 +167,21 @@ function renderVueSfc(spec, { bindingReport = null } = {}) {
   return `${renderScript(imports)}\n\n${renderTemplate(spec, { bindingReport })}\n\n${renderStyle(spec)}\n`;
 }
 
-export async function generateVueUi(spec, { outDir, profile = 'absolute', componentBindingConfig = null } = {}) {
+export async function generateVueUi(spec, {
+  outDir,
+  profile = 'absolute',
+  componentBindingConfig = null,
+  projectRoot = null
+} = {}) {
   await mkdir(outDir, { recursive: true });
   const appPath = join(outDir, 'App.vue');
   const reportPath = join(outDir, 'generation-report.json');
   const themeReportPath = join(outDir, 'theme-delta-report.json');
   const bindingsReportPath = join(outDir, 'component-bindings-report.json');
+  const projectContextPath = join(outDir, 'project-context-report.json');
+  const projectAdapterPath = join(outDir, 'project-component-adapter.json');
+  const themePatchPlanPath = join(outDir, 'theme-patch-plan.json');
+  const sharedOverridesPlanPath = join(outDir, 'shared-overrides-plan.json');
   const diagnostics = [...(spec.diagnostics ?? [])];
   const files = [
     { path: appPath, role: 'vue-sfc' },
@@ -175,21 +194,52 @@ export async function generateVueUi(spec, { outDir, profile = 'absolute', compon
     ],
     threshold: 0.82
   });
+  const projectContext = profile === 'component' && projectRoot
+    ? await scanVueProject({ projectRoot })
+    : null;
+  const projectAdapter = projectContext ? buildProjectAdapter(projectContext) : null;
+  const adapters = projectAdapter ? [projectAdapter, ...builtInAdapters] : builtInAdapters;
+  const normalizedConfig = projectAdapter
+    ? normalizeBindingConfig({
+      ...config,
+      componentLibraries: [
+        { id: 'project-local', priority: 100 },
+        ...config.componentLibraries
+      ]
+    })
+    : config;
   const designTokens = designTokensForBinding(spec);
-  const themeReport = buildThemeReports({ adapters: builtInAdapters, designTokens });
+  const themeReport = buildThemeReports({
+    adapters,
+    designTokens,
+    projectContext,
+    config: componentBindingConfig ?? {}
+  });
   const semanticNodes = semanticTreeFromPageSpec(spec);
   const bindingReport = profile === 'component'
     ? bindPageSpecComponents({
       semanticNodes,
-      adapters: builtInAdapters,
-      config,
+      adapters,
+      config: normalizedConfig,
       themeResults: themeReport.themeResults
     })
+    : null;
+  const themePatchPlan = projectContext
+    ? createThemePatchPlan({ themeResults: themeReport.themeResults, projectContext })
+    : null;
+  const sharedOverridesPlan = projectContext
+    ? createSharedOverridesPlan({ bindingReport })
     : null;
 
   if (profile === 'component') {
     files.push({ path: themeReportPath, role: 'theme-report' });
     files.push({ path: bindingsReportPath, role: 'binding-report' });
+  }
+  if (projectContext) {
+    files.push({ path: projectContextPath, role: 'project-context-report' });
+    files.push({ path: projectAdapterPath, role: 'project-adapter' });
+    files.push({ path: themePatchPlanPath, role: 'theme-patch-plan' });
+    files.push({ path: sharedOverridesPlanPath, role: 'shared-overrides-plan' });
   }
 
   await writeFile(appPath, renderVueSfc(spec, { bindingReport }), 'utf8');
@@ -206,6 +256,12 @@ export async function generateVueUi(spec, { outDir, profile = 'absolute', compon
   if (profile === 'component') {
     await writeGenerationReport({ reportPath: themeReportPath, report: themeReport });
     await writeGenerationReport({ reportPath: bindingsReportPath, report: bindingReport });
+  }
+  if (projectContext) {
+    await writeGenerationReport({ reportPath: projectContextPath, report: projectContext });
+    await writeGenerationReport({ reportPath: projectAdapterPath, report: projectAdapter });
+    await writeGenerationReport({ reportPath: themePatchPlanPath, report: themePatchPlan });
+    await writeGenerationReport({ reportPath: sharedOverridesPlanPath, report: sharedOverridesPlan });
   }
 
   return {

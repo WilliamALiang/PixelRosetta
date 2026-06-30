@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -77,6 +77,81 @@ test('generateVueUi component profile writes binding and theme reports', async (
   assert.match(app, /data-source-layer-ids="primary-button"/);
   assert.ok(bindings.decisions.some((decision) => decision.selected?.component === 'AButton'));
   assert.ok(theme.libraryFit.some((fit) => fit.library === 'ant-design-vue'));
+});
+
+async function createProjectAwareVueProject() {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-target-'));
+  await mkdir(join(projectRoot, 'src/components'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({
+    dependencies: {
+      vue: '^3.5.0',
+      'ant-design-vue': '^4.2.0',
+      vant: '^4.9.0'
+    }
+  }), 'utf8');
+  await writeFile(join(projectRoot, 'src/main.ts'), "import Antd from 'ant-design-vue';\nimport 'vant/lib/index.css';\n", 'utf8');
+  await writeFile(join(projectRoot, 'src/styles/vant.css'), ':root { --van-primary-color: #1989fa; }\n', 'utf8');
+  await writeFile(join(projectRoot, 'src/components/BaseButton.vue'), [
+    '<script setup lang="ts">',
+    'defineOptions({ name: "BaseButton" });',
+    'defineProps<{ type?: "primary" | "default"; disabled?: boolean }>();',
+    '</script>',
+    '<template><button><slot /></button></template>'
+  ].join('\n'), 'utf8');
+  return projectRoot;
+}
+
+test('generateVueUi component profile writes project-aware binding artifacts', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-project-aware-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+
+  const result = await generateVueUi(spec, {
+    outDir,
+    profile: 'component',
+    projectRoot
+  });
+
+  const contextPath = filePath(result, 'project-context-report.json');
+  const adapterPath = filePath(result, 'project-component-adapter.json');
+  const themePatchPath = filePath(result, 'theme-patch-plan.json');
+  const overridesPath = filePath(result, 'shared-overrides-plan.json');
+  const bindingsPath = filePath(result, 'component-bindings-report.json');
+  const appPath = filePath(result, 'App.vue');
+
+  assert.equal(contextPath, join(outDir, 'project-context-report.json'));
+  assert.equal(adapterPath, join(outDir, 'project-component-adapter.json'));
+  assert.equal(themePatchPath, join(outDir, 'theme-patch-plan.json'));
+  assert.equal(overridesPath, join(outDir, 'shared-overrides-plan.json'));
+
+  const context = JSON.parse(await readFile(contextPath, 'utf8'));
+  const adapter = JSON.parse(await readFile(adapterPath, 'utf8'));
+  const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
+  const app = await readFile(appPath, 'utf8');
+
+  assert.equal(context.dependencies.vue, '^3.5.0');
+  assert.equal(adapter.id, 'project-local');
+  assert.ok(bindings.decisions.some((decision) => decision.selected?.library === 'project-local'));
+  assert.match(app, /import \{ default as BaseButton \} from '@\/components\/BaseButton.vue';/);
+  assert.match(app, /<BaseButton/);
+});
+
+test('generateVueUi omits project-aware artifacts when projectRoot is not provided', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-no-project-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+
+  const result = await generateVueUi(spec, { outDir, profile: 'component' });
+  assert.equal(filePath(result, 'project-context-report.json'), undefined);
+  assert.equal(filePath(result, 'project-component-adapter.json'), undefined);
+  assert.equal(filePath(result, 'theme-patch-plan.json'), undefined);
+  assert.equal(filePath(result, 'shared-overrides-plan.json'), undefined);
 });
 
 test('CLI generate supports Vue target', async () => {
