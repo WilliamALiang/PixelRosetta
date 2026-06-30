@@ -48,6 +48,23 @@ test('validateAdapterV2 rejects missing component roles and unsafe executable fi
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.executableFieldRejected'));
 });
 
+test('validateAdapterV2 rejects missing or non-v2 adapter SDK versions', () => {
+  const mismatched = normalizeAdapterToV2(vantAdapter);
+  mismatched.adapterSdkVersion = 1;
+
+  const missing = normalizeAdapterToV2(vantAdapter);
+  delete missing.adapterSdkVersion;
+
+  const mismatchedResult = validateAdapterV2(mismatched);
+  const missingResult = validateAdapterV2(missing);
+
+  assert.equal(mismatchedResult.valid, false);
+  assert.ok(mismatchedResult.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.sdkVersionInvalid'));
+
+  assert.equal(missingResult.valid, false);
+  assert.ok(missingResult.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.sdkVersionInvalid'));
+});
+
 test('validateAdapterV2 rejects non-json-compatible values in adapter data', () => {
   const adapter = normalizeAdapterToV2(vantAdapter);
   adapter.components[1].slots = undefined;

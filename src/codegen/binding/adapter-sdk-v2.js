@@ -181,6 +181,9 @@ export function validateAdapterV2(adapter) {
   if (adapter.schemaVersion !== ADAPTER_SDK_V2_SCHEMA_VERSION) {
     diagnostics.push(diagnostic('adapter.schemaVersionInvalid', 'Adapter schemaVersion must be pixelrosetta.adapter.v2'));
   }
+  if (adapter.adapterSdkVersion !== 2) {
+    diagnostics.push(diagnostic('adapter.sdkVersionInvalid', 'Adapter adapterSdkVersion must be 2'));
+  }
   if (adapter.runtime !== 'vue3') {
     diagnostics.push(diagnostic('adapter.runtimeUnsupported', 'Adapter runtime must be vue3'));
   }
