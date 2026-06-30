@@ -9,6 +9,7 @@ import {
 } from '../src/codegen/binding/adapter-sdk-v2.js';
 import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
+import { buildComponentMap, matchBindingMemory } from '../src/codegen/integration/component-map.js';
 
 test('normalizeAdapterToV2 converts v1 Ant Design Vue catalog into Adapter SDK v2 data', () => {
   const adapter = normalizeAdapterToV2(antDesignVueAdapter);
@@ -119,4 +120,85 @@ test('adapterCatalogHash is deterministic for normalized adapter data', () => {
 
   assert.match(first, /^sha256:/);
   assert.equal(first, second);
+});
+
+test('buildComponentMap stores reusable signatures from successful binding decisions', () => {
+  const bindingReport = {
+    decisions: [
+      {
+        semanticNode: {
+          id: 'semantic-primary',
+          role: 'button',
+          intent: 'primary-action',
+          visual: { height: 28, radius: 6, fill: '#2563eb' },
+          content: { text: 'Save' },
+          sourceLayerIds: ['save-button']
+        },
+        selected: { library: 'ant-design-vue', component: 'AButton', confidence: 0.93 },
+        binding: {
+          kind: 'library-component',
+          library: 'ant-design-vue',
+          component: 'AButton',
+          props: { type: 'primary', size: 'small' },
+          slots: { default: 'Save' }
+        },
+        styleResolution: {
+          themeTokensApplied: { controlHeight: 28 },
+          propsApplied: { type: 'primary', size: 'small' },
+          wrapperStyle: {}
+        },
+        fallback: false,
+        reasons: ['role.button', 'intent.primary-action']
+      }
+    ]
+  };
+
+  const componentMap = buildComponentMap({ bindingReport });
+  const entry = componentMap.entries[0];
+
+  assert.equal(componentMap.schemaVersion, 'pixelrosetta.component-map.v1');
+  assert.equal(entry.signature.role, 'button');
+  assert.equal(entry.signature.intent, 'primary-action');
+  assert.equal(entry.signature.visualBucket.height, 'small');
+  assert.equal(entry.signature.visualBucket.fillFamily, 'primary');
+  assert.equal(entry.binding.library, 'ant-design-vue');
+  assert.equal(entry.binding.component, 'AButton');
+  assert.equal(entry.binding.stylePolicy.themeFirst, true);
+});
+
+test('matchBindingMemory finds a compatible previous binding for a semantic candidate', () => {
+  const bindingMemory = {
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: [
+      {
+        signature: {
+          role: 'button',
+          intent: 'primary-action',
+          visualBucket: { height: 'small', radius: 'medium', fillFamily: 'primary' }
+        },
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary', size: 'small' },
+          slots: { default: 'text' },
+          stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+        },
+        confidence: 0.91,
+        evidence: ['previous.accepted.binding']
+      }
+    ]
+  };
+  const semanticNode = {
+    role: 'button',
+    intent: 'primary-action',
+    visual: { height: 30, radius: 6, fill: '#2563eb' }
+  };
+  const match = matchBindingMemory({
+    semanticNode,
+    candidate: { library: 'vant', component: 'VanButton' },
+    bindingMemory
+  });
+
+  assert.equal(match.binding.library, 'vant');
+  assert.equal(match.binding.component, 'VanButton');
 });

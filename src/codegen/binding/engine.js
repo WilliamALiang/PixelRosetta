@@ -1,6 +1,7 @@
 import { bindingFallback, libraryBinding } from './protocol.js';
 import { assignSlots } from './slots.js';
 import { resolveStyleForComponent } from './style-policy.js';
+import { matchBindingMemory } from '../integration/component-map.js';
 
 function libraryPriority(config, adapterId) {
   return config.componentLibraries.find((library) => library.id === adapterId)?.priority ?? 0;
@@ -30,11 +31,12 @@ function importFor(adapter, componentName) {
 }
 
 function publicCandidates(candidates) {
-  return candidates.map(({ library, component, confidence, reasons, evidence, diagnostics, sourceRefs }) => ({
+  return candidates.map(({ library, component, confidence, reasons, evidence, diagnostics, sourceRefs, memoryMatched }) => ({
     library,
     component,
     confidence,
     reasons,
+    ...(memoryMatched ? { memoryMatched } : {}),
     ...(evidence?.length ? { evidence } : {}),
     ...(diagnostics?.length ? { diagnostics } : {}),
     ...(sourceRefs?.length ? { sourceRefs } : {})
@@ -51,7 +53,7 @@ function fallbackElement(semanticNode) {
   return 'div';
 }
 
-export function bindSemanticNode({ semanticNode, adapters, config, themeResults = {} }) {
+export function bindSemanticNode({ semanticNode, adapters, config, themeResults = {}, bindingMemory = null }) {
   const candidates = [];
   for (const adapter of adapters) {
     if (!config.componentLibraries.some((library) => library.id === adapter.id)) {
@@ -62,26 +64,37 @@ export function bindSemanticNode({ semanticNode, adapters, config, themeResults 
       if (confidence <= 0) {
         continue;
       }
+      const memoryMatch = matchBindingMemory({
+        semanticNode,
+        candidate: { library: adapter.id, component: component.name },
+        bindingMemory
+      });
       candidates.push({
         library: adapter.id,
         component: component.name,
-        confidence,
+        confidence: Math.min(0.99, confidence + (memoryMatch ? 0.04 : 0)),
         adapter,
         componentCatalog: component,
+        memoryMatched: Boolean(memoryMatch),
         priority: libraryPriority(config, adapter.id),
-        evidence: component.evidence ?? [],
+        evidence: [...(component.evidence ?? []), ...(memoryMatch?.evidence ?? [])],
         diagnostics: component.diagnostics ?? [],
         sourceRefs: component.sourceRefs ?? [],
         reasons: [
           component.roles?.includes(semanticNode.role) ? `role.${semanticNode.role}` : null,
           component.roles?.includes(semanticNode.intent) ? `intent.${semanticNode.intent}` : null,
+          memoryMatch ? 'binding-memory.match' : null,
           ...(component.reasons ?? [])
         ].filter(Boolean)
       });
     }
   }
 
-  candidates.sort((a, b) => b.confidence - a.confidence || b.priority - a.priority);
+  candidates.sort((a, b) => (
+    b.confidence - a.confidence ||
+    Number(b.memoryMatched) - Number(a.memoryMatched) ||
+    b.priority - a.priority
+  ));
   const publicCandidateList = publicCandidates(candidates);
   const best = candidates[0];
   if (!best || best.confidence < config.threshold) {
@@ -133,12 +146,13 @@ export function bindSemanticNode({ semanticNode, adapters, config, themeResults 
   };
 }
 
-export function bindPageSpecComponents({ semanticNodes, adapters, config, themeResults = {} }) {
+export function bindPageSpecComponents({ semanticNodes, adapters, config, themeResults = {}, bindingMemory = null }) {
   const decisions = semanticNodes.map((semanticNode) => bindSemanticNode({
     semanticNode,
     adapters,
     config,
-    themeResults
+    themeResults,
+    bindingMemory
   }));
 
   return {
