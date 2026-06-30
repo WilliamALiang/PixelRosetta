@@ -86,7 +86,7 @@ Commit message:
 feat: add guarded integration plan apply
 ```
 
-Commit hash: `994427c`
+Implementation commit hash: `b9dc963`
 
 ## Concerns
 
