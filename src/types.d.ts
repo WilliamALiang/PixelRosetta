@@ -421,6 +421,8 @@ export interface GenerateVueUiOptions {
   profile?: VueGenerationProfile;
   componentBindingConfig?: ComponentBindingConfig | null;
   projectRoot?: string | null;
+  integrationPack?: boolean;
+  bindingMemoryFile?: string | null;
 }
 
 export interface GenerateVueUiResult {
@@ -428,6 +430,126 @@ export interface GenerateVueUiResult {
   profile: VueGenerationProfile;
   files: GeneratedFile[];
   diagnostics: Diagnostic[];
+}
+
+export type IntegrationStatus = 'pass' | 'warn' | 'block';
+export type IntegrationDiagnosticSeverity = 'warn' | 'block' | 'warning' | 'error';
+export type IntegrationActionKind =
+  | 'create-generated-file'
+  | 'update-generated-file'
+  | 'theme-patch'
+  | 'shared-style-override'
+  | 'component-map-update'
+  | 'manual-step';
+
+export interface IntegrationActionPreflight {
+  targetHash?: string | null;
+}
+
+export interface IntegrationDiagnostic {
+  code: string;
+  severity: IntegrationDiagnosticSeverity;
+  message: string;
+  actionId?: string;
+  path?: string;
+  adapterId?: string;
+}
+
+export interface IntegrationPlanFile {
+  path: string;
+  role: string;
+}
+
+export interface IntegrationAction {
+  id: string;
+  kind: IntegrationActionKind;
+  library?: string;
+  targetPath?: string | null;
+  operation?: string;
+  contentFile?: string;
+  risk?: 'low' | 'medium' | 'high';
+  confidence?: number;
+  requiresAcceptance?: boolean;
+  autoSafe?: boolean;
+  supported?: boolean;
+  evidence?: string[];
+  diagnostics?: Array<IntegrationDiagnostic | ProjectAwareBindingDiagnostic | ProjectPatchRejection | Record<string, unknown>>;
+  preflight?: IntegrationActionPreflight;
+}
+
+export interface IntegrationPlan {
+  schemaVersion: 'pixelrosetta.integration-plan.v1';
+  createdAt: string;
+  source: {
+    designFile?: string | null;
+    pageSpecHash?: string | null;
+  } & Record<string, unknown>;
+  project: {
+    root?: string | null;
+    packageJsonHash?: string | null;
+    detectedVueVersion?: string | null;
+  } & Record<string, unknown>;
+  policy: {
+    defaultMode: 'dry-run';
+    allowProjectWrites: false;
+    allowPackageInstall: false;
+  };
+  actions: IntegrationAction[];
+  files: IntegrationPlanFile[];
+  diagnostics: IntegrationDiagnostic[];
+}
+
+export interface IntegrationAdapterLockEntry {
+  id: string;
+  adapterSdkVersion: number;
+  libraryVersionRange?: string | null;
+  detectedLibraryVersion?: string | null;
+  catalogHash: string;
+}
+
+export interface IntegrationAdapterLock {
+  schemaVersion: 'pixelrosetta.adapter-lock.v1';
+  runtime: string;
+  adapters: IntegrationAdapterLockEntry[];
+}
+
+export interface IntegrationValidationReport {
+  schemaVersion: 'pixelrosetta.integration-validation.v1';
+  status: IntegrationStatus;
+  diagnostics: IntegrationDiagnostic[];
+}
+
+export interface ApplyIntegrationPlanOptions {
+  planFile: string;
+  projectRoot: string;
+  acceptedActionIds?: string[];
+  dryRun?: boolean;
+  outDir?: string | null;
+}
+
+export interface ApplyIntegrationPlanAppliedAction {
+  actionId: string;
+  path: string;
+  bytes: number;
+}
+
+export interface ApplyIntegrationPlanSkippedAction {
+  actionId: string;
+  reason: string;
+  path?: string;
+  kind?: string;
+  bytes?: number;
+}
+
+export interface ApplyIntegrationPlanReport {
+  schemaVersion: 'pixelrosetta.apply-report.v1';
+  status: 'pass' | 'warn';
+  dryRun: boolean;
+  applied: ApplyIntegrationPlanAppliedAction[];
+  skipped: ApplyIntegrationPlanSkippedAction[];
+  diagnostics: IntegrationDiagnostic[];
+  touchedFiles: string[];
+  reportPath?: string;
 }
 
 export interface ScreenshotViewport {

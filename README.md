@@ -293,6 +293,47 @@ When `projectRoot` is provided, PixelRosetta writes `project-context-report.json
 read-only analysis and patch suggestions; PixelRosetta does not apply them to
 the project.
 
+### v6 Project Integration Pack
+
+Vue component generation can produce a dry-run Project Integration Pack for
+review:
+
+```bash
+node src/cli.js convert path/to/file.sketch \
+  --target vue \
+  --vue-profile component \
+  --project-root /path/to/vue-project \
+  --integration-pack \
+  --out /tmp/pixelrosetta-vue
+```
+
+This writes review artifacts under `outDir`, including:
+
+- `pixelrosetta.integration-plan.json`
+- `component-map.generated.json`
+- `adapter-lock.generated.json`
+- `integration-validation-report.json`
+- `usage-notes.md`
+- `patches/shared-overrides.generated.css`
+
+Conversion stays non-mutating. It produces review artifacts and does not modify the target project, install dependencies, or execute target project code.
+
+Guarded apply is explicit and requires accepted action ids:
+
+```bash
+node src/cli.js apply-plan /tmp/pixelrosetta-vue/pixelrosetta.integration-plan.json \
+  --project-root /path/to/vue-project \
+  --accept action.styles.shared-overrides
+```
+
+`apply-plan` validates the plan, enforces path-safe writes under `projectRoot`,
+and only applies supported `write-file` actions whose ids were explicitly
+accepted with `--accept`.
+
+Agents can call `apply_integration_plan` with `planFile`, `projectRoot`, and
+`acceptedActionIds` for the same guarded flow. Dry-run generation and guarded
+apply never installs dependencies or executes target project code.
+
 ## Golden Updates
 
 Run:

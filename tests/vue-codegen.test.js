@@ -263,6 +263,44 @@ test('generateVueUi still omits v6 integration pack when integrationPack is fals
   assert.equal(filePath(result, 'integration-validation-report.json'), undefined);
 });
 
+test('public types document v6 Vue integration options and reports', async () => {
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+
+  assert.match(types, /componentLibraries\?: ComponentLibraryRegistration\[\]/);
+  assert.match(types, /integrationPack\?: boolean/);
+  assert.match(types, /bindingMemoryFile\?: string \| null/);
+  assert.match(types, /interface IntegrationPlan/);
+  assert.match(types, /interface ApplyIntegrationPlanOptions/);
+  assert.match(types, /interface ApplyIntegrationPlanReport/);
+});
+
+test('README documents v6 project integration pack dry-run and guarded apply', async () => {
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(readme, /v6 Project Integration Pack/);
+  assert.match(readme, /--integration-pack/);
+  assert.match(readme, /apply-plan/);
+  assert.match(readme, /apply_integration_plan/);
+  assert.match(readme, /acceptedActionIds/);
+  assert.match(readme, /does not modify the target project|does not mutate the target project/i);
+  assert.match(readme, /never installs dependencies or executes target project code/i);
+});
+
+test('smoke agent verifies Vue integration-pack dry-run artifacts', async () => {
+  const smoke = await readFile(new URL('../scripts/smoke-agent.mjs', import.meta.url), 'utf8');
+
+  assert.match(smoke, /convert_design_to_code/);
+  assert.match(smoke, /integrationPack: true/);
+  for (const artifact of [
+    'pixelrosetta.integration-plan.json',
+    'component-map.generated.json',
+    'adapter-lock.generated.json',
+    'integration-validation-report.json'
+  ]) {
+    assert.match(smoke, new RegExp(artifact.replaceAll('.', '\\.')));
+  }
+});
+
 test('generateVueUi ignores bindingMemoryFile unless integrationPack is enabled', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-memory-off-'));
   const projectRoot = await createProjectAwareVueProject();

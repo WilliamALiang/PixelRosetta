@@ -11,6 +11,12 @@ import { deflateSync } from 'node:zlib';
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const serverPath = join(repoRoot, 'src/mcp/server.js');
 const fixturePath = join(repoRoot, 'fixtures/normalized/home.json');
+const requiredIntegrationPackArtifacts = [
+  'pixelrosetta.integration-plan.json',
+  'component-map.generated.json',
+  'adapter-lock.generated.json',
+  'integration-validation-report.json'
+];
 
 function startServer() {
   const server = spawn(process.execPath, [serverPath], {
@@ -127,6 +133,41 @@ async function writeFallbackPngs(outDir) {
   return { actualPath, expectedPath, source: 'synthetic-browser-unavailable' };
 }
 
+async function createSmokeVueProject(projectRoot) {
+  await mkdir(join(projectRoot, 'src/components'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({
+    dependencies: {
+      vue: '^3.5.0',
+      'ant-design-vue': '^4.2.0',
+      vant: '^4.9.0'
+    }
+  }), 'utf8');
+  await writeFile(
+    join(projectRoot, 'src/main.ts'),
+    "import Antd from 'ant-design-vue';\nimport 'vant/lib/index.css';\n",
+    'utf8'
+  );
+  await writeFile(join(projectRoot, 'src/styles/vant.css'), ':root { --van-primary-color: #1989fa; }\n', 'utf8');
+  await writeFile(join(projectRoot, 'src/components/BaseButton.vue'), [
+    '<script setup lang="ts">',
+    'defineOptions({ name: "BaseButton" });',
+    'defineProps<{ type?: "primary" | "default"; disabled?: boolean }>();',
+    '</script>',
+    '<template><button><slot /></button></template>'
+  ].join('\n'), 'utf8');
+}
+
+function verifyArtifacts(files = [], requiredArtifacts = [], label) {
+  const paths = files.map((file) => file.path);
+  for (const artifact of requiredArtifacts) {
+    if (!paths.some((path) => path.endsWith(artifact))) {
+      throw new Error(`${label} missing artifact: ${artifact}`);
+    }
+  }
+  return paths.filter((path) => requiredArtifacts.some((artifact) => path.endsWith(artifact)));
+}
+
 function compactDiagnostics(diagnostics = []) {
   return diagnostics.map((diagnostic) => ({
     code: diagnostic.code,
@@ -152,7 +193,16 @@ async function main() {
   const screenshotDir = join(outDir, 'screenshot');
   const diffDir = join(outDir, 'diff');
   const codegenDir = join(outDir, 'react');
-  await Promise.all([previewDir, screenshotDir, diffDir, codegenDir].map((dir) => mkdir(dir, { recursive: true })));
+  const integrationPackDir = join(outDir, 'vue-integration-pack');
+  const integrationProjectRoot = join(outDir, 'vue-project');
+  await Promise.all([
+    previewDir,
+    screenshotDir,
+    diffDir,
+    codegenDir,
+    integrationPackDir
+  ].map((dir) => mkdir(dir, { recursive: true })));
+  await createSmokeVueProject(integrationProjectRoot);
 
   const server = startServer();
   const stderr = [];
@@ -204,6 +254,22 @@ async function main() {
       name: 'generate_ui_code',
       arguments: { designFile: fixturePath, profile: 'default', target: 'react', outDir: codegenDir }
     });
+    const integrationPack = await client.request('tools/call', {
+      name: 'convert_design_to_code',
+      arguments: {
+        designFile: fixturePath,
+        target: 'vue',
+        vueProfile: 'component',
+        projectRoot: integrationProjectRoot,
+        integrationPack: true,
+        outDir: integrationPackDir
+      }
+    });
+    const verifiedIntegrationArtifacts = verifyArtifacts(
+      integrationPack.structuredContent.codegen.files,
+      requiredIntegrationPackArtifacts,
+      'Vue integration pack smoke'
+    );
 
     process.stdout.write(`${JSON.stringify({
       ok: true,
@@ -225,6 +291,11 @@ async function main() {
       codegen: {
         target: codegen.structuredContent.target,
         files: codegen.structuredContent.files
+      },
+      integrationPack: {
+        target: integrationPack.structuredContent.codegen.target,
+        files: integrationPack.structuredContent.codegen.files,
+        verifiedArtifacts: verifiedIntegrationArtifacts
       }
     }, null, 2)}\n`);
   } finally {
