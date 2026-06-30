@@ -120,7 +120,7 @@ Implementation commit message:
 docs: document v6 integration pack
 ```
 
-Implementation commit hash: `TO_BE_FILLED_AFTER_COMMIT`
+Implementation commit hash: `6586f0e`
 
 ## Concerns
 
