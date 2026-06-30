@@ -224,6 +224,32 @@ test('CLI generate supports Vue target', async () => {
   assert.ok(output.files.some((file) => file.path === join(outDir, 'App.vue')));
 });
 
+test('CLI generate passes project root to Vue project-aware generation', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-generate-project-root-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const result = spawnSync(process.execPath, [
+    cliPath.pathname,
+    'generate',
+    fixturePath.pathname,
+    '--target',
+    'vue',
+    '--project-root',
+    projectRoot,
+    '--out',
+    outDir
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.target, 'vue');
+  assert.equal(output.profile, 'component');
+  assert.ok(output.files.some((file) => file.path === join(outDir, 'project-context-report.json')));
+  assert.ok(output.files.some((file) => file.path === join(outDir, 'project-component-adapter.json')));
+  assert.ok(output.files.some((file) => file.path === join(outDir, 'theme-patch-plan.json')));
+  assert.ok(output.files.some((file) => file.path === join(outDir, 'shared-overrides-plan.json')));
+});
+
 test('CLI convert supports Vue component profile and binding config', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-convert-'));
   const configPath = join(outDir, 'binding-config.json');

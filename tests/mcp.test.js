@@ -36,6 +36,16 @@ test('exports the v1 MCP tool definitions', () => {
   }
 });
 
+test('generate_ui_code and convert_design_to_code expose optional projectRoot schema field', () => {
+  for (const toolName of ['generate_ui_code', 'convert_design_to_code']) {
+    const tool = pixelRosettaTools.find((candidate) => candidate.name === toolName);
+    assert.ok(tool);
+    assert.equal(tool.inputSchema.properties.projectRoot.type, 'string');
+    assert.match(tool.inputSchema.properties.projectRoot.description, /project root/i);
+    assert.equal(tool.inputSchema.required.includes('projectRoot'), false);
+  }
+});
+
 test('inspect_design_file returns structured source data', async () => {
   const result = await callPixelRosettaTool('inspect_design_file', {
     designFile: fixturePath.pathname
@@ -149,6 +159,25 @@ test('generate_ui_code MCP tool supports Vue target', async () => {
 
   assert.equal(result.structuredContent.target, 'vue');
   assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('App.vue')));
+});
+
+test('generate_ui_code MCP tool passes projectRoot to Vue generation', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-generate-project-root-'));
+  const projectRoot = await createMcpVueProject();
+  const result = await callPixelRosettaTool('generate_ui_code', {
+    designFile: fixturePath.pathname,
+    target: 'vue',
+    vueProfile: 'component',
+    projectRoot,
+    outDir
+  });
+
+  assert.equal(result.structuredContent.target, 'vue');
+  assert.equal(result.structuredContent.profile, 'component');
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('project-context-report.json')));
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('project-component-adapter.json')));
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('theme-patch-plan.json')));
+  assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('shared-overrides-plan.json')));
 });
 
 test('convert_design_to_code exports Page Spec and Vue artifacts for agents', async () => {
