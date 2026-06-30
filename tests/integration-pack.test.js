@@ -560,7 +560,7 @@ test('validateIntegrationPlan blocks path escapes and unaccepted required action
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.actionNotAccepted'));
 });
 
-test('validateIntegrationPlan requires acceptance for supported actions when requiresAcceptance is omitted', async () => {
+test('validateIntegrationPlan requires acceptance for supported write actions in apply mode, including autoSafe', async () => {
   const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-project-'));
   const plan = {
     schemaVersion: 'pixelrosetta.integration-plan.v1',
@@ -589,10 +589,11 @@ test('validateIntegrationPlan requires acceptance for supported actions when req
   const report = await validateIntegrationPlan({ plan, projectRoot, acceptedActionIds: [] });
 
   assert.equal(report.status, 'block');
-  const notAccepted = report.diagnostics.find((diagnostic) => diagnostic.code === 'integration.actionNotAccepted');
-  assert.ok(notAccepted, 'supported actions without acceptance should be blocked');
-  assert.equal(notAccepted?.actionId, 'action.requires-acceptance-by-default');
-  assert.ok(!report.diagnostics.some((diagnostic) => diagnostic.actionId === 'action.auto-safe'));
+  const notAccepted = report.diagnostics
+    .filter((diagnostic) => diagnostic.code === 'integration.actionNotAccepted')
+    .map((diagnostic) => diagnostic.actionId)
+    .sort();
+  assert.deepEqual(notAccepted, ['action.auto-safe', 'action.requires-acceptance-by-default']);
 });
 
 test('validateIntegrationPlan detects preflight hash mismatch', async () => {

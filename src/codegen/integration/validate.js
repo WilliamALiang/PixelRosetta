@@ -36,6 +36,13 @@ function statusFromDiagnostics(diagnostics) {
   return 'pass';
 }
 
+function isApplyableSupportedWriteAction(action) {
+  return action?.supported === true &&
+    action.operation === 'write-file' &&
+    typeof action.contentFile === 'string' &&
+    action.contentFile.length > 0;
+}
+
 export async function validateIntegrationPlan({
   plan,
   projectRoot = plan?.project?.root,
@@ -93,7 +100,7 @@ export async function validateIntegrationPlan({
         );
       }
     }
-    if (mode === 'apply' && action.supported !== false && !action.autoSafe && !accepted.has(action.id)) {
+    if (mode === 'apply' && isApplyableSupportedWriteAction(action) && !accepted.has(action.id)) {
       diagnostics.push(
         diagnostic(
           'integration.actionNotAccepted',
