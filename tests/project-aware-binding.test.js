@@ -5,10 +5,20 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
+import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 import { bindSemanticNode } from '../src/codegen/binding/engine.js';
+import {
+  createSharedOverridesPlan,
+  createThemePatchPlan
+} from '../src/codegen/binding/patch-plan.js';
 import { buildProjectAdapter } from '../src/codegen/binding/project-adapter.js';
 import { scanVueProject } from '../src/codegen/binding/project-scan.js';
 import { normalizeBindingConfig } from '../src/codegen/binding/protocol.js';
+import {
+  analyzeThemeDelta,
+  projectThemeForAdapter,
+  resolveEffectiveTheme
+} from '../src/codegen/binding/theme.js';
 
 async function createVueProject() {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-project-'));
@@ -161,4 +171,50 @@ test('binding engine prefers high-confidence project-local component and preserv
   assert.deepEqual(decision.binding.candidates[0].diagnostics, scannedButton.diagnostics);
   assert.deepEqual(decision.binding.candidates[0].sourceRefs, scannedButton.sourceRefs);
   assert.equal(decision.binding.import.source, '@/components/BaseButton.vue');
+});
+
+test('projectThemeForAdapter uses discovered Vant CSS variables before adapter defaults', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const projectTheme = projectThemeForAdapter({ adapter: vantAdapter, projectContext: context });
+  const effective = resolveEffectiveTheme({ adapter: vantAdapter, projectTheme });
+
+  assert.equal(projectTheme.source, 'src/styles/vant.css');
+  assert.equal(effective.themeSource.projectConfig, 'src/styles/vant.css');
+  assert.equal(effective.effectiveTheme.primaryColor, '#1989fa');
+});
+
+test('theme patch plan is emitted before shared override plan', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const projectTheme = projectThemeForAdapter({ adapter: vantAdapter, projectContext: context });
+  const effective = resolveEffectiveTheme({ adapter: vantAdapter, projectTheme });
+  const delta = analyzeThemeDelta({
+    adapter: vantAdapter,
+    effectiveTheme: effective.effectiveTheme,
+    designTokens: {
+      primaryColor: '#2563eb',
+      buttonBorderRadius: '4px',
+      unsupportedPaddingInline: 12
+    }
+  });
+  const themePlan = createThemePatchPlan({
+    themeResults: { vant: delta },
+    projectContext: context
+  });
+  const overridesPlan = createSharedOverridesPlan({
+    bindingReport: {
+      decisions: [{
+        selected: { library: 'vant', component: 'VanButton' },
+        styleResolution: { ignored: ['internal-padding'], wrapperStyle: { width: '168px' } },
+        candidates: []
+      }]
+    }
+  });
+
+  assert.equal(themePlan.patches[0].strategy, 'css-var');
+  assert.equal(themePlan.patches[0].targetFile, 'src/styles/vant.css');
+  assert.equal(themePlan.patches[0].suggested, '#2563eb');
+  assert.ok(overridesPlan.patches.some((patch) => patch.selector === '.pr-bind-van-button'));
+  assert.ok(overridesPlan.rejected.some((rejection) => rejection.property === 'internal-padding'));
 });

@@ -17,6 +17,45 @@ function normalizeProjectTheme(projectTheme) {
   };
 }
 
+function camelFromCssVar(cssVar) {
+  return cssVar
+    .replace(/^--van-/, '')
+    .replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+function tokensFromCssVars(cssVars = {}) {
+  const tokens = {};
+  for (const [cssVar, value] of Object.entries(cssVars)) {
+    if (cssVar === '--van-primary-color') {
+      tokens.primaryColor = value;
+    } else {
+      tokens[camelFromCssVar(cssVar)] = value;
+    }
+  }
+  return tokens;
+}
+
+export function projectThemeForAdapter({ adapter, projectContext, config = {} }) {
+  const explicit = config.theme?.[adapter.id];
+  if (explicit) {
+    return explicit;
+  }
+  const source = projectContext?.themeSources?.find((theme) => theme.library === adapter.id);
+  if (!source) {
+    return null;
+  }
+  return {
+    source: source.source,
+    tokens: {
+      ...(source.tokens ?? {}),
+      ...tokensFromCssVars(source.cssVars)
+    },
+    cssVars: source.cssVars ?? {},
+    confidence: source.confidence,
+    reasons: source.reasons ?? []
+  };
+}
+
 export function resolveEffectiveTheme({ adapter, projectTheme = null }) {
   const normalized = normalizeProjectTheme(projectTheme);
 
