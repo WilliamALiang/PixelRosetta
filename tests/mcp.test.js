@@ -225,3 +225,20 @@ test('convert_design_to_code MCP tool passes projectRoot to Vue generation', asy
   assert.equal(result.structuredContent.codegen.target, 'vue');
   assert.ok(result.structuredContent.codegen.files.some((file) => file.path.endsWith('project-context-report.json')));
 });
+
+test('convert_design_to_code MCP tool writes integration pack artifacts when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-v6-pack-'));
+  const projectRoot = await createMcpVueProject();
+  const result = await callPixelRosettaTool('convert_design_to_code', {
+    designFile: fixturePath.pathname,
+    outDir,
+    target: 'vue',
+    vueProfile: 'component',
+    projectRoot,
+    integrationPack: true
+  });
+
+  assert.equal(result.structuredContent.codegen.target, 'vue');
+  assert.ok(result.structuredContent.codegen.files.some((file) => file.path.endsWith('pixelrosetta.integration-plan.json')));
+  assert.ok(result.structuredContent.codegen.files.some((file) => file.path.endsWith('component-map.generated.json')));
+});

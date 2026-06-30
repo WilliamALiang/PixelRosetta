@@ -132,7 +132,9 @@ export const pixelRosettaTools = [
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
         componentBindingConfig: { type: 'object', description: 'Optional Vue Component Binding Protocol v1 config.' },
-        projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' }
+        projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
+        integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
+        bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
       }
     }
   },
@@ -200,7 +202,9 @@ export const pixelRosettaTools = [
         reactProfile: { type: 'string' },
         vueProfile: { type: 'string' },
         componentBindingConfig: { type: 'object' },
-        projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' }
+        projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
+        integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
+        bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
       }
     }
   },
@@ -317,7 +321,9 @@ async function generateTool(args) {
       outDir: args.outDir,
       profile: args.vueProfile ?? 'absolute',
       componentBindingConfig: args.componentBindingConfig ?? null,
-      projectRoot: args.projectRoot ?? null
+      projectRoot: args.projectRoot ?? null,
+      integrationPack: Boolean(args.integrationPack),
+      bindingMemoryFile: args.bindingMemoryFile ?? null
     })
     : await generator(spec, {
       outDir: args.outDir,
@@ -392,7 +398,9 @@ async function convertDesignToCodeTool(args) {
       outDir: args.outDir,
       profile: args.vueProfile ?? 'absolute',
       componentBindingConfig: args.componentBindingConfig ?? null,
-      projectRoot: args.projectRoot ?? null
+      projectRoot: args.projectRoot ?? null,
+      integrationPack: Boolean(args.integrationPack),
+      bindingMemoryFile: args.bindingMemoryFile ?? null
     })
     : await generator(spec, {
       outDir: args.outDir,

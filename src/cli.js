@@ -26,6 +26,20 @@ function readFlag(args, flagName, fallback = null) {
   return index === -1 ? fallback : args[index + 1];
 }
 
+function hasFlag(args, flagName) {
+  return args.includes(flagName);
+}
+
+function readRepeatedFlag(args, flagName) {
+  const values = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === flagName && args[index + 1]) {
+      values.push(args[index + 1]);
+    }
+  }
+  return values;
+}
+
 async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
@@ -43,8 +57,9 @@ function usage() {
       'pixelrosetta repair-plan <page-spec-json> <diff-report-json> --out <dir>',
       'pixelrosetta repair-html <generated-dir> <repair-plan-json> --max-patches <n>',
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
-      'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --vue-profile absolute|component --project-root <dir> --out <dir>',
-      'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --out <dir>',
+      'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> --dry-run --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -215,6 +230,8 @@ async function generateCommand(args) {
   const profile = readFlag(args, '--profile', 'default');
   const projectRoot = readFlag(args, '--project-root');
   const vueProfile = readFlag(args, '--vue-profile', projectRoot ? 'component' : 'absolute');
+  const integrationPack = hasFlag(args, '--integration-pack');
+  const bindingMemoryFile = readFlag(args, '--binding-memory-file');
   if (!designFile || !outDir) {
     throw new Error('generate requires <design-file> --out <dir>');
   }
@@ -223,7 +240,9 @@ async function generateCommand(args) {
   // v2/v3 EN: The CLI exports Page Spec first, then dispatches target-specific generators.
   // v2/v3 中文：CLI 先导出 Page Spec，再分发到具体目标代码生成器。
   const generator = generatorForTarget(target);
-  printJson(await generator(spec, target === 'vue' ? { outDir, profile: vueProfile, projectRoot } : { outDir }));
+  printJson(await generator(spec, target === 'vue'
+    ? { outDir, profile: vueProfile, projectRoot, integrationPack, bindingMemoryFile }
+    : { outDir }));
 }
 
 async function convertCommand(args) {
@@ -235,6 +254,8 @@ async function convertCommand(args) {
   const vueProfile = readFlag(args, '--vue-profile', 'absolute');
   const componentBindingConfigPath = readFlag(args, '--component-binding-config');
   const projectRoot = readFlag(args, '--project-root');
+  const integrationPack = hasFlag(args, '--integration-pack');
+  const bindingMemoryFile = readFlag(args, '--binding-memory-file');
   if (!designFile || !outDir) {
     throw new Error('convert requires <design-file> --out <dir>');
   }
@@ -252,7 +273,14 @@ async function convertCommand(args) {
   // v4/v5 中文：一键转换会先保留 Page Spec 产物边界，再执行目标代码生成。
   const componentBindingConfig = await readOptionalJson(componentBindingConfigPath);
   const codegen = target === 'vue'
-    ? await generateVueUi(spec, { outDir, profile: vueProfile, componentBindingConfig, projectRoot })
+    ? await generateVueUi(spec, {
+      outDir,
+      profile: vueProfile,
+      componentBindingConfig,
+      projectRoot,
+      integrationPack,
+      bindingMemoryFile
+    })
     : await generateReactUi(spec, { outDir, profile: reactProfile });
   printJson({ pageSpecPath, diagnosticsPath, codegen });
 }

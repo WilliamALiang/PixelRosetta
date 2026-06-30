@@ -17,10 +17,13 @@ import {
 } from './shared.js';
 import { antDesignVueAdapter } from './binding/adapters/ant-design-vue.js';
 import { vantAdapter } from './binding/adapters/vant.js';
+import { normalizeAdapterToV2 } from './binding/adapter-sdk-v2.js';
 import { bindPageSpecComponents } from './binding/engine.js';
 import { createSharedOverridesPlan, createThemePatchPlan } from './binding/patch-plan.js';
 import { buildProjectAdapter } from './binding/project-adapter.js';
 import { scanVueProject } from './binding/project-scan.js';
+import { readComponentMap } from './integration/component-map.js';
+import { writeIntegrationPack } from './integration/pack.js';
 import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
 import { analyzeThemeDelta, projectThemeForAdapter, resolveEffectiveTheme } from './binding/theme.js';
@@ -194,7 +197,9 @@ export async function generateVueUi(spec, {
   outDir,
   profile = 'absolute',
   componentBindingConfig = null,
-  projectRoot = null
+  projectRoot = null,
+  integrationPack = false,
+  bindingMemoryFile = null
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const appPath = join(outDir, 'App.vue');
@@ -239,12 +244,14 @@ export async function generateVueUi(spec, {
     config: componentBindingConfig ?? {}
   });
   const semanticNodes = semanticTreeFromPageSpec(spec);
+  const bindingMemory = await readComponentMap(bindingMemoryFile);
   const bindingReport = profile === 'component'
     ? bindPageSpecComponents({
       semanticNodes,
       adapters,
       config: normalizedConfig,
       themeResults: themeReport.themeResults,
+      bindingMemory,
       projectFingerprint: projectContext?.projectFingerprint ?? null
     })
     : null;
@@ -286,6 +293,30 @@ export async function generateVueUi(spec, {
     await writeGenerationReport({ reportPath: projectAdapterPath, report: projectAdapter });
     await writeGenerationReport({ reportPath: themePatchPlanPath, report: themePatchPlan });
     await writeGenerationReport({ reportPath: sharedOverridesPlanPath, report: sharedOverridesPlan });
+  }
+  if (integrationPack && projectContext && bindingReport) {
+    const normalizedAdapters = adapters.map((adapter) => normalizeAdapterToV2(adapter));
+    const pack = await writeIntegrationPack({
+      outDir,
+      designFile: spec.metadata?.source?.path ?? null,
+      projectContext,
+      adapters: normalizedAdapters,
+      bindingReport,
+      themePatchPlan,
+      sharedOverridesPlan,
+      generatedFiles: files
+    });
+    files.push(...pack.files);
+    await writeGenerationReport({
+      reportPath,
+      report: {
+        target: 'vue',
+        profile,
+        files,
+        diagnostics,
+        sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? []
+      }
+    });
   }
 
   return {

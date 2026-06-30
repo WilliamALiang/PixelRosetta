@@ -203,6 +203,61 @@ test('generateVueUi omits project-aware artifacts when projectRoot is not provid
   }
 });
 
+test('generateVueUi writes v6 integration pack artifacts only when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-pack-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+
+  const result = await generateVueUi(spec, {
+    outDir,
+    profile: 'component',
+    projectRoot,
+    integrationPack: true
+  });
+
+  const planPath = filePath(result, 'pixelrosetta.integration-plan.json');
+  const componentMapPath = filePath(result, 'component-map.generated.json');
+  const adapterLockPath = filePath(result, 'adapter-lock.generated.json');
+  const validationPath = filePath(result, 'integration-validation-report.json');
+  const notesPath = filePath(result, 'usage-notes.md');
+
+  assert.equal(planPath, join(outDir, 'pixelrosetta.integration-plan.json'));
+  assert.equal(componentMapPath, join(outDir, 'component-map.generated.json'));
+  assert.equal(adapterLockPath, join(outDir, 'adapter-lock.generated.json'));
+  assert.equal(validationPath, join(outDir, 'integration-validation-report.json'));
+  assert.equal(notesPath, join(outDir, 'usage-notes.md'));
+
+  const plan = JSON.parse(await readFile(planPath, 'utf8'));
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(plan.policy.defaultMode, 'dry-run');
+  assert.equal(plan.policy.allowProjectWrites, false);
+  assert.ok(report.files.some((file) => file.role === 'integration-plan'));
+});
+
+test('generateVueUi still omits v6 integration pack when integrationPack is false', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-v6-no-pack-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+
+  const result = await generateVueUi(spec, {
+    outDir,
+    profile: 'component',
+    projectRoot
+  });
+
+  assert.equal(filePath(result, 'pixelrosetta.integration-plan.json'), undefined);
+  assert.equal(filePath(result, 'component-map.generated.json'), undefined);
+  assert.equal(filePath(result, 'adapter-lock.generated.json'), undefined);
+  assert.equal(filePath(result, 'integration-validation-report.json'), undefined);
+});
+
 test('CLI generate supports Vue target', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-'));
   const result = spawnSync(process.execPath, [
@@ -306,4 +361,37 @@ test('CLI convert passes project root to Vue component generation', async () => 
   const output = JSON.parse(result.stdout);
   assert.equal(output.codegen.target, 'vue');
   assert.ok(output.codegen.files.some((file) => file.path === join(outDir, 'project-context-report.json')));
+});
+
+test('CLI convert passes integration pack and binding memory options to Vue generation', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-cli-v6-pack-'));
+  const projectRoot = await createProjectAwareVueProject();
+  const memoryPath = join(outDir, 'memory.json');
+  await writeFile(memoryPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    entries: []
+  }), 'utf8');
+
+  const result = spawnSync(process.execPath, [
+    cliPath.pathname,
+    'convert',
+    fixturePath.pathname,
+    '--target',
+    'vue',
+    '--vue-profile',
+    'component',
+    '--project-root',
+    projectRoot,
+    '--integration-pack',
+    '--binding-memory-file',
+    memoryPath,
+    '--out',
+    outDir
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, '');
+  const output = JSON.parse(result.stdout);
+  assert.ok(output.codegen.files.some((file) => file.path === join(outDir, 'pixelrosetta.integration-plan.json')));
+  assert.ok(output.codegen.files.some((file) => file.path === join(outDir, 'component-map.generated.json')));
 });
