@@ -230,3 +230,52 @@ fix: reject apply symlink ancestors
 ```
 
 Implementation additional-final-fix commit hash: `f08b50e`
+
+## Independent Final Review Fixes
+
+Addressed the independent final review finding for apply report-path containment in the same worktree.
+
+### Fixes applied
+
+- Hardened report-path handling in `src/codegen/integration/apply.js`.
+  - When `outDir` is provided, apply now preflights `outDir` before any project write.
+  - Supplied `outDir` leaf and supplied `outDir` ancestors are rejected if any segment is a symlink.
+  - If `outDir` does not exist, apply validates the existing supplied ancestors, creates the directory, then verifies the created `outDir` path again before proceeding.
+- Hardened the report file leaf itself.
+  - Existing `pixelrosetta.apply-report.json` symlinks inside `outDir` are rejected before any write.
+  - Existing non-file report-path collisions are rejected before any write.
+- Kept prior behavior intact:
+  - no report file is written when `outDir` is omitted
+  - projectRoot / planFile / planDir ancestry checks remain
+  - descendant target/content symlink checks remain
+  - mixed-plan preflight remains
+  - every applyable write action still requires explicit acceptance, including `autoSafe`
+- Added regression coverage for:
+  - core apply rejection of a symlinked `outDir`
+  - core apply rejection of a symlinked ancestor of `outDir`
+  - core apply rejection of a symlinked `pixelrosetta.apply-report.json` leaf
+  - core proof that unsafe `outDir` fails before any project file write
+  - CLI rejection of unsafe `outDir`
+
+### Verification
+
+Ran the required focused suite:
+
+```bash
+pnpm exec node --test tests/integration-pack.test.js tests/vue-codegen.test.js tests/mcp.test.js
+```
+
+Result:
+
+- 70 tests passed
+- 0 failed
+
+### Independent Final Review Fix Commit
+
+Commit message:
+
+```bash
+fix: contain apply report writes
+```
+
+Implementation independent-final-fix commit hash: `6ccbd70`
