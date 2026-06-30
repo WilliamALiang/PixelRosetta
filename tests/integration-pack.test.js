@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,6 +13,7 @@ import {
 import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 import { buildComponentMap, matchBindingMemory, readComponentMap } from '../src/codegen/integration/component-map.js';
+import { writeIntegrationPack } from '../src/codegen/integration/pack.js';
 
 test('normalizeAdapterToV2 converts v1 Ant Design Vue catalog into Adapter SDK v2 data', () => {
   const adapter = normalizeAdapterToV2(antDesignVueAdapter);
@@ -323,4 +324,102 @@ test('readComponentMap parses valid maps and ignores invalid ones', async () => 
   assert.equal(await readComponentMap(malformedPath), null);
   assert.equal(await readComponentMap(malformedEntriesPath), null);
   assert.equal(await readComponentMap(missingPath), null);
+});
+
+test('writeIntegrationPack writes integration plan, component map, adapter lock, validation report, notes, and patches', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-pack-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-pack-project-'));
+  const projectContext = {
+    projectRoot,
+    dependencies: { vue: '^3.5.0', 'ant-design-vue': '^4.2.0' },
+    uiLibraries: [{ id: 'ant-design-vue', version: '^4.2.0', installed: true, evidence: ['package.json'] }],
+    themeSources: [{ library: 'ant-design-vue', source: 'src/theme/antd.ts', tokens: { colorPrimary: '#1677ff' }, confidence: 0.8 }],
+    diagnostics: []
+  };
+  const bindingReport = {
+    decisions: [
+      {
+        semanticNode: { role: 'button', intent: 'primary-action', visual: { height: 28, radius: 6, fill: '#2563eb' } },
+        selected: { library: 'ant-design-vue', component: 'AButton', confidence: 0.93 },
+        binding: {
+          kind: 'library-component',
+          library: 'ant-design-vue',
+          component: 'AButton',
+          props: { type: 'primary' },
+          slots: { default: 'Save' }
+        },
+        styleResolution: { wrapperStyle: { height: '28px' }, propsApplied: { type: 'primary' } },
+        fallback: false,
+        reasons: ['role.button']
+      }
+    ]
+  };
+  const sharedOverridesPlan = {
+    patches: [
+      {
+        id: 'override-a-button',
+        selector: '.pr-bind-a-button',
+        properties: { height: '28px' },
+        component: 'AButton',
+        library: 'ant-design-vue',
+        confidence: 0.72,
+        reasons: ['stylePolicy.allowSharedOverride'],
+        diagnostics: [],
+        sourceRefs: []
+      }
+    ],
+    rejected: []
+  };
+  const themePatchPlan = {
+    patches: [
+      {
+        id: 'theme-ant-design-vue-color-primary',
+        library: 'ant-design-vue',
+        targetFile: 'src/theme/antd.ts',
+        strategy: 'theme-token',
+        operation: 'set-token',
+        path: 'colorPrimary',
+        current: '#1677ff',
+        suggested: '#2563eb',
+        confidence: 0.84,
+        reasons: ['design.colorPrimary'],
+        diagnostics: [],
+        sourceRefs: []
+      }
+    ],
+    diagnostics: []
+  };
+  const result = await writeIntegrationPack({
+    outDir,
+    designFile: 'fixtures/normalized/home.json',
+    projectContext,
+    adapters: [normalizeAdapterToV2(antDesignVueAdapter)],
+    bindingReport,
+    themePatchPlan,
+    sharedOverridesPlan,
+    generatedFiles: [{ path: join(outDir, 'App.vue'), role: 'vue-sfc' }]
+  });
+
+  assert.ok(result.files.some((file) => file.role === 'integration-plan'));
+  assert.ok(result.files.some((file) => file.role === 'component-map'));
+  assert.ok(result.files.some((file) => file.role === 'adapter-lock'));
+  assert.ok(result.files.some((file) => file.role === 'integration-validation-report'));
+  assert.ok(result.files.some((file) => file.role === 'usage-notes'));
+
+  const plan = JSON.parse(await readFile(join(outDir, 'pixelrosetta.integration-plan.json'), 'utf8'));
+  const componentMap = JSON.parse(await readFile(join(outDir, 'component-map.generated.json'), 'utf8'));
+  const adapterLock = JSON.parse(await readFile(join(outDir, 'adapter-lock.generated.json'), 'utf8'));
+  const overrideCss = await readFile(join(outDir, 'patches/shared-overrides.generated.css'), 'utf8');
+  const notes = await readFile(join(outDir, 'usage-notes.md'), 'utf8');
+
+  assert.equal(plan.schemaVersion, 'pixelrosetta.integration-plan.v1');
+  assert.equal(plan.policy.defaultMode, 'dry-run');
+  assert.equal(plan.policy.allowProjectWrites, false);
+  assert.ok(plan.actions.some((action) => action.kind === 'theme-patch'));
+  assert.ok(plan.actions.some((action) => action.kind === 'shared-style-override' && action.contentFile === 'patches/shared-overrides.generated.css'));
+  assert.equal(componentMap.schemaVersion, 'pixelrosetta.component-map.v1');
+  assert.equal(adapterLock.adapters[0].adapterSdkVersion, 2);
+  assert.match(adapterLock.adapters[0].catalogHash, /^sha256:/);
+  assert.match(overrideCss, /\.pr-bind-a-button/);
+  assert.match(notes, /Project Integration Pack/);
 });
