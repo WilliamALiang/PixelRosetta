@@ -215,4 +215,4 @@ Commit message:
 fix: verify smoke integration artifacts
 ```
 
-Review fix commit hash: `TO_BE_FILLED_AFTER_FIX_COMMIT`
+Review fix commit hash: `e355f1e`
