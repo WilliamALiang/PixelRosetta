@@ -121,21 +121,47 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   const themePatchPath = filePath(result, 'theme-patch-plan.json');
   const overridesPath = filePath(result, 'shared-overrides-plan.json');
   const bindingsPath = filePath(result, 'component-bindings-report.json');
+  const reportPath = filePath(result, 'generation-report.json');
   const appPath = filePath(result, 'App.vue');
 
   assert.equal(contextPath, join(outDir, 'project-context-report.json'));
   assert.equal(adapterPath, join(outDir, 'project-component-adapter.json'));
   assert.equal(themePatchPath, join(outDir, 'theme-patch-plan.json'));
   assert.equal(overridesPath, join(outDir, 'shared-overrides-plan.json'));
+  assert.ok(
+    result.files.findIndex((file) => file.path === themePatchPath) <
+      result.files.findIndex((file) => file.path === overridesPath)
+  );
 
   const context = JSON.parse(await readFile(contextPath, 'utf8'));
   const adapter = JSON.parse(await readFile(adapterPath, 'utf8'));
   const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
+  const themePlan = JSON.parse(await readFile(themePatchPath, 'utf8'));
+  const sharedPlan = JSON.parse(await readFile(overridesPath, 'utf8'));
+  const report = JSON.parse(await readFile(reportPath, 'utf8'));
   const app = await readFile(appPath, 'utf8');
+  const candidateLibraries = new Set(bindings.decisions.flatMap((decision) => (
+    decision.candidates ?? []
+  ).map((candidate) => candidate.library)));
+  const themePlanFileIndex = report.files.findIndex((file) => file.path === themePatchPath);
+  const sharedPlanFileIndex = report.files.findIndex((file) => file.path === overridesPath);
 
   assert.equal(context.dependencies.vue, '^3.5.0');
   assert.equal(adapter.id, 'project-local');
   assert.ok(bindings.decisions.some((decision) => decision.selected?.library === 'project-local'));
+  assert.ok(themePlan.patches.length > 0);
+  assert.ok(themePlanFileIndex >= 0);
+  assert.ok(themePlanFileIndex < sharedPlanFileIndex);
+  assert.ok(sharedPlan.rejected.length > 0 || sharedPlan.patches.length > 0);
+  for (const entry of [...(sharedPlan.patches ?? []), ...(sharedPlan.rejected ?? [])]) {
+    assert.equal(typeof entry.confidence, 'number');
+    assert.ok(Array.isArray(entry.reasons));
+    assert.ok(Array.isArray(entry.diagnostics));
+    assert.ok(Array.isArray(entry.sourceRefs));
+  }
+  assert.ok(candidateLibraries.has('project-local'));
+  assert.ok(candidateLibraries.has('ant-design-vue'));
+  assert.ok(candidateLibraries.has('vant'));
   assert.match(app, /import \{ default as BaseButton \} from '@\/components\/BaseButton.vue';/);
   assert.match(app, /<BaseButton/);
 });
@@ -148,10 +174,21 @@ test('generateVueUi omits project-aware artifacts when projectRoot is not provid
   });
 
   const result = await generateVueUi(spec, { outDir, profile: 'component' });
+  const themePath = filePath(result, 'theme-delta-report.json');
+  const theme = JSON.parse(await readFile(themePath, 'utf8'));
+
   assert.equal(filePath(result, 'project-context-report.json'), undefined);
   assert.equal(filePath(result, 'project-component-adapter.json'), undefined);
   assert.equal(filePath(result, 'theme-patch-plan.json'), undefined);
   assert.equal(filePath(result, 'shared-overrides-plan.json'), undefined);
+  for (const result of Object.values(theme.themeResults)) {
+    assert.equal(Object.hasOwn(result, 'effectiveTheme'), false);
+    assert.equal(Object.hasOwn(result, 'themeSource'), false);
+    assert.equal(Object.hasOwn(result, 'projectThemeConfidence'), false);
+  }
+  for (const fit of theme.libraryFit) {
+    assert.equal(Object.hasOwn(fit, 'themeSource'), false);
+  }
 });
 
 test('CLI generate supports Vue target', async () => {

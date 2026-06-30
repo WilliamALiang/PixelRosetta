@@ -85,6 +85,16 @@ function buildThemeReports({ adapters, designTokens, projectContext = null, conf
   return { libraryFit, themeResults };
 }
 
+function legacyThemeReport(themeReport) {
+  return {
+    libraryFit: themeReport.libraryFit.map(({ themeSource, ...fit }) => fit),
+    themeResults: Object.fromEntries(Object.entries(themeReport.themeResults).map(([library, result]) => {
+      const { effectiveTheme, themeSource, projectThemeConfidence, ...legacyResult } = result;
+      return [library, legacyResult];
+    }))
+  };
+}
+
 function renderImports(decisions) {
   const imports = new Map();
   for (const decision of decisions) {
@@ -254,7 +264,7 @@ export async function generateVueUi(spec, {
     }
   });
   if (profile === 'component') {
-    await writeGenerationReport({ reportPath: themeReportPath, report: themeReport });
+    await writeGenerationReport({ reportPath: themeReportPath, report: legacyThemeReport(themeReport) });
     await writeGenerationReport({ reportPath: bindingsReportPath, report: bindingReport });
   }
   if (projectContext) {
