@@ -747,3 +747,65 @@ test('applyIntegrationPlan rejects mixed accepted plan before writing first acti
   );
   await assert.rejects(() => readFile(join(projectRoot, 'src/styles/one.css'), 'utf8'), /ENOENT/);
 });
+
+test('applyIntegrationPlan rejects symlinked projectRoot before writing target files', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+  const projectRootAlias = `${projectRoot}-alias`;
+  await symlink(projectRoot, projectRootAlias);
+  const plan = JSON.parse(await readFile(planPath, 'utf8'));
+  plan.project.root = projectRootAlias;
+  await writeFile(planPath, JSON.stringify(plan, null, 2), 'utf8');
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot: projectRootAlias,
+      acceptedActionIds: ['action.styles.shared-overrides']
+    }),
+    /symlink|projectRoot|preflight/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan rejects symlinked planDir before reading content or writing project files', async () => {
+  const { outDir, projectRoot } = await writeApplyFixture();
+  const planDirAlias = `${outDir}-alias`;
+  await symlink(outDir, planDirAlias);
+  const aliasedPlanFile = join(planDirAlias, 'pixelrosetta.integration-plan.json');
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: aliasedPlanFile,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides']
+    }),
+    /symlink|planFile|planDir|preflight/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan rejects autoSafe supported write without acceptedActionIds and does not write', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture({
+    actions: [
+      {
+        id: 'action.styles.auto-safe',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/auto-safe.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        supported: true,
+        autoSafe: true
+      }
+    ]
+  });
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: []
+    }),
+    /actionNotAccepted|accepted|validation failed/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/auto-safe.css'), 'utf8'), /ENOENT/);
+});

@@ -210,6 +210,41 @@ test('apply_integration_plan MCP tool rejects symlinked contentFile escapes befo
   await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
 });
 
+test('apply_integration_plan MCP tool rejects autoSafe supported writes without acceptedActionIds', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-autosafe-pack-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-autosafe-project-'));
+  await mkdir(join(outDir, 'patches'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.auto { color: teal; }\n', 'utf8');
+  const planFile = join(outDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.styles.auto-safe',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/auto-safe.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        supported: true,
+        autoSafe: true
+      }
+    ]
+  }), 'utf8');
+
+  await assert.rejects(
+    () => callPixelRosettaTool('apply_integration_plan', {
+      planFile,
+      projectRoot,
+      acceptedActionIds: [],
+      outDir
+    }),
+    /actionNotAccepted|accepted|validation failed/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/auto-safe.css'), 'utf8'), /ENOENT/);
+});
+
 test('convert_design_to_react exports Page Spec and React artifacts for agents', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-convert-react-'));
   const result = await callPixelRosettaTool('convert_design_to_react', {
