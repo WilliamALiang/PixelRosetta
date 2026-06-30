@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -439,6 +439,50 @@ test('CLI apply-plan dry run returns apply report without writing target project
   assert.equal(output.status, 'pass');
   assert.equal(output.applied.length, 0);
   assert.equal(output.skipped[0].reason, 'dry-run');
+});
+
+test('CLI apply-plan rejects symlinked target path escapes', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-symlink-pack-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-symlink-project-'));
+  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-symlink-external-'));
+  await mkdir(join(outDir, 'patches'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.x { height: 28px; }\n', 'utf8');
+  const externalFile = join(externalRoot, 'outside.css');
+  await writeFile(externalFile, '.outside { color: red; }\n', 'utf8');
+  await symlink(externalFile, join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'));
+  const planPath = join(outDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.styles.shared-overrides',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  }), 'utf8');
+
+  const result = spawnSync(process.execPath, [
+    cliPath.pathname,
+    'apply-plan',
+    planPath,
+    '--project-root',
+    projectRoot,
+    '--accept',
+    'action.styles.shared-overrides',
+    '--out',
+    outDir
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /symlink|preflight|target/i);
+  assert.equal(await readFile(externalFile, 'utf8'), '.outside { color: red; }\n');
 });
 
 test('CLI convert supports Vue component profile and binding config', async () => {

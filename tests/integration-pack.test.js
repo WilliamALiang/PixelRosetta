@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 
 import {
   ADAPTER_SDK_V2_SCHEMA_VERSION,
@@ -17,27 +17,35 @@ import { buildComponentMap, matchBindingMemory, readComponentMap } from '../src/
 import { fileHash, validateIntegrationPlan } from '../src/codegen/integration/validate.js';
 import { writeIntegrationPack } from '../src/codegen/integration/pack.js';
 
-async function writeApplyFixture() {
+async function writeApplyFixture(overrides = {}) {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-pack-'));
   const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-project-'));
   await mkdir(join(outDir, 'patches'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
-  await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.pr-bind-a-button {\n  height: 28px;\n}\n', 'utf8');
+  const patchFiles = overrides.patchFiles ?? {
+    'patches/shared-overrides.generated.css': '.pr-bind-a-button {\n  height: 28px;\n}\n'
+  };
+  for (const [relativePath, content] of Object.entries(patchFiles)) {
+    const filePath = join(outDir, relativePath);
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, content, 'utf8');
+  }
+  const actions = overrides.actions ?? [
+    {
+      id: 'action.styles.shared-overrides',
+      kind: 'shared-style-override',
+      targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
+      operation: 'write-file',
+      contentFile: 'patches/shared-overrides.generated.css',
+      requiresAcceptance: true,
+      supported: true
+    }
+  ];
   const planPath = join(outDir, 'pixelrosetta.integration-plan.json');
   await writeFile(planPath, JSON.stringify({
     schemaVersion: 'pixelrosetta.integration-plan.v1',
     project: { root: projectRoot },
-    actions: [
-      {
-        id: 'action.styles.shared-overrides',
-        kind: 'shared-style-override',
-        targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
-        operation: 'write-file',
-        contentFile: 'patches/shared-overrides.generated.css',
-        requiresAcceptance: true,
-        supported: true
-      }
-    ]
+    actions
   }, null, 2), 'utf8');
   return { outDir, projectRoot, planPath };
 }
@@ -660,4 +668,82 @@ test('applyIntegrationPlan rejects unaccepted action', async () => {
     () => applyIntegrationPlan({ planFile: planPath, projectRoot, acceptedActionIds: [] }),
     /Integration plan validation failed/
   );
+});
+
+test('applyIntegrationPlan rejects symlinked target path under projectRoot without modifying external file', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-external-'));
+  const externalFile = join(externalRoot, 'outside.css');
+  await writeFile(externalFile, '.outside { color: red; }\n', 'utf8');
+  const targetPath = join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css');
+  await symlink(externalFile, targetPath);
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides']
+    }),
+    /symlink|preflight|target/i
+  );
+  assert.equal(await readFile(externalFile, 'utf8'), '.outside { color: red; }\n');
+});
+
+test('applyIntegrationPlan rejects symlinked contentFile under plan dir before writing project files', async () => {
+  const { outDir, projectRoot, planPath } = await writeApplyFixture({
+    patchFiles: {}
+  });
+  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-pack-external-'));
+  const externalFile = join(externalRoot, 'outside.css');
+  await writeFile(externalFile, '.outside { color: orange; }\n', 'utf8');
+  const linkedPatch = join(outDir, 'patches/shared-overrides.generated.css');
+  await symlink(externalFile, linkedPatch);
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides']
+    }),
+    /symlink|preflight|content/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan rejects mixed accepted plan before writing first action when later contentFile escapes', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture({
+    actions: [
+      {
+        id: 'action.styles.one',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/one.css',
+        operation: 'write-file',
+        contentFile: 'patches/one.css',
+        requiresAcceptance: true,
+        supported: true
+      },
+      {
+        id: 'action.styles.two',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/two.css',
+        operation: 'write-file',
+        contentFile: '../outside.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ],
+    patchFiles: {
+      'patches/one.css': '.one { color: green; }\n'
+    }
+  });
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: ['action.styles.one', 'action.styles.two']
+    }),
+    /path escapes|preflight|content/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/one.css'), 'utf8'), /ENOENT/);
 });

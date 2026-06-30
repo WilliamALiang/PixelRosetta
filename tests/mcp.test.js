@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -170,6 +170,44 @@ test('apply_integration_plan MCP tool applies accepted supported integration act
 
   assert.equal(result.structuredContent.status, 'pass');
   assert.ok(result.structuredContent.applied.some((item) => item.actionId === 'action.styles.shared-overrides'));
+});
+
+test('apply_integration_plan MCP tool rejects symlinked contentFile escapes before writes', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-symlink-pack-'));
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-symlink-project-'));
+  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-symlink-external-'));
+  await mkdir(join(outDir, 'patches'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  const externalFile = join(externalRoot, 'outside.css');
+  await writeFile(externalFile, '.outside { color: purple; }\n', 'utf8');
+  await symlink(externalFile, join(outDir, 'patches/shared-overrides.generated.css'));
+  const planFile = join(outDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: [
+      {
+        id: 'action.styles.shared-overrides',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  }), 'utf8');
+
+  await assert.rejects(
+    () => callPixelRosettaTool('apply_integration_plan', {
+      planFile,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides'],
+      outDir
+    }),
+    /symlink|preflight|content/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
 });
 
 test('convert_design_to_react exports Page Spec and React artifacts for agents', async () => {

@@ -1,7 +1,7 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
-import { assertInsideProject, validateIntegrationPlan } from './validate.js';
+import { validateIntegrationPlan } from './validate.js';
 
 export const APPLY_REPORT_SCHEMA_VERSION = 'pixelrosetta.apply-report.v1';
 
@@ -20,6 +20,53 @@ function supportedWriteAction(action) {
     action.operation === 'write-file' &&
     typeof action.contentFile === 'string' &&
     action.contentFile.length > 0;
+}
+
+async function pathInfo(filePath) {
+  try {
+    return await lstat(filePath);
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function assertExistingPathDoesNotUseSymlink(rootDir, relativePath, label) {
+  const lexicalRoot = resolve(rootDir);
+  const target = assertInsideRoot(lexicalRoot, relativePath, label);
+  await realpath(lexicalRoot);
+
+  const segments = relative(lexicalRoot, target).split(sep).filter(Boolean);
+  let current = lexicalRoot;
+  for (let index = 0; index < segments.length; index += 1) {
+    current = join(current, segments[index]);
+    const info = await pathInfo(current);
+    if (!info) {
+      break;
+    }
+    if (info.isSymbolicLink()) {
+      throw new Error(`${label} uses symlink: ${relativePath}`);
+    }
+    if (index < segments.length - 1 && !info.isDirectory()) {
+      throw new Error(`${label} parent is not a directory: ${relativePath}`);
+    }
+  }
+
+  return target;
+}
+
+async function prepareApplyableAction(planDir, projectRoot, action) {
+  const target = await assertExistingPathDoesNotUseSymlink(projectRoot, action.targetPath, 'target');
+  const contentPath = await assertExistingPathDoesNotUseSymlink(planDir, action.contentFile, 'contentFile');
+  const content = await readFile(contentPath, 'utf8');
+  return {
+    actionId: action.id,
+    target,
+    content,
+    bytes: Buffer.byteLength(content)
+  };
 }
 
 async function writeApplyReport(outDir, report) {
@@ -59,26 +106,29 @@ export async function applyIntegrationPlan({
 
   const applied = [];
   const skipped = [];
+  const prepared = [];
 
   for (const action of plan.actions ?? []) {
     if (!supportedWriteAction(action)) {
       skipped.push({ actionId: action.id, reason: 'unsupported', kind: action.kind });
       continue;
     }
+    try {
+      prepared.push(await prepareApplyableAction(planDir, projectRoot, action));
+    } catch (error) {
+      throw new Error(`Integration plan apply preflight failed: ${error.message}`);
+    }
+  }
 
-    const target = assertInsideProject(projectRoot, action.targetPath);
-    const contentPath = assertInsideRoot(planDir, action.contentFile, 'planDir');
-    const content = await readFile(contentPath, 'utf8');
-    const bytes = Buffer.byteLength(content);
-
+  for (const item of prepared) {
     if (dryRun) {
-      skipped.push({ actionId: action.id, reason: 'dry-run', path: target, bytes });
+      skipped.push({ actionId: item.actionId, reason: 'dry-run', path: item.target, bytes: item.bytes });
       continue;
     }
 
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, content, 'utf8');
-    applied.push({ actionId: action.id, path: target, bytes });
+    await mkdir(dirname(item.target), { recursive: true });
+    await writeFile(item.target, item.content, 'utf8');
+    applied.push({ actionId: item.actionId, path: item.target, bytes: item.bytes });
   }
 
   const report = {
