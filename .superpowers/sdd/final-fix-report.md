@@ -21,7 +21,7 @@
 
 ## Commit
 
-- `7f5e0a8` `fix: align v6 project integration safeguards`
+- `8bab76a` `fix: align v6 project integration safeguards`
 
 ## Concerns
 
