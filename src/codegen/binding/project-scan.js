@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 
 const DEFAULT_MAX_FILES = 200;
@@ -29,9 +29,40 @@ function normalizeInsideRoot(projectRoot, filePath) {
   return { absolute, relativePath: relative(root, absolute).split(sep).join('/') };
 }
 
-async function readProjectFile({ root, relativePath, filesRead, diagnostics, maxFileBytes }) {
-  const { absolute } = normalizeInsideRoot(root, relativePath);
-  const info = await stat(absolute).catch(() => null);
+function isInsideRealRoot(rootReal, targetReal) {
+  return targetReal === rootReal || targetReal.startsWith(`${rootReal}${sep}`);
+}
+
+async function resolveProjectPath({ root, rootReal, relativePath, diagnostics }) {
+  const normalized = normalizeInsideRoot(root, relativePath);
+  const linkInfo = await lstat(normalized.absolute).catch(() => null);
+  if (!linkInfo) {
+    return null;
+  }
+  const targetReal = await realpath(normalized.absolute).catch(() => null);
+  if (!targetReal) {
+    diagnostics.push(diagnostic('project.pathUnreadable', `Skipped ${relativePath}; real path could not be resolved`, relativePath));
+    return null;
+  }
+  if (!isInsideRealRoot(rootReal, targetReal)) {
+    diagnostics.push(diagnostic('project.pathEscapesRoot', `Skipped ${relativePath}; real path escapes projectRoot`, relativePath, 'error'));
+    return null;
+  }
+  return { ...normalized, realPath: targetReal, linkInfo };
+}
+
+async function statProjectPath({ root, rootReal, relativePath, diagnostics }) {
+  const resolved = await resolveProjectPath({ root, rootReal, relativePath, diagnostics });
+  if (!resolved) {
+    return null;
+  }
+  const info = await stat(resolved.absolute).catch(() => null);
+  return info ? { ...resolved, info } : null;
+}
+
+async function readProjectFile({ root, rootReal, relativePath, filesRead, diagnostics, maxFileBytes }) {
+  const resolved = await statProjectPath({ root, rootReal, relativePath, diagnostics });
+  const info = resolved?.info;
   if (!info || !info.isFile()) {
     return null;
   }
@@ -40,13 +71,12 @@ async function readProjectFile({ root, relativePath, filesRead, diagnostics, max
     return null;
   }
   filesRead.push(relativePath);
-  return readFile(absolute, 'utf8');
+  return readFile(resolved.absolute, 'utf8');
 }
 
-async function collectFiles(root, startRelative, { maxFiles, diagnostics }) {
-  const start = normalizeInsideRoot(root, startRelative);
-  const startInfo = await stat(start.absolute).catch(() => null);
-  if (!startInfo || !startInfo.isDirectory()) {
+async function collectFiles(root, rootReal, startRelative, { maxFiles, diagnostics }) {
+  const start = await statProjectPath({ root, rootReal, relativePath: startRelative, diagnostics });
+  if (!start?.info.isDirectory()) {
     return [];
   }
   const results = [];
@@ -55,13 +85,20 @@ async function collectFiles(root, startRelative, { maxFiles, diagnostics }) {
       diagnostics.push(diagnostic('project.fileLimitReached', `Stopped scanning after ${maxFiles} files`, relativeDir));
       return;
     }
-    const dir = normalizeInsideRoot(root, relativeDir);
+    const dir = await statProjectPath({ root, rootReal, relativePath: relativeDir, diagnostics });
+    if (!dir?.info.isDirectory()) {
+      return;
+    }
     const entries = await readdir(dir.absolute, { withFileTypes: true });
     for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const child = `${relativeDir}/${entry.name}`.replace(/^\.\//, '');
-      if (entry.isDirectory()) {
+      const childInfo = await statProjectPath({ root, rootReal, relativePath: child, diagnostics });
+      if (!childInfo) {
+        continue;
+      }
+      if (childInfo.info.isDirectory()) {
         await walk(child);
-      } else if ([...READ_EXTENSIONS].some((extension) => entry.name.endsWith(extension))) {
+      } else if (childInfo.info.isFile() && [...READ_EXTENSIONS].some((extension) => entry.name.endsWith(extension))) {
         results.push(child);
       }
     }
@@ -87,19 +124,28 @@ function parsePackageJson(source, diagnostics) {
 function detectUiLibraries({ dependencies, entries }) {
   return UI_LIBRARY_IDS.map((id) => {
     const evidence = [];
+    const diagnostics = [];
+    const reasons = [];
     if (dependencies[id]) {
       evidence.push('package.json');
+      reasons.push('dependency.package-json');
     }
     for (const entry of entries) {
       if (entry.content.includes(id)) {
         evidence.push(entry.path);
+        reasons.push(`import-or-reference.${entry.path}`);
       }
     }
+    const uniqueEvidence = [...new Set(evidence)];
     return {
       id,
       version: dependencies[id] ?? null,
       installed: Boolean(dependencies[id]),
-      evidence: [...new Set(evidence)]
+      evidence: uniqueEvidence,
+      sourceRefs: uniqueEvidence.map((path) => ({ path })),
+      confidence: dependencies[id] && uniqueEvidence.length > 1 ? 0.92 : uniqueEvidence.length > 0 ? 0.76 : 0,
+      reasons: [...new Set(reasons)],
+      diagnostics
     };
   }).filter((library) => library.installed || library.evidence.length > 0);
 }
@@ -120,9 +166,11 @@ function detectThemeSources(styleFiles) {
       themes.push({
         library: 'vant',
         source: file.path,
+        sourceRefs: [{ path: file.path }],
         cssVars,
         confidence: 0.78,
-        reasons: Object.keys(cssVars).filter((key) => key.startsWith('--van-')).map((key) => `css-var.${key}`)
+        reasons: Object.keys(cssVars).filter((key) => key.startsWith('--van-')).map((key) => `css-var.${key}`),
+        diagnostics: []
       });
     }
   }
@@ -197,7 +245,10 @@ function parseLocalComponent(file) {
       `name.${name.toLowerCase()}`,
       ...Object.keys(props).map((prop) => `prop.${prop}`),
       ...slots.map((slot) => `slot.${slot.name}`)
-    ]
+    ],
+    diagnostics: [],
+    evidence: [file.path],
+    sourceRefs: [{ path: file.path }]
   };
 }
 
@@ -210,14 +261,15 @@ export async function scanVueProject({ projectRoot, maxFiles = DEFAULT_MAX_FILES
   if (!rootInfo || !rootInfo.isDirectory()) {
     throw new Error(`projectRoot does not exist: ${projectRoot}`);
   }
+  const rootReal = await realpath(root);
 
   const filesRead = [];
   const diagnostics = [];
-  const packageSource = await readProjectFile({ root, relativePath: 'package.json', filesRead, diagnostics, maxFileBytes });
+  const packageSource = await readProjectFile({ root, rootReal, relativePath: 'package.json', filesRead, diagnostics, maxFileBytes });
   const dependencies = parsePackageJson(packageSource, diagnostics);
   const entries = [];
   for (const entryPath of ENTRY_CANDIDATES) {
-    const content = await readProjectFile({ root, relativePath: entryPath, filesRead, diagnostics, maxFileBytes });
+    const content = await readProjectFile({ root, rootReal, relativePath: entryPath, filesRead, diagnostics, maxFileBytes });
     if (content != null) {
       entries.push({ path: entryPath, content });
     }
@@ -228,8 +280,8 @@ export async function scanVueProject({ projectRoot, maxFiles = DEFAULT_MAX_FILES
 
   const styleFiles = [];
   for (const styleRoot of STYLE_ROOTS) {
-    for (const filePath of await collectFiles(root, styleRoot, { maxFiles, diagnostics })) {
-      const content = await readProjectFile({ root, relativePath: filePath, filesRead, diagnostics, maxFileBytes });
+    for (const filePath of await collectFiles(root, rootReal, styleRoot, { maxFiles, diagnostics })) {
+      const content = await readProjectFile({ root, rootReal, relativePath: filePath, filesRead, diagnostics, maxFileBytes });
       if (content != null) {
         styleFiles.push({ path: filePath, content });
       }
@@ -238,8 +290,8 @@ export async function scanVueProject({ projectRoot, maxFiles = DEFAULT_MAX_FILES
 
   const componentFiles = [];
   for (const componentRoot of COMPONENT_ROOTS) {
-    for (const filePath of await collectFiles(root, componentRoot, { maxFiles, diagnostics })) {
-      const content = await readProjectFile({ root, relativePath: filePath, filesRead, diagnostics, maxFileBytes });
+    for (const filePath of await collectFiles(root, rootReal, componentRoot, { maxFiles, diagnostics })) {
+      const content = await readProjectFile({ root, rootReal, relativePath: filePath, filesRead, diagnostics, maxFileBytes });
       if (content != null && filePath.endsWith('.vue')) {
         componentFiles.push({ path: filePath, content });
       }

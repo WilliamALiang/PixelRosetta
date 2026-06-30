@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -54,6 +54,12 @@ test('scanVueProject reads dependencies, entries, Vant CSS vars, and local compo
   assert.ok(report.uiLibraries.some((library) => library.id === 'vant' && library.evidence.includes('src/main.ts')));
   assert.ok(report.themeSources.some((theme) => theme.library === 'vant' && theme.cssVars['--van-primary-color'] === '#1989fa'));
   assert.ok(report.localComponents.some((component) => component.name === 'BaseButton' && component.slots.some((slot) => slot.name === 'icon')));
+  for (const item of [...report.uiLibraries, ...report.themeSources, ...report.localComponents]) {
+    assert.equal(typeof item.confidence, 'number');
+    assert.ok(Array.isArray(item.reasons));
+    assert.ok(Array.isArray(item.diagnostics));
+    assert.ok(Array.isArray(item.sourceRefs));
+  }
   assert.deepEqual(report.diagnostics.filter((diagnostic) => diagnostic.severity === 'error'), []);
 });
 
@@ -62,4 +68,30 @@ test('scanVueProject rejects a missing project root', async () => {
     () => scanVueProject({ projectRoot: join(tmpdir(), 'pixelrosetta-missing-project') }),
     /projectRoot does not exist/
   );
+});
+
+test('scanVueProject does not read symlink targets outside projectRoot', async (t) => {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-project-'));
+  const outsideRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-outside-project-'));
+  const outsidePackage = join(outsideRoot, 'package.json');
+  await writeFile(outsidePackage, JSON.stringify({
+    dependencies: {
+      vue: 'outside-secret',
+      vant: 'outside-secret'
+    }
+  }), 'utf8');
+
+  try {
+    await symlink(outsidePackage, join(projectRoot, 'package.json'));
+  } catch (error) {
+    t.skip(`symlink unavailable on this platform: ${error.message}`);
+    return;
+  }
+
+  const report = await scanVueProject({ projectRoot });
+
+  assert.equal(report.dependencies.vue, undefined);
+  assert.equal(report.dependencies.vant, undefined);
+  assert.equal(report.filesRead.includes('package.json'), false);
+  assert.ok(report.diagnostics.some((item) => item.code === 'project.pathEscapesRoot' && item.path === 'package.json'));
 });
