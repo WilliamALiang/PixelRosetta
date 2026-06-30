@@ -17,7 +17,8 @@ function confidenceFor({ adapter, component, semanticNode, config }) {
   const priorityScore = Math.min(0.1, libraryPriority(config, adapter.id) / 1000);
   const intentScore = component.roles?.includes(semanticNode.intent) ? 0.1 : 0;
   const visualScore = semanticNode.visual?.fill ? 0.05 : 0;
-  return Math.min(0.99, 0.76 + priorityScore + intentScore + visualScore);
+  const projectScore = adapter.id === 'project-local' ? Math.min(0.12, component.projectConfidence ?? 0) : 0;
+  return Math.min(0.99, 0.76 + priorityScore + intentScore + visualScore + projectScore);
 }
 
 function importFor(adapter, componentName) {
@@ -29,11 +30,12 @@ function importFor(adapter, componentName) {
 }
 
 function publicCandidates(candidates) {
-  return candidates.map(({ library, component, confidence, reasons }) => ({
+  return candidates.map(({ library, component, confidence, reasons, evidence }) => ({
     library,
     component,
     confidence,
-    reasons
+    reasons,
+    ...(evidence?.length ? { evidence } : {})
   }));
 }
 
@@ -65,9 +67,11 @@ export function bindSemanticNode({ semanticNode, adapters, config, themeResults 
         adapter,
         componentCatalog: component,
         priority: libraryPriority(config, adapter.id),
+        evidence: component.evidence ?? [],
         reasons: [
           component.roles?.includes(semanticNode.role) ? `role.${semanticNode.role}` : null,
-          component.roles?.includes(semanticNode.intent) ? `intent.${semanticNode.intent}` : null
+          component.roles?.includes(semanticNode.intent) ? `intent.${semanticNode.intent}` : null,
+          ...(component.reasons ?? [])
         ].filter(Boolean)
       });
     }

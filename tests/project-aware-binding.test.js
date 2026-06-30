@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
+import { bindSemanticNode } from '../src/codegen/binding/engine.js';
+import { buildProjectAdapter } from '../src/codegen/binding/project-adapter.js';
 import { scanVueProject } from '../src/codegen/binding/project-scan.js';
+import { normalizeBindingConfig } from '../src/codegen/binding/protocol.js';
 
 async function createVueProject() {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-project-'));
@@ -94,4 +98,49 @@ test('scanVueProject does not read symlink targets outside projectRoot', async (
   assert.equal(report.dependencies.vant, undefined);
   assert.equal(report.filesRead.includes('package.json'), false);
   assert.ok(report.diagnostics.some((item) => item.code === 'project.pathEscapesRoot' && item.path === 'package.json'));
+});
+
+test('buildProjectAdapter emits declarative project-local components from scan results', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const adapter = buildProjectAdapter(context);
+  const button = adapter.components.find((component) => component.name === 'BaseButton');
+
+  assert.equal(adapter.id, 'project-local');
+  assert.equal(adapter.runtime, 'vue3');
+  assert.equal(adapter.imports.BaseButton.source, '@/components/BaseButton.vue');
+  assert.ok(button.roles.includes('button'));
+  assert.equal(button.props.disabled, 'boolean');
+  assert.ok(button.slots.some((slot) => slot.name === 'icon'));
+  assert.deepEqual(button.evidence, ['src/components/BaseButton.vue']);
+});
+
+test('binding engine prefers high-confidence project-local component and preserves evidence', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const projectAdapter = buildProjectAdapter(context);
+  const decision = bindSemanticNode({
+    semanticNode: {
+      id: 'semantic-primary-submit',
+      role: 'button',
+      intent: 'primary-action',
+      content: { text: 'Submit' },
+      visual: { width: 168, height: 48, fill: '#2563eb' },
+      sourceLayerIds: ['primary-submit']
+    },
+    adapters: [projectAdapter, antDesignVueAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [
+        { id: 'project-local', priority: 100 },
+        { id: 'ant-design-vue', priority: 80 }
+      ],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+
+  assert.equal(decision.selected.library, 'project-local');
+  assert.equal(decision.selected.component, 'BaseButton');
+  assert.deepEqual(decision.candidates[0].evidence, ['src/components/BaseButton.vue']);
+  assert.equal(decision.binding.import.source, '@/components/BaseButton.vue');
 });
