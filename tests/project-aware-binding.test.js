@@ -178,8 +178,13 @@ test('projectThemeForAdapter uses discovered Vant CSS variables before adapter d
   const context = await scanVueProject({ projectRoot });
   const projectTheme = projectThemeForAdapter({ adapter: vantAdapter, projectContext: context });
   const effective = resolveEffectiveTheme({ adapter: vantAdapter, projectTheme });
+  const themeSource = context.themeSources.find((theme) => theme.library === 'vant');
 
   assert.equal(projectTheme.source, 'src/styles/vant.css');
+  assert.equal(projectTheme.confidence, themeSource.confidence);
+  assert.deepEqual(projectTheme.reasons, themeSource.reasons);
+  assert.deepEqual(projectTheme.diagnostics, themeSource.diagnostics);
+  assert.deepEqual(projectTheme.sourceRefs, themeSource.sourceRefs);
   assert.equal(effective.themeSource.projectConfig, 'src/styles/vant.css');
   assert.equal(effective.effectiveTheme.primaryColor, '#1989fa');
 });

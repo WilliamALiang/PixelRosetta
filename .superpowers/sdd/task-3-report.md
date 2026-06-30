@@ -75,3 +75,18 @@ pnpm exec node --test tests/project-aware-binding.test.js tests/component-bindin
 
 GREEN summary:
 - 23 pass, 0 fail.
+
+## Second Reviewer Fix
+
+Fixed finding:
+- `projectThemeForAdapter` now preserves complete project-aware theme source metadata from `projectContext.themeSources`: `confidence`, `reasons`, `diagnostics`, and `sourceRefs`.
+- Extended the existing Vant project theme test to assert `projectThemeForAdapter` retains that metadata.
+
+Command:
+
+```bash
+pnpm exec node --test tests/project-aware-binding.test.js tests/component-binding.test.js
+```
+
+Summary:
+- 23 pass, 0 fail.

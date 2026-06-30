@@ -52,7 +52,9 @@ export function projectThemeForAdapter({ adapter, projectContext, config = {} })
     },
     cssVars: source.cssVars ?? {},
     confidence: source.confidence,
-    reasons: source.reasons ?? []
+    reasons: source.reasons ?? [],
+    diagnostics: source.diagnostics ?? [],
+    sourceRefs: source.sourceRefs ?? []
   };
 }
 
