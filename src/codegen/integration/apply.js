@@ -104,12 +104,35 @@ async function prepareApplyableAction(planDir, projectRoot, action) {
   };
 }
 
-async function writeApplyReport(outDir, report) {
-  if (!outDir) {
+async function prepareApplyReportPath(outDir) {
+  const resolvedOutDir = resolve(outDir);
+  await assertSuppliedAbsolutePathDoesNotUseSymlink(resolvedOutDir, 'outDir', {
+    mustExist: false,
+    leafType: 'directory',
+    allowMissingTail: true
+  });
+  await mkdir(resolvedOutDir, { recursive: true });
+  await assertSuppliedAbsolutePathDoesNotUseSymlink(resolvedOutDir, 'outDir', {
+    mustExist: true,
+    leafType: 'directory'
+  });
+
+  const reportPath = join(resolvedOutDir, 'pixelrosetta.apply-report.json');
+  const info = await pathInfo(reportPath);
+  if (info?.isSymbolicLink()) {
+    throw new Error(`apply report uses symlink: ${reportPath}`);
+  }
+  if (info && !info.isFile()) {
+    throw new Error(`apply report path is not a file: ${reportPath}`);
+  }
+
+  return reportPath;
+}
+
+async function writeApplyReport(reportPath, report) {
+  if (!reportPath) {
     return null;
   }
-  await mkdir(outDir, { recursive: true });
-  const reportPath = join(outDir, 'pixelrosetta.apply-report.json');
   await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
   return reportPath;
 }
@@ -170,6 +193,14 @@ export async function applyIntegrationPlan({
       throw new Error(`Integration plan apply preflight failed: ${error.message}`);
     }
   }
+  let reportPath = null;
+  if (outDir) {
+    try {
+      reportPath = await prepareApplyReportPath(outDir);
+    } catch (error) {
+      throw new Error(`Integration plan apply preflight failed: ${error.message}`);
+    }
+  }
 
   for (const item of prepared) {
     if (dryRun) {
@@ -191,7 +222,7 @@ export async function applyIntegrationPlan({
     diagnostics: validation.diagnostics,
     touchedFiles: applied.map((item) => item.path)
   };
-  const reportPath = await writeApplyReport(outDir, report);
+  const writtenReportPath = await writeApplyReport(reportPath, report);
 
-  return reportPath ? { ...report, reportPath } : report;
+  return writtenReportPath ? { ...report, reportPath: writtenReportPath } : report;
 }

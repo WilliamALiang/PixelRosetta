@@ -853,3 +853,81 @@ test('applyIntegrationPlan rejects autoSafe supported write without acceptedActi
   );
   await assert.rejects(() => readFile(join(projectRoot, 'src/styles/auto-safe.css'), 'utf8'), /ENOENT/);
 });
+
+test('applyIntegrationPlan rejects symlinked outDir and does not write report or project files', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+  const reportRoot = await applyTempDir('pixelrosetta-apply-report-root-');
+  const outDirAlias = `${reportRoot}-alias`;
+  await symlink(reportRoot, outDirAlias);
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides'],
+      outDir: outDirAlias
+    }),
+    /symlink|outDir|report/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+  await assert.rejects(() => readFile(join(reportRoot, 'pixelrosetta.apply-report.json'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan rejects symlinked ancestor of outDir before writing project files', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+  const realOutDirRoot = await applyTempDir('pixelrosetta-apply-report-parent-');
+  const aliasBase = await applyTempDir('pixelrosetta-apply-report-ancestor-');
+  const outDirParentAlias = join(aliasBase, 'report-parent-link');
+  await symlink(dirname(realOutDirRoot), outDirParentAlias);
+  const outDir = join(outDirParentAlias, realOutDirRoot.split(sep).at(-1), 'reports');
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides'],
+      outDir
+    }),
+    /symlink|outDir|report/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan rejects symlinked apply report leaf inside outDir', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+  const outDir = await applyTempDir('pixelrosetta-apply-report-leaf-');
+  const externalRoot = await applyTempDir('pixelrosetta-apply-report-external-');
+  const externalReport = join(externalRoot, 'outside-report.json');
+  await writeFile(externalReport, '{"status":"external"}\n', 'utf8');
+  await symlink(externalReport, join(outDir, 'pixelrosetta.apply-report.json'));
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides'],
+      outDir
+    }),
+    /symlink|report/i
+  );
+  assert.equal(await readFile(externalReport, 'utf8'), '{"status":"external"}\n');
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan validates unsafe outDir before any project file write', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+  const reportRoot = await applyTempDir('pixelrosetta-apply-report-order-');
+  const outDirAlias = `${reportRoot}-alias`;
+  await symlink(reportRoot, outDirAlias);
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides'],
+      outDir: outDirAlias
+    }),
+    /symlink|outDir|report/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
