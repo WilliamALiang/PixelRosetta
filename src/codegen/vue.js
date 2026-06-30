@@ -70,7 +70,11 @@ function buildThemeReports({ adapters, designTokens, projectContext = null, conf
       ...delta,
       effectiveTheme: effective.effectiveTheme,
       themeSource: effective.themeSource,
-      projectThemeConfidence: projectTheme?.confidence ?? null
+      projectThemeConfidence: projectTheme?.confidence ?? null,
+      ...(typeof projectTheme?.confidence === 'number' ? { confidence: projectTheme.confidence } : {}),
+      reasons: projectTheme?.reasons ?? [],
+      diagnostics: projectTheme?.diagnostics ?? [],
+      sourceRefs: projectTheme?.sourceRefs ?? []
     };
     libraryFit.push({
       library: adapter.id,
@@ -89,7 +93,16 @@ function legacyThemeReport(themeReport) {
   return {
     libraryFit: themeReport.libraryFit.map(({ themeSource, ...fit }) => fit),
     themeResults: Object.fromEntries(Object.entries(themeReport.themeResults).map(([library, result]) => {
-      const { effectiveTheme, themeSource, projectThemeConfidence, ...legacyResult } = result;
+      const {
+        effectiveTheme,
+        themeSource,
+        projectThemeConfidence,
+        confidence,
+        reasons,
+        diagnostics,
+        sourceRefs,
+        ...legacyResult
+      } = result;
       return [library, legacyResult];
     }))
   };

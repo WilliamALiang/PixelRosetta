@@ -150,6 +150,14 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   assert.equal(adapter.id, 'project-local');
   assert.ok(bindings.decisions.some((decision) => decision.selected?.library === 'project-local'));
   assert.ok(themePlan.patches.length > 0);
+  const metadataPatch = themePlan.patches.find((patch) => patch.library === 'vant');
+  assert.ok(metadataPatch);
+  assert.equal(typeof metadataPatch.confidence, 'number');
+  assert.ok(Array.isArray(metadataPatch.reasons));
+  assert.ok(metadataPatch.reasons.length > 0);
+  assert.ok(Array.isArray(metadataPatch.diagnostics));
+  assert.ok(Array.isArray(metadataPatch.sourceRefs));
+  assert.ok(metadataPatch.sourceRefs.length > 0);
   assert.ok(themePlanFileIndex >= 0);
   assert.ok(themePlanFileIndex < sharedPlanFileIndex);
   assert.ok(sharedPlan.rejected.length > 0 || sharedPlan.patches.length > 0);
@@ -185,6 +193,10 @@ test('generateVueUi omits project-aware artifacts when projectRoot is not provid
     assert.equal(Object.hasOwn(result, 'effectiveTheme'), false);
     assert.equal(Object.hasOwn(result, 'themeSource'), false);
     assert.equal(Object.hasOwn(result, 'projectThemeConfidence'), false);
+    assert.equal(Object.hasOwn(result, 'confidence'), false);
+    assert.equal(Object.hasOwn(result, 'reasons'), false);
+    assert.equal(Object.hasOwn(result, 'diagnostics'), false);
+    assert.equal(Object.hasOwn(result, 'sourceRefs'), false);
   }
   for (const fit of theme.libraryFit) {
     assert.equal(Object.hasOwn(fit, 'themeSource'), false);

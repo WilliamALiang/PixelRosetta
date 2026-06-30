@@ -95,3 +95,33 @@ Pass summary:
 ### Concerns
 
 - None.
+
+## Second Fix
+
+### Fix
+
+- Preserved `projectThemeForAdapter()` metadata (`confidence`, `reasons`, `diagnostics`, `sourceRefs`) in Vue's internal enriched `themeResults` so `createThemePatchPlan()` receives it through `themeResults`.
+- Kept `theme-delta-report.json` on the no-`projectRoot` path in the legacy report shape by stripping project-aware metadata from serialized theme results.
+- Strengthened `tests/vue-codegen.test.js` to read `theme-patch-plan.json` and assert a Vant patch carries `confidence`, non-empty `reasons`, array `diagnostics`, and non-empty array `sourceRefs`.
+
+### GREEN
+
+Command:
+
+```bash
+pnpm exec node --test tests/vue-codegen.test.js tests/project-aware-binding.test.js tests/component-binding.test.js
+```
+
+Pass summary:
+
+- 29 passing, 0 failing.
+
+### Modified Files
+
+- `src/codegen/vue.js`
+- `tests/vue-codegen.test.js`
+- `.superpowers/sdd/task-4-report.md`
+
+### Concerns
+
+- None.
