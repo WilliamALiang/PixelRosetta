@@ -5,11 +5,29 @@ export interface SourceTrace {
   sourceLayerIds: string[];
 }
 
+export interface ProjectSourceRef {
+  path: string;
+  line?: number;
+  column?: number;
+  endLine?: number;
+  endColumn?: number;
+}
+
 export interface Diagnostic extends Partial<SourceTrace> {
   code: string;
   severity: DiagnosticSeverity;
   message: string;
   path?: string;
+}
+
+export interface ProjectAwareBindingDiagnostic extends Diagnostic {}
+
+export interface ProjectAwareMetadata {
+  evidence?: string[];
+  confidence?: number;
+  reasons?: string[];
+  diagnostics?: ProjectAwareBindingDiagnostic[];
+  sourceRefs?: ProjectSourceRef[];
 }
 
 export interface Geometry {
@@ -264,10 +282,17 @@ export interface ComponentBindingConfig {
   style?: Record<string, unknown>;
 }
 
-export interface ComponentBindingCandidate {
+export interface ComponentBindingCandidate extends ProjectAwareMetadata {
   library: string;
   component: string;
   confidence: number;
+  reasons?: string[];
+}
+
+export interface SelectedComponentBinding extends ProjectAwareMetadata {
+  library: string;
+  component: string;
+  confidence?: number;
   reasons?: string[];
 }
 
@@ -275,19 +300,48 @@ export interface ComponentBindingDecision {
   sourceLayerIds?: string[];
   semanticRole?: string;
   candidates: ComponentBindingCandidate[];
-  selected: null | {
-    library: string;
-    component: string;
-  };
+  selected: null | SelectedComponentBinding;
   fallback: boolean;
   reasons: string[];
 }
 
-export interface ProjectAwareBindingDiagnostic {
-  code: string;
-  severity: DiagnosticSeverity;
-  message: string;
-  path?: string;
+export interface ProjectUiLibrary extends ProjectAwareMetadata {
+  id: string;
+  version: string | null;
+  installed: boolean;
+  evidence: string[];
+  confidence: number;
+  reasons: string[];
+  diagnostics: ProjectAwareBindingDiagnostic[];
+  sourceRefs: ProjectSourceRef[];
+}
+
+export interface ProjectThemeSource extends ProjectAwareMetadata {
+  library: string;
+  source: string;
+  cssVars?: Record<string, string>;
+  confidence: number;
+  reasons: string[];
+  diagnostics: ProjectAwareBindingDiagnostic[];
+  sourceRefs: ProjectSourceRef[];
+}
+
+export interface ProjectLocalComponentSlot {
+  name: string;
+  accepts?: string[];
+}
+
+export interface ProjectLocalComponent extends ProjectAwareMetadata {
+  name: string;
+  file: string;
+  roles: string[];
+  props: Record<string, unknown>;
+  slots: ProjectLocalComponentSlot[];
+  confidence: number;
+  reasons: string[];
+  diagnostics: ProjectAwareBindingDiagnostic[];
+  evidence: string[];
+  sourceRefs: ProjectSourceRef[];
 }
 
 export interface ProjectContextReport {
@@ -295,21 +349,45 @@ export interface ProjectContextReport {
   filesRead: string[];
   dependencies: Record<string, string>;
   entryFiles: string[];
-  uiLibraries: Array<{
-    id: string;
-    version: string | null;
-    installed: boolean;
-    evidence: string[];
-  }>;
-  themeSources: Array<Record<string, unknown>>;
-  localComponents: Array<Record<string, unknown>>;
+  uiLibraries: ProjectUiLibrary[];
+  themeSources: ProjectThemeSource[];
+  localComponents: ProjectLocalComponent[];
   diagnostics: ProjectAwareBindingDiagnostic[];
 }
 
-export interface ProjectPatchPlan {
-  patches: Array<Record<string, unknown>>;
+export interface ProjectPatchEntry extends ProjectAwareMetadata {
+  id?: string;
+  library?: string;
+  component?: string;
+  targetFile?: string | null;
+  strategy?: string;
+  operation?: string;
+  path?: string;
+  current?: unknown;
+  suggested?: unknown;
+  scope?: string;
+  selector?: string;
+  properties?: Record<string, unknown>;
+  confidence?: number;
+  reasons?: string[];
   diagnostics?: ProjectAwareBindingDiagnostic[];
-  rejected?: Array<Record<string, unknown>>;
+  sourceRefs?: ProjectSourceRef[];
+}
+
+export interface ProjectPatchRejection extends ProjectAwareMetadata {
+  component?: string;
+  property?: string;
+  reason: string;
+  confidence?: number;
+  reasons?: string[];
+  diagnostics?: ProjectAwareBindingDiagnostic[];
+  sourceRefs?: ProjectSourceRef[];
+}
+
+export interface ProjectPatchPlan {
+  patches: ProjectPatchEntry[];
+  diagnostics?: ProjectAwareBindingDiagnostic[];
+  rejected?: ProjectPatchRejection[];
 }
 
 export interface GenerateHtmlUiOptions {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import * as fsPromises from 'node:fs/promises';
 import { mkdir, mkdtemp, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -108,6 +109,64 @@ test('scanVueProject does not read symlink targets outside projectRoot', async (
   assert.equal(report.dependencies.vant, undefined);
   assert.equal(report.filesRead.includes('package.json'), false);
   assert.ok(report.diagnostics.some((item) => item.code === 'project.pathEscapesRoot' && item.path === 'package.json'));
+});
+
+test('scanVueProject skips in-root symlink directory cycles', async (t) => {
+  const projectRoot = await createVueProject();
+
+  try {
+    await symlink(projectRoot, join(projectRoot, 'src/components/project-cycle'), 'dir');
+  } catch (error) {
+    t.skip(`symlink unavailable on this platform: ${error.message}`);
+    return;
+  }
+
+  const report = await scanVueProject({ projectRoot, maxFiles: 20 });
+
+  assert.ok(report.localComponents.some((component) => component.file === 'src/components/BaseButton.vue'));
+  assert.equal(report.filesRead.some((filePath) => filePath.includes('/project-cycle/')), false);
+  assert.ok(report.diagnostics.some((item) => item.code === 'project.dirSymlinkSkipped' && item.path === 'src/components/project-cycle'));
+});
+
+test('scanVueProject converts unreadable file failures to diagnostics and continues', async () => {
+  const projectRoot = await createVueProject();
+  const readFailure = Object.assign(new Error('mock package read denied'), { code: 'EACCES' });
+  const fs = {
+    ...fsPromises,
+    readFile: async (filePath, encoding) => {
+      if (String(filePath).endsWith('package.json')) {
+        throw readFailure;
+      }
+      return fsPromises.readFile(filePath, encoding);
+    }
+  };
+
+  const report = await scanVueProject({ projectRoot, fs });
+
+  assert.equal(report.dependencies.vue, undefined);
+  assert.ok(report.entryFiles.includes('src/main.ts'));
+  assert.ok(report.localComponents.some((component) => component.name === 'BaseButton'));
+  assert.ok(report.diagnostics.some((item) => item.code === 'project.fileUnreadable' && item.path === 'package.json'));
+});
+
+test('scanVueProject converts unreadable directory failures to diagnostics and continues', async () => {
+  const projectRoot = await createVueProject();
+  const listFailure = Object.assign(new Error('mock component list denied'), { code: 'EACCES' });
+  const fs = {
+    ...fsPromises,
+    readdir: async (dirPath, options) => {
+      if (String(dirPath).endsWith('src/components')) {
+        throw listFailure;
+      }
+      return fsPromises.readdir(dirPath, options);
+    }
+  };
+
+  const report = await scanVueProject({ projectRoot, fs });
+
+  assert.ok(report.entryFiles.includes('src/main.ts'));
+  assert.equal(report.localComponents.some((component) => component.name === 'BaseButton'), false);
+  assert.ok(report.diagnostics.some((item) => item.code === 'project.dirUnreadable' && item.path === 'src/components'));
 });
 
 test('buildProjectAdapter emits declarative project-local components from scan results', async () => {
