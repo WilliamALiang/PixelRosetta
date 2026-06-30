@@ -1,7 +1,4 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -16,6 +13,7 @@ import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 test('normalizeAdapterToV2 converts v1 Ant Design Vue catalog into Adapter SDK v2 data', () => {
   const adapter = normalizeAdapterToV2(antDesignVueAdapter);
   const button = adapter.components.find((component) => component.name === 'AButton');
+  const badge = adapter.components.find((component) => component.name === 'ABadge');
 
   assert.equal(adapter.schemaVersion, ADAPTER_SDK_V2_SCHEMA_VERSION);
   assert.equal(adapter.adapterSdkVersion, 2);
@@ -25,11 +23,17 @@ test('normalizeAdapterToV2 converts v1 Ant Design Vue catalog into Adapter SDK v
   assert.ok(button.roles.includes('button'));
   assert.equal(button.props.type.kind, 'enum');
   assert.ok(button.props.type.values.includes('primary'));
-  assert.equal(button.slots.default.required, false);
-  assert.ok(button.slots.default.accepts.includes('text'));
+  assert.equal(button.slots, undefined);
+  assert.equal(badge.props.count.kind, 'number');
   assert.equal(button.stylePolicy.allowThemePatch, true);
   assert.equal(button.stylePolicy.allowSharedOverride, true);
   assert.equal(button.stylePolicy.allowComponentOverride, false);
+  assert.equal(button.stylePolicy.mode, 'theme-first');
+  assert.equal(button.stylePolicy.allowInlineStyle, false);
+  assert.equal(button.stylePolicy.allowScopedClass, true);
+  assert.equal(button.stylePolicy.allowDeepSelector, false);
+  assert.deepEqual(button.stylePolicy.blockedProperties, ['display', 'position', 'internal-padding']);
+  assert.deepEqual(button.stylePolicy.allowedProperties, ['width', 'height', 'margin', 'font-size']);
 });
 
 test('validateAdapterV2 rejects missing component roles and unsafe executable fields', () => {
@@ -42,6 +46,54 @@ test('validateAdapterV2 rejects missing component roles and unsafe executable fi
   assert.equal(result.valid, false);
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.componentRolesMissing'));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.executableFieldRejected'));
+});
+
+test('validateAdapterV2 rejects non-json-compatible values in adapter data', () => {
+  const adapter = normalizeAdapterToV2(vantAdapter);
+  adapter.components[1].slots = undefined;
+  adapter.components[2].transform = () => 'unsafe';
+  adapter.components[2].metadata = new Date('2026-01-01');
+  adapter.components[2][Symbol('slot-guard')] = 'symbol-key';
+  adapter.components[3].config = { threshold: undefined };
+
+  const result = validateAdapterV2(adapter);
+
+  assert.equal(result.valid, false);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.slotCapabilityMissing'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.executableFieldRejected'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.jsonValueRejected'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.jsonObjectRejected'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'adapter.jsonPropertyRejected'));
+});
+
+test('normalizeAdapterToV2 keeps legacy style policy fields while adding SDK v2 metadata', () => {
+  const adapter = normalizeAdapterToV2(vantAdapter);
+  const button = adapter.components.find((component) => component.name === 'VanButton');
+
+  assert.equal(button.stylePolicy.mode, 'theme-first');
+  assert.equal(button.stylePolicy.allowInlineStyle, false);
+  assert.equal(button.stylePolicy.allowScopedClass, true);
+  assert.equal(button.stylePolicy.allowDeepSelector, false);
+  assert.deepEqual(button.stylePolicy.allowedCssVars, [
+    '--van-button-primary-background',
+    '--van-button-border-radius',
+    '--van-button-default-height'
+  ]);
+});
+
+test('normalizeAdapterToV2 preserves named-only slots and does not synthesize a default slot', () => {
+  const adapter = normalizeAdapterToV2(vantAdapter);
+  const cell = adapter.components.find((component) => component.name === 'VanCell');
+
+  assert.equal(cell.slots?.default, undefined);
+  assert.deepEqual(Object.keys(cell.slots).sort(), ['label', 'right-icon', 'title', 'value']);
+});
+
+test('validateAdapterV2 accepts components without an explicit default slot when intentionally omitted', () => {
+  const adapter = normalizeAdapterToV2(antDesignVueAdapter);
+  const result = validateAdapterV2(adapter);
+
+  assert.equal(result.valid, true);
 });
 
 test('adapterCatalogHash is deterministic for normalized adapter data', () => {

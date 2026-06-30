@@ -4,6 +4,14 @@ export const ADAPTER_SDK_V2_SCHEMA_VERSION = 'pixelrosetta.adapter.v2';
 
 const EXECUTABLE_FIELD_NAMES = new Set(['transform', 'render', 'setup', 'matcher', 'handler', 'factory']);
 
+function isPlainObject(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 function stableJson(value) {
   if (Array.isArray(value)) {
     return `[${value.map(stableJson).join(',')}]`;
@@ -28,6 +36,9 @@ function normalizeProp(value) {
   if (value === 'boolean') {
     return { kind: 'boolean' };
   }
+  if (value === 'number') {
+    return { kind: 'number' };
+  }
   if (value === 'string') {
     return { kind: 'string' };
   }
@@ -37,9 +48,15 @@ function normalizeProp(value) {
   return { kind: 'unknown' };
 }
 
-function normalizeSlots(slots = []) {
-  const normalized = {};
+function normalizeSlots(slots) {
+  if (slots === undefined || slots === null) {
+    return undefined;
+  }
   const slotList = Array.isArray(slots) ? slots : Object.entries(slots).map(([name, value]) => ({ name, ...value }));
+  if (slotList.length === 0) {
+    return {};
+  }
+  const normalized = {};
   for (const slot of slotList) {
     const name = slot.name ?? 'default';
     normalized[name] = {
@@ -47,9 +64,6 @@ function normalizeSlots(slots = []) {
       required: Boolean(slot.required),
       ...(slot.regionHints ? { regionHints: slot.regionHints } : {})
     };
-  }
-  if (!normalized.default) {
-    normalized.default = { accepts: ['text', 'inline-node'], required: false };
   }
   return normalized;
 }
@@ -71,6 +85,7 @@ function normalizeStylePolicy(component) {
   const current = component.stylePolicy ?? {};
   const allowThemePatch = current.allowThemePatch ?? (current.mode === 'theme-first' || current.mode === undefined);
   return {
+    ...current,
     allowThemePatch,
     allowSharedOverride: current.allowSharedOverride ?? true,
     allowComponentOverride: current.allowComponentOverride ?? false,
@@ -93,7 +108,9 @@ export function normalizeAdapterToV2(adapter) {
       name: component.name,
       roles: component.roles ?? [],
       props: Object.fromEntries(Object.entries(component.props ?? {}).map(([key, value]) => [key, normalizeProp(value)])),
-      slots: normalizeSlots(component.slots),
+      ...(Object.prototype.hasOwnProperty.call(component, 'slots')
+        ? { slots: normalizeSlots(component.slots) }
+        : {}),
       themeCapabilities: normalizeThemeCapabilities(adapter, component),
       stylePolicy: normalizeStylePolicy(component),
       evidence: component.evidence ?? [],
@@ -110,12 +127,51 @@ function scanExecutableFields(value, path = '') {
   if (!value || typeof value !== 'object') {
     return diagnostics;
   }
-  for (const [key, child] of Object.entries(value)) {
-    const childPath = path ? `${path}.${key}` : key;
+  if (!isPlainObject(value) && !Array.isArray(value)) {
+    diagnostics.push(
+      diagnostic(
+        'adapter.jsonObjectRejected',
+        `Adapter payload must only contain plain JSON objects, found: ${Object.prototype.toString.call(value)}`,
+        path
+      )
+    );
+    return diagnostics;
+  }
+  if (Array.isArray(value)) {
+    for (const [index, child] of value.entries()) {
+      diagnostics.push(...scanExecutableFields(child, `${path}[${index}]`));
+    }
+    return diagnostics;
+  }
+
+  for (const key of Reflect.ownKeys(value)) {
+    const child = value[key];
+    const childPath = path ? `${path}.${String(key)}` : String(key);
+
+    if (typeof key === 'symbol') {
+      diagnostics.push(
+        diagnostic('adapter.jsonPropertyRejected', `Adapter payload cannot contain symbol property keys`, childPath)
+      );
+      continue;
+    }
+
     if (EXECUTABLE_FIELD_NAMES.has(key)) {
       diagnostics.push(diagnostic('adapter.executableFieldRejected', `Executable adapter field is not allowed: ${childPath}`, childPath));
     }
-    diagnostics.push(...scanExecutableFields(child, childPath));
+    if (typeof child === 'function' || typeof child === 'symbol' || typeof child === 'undefined' || typeof child === 'bigint') {
+      const childType = child === undefined ? 'undefined' : typeof child;
+      diagnostics.push(diagnostic('adapter.jsonValueRejected', `Adapter payload cannot contain non-JSON value (${childType}): ${childPath}`, childPath));
+      continue;
+    }
+    if (typeof child === 'number' && (!Number.isFinite(child) || Number.isNaN(child))) {
+      diagnostics.push(
+        diagnostic('adapter.jsonValueRejected', `Adapter payload cannot contain non-finite number: ${childPath}`, childPath)
+      );
+      continue;
+    }
+    if (typeof child === 'object') {
+      diagnostics.push(...scanExecutableFields(child, childPath));
+    }
   }
   return diagnostics;
 }
@@ -136,8 +192,8 @@ export function validateAdapterV2(adapter) {
     if (!Array.isArray(component.roles) || component.roles.length === 0) {
       diagnostics.push(diagnostic('adapter.componentRolesMissing', 'Adapter component roles are required', `${basePath}.roles`));
     }
-    if (!component.slots?.default) {
-      diagnostics.push(diagnostic('adapter.defaultSlotMissing', 'Adapter component must declare default slot capability', `${basePath}.slots`));
+    if ('slots' in component && (!component.slots || Object.keys(component.slots).length === 0)) {
+      diagnostics.push(diagnostic('adapter.slotCapabilityMissing', 'Adapter component must declare at least one slot capability', `${basePath}.slots`));
     }
   }
   diagnostics.push(...scanExecutableFields(adapter));
