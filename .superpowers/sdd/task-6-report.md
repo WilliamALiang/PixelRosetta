@@ -90,4 +90,51 @@ Implementation commit hash: `b9dc963`
 
 ## Concerns
 
-- The apply path intentionally skips unsupported or review-only actions after validation and never writes them. Current focused coverage exercises the supported write path and acceptance failure path, but does not yet include a dedicated regression test for mixed supported/unsupported plans.
+None.
+
+## Review Fixes
+
+Addressed the Task 6 review findings in the same worktree.
+
+### Fixes applied
+
+- Hardened target-path safety in `src/codegen/integration/apply.js`.
+  - Apply now preflights every applyable target path before any mutation.
+  - Existing target files or ancestor entries that are symlinks are rejected.
+  - This blocks lexical-in-project paths from escaping `projectRoot` through symlink traversal.
+- Hardened `contentFile` safety in `src/codegen/integration/apply.js`.
+  - Apply now preflights every applyable content path before any mutation.
+  - Lexical path traversal outside the plan directory is rejected.
+  - Existing content files or ancestor entries that are symlinks are rejected.
+- Split apply into two phases:
+  - full preflight of all supported accepted actions
+  - write phase only after preflight succeeds for every action
+- Added regression coverage for:
+  - core apply symlinked target escape rejection
+  - core apply symlinked content-file escape rejection
+  - core apply mixed-plan rejection before the first write when a later action is invalid
+  - CLI `apply-plan` rejection for symlinked target escapes
+  - MCP `apply_integration_plan` rejection for symlinked content-file escapes
+
+### Verification
+
+Ran the required focused suite:
+
+```bash
+pnpm exec node --test tests/integration-pack.test.js tests/vue-codegen.test.js tests/mcp.test.js
+```
+
+Result:
+
+- 58 tests passed
+- 0 failed
+
+### Review Fix Commit
+
+Commit message:
+
+```bash
+fix: harden integration plan apply paths
+```
+
+Implementation fix commit hash: `c642533`
