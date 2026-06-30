@@ -1,5 +1,5 @@
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, parse, resolve, sep } from 'node:path';
 
 import { validateIntegrationPlan } from './validate.js';
 
@@ -33,27 +33,43 @@ async function pathInfo(filePath) {
   }
 }
 
-async function assertPathEntryDoesNotUseSymlink(
+async function assertSuppliedAbsolutePathDoesNotUseSymlink(
   filePath,
   label,
-  { mustExist = true, leafType = null } = {}
+  { mustExist = true, leafType = null, allowMissingTail = false } = {}
 ) {
   const absolutePath = resolve(filePath);
-  const info = await pathInfo(absolutePath);
-  if (!info) {
-    if (!mustExist) {
-      return absolutePath;
+  const { root } = parse(absolutePath);
+  const segments = absolutePath.slice(root.length).split(sep).filter(Boolean);
+  let current = root;
+  let missingLeaf = false;
+
+  for (let index = 0; index < segments.length; index += 1) {
+    current = join(current, segments[index]);
+    const info = await pathInfo(current);
+    if (!info) {
+      if (!allowMissingTail) {
+        throw new Error(`${label} does not exist: ${filePath}`);
+      }
+      missingLeaf = index === segments.length - 1;
+      break;
     }
+    if (info.isSymbolicLink()) {
+      throw new Error(`${label} uses symlink: ${filePath}`);
+    }
+    if (index < segments.length - 1 && !info.isDirectory()) {
+      throw new Error(`${label} parent is not a directory: ${filePath}`);
+    }
+    if (index === segments.length - 1 && leafType === 'directory' && !info.isDirectory()) {
+      throw new Error(`${label} must be a directory: ${filePath}`);
+    }
+    if (index === segments.length - 1 && leafType === 'file' && !info.isFile()) {
+      throw new Error(`${label} must be a file: ${filePath}`);
+    }
+  }
+
+  if (!allowMissingTail && mustExist && missingLeaf) {
     throw new Error(`${label} does not exist: ${filePath}`);
-  }
-  if (info.isSymbolicLink()) {
-    throw new Error(`${label} uses symlink: ${filePath}`);
-  }
-  if (leafType === 'directory' && !info.isDirectory()) {
-    throw new Error(`${label} must be a directory: ${filePath}`);
-  }
-  if (leafType === 'file' && !info.isFile()) {
-    throw new Error(`${label} must be a file: ${filePath}`);
   }
 
   return absolutePath;
@@ -62,36 +78,11 @@ async function assertPathEntryDoesNotUseSymlink(
 async function assertRelativePathDoesNotUseSymlink(rootDir, relativePath, label, { mustExistLeaf, leafType, allowMissingTail } = {}) {
   const lexicalRoot = resolve(rootDir);
   const target = assertInsideRoot(lexicalRoot, relativePath, label);
-  if (mustExistLeaf && !allowMissingTail) {
-    return assertPathEntryDoesNotUseSymlink(target, label, { mustExist: true, leafType });
-  }
-
-  const segments = relative(lexicalRoot, target).split(sep).filter(Boolean);
-  let current = lexicalRoot;
-  for (let index = 0; index < segments.length; index += 1) {
-    current = join(current, segments[index]);
-    const info = await pathInfo(current);
-    if (!info) {
-      if (!allowMissingTail) {
-        throw new Error(`${label} does not exist: ${relativePath}`);
-      }
-      break;
-    }
-    if (info.isSymbolicLink()) {
-      throw new Error(`${label} uses symlink: ${relativePath}`);
-    }
-    if (index < segments.length - 1 && !info.isDirectory()) {
-      throw new Error(`${label} parent is not a directory: ${relativePath}`);
-    }
-    if (index === segments.length - 1 && leafType === 'file' && !info.isFile()) {
-      throw new Error(`${label} must be a file: ${relativePath}`);
-    }
-    if (index === segments.length - 1 && leafType === 'directory' && !info.isDirectory()) {
-      throw new Error(`${label} must be a directory: ${relativePath}`);
-    }
-  }
-
-  return target;
+  return assertSuppliedAbsolutePathDoesNotUseSymlink(target, label, {
+    mustExist: mustExistLeaf !== false,
+    leafType,
+    allowMissingTail: Boolean(allowMissingTail)
+  });
 }
 
 async function prepareApplyableAction(planDir, projectRoot, action) {
@@ -135,16 +126,16 @@ export async function applyIntegrationPlan({
   }
 
   const resolvedPlanFile = resolve(planFile);
-  await assertPathEntryDoesNotUseSymlink(resolvedPlanFile, 'planFile', {
+  await assertSuppliedAbsolutePathDoesNotUseSymlink(resolvedPlanFile, 'planFile', {
     mustExist: true,
     leafType: 'file',
   });
   const planDir = dirname(resolvedPlanFile);
-  await assertPathEntryDoesNotUseSymlink(planDir, 'planDir', {
+  await assertSuppliedAbsolutePathDoesNotUseSymlink(planDir, 'planDir', {
     mustExist: true,
     leafType: 'directory'
   });
-  await assertPathEntryDoesNotUseSymlink(projectRoot, 'projectRoot', {
+  await assertSuppliedAbsolutePathDoesNotUseSymlink(projectRoot, 'projectRoot', {
     mustExist: true,
     leafType: 'directory',
   });

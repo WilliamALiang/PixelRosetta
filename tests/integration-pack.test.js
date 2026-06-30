@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 
@@ -17,9 +17,13 @@ import { buildComponentMap, matchBindingMemory, readComponentMap } from '../src/
 import { fileHash, validateIntegrationPlan } from '../src/codegen/integration/validate.js';
 import { writeIntegrationPack } from '../src/codegen/integration/pack.js';
 
+async function applyTempDir(prefix) {
+  return mkdtemp(join(await realpath(tmpdir()), prefix));
+}
+
 async function writeApplyFixture(overrides = {}) {
-  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-pack-'));
-  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-project-'));
+  const outDir = await applyTempDir('pixelrosetta-apply-pack-');
+  const projectRoot = await applyTempDir('pixelrosetta-apply-project-');
   await mkdir(join(outDir, 'patches'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
   const patchFiles = overrides.patchFiles ?? {
@@ -672,7 +676,7 @@ test('applyIntegrationPlan rejects unaccepted action', async () => {
 
 test('applyIntegrationPlan rejects symlinked target path under projectRoot without modifying external file', async () => {
   const { projectRoot, planPath } = await writeApplyFixture();
-  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-external-'));
+  const externalRoot = await applyTempDir('pixelrosetta-apply-external-');
   const externalFile = join(externalRoot, 'outside.css');
   await writeFile(externalFile, '.outside { color: red; }\n', 'utf8');
   const targetPath = join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css');
@@ -693,7 +697,7 @@ test('applyIntegrationPlan rejects symlinked contentFile under plan dir before w
   const { outDir, projectRoot, planPath } = await writeApplyFixture({
     patchFiles: {}
   });
-  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-apply-pack-external-'));
+  const externalRoot = await applyTempDir('pixelrosetta-apply-pack-external-');
   const externalFile = join(externalRoot, 'outside.css');
   await writeFile(externalFile, '.outside { color: orange; }\n', 'utf8');
   const linkedPatch = join(outDir, 'patches/shared-overrides.generated.css');
@@ -772,6 +776,46 @@ test('applyIntegrationPlan rejects symlinked planDir before reading content or w
   const planDirAlias = `${outDir}-alias`;
   await symlink(outDir, planDirAlias);
   const aliasedPlanFile = join(planDirAlias, 'pixelrosetta.integration-plan.json');
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: aliasedPlanFile,
+      projectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides']
+    }),
+    /symlink|planFile|planDir|preflight/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan rejects symlinked ancestor of projectRoot before writing target files', async () => {
+  const { projectRoot, planPath } = await writeApplyFixture();
+  const aliasBase = await applyTempDir('pixelrosetta-apply-project-ancestor-');
+  const projectParentAlias = join(aliasBase, 'project-parent-link');
+  await symlink(dirname(projectRoot), projectParentAlias);
+  const aliasedProjectRoot = join(projectParentAlias, projectRoot.split(sep).at(-1));
+  const plan = JSON.parse(await readFile(planPath, 'utf8'));
+  plan.project.root = aliasedProjectRoot;
+  await writeFile(planPath, JSON.stringify(plan, null, 2), 'utf8');
+
+  await assert.rejects(
+    () => applyIntegrationPlan({
+      planFile: planPath,
+      projectRoot: aliasedProjectRoot,
+      acceptedActionIds: ['action.styles.shared-overrides']
+    }),
+    /symlink|projectRoot|preflight/i
+  );
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
+});
+
+test('applyIntegrationPlan rejects symlinked ancestor of planFile before reading content or writing project files', async () => {
+  const { outDir, projectRoot } = await writeApplyFixture();
+  const aliasBase = await applyTempDir('pixelrosetta-apply-plan-ancestor-');
+  const planParentAlias = join(aliasBase, 'plan-parent-link');
+  await symlink(dirname(outDir), planParentAlias);
+  const aliasedPlanDir = join(planParentAlias, outDir.split(sep).at(-1));
+  const aliasedPlanFile = join(aliasedPlanDir, 'pixelrosetta.integration-plan.json');
 
   await assert.rejects(
     () => applyIntegrationPlan({

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { test } from 'node:test';
 
 import { generateVueUi } from '../src/codegen/vue.js';
@@ -11,6 +11,10 @@ import { exportPageSpec } from '../src/core/pipeline.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 const cliPath = new URL('../src/cli.js', import.meta.url);
+
+async function applyTempDir(prefix) {
+  return mkdtemp(join(await realpath(tmpdir()), prefix));
+}
 
 function filePath(result, suffix) {
   return result.files.find((file) => file.path.endsWith(suffix))?.path;
@@ -399,8 +403,8 @@ test('CLI generate passes integration pack and binding memory options to Vue gen
 });
 
 test('CLI apply-plan dry run returns apply report without writing target project', async () => {
-  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-pack-'));
-  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-project-'));
+  const outDir = await applyTempDir('pixelrosetta-cli-apply-pack-');
+  const projectRoot = await applyTempDir('pixelrosetta-cli-apply-project-');
   await mkdir(join(outDir, 'patches'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
   await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.x { height: 28px; }\n', 'utf8');
@@ -442,9 +446,9 @@ test('CLI apply-plan dry run returns apply report without writing target project
 });
 
 test('CLI apply-plan rejects symlinked target path escapes', async () => {
-  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-symlink-pack-'));
-  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-symlink-project-'));
-  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-apply-symlink-external-'));
+  const outDir = await applyTempDir('pixelrosetta-cli-apply-symlink-pack-');
+  const projectRoot = await applyTempDir('pixelrosetta-cli-apply-symlink-project-');
+  const externalRoot = await applyTempDir('pixelrosetta-cli-apply-symlink-external-');
   await mkdir(join(outDir, 'patches'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
   await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.x { height: 28px; }\n', 'utf8');
@@ -483,6 +487,50 @@ test('CLI apply-plan rejects symlinked target path escapes', async () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /symlink|preflight|target/i);
   assert.equal(await readFile(externalFile, 'utf8'), '.outside { color: red; }\n');
+});
+
+test('CLI apply-plan rejects symlinked ancestor of projectRoot', async () => {
+  const outDir = await applyTempDir('pixelrosetta-cli-apply-ancestor-pack-');
+  const projectRoot = await applyTempDir('pixelrosetta-cli-apply-ancestor-project-');
+  const aliasBase = await applyTempDir('pixelrosetta-cli-apply-ancestor-alias-');
+  const projectParentAlias = join(aliasBase, 'project-parent-link');
+  await mkdir(join(outDir, 'patches'), { recursive: true });
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.x { height: 28px; }\n', 'utf8');
+  await symlink(dirname(projectRoot), projectParentAlias);
+  const aliasedProjectRoot = join(projectParentAlias, projectRoot.split(sep).at(-1));
+  const planPath = join(outDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: aliasedProjectRoot },
+    actions: [
+      {
+        id: 'action.styles.shared-overrides',
+        kind: 'shared-style-override',
+        targetPath: 'src/styles/pixelrosetta-shared-overrides.css',
+        operation: 'write-file',
+        contentFile: 'patches/shared-overrides.generated.css',
+        requiresAcceptance: true,
+        supported: true
+      }
+    ]
+  }), 'utf8');
+
+  const result = spawnSync(process.execPath, [
+    cliPath.pathname,
+    'apply-plan',
+    planPath,
+    '--project-root',
+    aliasedProjectRoot,
+    '--accept',
+    'action.styles.shared-overrides',
+    '--out',
+    outDir
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /symlink|projectRoot|preflight/i);
+  await assert.rejects(() => readFile(join(projectRoot, 'src/styles/pixelrosetta-shared-overrides.css'), 'utf8'), /ENOENT/);
 });
 
 test('CLI convert supports Vue component profile and binding config', async () => {

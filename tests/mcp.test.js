@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +9,10 @@ import { signatureForSemanticNode } from '../src/codegen/integration/component-m
 import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
+
+async function applyTempDir(prefix) {
+  return mkdtemp(join(await realpath(tmpdir()), prefix));
+}
 
 test('exports the v1 MCP tool definitions', () => {
   assert.deepEqual(
@@ -139,8 +143,8 @@ test('validate_page_spec returns validation diagnostics for artifacts', async ()
 });
 
 test('apply_integration_plan MCP tool applies accepted supported integration action', async () => {
-  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-pack-'));
-  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-project-'));
+  const outDir = await applyTempDir('pixelrosetta-mcp-apply-pack-');
+  const projectRoot = await applyTempDir('pixelrosetta-mcp-apply-project-');
   await mkdir(join(outDir, 'patches'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
   await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.mcp { height: 28px; }\n', 'utf8');
@@ -173,9 +177,9 @@ test('apply_integration_plan MCP tool applies accepted supported integration act
 });
 
 test('apply_integration_plan MCP tool rejects symlinked contentFile escapes before writes', async () => {
-  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-symlink-pack-'));
-  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-symlink-project-'));
-  const externalRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-symlink-external-'));
+  const outDir = await applyTempDir('pixelrosetta-mcp-apply-symlink-pack-');
+  const projectRoot = await applyTempDir('pixelrosetta-mcp-apply-symlink-project-');
+  const externalRoot = await applyTempDir('pixelrosetta-mcp-apply-symlink-external-');
   await mkdir(join(outDir, 'patches'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
   const externalFile = join(externalRoot, 'outside.css');
@@ -211,8 +215,8 @@ test('apply_integration_plan MCP tool rejects symlinked contentFile escapes befo
 });
 
 test('apply_integration_plan MCP tool rejects autoSafe supported writes without acceptedActionIds', async () => {
-  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-autosafe-pack-'));
-  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-apply-autosafe-project-'));
+  const outDir = await applyTempDir('pixelrosetta-mcp-apply-autosafe-pack-');
+  const projectRoot = await applyTempDir('pixelrosetta-mcp-apply-autosafe-project-');
   await mkdir(join(outDir, 'patches'), { recursive: true });
   await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
   await writeFile(join(outDir, 'patches/shared-overrides.generated.css'), '.auto { color: teal; }\n', 'utf8');
