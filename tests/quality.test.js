@@ -75,6 +75,34 @@ test('quality artifact writer rejects symlinked outDir and writes stable JSON', 
   assert.match(content, /\n$/);
 });
 
+test('prepareQualityOutDir rejects missing non-leaf parent path', async () => {
+  const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-schema-'));
+  const outDir = join(base, 'missing-parent', 'safe-out');
+
+  await assert.rejects(() => prepareQualityOutDir(outDir), /outDir does not exist/);
+});
+
+test('quality artifact writer rejects file parent path', async () => {
+  const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-artifact-parent-file-'));
+  const parentFile = join(base, 'parent.json');
+  const artifactPath = join(parentFile, 'artifact.json');
+  await writeFile(parentFile, '{}\n', 'utf8');
+
+  await assert.rejects(
+    () => writeJsonArtifact(artifactPath, { ok: true }),
+    /artifact parent must be a directory/
+  );
+});
+
+test('quality artifact writer rejects existing artifact directory path', async () => {
+  const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-artifact-dir-'));
+  const outDir = await prepareQualityOutDir(join(base, 'safe-out'));
+  const artifactPath = join(outDir, 'artifact-dir');
+  await mkdir(artifactPath, { recursive: true });
+
+  await assert.rejects(() => writeJsonArtifact(artifactPath, { ok: true }), /artifact path is not a file/);
+});
+
 test('quality artifact writer rejects symlinked artifact path', async () => {
   const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-artifact-'));
   const outDir = await prepareQualityOutDir(join(base, 'safe-out'));

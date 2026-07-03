@@ -60,3 +60,15 @@
 - Verification output summary:
   - Initial run exposed an incorrect degraded-score expectation in the new test (`0.822` vs actual `0.843`).
   - Final run: PASS, 5 tests passed, 0 failed
+
+### Review finding follow-up (path safety branches)
+
+- Added Node built-in test coverage for the remaining path-safety branches in `tests/quality.test.js`:
+  - `prepareQualityOutDir` rejects a missing non-leaf ancestor path (`missing-parent/safe-out`).
+  - `writeJsonArtifact` rejects when the artifact parent is an existing file.
+  - `writeJsonArtifact` rejects when the artifact path is an existing directory.
+- No functional code changes were made.
+- Required verification command:
+  - `pnpm exec node --test tests/quality.test.js`
+- Output summary:
+  - PASS, 8 tests passed, 0 failed
