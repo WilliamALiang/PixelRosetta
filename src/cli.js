@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { generateHtmlUi } from './codegen/html.js';
 import { evaluateIntegrationQuality } from './codegen/quality/evaluate.js';
+import { normalizeQualityThreshold } from './codegen/quality/schema.js';
 import { applyIntegrationPlan } from './codegen/integration/apply.js';
 import { generateReactUi } from './codegen/react.js';
 import { generateVueUi } from './codegen/vue.js';
@@ -201,10 +202,7 @@ async function qualityCheckCommand(args) {
     throw new Error('quality-check requires <integration-plan-json> --project-root <dir> --out <dir>');
   }
 
-  const threshold = Number(thresholdValue);
-  if (!Number.isFinite(threshold)) {
-    throw new Error('quality-check requires --threshold to be a valid number');
-  }
+  const threshold = normalizeQualityThreshold(thresholdValue);
 
   printJson(await evaluateIntegrationQuality({
     planFile,

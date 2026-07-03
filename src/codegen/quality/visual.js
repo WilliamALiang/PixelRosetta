@@ -1,3 +1,5 @@
+import { stat } from 'node:fs/promises';
+
 import { qualityDiagnostic } from './schema.js';
 
 function missingVisualEvidence(pageSpec) {
@@ -7,14 +9,32 @@ function missingVisualEvidence(pageSpec) {
   return ['visual.evidenceMissing'];
 }
 
+async function screenshotExists(filePath) {
+  if (!filePath) {
+    return false;
+  }
+  try {
+    const info = await stat(filePath);
+    return info.isFile();
+  } catch {
+    return false;
+  }
+}
+
 export async function evaluateVisualQuality(evidence = {}) {
   const diagnostics = [];
+  const expectedScreenshotExists = await screenshotExists(evidence.expectedScreenshot);
+  const actualScreenshotExists = await screenshotExists(evidence.actualScreenshot);
 
-  if (!evidence.expectedScreenshot || !evidence.actualScreenshot) {
+  if (!expectedScreenshotExists || !actualScreenshotExists) {
     diagnostics.push(qualityDiagnostic(
       'quality.visual.screenshotMissing',
       'warn',
-      'Expected and actual screenshots were not both provided; visual score is degraded'
+      'Expected and actual screenshots were not both available; visual score is degraded',
+      {
+        expectedScreenshot: expectedScreenshotExists ? evidence.expectedScreenshot : null,
+        actualScreenshot: actualScreenshotExists ? evidence.actualScreenshot : null
+      }
     ));
 
     return {

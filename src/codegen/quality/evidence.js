@@ -163,6 +163,11 @@ export async function loadQualityEvidence({
     'theme-delta-report.json',
     'themeDeltaReport'
   );
+  const projectContextReport = await readPackArtifactJsonIfExists(
+    packDir,
+    'project-context-report.json',
+    'projectContextReport'
+  );
   const generationReport = await readPackArtifactJsonIfExists(
     packDir,
     'generation-report.json',
@@ -185,6 +190,7 @@ export async function loadQualityEvidence({
     componentMap,
     adapterLock,
     themeDeltaReport,
+    projectContextReport,
     generationReport,
     pageSpec,
     currentProject

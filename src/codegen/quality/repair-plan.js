@@ -116,6 +116,6 @@ export function buildQualityRepairPlan(report = {}) {
     status: suggestions.length === 0 ? 'clean' : report.status === 'fail' ? 'blocked' : 'needs-review',
     sourceReport: 'pixelrosetta.quality-report.json',
     suggestions,
-    diagnostics: []
+    diagnostics: sanitizePayload(diagnostics)
   };
 }

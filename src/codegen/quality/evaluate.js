@@ -5,16 +5,16 @@ import { loadQualityEvidence } from './evidence.js';
 import { evaluateProjectIntegration } from './project-integration.js';
 import { buildQualityRepairPlan } from './repair-plan.js';
 import {
-  QUALITY_DEFAULT_THRESHOLD,
   QUALITY_REPORT_SCHEMA_VERSION,
   aggregateQualityDimensions,
+  normalizeQualityThreshold,
   prepareQualityOutDir,
   writeJsonArtifact
 } from './schema.js';
 import { evaluateVisualQuality } from './visual.js';
 
 export async function evaluateIntegrationQuality(options = {}) {
-  const threshold = options.threshold ?? QUALITY_DEFAULT_THRESHOLD;
+  const threshold = normalizeQualityThreshold(options.threshold);
   const evidence = await loadQualityEvidence({
     planFile: options.planFile,
     projectRoot: options.projectRoot,

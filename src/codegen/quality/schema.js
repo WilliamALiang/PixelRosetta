@@ -10,6 +10,17 @@ export const QUALITY_DEFAULT_WEIGHTS = {
   projectIntegration: 0.25
 };
 
+export function normalizeQualityThreshold(value = QUALITY_DEFAULT_THRESHOLD) {
+  const threshold = Number(value ?? QUALITY_DEFAULT_THRESHOLD);
+  if (!Number.isFinite(threshold)) {
+    throw new Error('quality threshold must be a valid number');
+  }
+  if (threshold < 0 || threshold > 1) {
+    throw new Error('quality threshold must be between 0 and 1');
+  }
+  return threshold;
+}
+
 export function qualityDiagnostic(code, severity, message, details = {}) {
   return { code, severity, message, ...details };
 }

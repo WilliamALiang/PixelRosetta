@@ -310,6 +310,54 @@ test('project integration quality emits validation and policy diagnostics for bl
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.projectWritesAllowed'));
 });
 
+test('project integration quality uses component map fingerprint for real v6 packs', async () => {
+  const fixture = await writeQualityFixture();
+  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
+  delete plan.project.projectFingerprint;
+  await writeQualityArtifact(fixture.planFile, plan);
+  await writeQualityArtifact(join(fixture.outDir, 'component-map.generated.json'), {
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    projectFingerprint: 'project:fingerprint-a',
+    entries: []
+  });
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  });
+  evidence.currentProject.projectFingerprint = 'project:fingerprint-b';
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.fingerprintMismatch' &&
+    diagnostic.expectedFingerprint === 'project:fingerprint-a' &&
+    diagnostic.currentFingerprint === 'project:fingerprint-b'
+  ));
+});
+
+test('component mapping quality blocks missing required v6 pack artifacts', () => {
+  const result = evaluateComponentMapping({});
+
+  assert.equal(result.score < 1, true);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.bindingsReportMissing'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.componentMapMissing'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.adapterLockMissing'));
+});
+
+test('component mapping quality validates required v6 pack artifact shapes', () => {
+  const result = evaluateComponentMapping({
+    componentBindingsReport: { decisions: 'not-an-array' },
+    componentMap: { schemaVersion: 'wrong', entries: [] },
+    adapterLock: { schemaVersion: 'wrong', adapters: 'not-an-array' }
+  });
+
+  assert.equal(result.score < 1, true);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.bindingsReportInvalid'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.componentMapInvalid'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.adapterLockInvalid'));
+});
+
 test('component mapping quality flags low confidence, DOM fallback, missing slot, and theme bypass', () => {
   const evidence = {
     componentBindingsReport: {
@@ -323,8 +371,8 @@ test('component mapping quality flags low confidence, DOM fallback, missing slot
         }
       ]
     },
-    componentMap: { projectFingerprint: 'project:a', entries: [] },
-    adapterLock: { adapters: [{ id: 'ant-design-vue', adapterSdkVersion: 2 }] },
+    componentMap: { schemaVersion: 'pixelrosetta.component-map.v1', projectFingerprint: 'project:a', entries: [] },
+    adapterLock: { schemaVersion: 'pixelrosetta.adapter-lock.v1', adapters: [{ id: 'ant-design-vue', adapterSdkVersion: 2 }] },
     themeDeltaReport: { remainingDeltas: [{ token: 'colorPrimary' }] }
   };
 
@@ -387,6 +435,8 @@ test('quality repair plan converts diagnostics into auditable suggestions', () =
   assert.ok(plan.suggestions.some((suggestion) => suggestion.kind === 'slot-remap'));
   assert.ok(plan.suggestions.some((suggestion) => suggestion.kind === 'project-import-fix'));
   assert.equal(plan.suggestions.every((suggestion) => suggestion.futureApply.supported === false), true);
+  assert.equal(plan.diagnostics.length, 2);
+  assert.ok(plan.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.slotMissing'));
 });
 
 test('quality repair plan maps visual diagnostics to visual-layout-review', () => {
@@ -651,6 +701,20 @@ test('visual quality degrades cleanly when screenshots are unavailable', async (
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.visual.screenshotMissing'));
 });
 
+test('visual quality degrades when screenshot paths do not exist', async () => {
+  const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-missing-screenshots-'));
+
+  const result = await evaluateVisualQuality({
+    expectedScreenshot: join(base, 'expected.png'),
+    actualScreenshot: join(base, 'actual.png'),
+    pageSpec: { layoutTree: { id: 'root', children: [] }, tokens: {} }
+  });
+
+  assert.equal(result.degraded, true);
+  assert.equal(result.score < 1, true);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.visual.screenshotMissing'));
+});
+
 test('evaluateIntegrationQuality writes report and repair plan artifacts', async () => {
   const fixture = await writeQualityFixture();
   const evaluationOutDir = join(fixture.base, 'quality-out');
@@ -695,4 +759,20 @@ test('evaluateIntegrationQuality does not require outDir and skips artifact writ
   assert.equal(result.reportFile, null);
   assert.equal(result.repairPlanFile, null);
   assert.ok(['pass', 'warn', 'fail'].includes(result.status));
+});
+
+test('evaluateIntegrationQuality rejects invalid threshold values', async () => {
+  const fixture = await writeQualityFixture();
+
+  await assert.rejects(() => evaluateIntegrationQuality({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    threshold: Number.NaN
+  }), /threshold/i);
+
+  await assert.rejects(() => evaluateIntegrationQuality({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    threshold: 2
+  }), /threshold/i);
 });

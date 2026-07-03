@@ -38,8 +38,12 @@ function scoreFromDiagnostics(diagnostics) {
   return Math.max(0, Number(score.toFixed(3)));
 }
 
-function planFingerprint(plan) {
-  return plan?.project?.projectFingerprint ?? plan?.project?.fingerprint ?? null;
+function expectedProjectFingerprint(evidence) {
+  return evidence.plan?.project?.projectFingerprint ??
+    evidence.plan?.project?.fingerprint ??
+    evidence.componentMap?.projectFingerprint ??
+    evidence.projectContextReport?.projectFingerprint ??
+    null;
 }
 
 function pushUniqueDiagnostic(diagnostics, seen, code, severity, message, details = {}) {
@@ -154,7 +158,7 @@ export async function evaluateProjectIntegration(evidence = {}) {
     }
   }
 
-  const expectedFingerprint = planFingerprint(plan);
+  const expectedFingerprint = expectedProjectFingerprint(evidence);
   const currentFingerprint = evidence.currentProject?.projectFingerprint ?? null;
   if (expectedFingerprint && currentFingerprint && expectedFingerprint !== currentFingerprint) {
     pushUniqueDiagnostic(
@@ -194,6 +198,7 @@ export async function evaluateProjectIntegration(evidence = {}) {
     ['componentMap', evidence.componentMap],
     ['adapterLock', evidence.adapterLock],
     ['themeDeltaReport', evidence.themeDeltaReport],
+    ['projectContextReport', evidence.projectContextReport],
     ['generationReport', evidence.generationReport],
     ['pageSpec', evidence.pageSpec]
   ];
