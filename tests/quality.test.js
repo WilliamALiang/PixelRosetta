@@ -14,6 +14,48 @@ import {
   qualityStatus,
   writeJsonArtifact
 } from '../src/codegen/quality/schema.js';
+import {
+  evaluateProjectIntegration,
+  loadQualityEvidence
+} from '../src/codegen/quality/project-integration.js';
+
+async function writeQualityFixture() {
+  const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-fixture-'));
+  const outDir = join(base, 'pack');
+  const projectRoot = join(base, 'project');
+  await mkdir(outDir, { recursive: true });
+  await mkdir(join(projectRoot, 'src'), { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({
+    dependencies: { vue: '^3.5.0', 'ant-design-vue': '^4.2.0' }
+  }), 'utf8');
+  await writeFile(join(projectRoot, 'src/main.ts'), 'import { createApp } from "vue";\n', 'utf8');
+  const planFile = join(outDir, 'pixelrosetta.integration-plan.json');
+  const validationReportFile = join(outDir, 'integration-validation-report.json');
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot, projectFingerprint: 'project:fingerprint-a' },
+    policy: { defaultMode: 'dry-run', allowProjectWrites: false, allowPackageInstall: false },
+    actions: [
+      {
+        id: 'action.theme.review-only',
+        kind: 'theme-patch',
+        supported: true,
+        operation: 'write-file',
+        targetPath: 'src/theme/antd.ts',
+        contentFile: 'patches/theme.ts',
+        requiresAcceptance: true
+      }
+    ],
+    files: [],
+    diagnostics: []
+  }, null, 2), 'utf8');
+  await writeFile(validationReportFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-validation.v1',
+    status: 'pass',
+    diagnostics: []
+  }, null, 2), 'utf8');
+  return { base, outDir, projectRoot, planFile, validationReportFile };
+}
 
 test('quality schema helpers aggregate weighted dimensions and status', () => {
   const result = aggregateQualityDimensions({
@@ -113,4 +155,82 @@ test('quality artifact writer rejects symlinked artifact path', async () => {
   await symlink(externalFile, linkedArtifact);
 
   await assert.rejects(() => writeJsonArtifact(linkedArtifact, { ok: true }), /artifact uses symlink/);
+});
+
+test('project integration quality flags project fingerprint mismatch and review-only write actions', async () => {
+  const fixture = await writeQualityFixture();
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  });
+  evidence.currentProject.projectFingerprint = 'project:fingerprint-b';
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.equal(result.score < 1, true);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.fingerprintMismatch'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.unsupportedWriteAction'));
+});
+
+test('loadQualityEvidence rejects symlinked outDir', async () => {
+  const fixture = await writeQualityFixture();
+  const linkedOutDir = join(fixture.base, 'pack-link');
+  await symlink(fixture.outDir, linkedOutDir);
+
+  await assert.rejects(() => loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: linkedOutDir
+  }), /outDir uses symlink/);
+});
+
+test('project integration quality blocks unsafe install, execution, delete, and deep selector suggestions', async () => {
+  const fixture = await writeQualityFixture();
+  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
+  plan.actions.push(
+    {
+      id: 'action.install',
+      kind: 'note',
+      supported: false,
+      operation: 'advisory',
+      evidence: ['Run pnpm install before continuing']
+    },
+    {
+      id: 'action.exec',
+      kind: 'note',
+      supported: false,
+      operation: 'advisory',
+      evidence: ['Use exec("vite build") to validate output']
+    },
+    {
+      id: 'action.deep-selector',
+      kind: 'shared-style-override',
+      supported: true,
+      operation: 'write-file',
+      targetPath: 'src/styles/override.css',
+      contentFile: 'patches/override.css',
+      content: '.foo :deep(.bar) { color: red; }'
+    },
+    {
+      id: 'action.delete',
+      kind: 'delete-file',
+      supported: false,
+      operation: 'delete-file',
+      targetPath: 'src/old.ts'
+    }
+  );
+  await writeFile(fixture.planFile, JSON.stringify(plan, null, 2), 'utf8');
+
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  });
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.projectExecutionSuggested'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.deepSelectorSuggested'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.destructiveDeleteSuggested'));
 });

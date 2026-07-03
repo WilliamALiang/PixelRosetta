@@ -1,0 +1,135 @@
+import { lstat, readFile } from 'node:fs/promises';
+import { dirname, join, parse, resolve, sep } from 'node:path';
+
+import { scanVueProject } from '../binding/project-scan.js';
+
+async function pathInfo(filePath) {
+  try {
+    return await lstat(filePath);
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function assertPathDoesNotUseSymlink(
+  filePath,
+  label,
+  { mustExist = true, leafType = null, allowMissingTail = false } = {}
+) {
+  const absolutePath = resolve(filePath);
+  const { root } = parse(absolutePath);
+  const segments = absolutePath.slice(root.length).split(sep).filter(Boolean);
+  let current = root;
+  let missingLeaf = false;
+
+  for (let index = 0; index < segments.length; index += 1) {
+    current = join(current, segments[index]);
+    const info = await pathInfo(current);
+    if (!info) {
+      if (!allowMissingTail) {
+        throw new Error(`${label} does not exist: ${filePath}`);
+      }
+      missingLeaf = index === segments.length - 1;
+      break;
+    }
+    if (info.isSymbolicLink()) {
+      throw new Error(`${label} uses symlink: ${filePath}`);
+    }
+    if (index < segments.length - 1 && !info.isDirectory()) {
+      throw new Error(`${label} parent is not a directory: ${filePath}`);
+    }
+    if (index === segments.length - 1 && leafType === 'directory' && !info.isDirectory()) {
+      throw new Error(`${label} must be a directory: ${filePath}`);
+    }
+    if (index === segments.length - 1 && leafType === 'file' && !info.isFile()) {
+      throw new Error(`${label} must be a file: ${filePath}`);
+    }
+  }
+
+  if (!allowMissingTail && mustExist && missingLeaf) {
+    throw new Error(`${label} does not exist: ${filePath}`);
+  }
+
+  return absolutePath;
+}
+
+async function readJsonIfExists(filePath) {
+  if (!filePath) {
+    return null;
+  }
+  try {
+    return JSON.parse(await readFile(filePath, 'utf8'));
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function loadQualityEvidence({
+  planFile,
+  projectRoot,
+  pageSpecFile = null,
+  expectedScreenshot = null,
+  actualScreenshot = null,
+  outDir = null
+} = {}) {
+  if (!planFile || !projectRoot) {
+    throw new Error('loadQualityEvidence requires planFile and projectRoot');
+  }
+
+  const resolvedPlanFile = await assertPathDoesNotUseSymlink(planFile, 'planFile', {
+    mustExist: true,
+    leafType: 'file'
+  });
+  const resolvedProjectRoot = await assertPathDoesNotUseSymlink(projectRoot, 'projectRoot', {
+    mustExist: true,
+    leafType: 'directory'
+  });
+  const resolvedOutDir = outDir
+    ? await assertPathDoesNotUseSymlink(outDir, 'outDir', {
+        mustExist: true,
+        leafType: 'directory'
+      })
+    : null;
+  const resolvedPageSpecFile = pageSpecFile
+    ? await assertPathDoesNotUseSymlink(pageSpecFile, 'pageSpecFile', {
+        mustExist: true,
+        leafType: 'file'
+      })
+    : null;
+
+  const packDir = dirname(resolvedPlanFile);
+  const plan = await readJsonIfExists(resolvedPlanFile);
+  const validationReport = await readJsonIfExists(join(packDir, 'integration-validation-report.json'));
+  const componentBindingsReport = await readJsonIfExists(join(packDir, 'component-bindings-report.json'));
+  const componentMap = await readJsonIfExists(join(packDir, 'component-map.generated.json'));
+  const adapterLock = await readJsonIfExists(join(packDir, 'adapter-lock.generated.json'));
+  const themeDeltaReport = await readJsonIfExists(join(packDir, 'theme-delta-report.json'));
+  const generationReport = await readJsonIfExists(join(packDir, 'generation-report.json'));
+  const pageSpec = await readJsonIfExists(resolvedPageSpecFile);
+  const currentProject = await scanVueProject({ projectRoot: resolvedProjectRoot });
+
+  return {
+    planFile: resolvedPlanFile,
+    packDir,
+    projectRoot: resolvedProjectRoot,
+    outDir: resolvedOutDir,
+    pageSpecFile: resolvedPageSpecFile,
+    expectedScreenshot,
+    actualScreenshot,
+    plan,
+    validationReport,
+    componentBindingsReport,
+    componentMap,
+    adapterLock,
+    themeDeltaReport,
+    generationReport,
+    pageSpec,
+    currentProject
+  };
+}
