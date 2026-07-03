@@ -75,3 +75,37 @@ Result: PASS (`45` tests, `0` failures)
 ## Concerns
 
 - None at this point.
+
+## Review fix follow-up
+
+### Findings addressed
+
+- Strengthened the CLI `quality-check` test to read both generated artifacts, parse them, and assert:
+  - `reportFile` has schema version `pixelrosetta.quality-report.v1`
+  - `repairPlanFile` has schema version `pixelrosetta.quality-repair-plan.v1`
+- Strengthened the MCP `evaluate_integration_quality` test to assert `repairPlanFile` is returned, read both artifacts, and assert the same schema versions.
+- Added a CLI negative test for invalid non-numeric `--threshold` that requires a non-zero exit status and a threshold-related stderr message.
+
+### Verification evidence
+
+Command:
+
+```bash
+pnpm exec node --test tests/quality.test.js tests/mcp.test.js --test-name-pattern "quality-check|evaluate_integration_quality|exports the v1 MCP tool definitions"
+```
+
+Result: PASS (`46` tests, `0` failures)
+
+Command:
+
+```bash
+pnpm exec node --test tests/quality.test.js tests/mcp.test.js
+```
+
+Result: PASS (`46` tests, `0` failures)
+
+### Files updated for this fix
+
+- `tests/quality.test.js`
+- `tests/mcp.test.js`
+- `.superpowers/sdd/v7-task-5-report.md`

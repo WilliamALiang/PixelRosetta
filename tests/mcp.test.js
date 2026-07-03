@@ -7,6 +7,10 @@ import { test } from 'node:test';
 import { callPixelRosettaTool, pixelRosettaTools } from '../src/mcp/tools.js';
 import { scanVueProject } from '../src/codegen/binding/project-scan.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
+import {
+  QUALITY_REPAIR_PLAN_SCHEMA_VERSION,
+  QUALITY_REPORT_SCHEMA_VERSION
+} from '../src/codegen/quality/schema.js';
 import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -175,7 +179,11 @@ test('evaluate_integration_quality MCP tool evaluates v6 integration pack qualit
 
   assert.equal(typeof result.structuredContent.score, 'number');
   assert.match(result.structuredContent.reportFile, /quality-report\.json$/);
-  assert.ok(JSON.parse(await readFile(result.structuredContent.reportFile, 'utf8')));
+  assert.match(result.structuredContent.repairPlanFile, /quality-repair-plan\.json$/);
+  const report = JSON.parse(await readFile(result.structuredContent.reportFile, 'utf8'));
+  const repairPlan = JSON.parse(await readFile(result.structuredContent.repairPlanFile, 'utf8'));
+  assert.equal(report.schemaVersion, QUALITY_REPORT_SCHEMA_VERSION);
+  assert.equal(repairPlan.schemaVersion, QUALITY_REPAIR_PLAN_SCHEMA_VERSION);
 });
 
 test('apply_integration_plan MCP tool applies accepted supported integration action', async () => {

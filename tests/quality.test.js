@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   QUALITY_DEFAULT_THRESHOLD,
+  QUALITY_REPAIR_PLAN_SCHEMA_VERSION,
   QUALITY_DEFAULT_WEIGHTS,
   QUALITY_REPORT_SCHEMA_VERSION,
   aggregateQualityDimensions,
@@ -432,6 +433,29 @@ test('CLI quality-check writes quality report and repair plan', async () => {
   const output = JSON.parse(result.stdout);
   assert.equal(output.reportFile.endsWith('pixelrosetta.quality-report.json'), true);
   assert.equal(output.repairPlanFile.endsWith('pixelrosetta.quality-repair-plan.json'), true);
+  const report = JSON.parse(await readFile(output.reportFile, 'utf8'));
+  const repairPlan = JSON.parse(await readFile(output.repairPlanFile, 'utf8'));
+  assert.equal(report.schemaVersion, QUALITY_REPORT_SCHEMA_VERSION);
+  assert.equal(repairPlan.schemaVersion, QUALITY_REPAIR_PLAN_SCHEMA_VERSION);
+});
+
+test('CLI quality-check rejects non-numeric threshold', async () => {
+  const fixture = await writeQualityFixture();
+  const outDir = join(fixture.base, 'cli-quality-invalid-threshold');
+  const result = spawnSync(process.execPath, [
+    fileURLToPath(cliPath),
+    'quality-check',
+    fixture.planFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--out',
+    outDir,
+    '--threshold',
+    'not-a-number'
+  ], { encoding: 'utf8' });
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /threshold must be a valid number|invalid threshold|threshold/i);
 });
 
 test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
