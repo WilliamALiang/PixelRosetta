@@ -78,3 +78,19 @@
 
 - Re-checked all requested files unmodified since prior update and reran `pnpm exec node --test tests/quality.test.js`.
 - Current verification: PASS, 13 tests passed, 0 failed, 0 skipped, duration ~236ms.
+
+## Task 2 reviewer follow-up: broadened forbidden text matching
+
+- Expanded `quality.project.projectExecutionSuggested` matching to block package-manager run commands for `build`/`dev` and `node ./scripts/...` variants in scanned artifact text.
+- Expanded `quality.project.destructiveDeleteSuggested` matching to block `rm -r...` variants and plain `delete/remove <path>` instructions in scanned artifact text while preserving prior `rm -f` coverage.
+- Added focused regression coverage in `tests/quality.test.js` for non-plan artifacts containing:
+  - `npm run build`
+  - `pnpm run dev`
+  - `node ./scripts/foo.js`
+  - `rm -r dist`
+  - `delete src/legacy`
+
+### Reviewer follow-up verification
+
+- Command: `pnpm exec node --test tests/quality.test.js`
+- Result: PASS, 14 tests passed, 0 failed, 0 skipped, duration ~237ms.

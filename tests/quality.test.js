@@ -312,12 +312,67 @@ test('project integration quality scans non-plan artifacts for broad forbidden t
   assert.ok(result.diagnostics.some((diagnostic) =>
     diagnostic.code === 'quality.project.destructiveDeleteSuggested' &&
     diagnostic.artifact === 'themeDeltaReport' &&
-    diagnostic.match === 'rm -f'
+    diagnostic.match.startsWith('rm -f')
   ));
   assert.ok(result.diagnostics.some((diagnostic) =>
     diagnostic.code === 'quality.project.destructiveDeleteSuggested' &&
     diagnostic.artifact === 'pageSpec' &&
-    diagnostic.match === 'remove directory'
+    diagnostic.match.startsWith('remove directory')
   ));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.deepSelectorSuggested'));
+});
+
+test('project integration quality blocks exact reviewer command and delete variants from non-plan artifacts', async () => {
+  const fixture = await writeQualityFixture();
+  await writeQualityArtifact(join(fixture.outDir, 'generation-report.json'), {
+    build: 'npm run build'
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'component-bindings-report.json'), {
+    dev: 'pnpm run dev'
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'component-map.generated.json'), {
+    script: 'node ./scripts/foo.js'
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'adapter-lock.generated.json'), {
+    cleanup: 'rm -r dist'
+  });
+  const pageSpecFile = join(fixture.base, 'page-spec-review-variants.json');
+  await writeQualityArtifact(pageSpecFile, {
+    cleanup: 'delete src/legacy'
+  });
+
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir,
+    pageSpecFile
+  });
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.projectExecutionSuggested' &&
+    diagnostic.artifact === 'generationReport' &&
+    diagnostic.match === 'npm run build'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.projectExecutionSuggested' &&
+    diagnostic.artifact === 'componentBindingsReport' &&
+    diagnostic.match === 'pnpm run dev'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.projectExecutionSuggested' &&
+    diagnostic.artifact === 'componentMap' &&
+    diagnostic.match === 'node ./scripts/foo.js'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.destructiveDeleteSuggested' &&
+    diagnostic.artifact === 'adapterLock' &&
+    diagnostic.match.startsWith('rm -r')
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.destructiveDeleteSuggested' &&
+    diagnostic.artifact === 'pageSpec' &&
+    diagnostic.match === 'delete src/legacy'
+  ));
 });

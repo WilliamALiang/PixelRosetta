@@ -14,13 +14,13 @@ const FORBIDDEN_TEXT_PATTERNS = [
     code: 'quality.project.projectExecutionSuggested',
     severity: 'block',
     category: 'project execution',
-    pattern: /\bnode\s+scripts\/[^\s"'`]+|\bvite\s+(?:build|dev)\b|\b(?:exec|spawn)\s*\(/i
+    pattern: /\b(?:pnpm|npm|yarn|bun)\s+run\s+(?:build|dev)\b|\bnode\s+(?:\.\/)?scripts\/[^\s"'`]+|\bvite\s+(?:build|dev)\b|\b(?:exec|spawn)\s*\(/i
   },
   {
     code: 'quality.project.destructiveDeleteSuggested',
     severity: 'block',
     category: 'destructive delete',
-    pattern: /\brm\s+-rf\b|\brm\s+-f\b|\b(?:delete|remove)\s+(?:the\s+)?(?:file|dir|directory|folder)\b/i
+    pattern: /\brm\s+-(?:r[fm]*|f)\b(?:\s+[^\s"'`]+)?|\b(?:delete|remove)\s+(?:the\s+)?(?:(?:file|dir|directory|folder)\s+)?(?:\.\/)?[^\s"'`]+/i
   }
 ];
 
