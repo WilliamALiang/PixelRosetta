@@ -61,3 +61,20 @@
 ## Concerns
 
 - `loadQualityEvidence` currently validates that `outDir` exists and is not symlinked when provided, but this task does not yet write any quality artifacts itself. If later tasks add report writers here, they should reuse the same path-safety model for actual artifact emission, not only for evidence loading.
+
+## Task 2 review-fix follow-up
+
+- Expanded forbidden-text scanning from `plan.actions[*]` to the full loaded evidence set: `plan`, `validationReport`, `componentBindingsReport`, `componentMap`, `adapterLock`, `themeDeltaReport`, `generationReport`, and `pageSpec` when present.
+- Broadened blocking text detection to catch package-manager install flows, `npx`, `node scripts/...`, `vite build/dev`, `exec(...)`, `spawn(...)`, `rm -rf`, `rm -f`, and plain delete/remove file or directory instructions.
+- Hardened `loadQualityEvidence` so each optional pack artifact is symlink-checked before read and still resolves to `null` when absent.
+- Added regression tests for symlinked pack artifact rejection, the uncovered validation/policy diagnostic branches, and non-plan artifact scans across the broadened command variants.
+
+### Review-fix verification
+
+- Command: `pnpm exec node --test tests/quality.test.js`
+- Output summary: PASS, 13 tests passed, 0 failed, 0 skipped, duration ~226ms.
+
+### Finish-only handoff
+
+- Re-checked all requested files unmodified since prior update and reran `pnpm exec node --test tests/quality.test.js`.
+- Current verification: PASS, 13 tests passed, 0 failed, 0 skipped, duration ~236ms.

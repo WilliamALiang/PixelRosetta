@@ -3,7 +3,26 @@ import { qualityDiagnostic } from './schema.js';
 
 export { loadQualityEvidence } from './evidence.js';
 
-const BLOCKED_EVIDENCE_PATTERN = /\b(?:pnpm|npm|yarn|bun)\s+(?:install|add)\b|\b(?:exec|spawn)\s*\(|\brm\s+-rf\b/i;
+const FORBIDDEN_TEXT_PATTERNS = [
+  {
+    code: 'quality.project.packageInstallSuggested',
+    severity: 'block',
+    category: 'package install',
+    pattern: /\b(?:pnpm|npm|yarn|bun)\s+(?:install|add|ci|dlx)\b|\bnpx\b/i
+  },
+  {
+    code: 'quality.project.projectExecutionSuggested',
+    severity: 'block',
+    category: 'project execution',
+    pattern: /\bnode\s+scripts\/[^\s"'`]+|\bvite\s+(?:build|dev)\b|\b(?:exec|spawn)\s*\(/i
+  },
+  {
+    code: 'quality.project.destructiveDeleteSuggested',
+    severity: 'block',
+    category: 'destructive delete',
+    pattern: /\brm\s+-rf\b|\brm\s+-f\b|\b(?:delete|remove)\s+(?:the\s+)?(?:file|dir|directory|folder)\b/i
+  }
+];
 
 function scoreFromDiagnostics(diagnostics) {
   let score = 1;
@@ -24,12 +43,58 @@ function planFingerprint(plan) {
 }
 
 function pushUniqueDiagnostic(diagnostics, seen, code, severity, message, details = {}) {
-  const key = JSON.stringify([code, details.actionId ?? null, details.path ?? null, details.expectedFingerprint ?? null, details.currentFingerprint ?? null, message]);
+  const key = JSON.stringify([
+    code,
+    details.actionId ?? null,
+    details.path ?? null,
+    details.expectedFingerprint ?? null,
+    details.currentFingerprint ?? null,
+    details.artifact ?? null,
+    details.match ?? null,
+    message
+  ]);
   if (seen.has(key)) {
     return;
   }
   seen.add(key);
   diagnostics.push(qualityDiagnostic(code, severity, message, details));
+}
+
+function stableArtifactText(value) {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (value == null) {
+    return '';
+  }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function scanArtifactText(artifactName, value) {
+  const text = stableArtifactText(value);
+  const matches = [];
+
+  for (const rule of FORBIDDEN_TEXT_PATTERNS) {
+    const found = text.match(rule.pattern);
+    if (!found) {
+      continue;
+    }
+    matches.push({
+      code: rule.code,
+      severity: rule.severity,
+      message: `${artifactName} contains ${rule.category} text`,
+      details: {
+        artifact: artifactName,
+        match: found[0]
+      }
+    });
+  }
+
+  return matches;
 }
 
 export async function evaluateProjectIntegration(evidence = {}) {
@@ -122,6 +187,33 @@ export async function evaluateProjectIntegration(evidence = {}) {
     );
   }
 
+  const artifactMatches = [
+    ['plan', evidence.plan],
+    ['validationReport', evidence.validationReport],
+    ['componentBindingsReport', evidence.componentBindingsReport],
+    ['componentMap', evidence.componentMap],
+    ['adapterLock', evidence.adapterLock],
+    ['themeDeltaReport', evidence.themeDeltaReport],
+    ['generationReport', evidence.generationReport],
+    ['pageSpec', evidence.pageSpec]
+  ];
+
+  for (const [artifactName, artifactValue] of artifactMatches) {
+    if (artifactValue == null) {
+      continue;
+    }
+    for (const match of scanArtifactText(artifactName, artifactValue)) {
+      pushUniqueDiagnostic(
+        diagnostics,
+        seen,
+        match.code,
+        match.severity,
+        match.message,
+        match.details
+      );
+    }
+  }
+
   for (const action of plan.actions ?? []) {
     if (action.operation === 'write-file' && action.supported === true && !isApplyableSupportedWriteAction(action)) {
       pushUniqueDiagnostic(
@@ -134,26 +226,9 @@ export async function evaluateProjectIntegration(evidence = {}) {
       );
     }
 
-    const evidenceText = Array.isArray(action.evidence)
-      ? action.evidence.join(' ')
-      : typeof action.evidence === 'string'
-        ? action.evidence
-        : '';
-    const contentText = typeof action.content === 'string' ? action.content : '';
-    const combinedText = `${evidenceText}\n${contentText}`;
+    const actionText = stableArtifactText(action);
 
-    if (BLOCKED_EVIDENCE_PATTERN.test(combinedText)) {
-      pushUniqueDiagnostic(
-        diagnostics,
-        seen,
-        'quality.project.projectExecutionSuggested',
-        'block',
-        `Action evidence suggests unsafe project execution: ${action.id}`,
-        { actionId: action.id }
-      );
-    }
-
-    if (/:deep\b|::v-deep\b/.test(combinedText)) {
+    if (/:deep\b|::v-deep\b/.test(actionText)) {
       pushUniqueDiagnostic(
         diagnostics,
         seen,

@@ -70,6 +70,15 @@ async function readJsonIfExists(filePath) {
   }
 }
 
+async function readPackArtifactJsonIfExists(packDir, fileName, label) {
+  const artifactPath = await assertPathDoesNotUseSymlink(join(packDir, fileName), label, {
+    mustExist: false,
+    leafType: 'file',
+    allowMissingTail: true
+  });
+  return readJsonIfExists(artifactPath);
+}
+
 export async function loadQualityEvidence({
   planFile,
   projectRoot,
@@ -105,12 +114,36 @@ export async function loadQualityEvidence({
 
   const packDir = dirname(resolvedPlanFile);
   const plan = await readJsonIfExists(resolvedPlanFile);
-  const validationReport = await readJsonIfExists(join(packDir, 'integration-validation-report.json'));
-  const componentBindingsReport = await readJsonIfExists(join(packDir, 'component-bindings-report.json'));
-  const componentMap = await readJsonIfExists(join(packDir, 'component-map.generated.json'));
-  const adapterLock = await readJsonIfExists(join(packDir, 'adapter-lock.generated.json'));
-  const themeDeltaReport = await readJsonIfExists(join(packDir, 'theme-delta-report.json'));
-  const generationReport = await readJsonIfExists(join(packDir, 'generation-report.json'));
+  const validationReport = await readPackArtifactJsonIfExists(
+    packDir,
+    'integration-validation-report.json',
+    'integrationValidationReport'
+  );
+  const componentBindingsReport = await readPackArtifactJsonIfExists(
+    packDir,
+    'component-bindings-report.json',
+    'componentBindingsReport'
+  );
+  const componentMap = await readPackArtifactJsonIfExists(
+    packDir,
+    'component-map.generated.json',
+    'componentMap'
+  );
+  const adapterLock = await readPackArtifactJsonIfExists(
+    packDir,
+    'adapter-lock.generated.json',
+    'adapterLock'
+  );
+  const themeDeltaReport = await readPackArtifactJsonIfExists(
+    packDir,
+    'theme-delta-report.json',
+    'themeDeltaReport'
+  );
+  const generationReport = await readPackArtifactJsonIfExists(
+    packDir,
+    'generation-report.json',
+    'generationReport'
+  );
   const pageSpec = await readJsonIfExists(resolvedPageSpecFile);
   const currentProject = await scanVueProject({ projectRoot: resolvedProjectRoot });
 

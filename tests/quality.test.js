@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -55,6 +55,10 @@ async function writeQualityFixture() {
     diagnostics: []
   }, null, 2), 'utf8');
   return { base, outDir, projectRoot, planFile, validationReportFile };
+}
+
+async function writeQualityArtifact(filePath, value) {
+  await writeFile(filePath, JSON.stringify(value, null, 2), 'utf8');
 }
 
 test('quality schema helpers aggregate weighted dimensions and status', () => {
@@ -185,52 +189,135 @@ test('loadQualityEvidence rejects symlinked outDir', async () => {
   }), /outDir uses symlink/);
 });
 
-test('project integration quality blocks unsafe install, execution, delete, and deep selector suggestions', async () => {
+test('loadQualityEvidence rejects symlinked optional pack artifact and keeps missing optional artifacts null', async () => {
   const fixture = await writeQualityFixture();
-  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
-  plan.actions.push(
-    {
-      id: 'action.install',
-      kind: 'note',
-      supported: false,
-      operation: 'advisory',
-      evidence: ['Run pnpm install before continuing']
-    },
-    {
-      id: 'action.exec',
-      kind: 'note',
-      supported: false,
-      operation: 'advisory',
-      evidence: ['Use exec("vite build") to validate output']
-    },
-    {
-      id: 'action.deep-selector',
-      kind: 'shared-style-override',
-      supported: true,
-      operation: 'write-file',
-      targetPath: 'src/styles/override.css',
-      contentFile: 'patches/override.css',
-      content: '.foo :deep(.bar) { color: red; }'
-    },
-    {
-      id: 'action.delete',
-      kind: 'delete-file',
-      supported: false,
-      operation: 'delete-file',
-      targetPath: 'src/old.ts'
-    }
-  );
-  await writeFile(fixture.planFile, JSON.stringify(plan, null, 2), 'utf8');
+  const externalReport = join(fixture.base, 'external-report.json');
+  const linkedReport = join(fixture.outDir, 'generation-report.json');
+  await writeQualityArtifact(externalReport, { notes: ['npm ci'] });
+  await symlink(externalReport, linkedReport);
 
+  await assert.rejects(() => loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  }), /generationReport uses symlink/);
+
+  await unlink(linkedReport);
+  await writeQualityArtifact(join(fixture.outDir, 'generation-report.json'), { summary: 'safe' });
   const evidence = await loadQualityEvidence({
     planFile: fixture.planFile,
     projectRoot: fixture.projectRoot,
     outDir: fixture.outDir
   });
 
+  assert.equal(evidence.componentBindingsReport, null);
+  assert.equal(evidence.componentMap, null);
+  assert.equal(evidence.adapterLock, null);
+  assert.equal(evidence.themeDeltaReport, null);
+  assert.equal(evidence.pageSpec, null);
+});
+
+test('project integration quality emits validation and policy diagnostics for blocked plans', async () => {
+  const fixture = await writeQualityFixture();
+  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
+  plan.policy.allowPackageInstall = true;
+  plan.policy.allowProjectWrites = true;
+  plan.actions.push({
+    id: 'action.escape',
+    kind: 'create-generated-file',
+    supported: true,
+    operation: 'write-file',
+    targetPath: '../escape.js',
+    contentFile: 'patches/escape.js'
+  });
+  await writeQualityArtifact(fixture.planFile, plan);
+
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  });
+  evidence.projectRoot = join(fixture.projectRoot, 'other-root');
+
   const result = await evaluateProjectIntegration(evidence);
 
-  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.projectExecutionSuggested'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.validationBlocked'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.validationIssue'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.packageInstallAllowed'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.projectWritesAllowed'));
+});
+
+test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
+  const fixture = await writeQualityFixture();
+  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
+  plan.actions.push({
+    id: 'action.deep-selector',
+    kind: 'shared-style-override',
+    supported: true,
+    operation: 'write-file',
+    targetPath: 'src/styles/override.css',
+    contentFile: 'patches/override.css',
+    content: '.foo :deep(.bar) { color: red; }'
+  });
+  await writeQualityArtifact(fixture.planFile, plan);
+  await writeQualityArtifact(join(fixture.outDir, 'generation-report.json'), {
+    steps: ['Run npm ci before validation']
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'component-bindings-report.json'), {
+    command: 'npx playwright test'
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'component-map.generated.json'), {
+    script: 'node scripts/check-bindings.js'
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'adapter-lock.generated.json'), {
+    script: 'vite build'
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'theme-delta-report.json'), {
+    cleanup: 'rm -f src/obsolete.css'
+  });
+  const pageSpecFile = join(fixture.base, 'page-spec.json');
+  await writeQualityArtifact(pageSpecFile, {
+    instructions: ['remove directory src/legacy']
+  });
+
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir,
+    pageSpecFile
+  });
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.packageInstallSuggested' &&
+    diagnostic.artifact === 'generationReport' &&
+    diagnostic.match === 'npm ci'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.packageInstallSuggested' &&
+    diagnostic.artifact === 'componentBindingsReport' &&
+    diagnostic.match === 'npx'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.projectExecutionSuggested' &&
+    diagnostic.artifact === 'componentMap' &&
+    diagnostic.match === 'node scripts/check-bindings.js'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.projectExecutionSuggested' &&
+    diagnostic.artifact === 'adapterLock' &&
+    diagnostic.match === 'vite build'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.destructiveDeleteSuggested' &&
+    diagnostic.artifact === 'themeDeltaReport' &&
+    diagnostic.match === 'rm -f'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.destructiveDeleteSuggested' &&
+    diagnostic.artifact === 'pageSpec' &&
+    diagnostic.match === 'remove directory'
+  ));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.deepSelectorSuggested'));
-  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.destructiveDeleteSuggested'));
 });
