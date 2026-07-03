@@ -139,6 +139,8 @@ Available tools:
 - `run_repair_loop`
 - `convert_design_to_code`
 - `convert_design_to_react`
+- `apply_integration_plan`
+- `evaluate_integration_quality`
 - `validate_page_spec`
 
 Large artifacts are written to disk and returned by path.

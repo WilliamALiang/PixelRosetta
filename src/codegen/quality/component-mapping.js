@@ -22,6 +22,16 @@ function decisionsFromReport(report) {
   return Array.isArray(decisions) ? decisions : null;
 }
 
+function validAdapterLockEntry(adapter) {
+  return typeof adapter?.id === 'string' &&
+    adapter.id.length > 0 &&
+    adapter.adapterSdkVersion === 2 &&
+    Object.hasOwn(adapter, 'libraryVersionRange') &&
+    Object.hasOwn(adapter, 'detectedLibraryVersion') &&
+    typeof adapter.catalogHash === 'string' &&
+    adapter.catalogHash.length > 0;
+}
+
 function pushRequiredArtifactDiagnostics(evidence, diagnostics) {
   const decisions = decisionsFromReport(evidence.componentBindingsReport);
   if (!evidence.componentBindingsReport) {
@@ -69,7 +79,8 @@ function pushRequiredArtifactDiagnostics(evidence, diagnostics) {
     ));
   } else if (
     evidence.adapterLock.schemaVersion !== ADAPTER_LOCK_SCHEMA_VERSION ||
-    !Array.isArray(evidence.adapterLock.adapters)
+    !Array.isArray(evidence.adapterLock.adapters) ||
+    !evidence.adapterLock.adapters.every(validAdapterLockEntry)
   ) {
     diagnostics.push(qualityDiagnostic(
       'quality.component.adapterLockInvalid',

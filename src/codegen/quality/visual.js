@@ -1,6 +1,8 @@
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 
 import { qualityDiagnostic } from './schema.js';
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function missingVisualEvidence(pageSpec) {
   if (pageSpec?.layoutTree || pageSpec?.tokens) {
@@ -9,31 +11,58 @@ function missingVisualEvidence(pageSpec) {
   return ['visual.evidenceMissing'];
 }
 
-async function screenshotExists(filePath) {
+async function screenshotInfo(filePath) {
   if (!filePath) {
-    return false;
+    return { exists: false, validPng: false };
   }
   try {
     const info = await stat(filePath);
-    return info.isFile();
+    if (!info.isFile()) {
+      return { exists: false, validPng: false };
+    }
+    const content = await readFile(filePath);
+    return {
+      exists: true,
+      validPng: content.length >= PNG_SIGNATURE.length &&
+        PNG_SIGNATURE.every((byte, index) => content[index] === byte)
+    };
   } catch {
-    return false;
+    return { exists: false, validPng: false };
   }
 }
 
 export async function evaluateVisualQuality(evidence = {}) {
   const diagnostics = [];
-  const expectedScreenshotExists = await screenshotExists(evidence.expectedScreenshot);
-  const actualScreenshotExists = await screenshotExists(evidence.actualScreenshot);
+  const expectedScreenshot = await screenshotInfo(evidence.expectedScreenshot);
+  const actualScreenshot = await screenshotInfo(evidence.actualScreenshot);
 
-  if (!expectedScreenshotExists || !actualScreenshotExists) {
+  if (!expectedScreenshot.exists || !actualScreenshot.exists) {
     diagnostics.push(qualityDiagnostic(
       'quality.visual.screenshotMissing',
       'warn',
       'Expected and actual screenshots were not both available; visual score is degraded',
       {
-        expectedScreenshot: expectedScreenshotExists ? evidence.expectedScreenshot : null,
-        actualScreenshot: actualScreenshotExists ? evidence.actualScreenshot : null
+        expectedScreenshot: expectedScreenshot.exists ? evidence.expectedScreenshot : null,
+        actualScreenshot: actualScreenshot.exists ? evidence.actualScreenshot : null
+      }
+    ));
+
+    return {
+      score: evidence.pageSpec ? 0.72 : 0.6,
+      degraded: true,
+      evidence: missingVisualEvidence(evidence.pageSpec),
+      diagnostics
+    };
+  }
+
+  if (!expectedScreenshot.validPng || !actualScreenshot.validPng) {
+    diagnostics.push(qualityDiagnostic(
+      'quality.visual.screenshotInvalid',
+      'warn',
+      'Expected and actual screenshots must be PNG files; visual score is degraded',
+      {
+        expectedScreenshot: expectedScreenshot.validPng ? evidence.expectedScreenshot : null,
+        actualScreenshot: actualScreenshot.validPng ? evidence.actualScreenshot : null
       }
     ));
 

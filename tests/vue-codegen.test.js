@@ -298,9 +298,11 @@ test('README documents v6 project integration pack dry-run and guarded apply', a
 test('public types and README document v7 quality gate', async () => {
   const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const publicApi = await import('pixelrosetta');
 
   assert.match(types, /interface EvaluateIntegrationQualityOptions/);
   assert.match(types, /interface QualityRepairPlan/);
+  assert.equal(typeof publicApi.evaluateIntegrationQuality, 'function');
   assert.match(readme, /v7 Quality Gate/);
   assert.match(readme, /quality-check/);
   assert.match(readme, /evaluate_integration_quality/);

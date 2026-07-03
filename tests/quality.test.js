@@ -336,6 +336,60 @@ test('project integration quality uses component map fingerprint for real v6 pac
   ));
 });
 
+test('project integration quality detects real pack fingerprint conflicts even when plan fingerprint matches', async () => {
+  const fixture = await writeQualityFixture();
+  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
+  plan.project.projectFingerprint = 'project:fingerprint-current';
+  await writeQualityArtifact(fixture.planFile, plan);
+  await writeQualityArtifact(join(fixture.outDir, 'component-map.generated.json'), {
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    projectFingerprint: 'project:fingerprint-stale',
+    entries: []
+  });
+  await writeQualityArtifact(join(fixture.outDir, 'project-context-report.json'), {
+    projectFingerprint: 'project:fingerprint-stale'
+  });
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  });
+  evidence.currentProject.projectFingerprint = 'project:fingerprint-current';
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.fingerprintMismatch' &&
+    diagnostic.expectedFingerprint === 'project:fingerprint-stale' &&
+    diagnostic.currentFingerprint === 'project:fingerprint-current'
+  ));
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.fingerprintEvidenceMismatch'
+  ));
+});
+
+test('project integration quality honors blocked integration validation report status', async () => {
+  const fixture = await writeQualityFixture();
+  await writeQualityArtifact(fixture.validationReportFile, {
+    schemaVersion: 'pixelrosetta.integration-validation.v1',
+    status: 'block',
+    diagnostics: [
+      { code: 'integration.pathEscapesProject', severity: 'block', message: 'Escapes project' }
+    ]
+  });
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  });
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.ok(result.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'quality.project.validationReportBlocked'
+  ));
+});
+
 test('component mapping quality blocks missing required v6 pack artifacts', () => {
   const result = evaluateComponentMapping({});
 
@@ -355,6 +409,25 @@ test('component mapping quality validates required v6 pack artifact shapes', () 
   assert.equal(result.score < 1, true);
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.bindingsReportInvalid'));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.componentMapInvalid'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.adapterLockInvalid'));
+});
+
+test('component mapping quality validates adapter lock entry shape', () => {
+  const result = evaluateComponentMapping({
+    componentBindingsReport: { decisions: [] },
+    componentMap: {
+      schemaVersion: 'pixelrosetta.component-map.v1',
+      projectFingerprint: 'project:fingerprint-a',
+      entries: []
+    },
+    adapterLock: {
+      schemaVersion: 'pixelrosetta.adapter-lock.v1',
+      runtime: 'vue3',
+      adapters: [{}]
+    }
+  });
+
+  assert.equal(result.score < 1, true);
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.adapterLockInvalid'));
 });
 
@@ -713,6 +786,24 @@ test('visual quality degrades when screenshot paths do not exist', async () => {
   assert.equal(result.degraded, true);
   assert.equal(result.score < 1, true);
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.visual.screenshotMissing'));
+});
+
+test('visual quality degrades when screenshot paths are not PNG files', async () => {
+  const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-invalid-screenshots-'));
+  const expectedScreenshot = join(base, 'expected.png');
+  const actualScreenshot = join(base, 'actual.png');
+  await writeFile(expectedScreenshot, 'not a png', 'utf8');
+  await writeFile(actualScreenshot, 'also not a png', 'utf8');
+
+  const result = await evaluateVisualQuality({
+    expectedScreenshot,
+    actualScreenshot,
+    pageSpec: { layoutTree: { id: 'root', children: [] }, tokens: {} }
+  });
+
+  assert.equal(result.degraded, true);
+  assert.equal(result.score < 1, true);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.visual.screenshotInvalid'));
 });
 
 test('evaluateIntegrationQuality writes report and repair plan artifacts', async () => {

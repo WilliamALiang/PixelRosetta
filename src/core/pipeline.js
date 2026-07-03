@@ -11,6 +11,7 @@ import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js'
 export { generateHtmlUi } from '../codegen/html.js';
 export { generateReactUi } from '../codegen/react.js';
 export { generateVueUi } from '../codegen/vue.js';
+export { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;

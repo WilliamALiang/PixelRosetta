@@ -38,12 +38,14 @@ function scoreFromDiagnostics(diagnostics) {
   return Math.max(0, Number(score.toFixed(3)));
 }
 
-function expectedProjectFingerprint(evidence) {
-  return evidence.plan?.project?.projectFingerprint ??
-    evidence.plan?.project?.fingerprint ??
-    evidence.componentMap?.projectFingerprint ??
-    evidence.projectContextReport?.projectFingerprint ??
-    null;
+function projectFingerprintEvidence(evidence) {
+  return [
+    ['plan.project', evidence.plan?.project?.projectFingerprint ?? evidence.plan?.project?.fingerprint ?? null],
+    ['componentMap', evidence.componentMap?.projectFingerprint ?? null],
+    ['projectContextReport', evidence.projectContextReport?.projectFingerprint ?? null]
+  ]
+    .filter(([, value]) => typeof value === 'string' && value.length > 0)
+    .map(([source, value]) => ({ source, value }));
 }
 
 function pushUniqueDiagnostic(diagnostics, seen, code, severity, message, details = {}) {
@@ -134,6 +136,16 @@ export async function evaluateProjectIntegration(evidence = {}) {
     );
   }
 
+  if (evidence.validationReport?.status === 'block') {
+    pushUniqueDiagnostic(
+      diagnostics,
+      seen,
+      'quality.project.validationReportBlocked',
+      'block',
+      'Integration validation report is blocked'
+    );
+  }
+
   for (const diagnostic of validation.diagnostics ?? []) {
     if (diagnostic.code === 'integration.actionUnsupported') {
       pushUniqueDiagnostic(
@@ -158,16 +170,33 @@ export async function evaluateProjectIntegration(evidence = {}) {
     }
   }
 
-  const expectedFingerprint = expectedProjectFingerprint(evidence);
+  const fingerprintEvidence = projectFingerprintEvidence(evidence);
   const currentFingerprint = evidence.currentProject?.projectFingerprint ?? null;
-  if (expectedFingerprint && currentFingerprint && expectedFingerprint !== currentFingerprint) {
+  const uniqueExpectedFingerprints = [...new Set(fingerprintEvidence.map((item) => item.value))];
+  if (uniqueExpectedFingerprints.length > 1) {
+    pushUniqueDiagnostic(
+      diagnostics,
+      seen,
+      'quality.project.fingerprintEvidenceMismatch',
+      'block',
+      'Integration pack fingerprint evidence disagrees',
+      {
+        expectedFingerprint: uniqueExpectedFingerprints.join(','),
+        sources: fingerprintEvidence
+      }
+    );
+  }
+  for (const item of fingerprintEvidence) {
+    if (!currentFingerprint || item.value === currentFingerprint) {
+      continue;
+    }
     pushUniqueDiagnostic(
       diagnostics,
       seen,
       'quality.project.fingerprintMismatch',
       'block',
       'Integration plan project fingerprint does not match current project scan',
-      { expectedFingerprint, currentFingerprint }
+      { expectedFingerprint: item.value, currentFingerprint, artifact: item.source }
     );
   }
 
