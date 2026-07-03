@@ -18,6 +18,8 @@ import {
   evaluateProjectIntegration,
   loadQualityEvidence
 } from '../src/codegen/quality/project-integration.js';
+import { evaluateComponentMapping } from '../src/codegen/quality/component-mapping.js';
+import { buildQualityRepairPlan } from '../src/codegen/quality/repair-plan.js';
 
 async function writeQualityFixture() {
   const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-fixture-'));
@@ -257,6 +259,66 @@ test('project integration quality emits validation and policy diagnostics for bl
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.validationIssue'));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.packageInstallAllowed'));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.project.projectWritesAllowed'));
+});
+
+test('component mapping quality flags low confidence, DOM fallback, missing slot, and theme bypass', () => {
+  const evidence = {
+    componentBindingsReport: {
+      decisions: [
+        {
+          nodeId: 'layer.button',
+          role: 'button',
+          selected: { library: 'dom', component: 'button', confidence: 0.52, fallback: true },
+          slotAssignments: [{ slot: 'default', status: 'missing' }],
+          stylePolicy: { themeApplied: false, sharedOverride: true, componentOverride: false }
+        }
+      ]
+    },
+    componentMap: { projectFingerprint: 'project:a', entries: [] },
+    adapterLock: { adapters: [{ id: 'ant-design-vue', adapterSdkVersion: 2 }] },
+    themeDeltaReport: { remainingDeltas: [{ token: 'colorPrimary' }] }
+  };
+
+  const result = evaluateComponentMapping(evidence);
+
+  assert.equal(result.score < 1, true);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.lowConfidenceBinding'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.domFallbackUsed'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.slotMissing'));
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.themeBypassed'));
+});
+
+test('quality repair plan converts diagnostics into auditable suggestions', () => {
+  const report = {
+    schemaVersion: 'pixelrosetta.quality-report.v1',
+    status: 'warn',
+    score: 0.7,
+    diagnostics: [
+      { code: 'quality.component.slotMissing', severity: 'warn', message: 'Slot missing', nodeId: 'layer.button' },
+      { code: 'quality.project.importSourceMissing', severity: 'warn', message: 'Import missing', path: 'src/main.ts' }
+    ],
+    dimensions: {
+      visual: { diagnostics: [] },
+      componentMapping: {
+        diagnostics: [
+          { code: 'quality.component.slotMissing', severity: 'warn', message: 'Slot missing', nodeId: 'layer.button' }
+        ]
+      },
+      projectIntegration: {
+        diagnostics: [
+          { code: 'quality.project.importSourceMissing', severity: 'warn', message: 'Import missing', path: 'src/main.ts' }
+        ]
+      }
+    }
+  };
+
+  const plan = buildQualityRepairPlan(report);
+
+  assert.equal(plan.schemaVersion, 'pixelrosetta.quality-repair-plan.v1');
+  assert.equal(plan.status, 'needs-review');
+  assert.ok(plan.suggestions.some((suggestion) => suggestion.kind === 'slot-remap'));
+  assert.ok(plan.suggestions.some((suggestion) => suggestion.kind === 'project-import-fix'));
+  assert.equal(plan.suggestions.every((suggestion) => suggestion.futureApply.supported === false), true);
 });
 
 test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
