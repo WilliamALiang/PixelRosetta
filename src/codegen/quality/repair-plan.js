@@ -22,6 +22,22 @@ function sanitizeText(value) {
     .replace(/:deep/g, '[prohibited-deep-selector]');
 }
 
+function sanitizePayload(value) {
+  if (typeof value === 'string') {
+    return sanitizeText(value);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizePayload(item));
+  }
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entryValue]) => [key, sanitizePayload(entryValue)])
+  );
+}
+
 function allDiagnostics(report) {
   return [
     ...(report?.diagnostics ?? []),
@@ -67,7 +83,7 @@ function dimensionForDiagnostic(code) {
 function suggestionForDiagnostic(diagnostic, index) {
   const kind = KIND_BY_DIAGNOSTIC[diagnostic.code] ?? 'manual-review';
 
-  return {
+  return sanitizePayload({
     id: `repair.${kind}.${index + 1}`,
     kind,
     dimension: dimensionForDiagnostic(diagnostic.code),
@@ -87,7 +103,7 @@ function suggestionForDiagnostic(diagnostic, index) {
       supported: false,
       reason: 'v7 repair plans are advisory only'
     }
-  };
+  });
 }
 
 export function buildQualityRepairPlan(report = {}) {

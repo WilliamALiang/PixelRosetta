@@ -288,6 +288,25 @@ test('component mapping quality flags low confidence, DOM fallback, missing slot
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.themeBypassed'));
 });
 
+test('component mapping quality emits unsupported slot diagnostic', () => {
+  const evidence = {
+    componentBindingsReport: {
+      decisions: [
+        {
+          nodeId: 'layer.card',
+          role: 'card',
+          selected: { library: 'ant-design-vue', component: 'Card', confidence: 0.91 },
+          slotAssignments: [{ slot: 'cover', supported: false }]
+        }
+      ]
+    }
+  };
+
+  const result = evaluateComponentMapping(evidence);
+
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.slotUnsupported'));
+});
+
 test('quality repair plan converts diagnostics into auditable suggestions', () => {
   const report = {
     schemaVersion: 'pixelrosetta.quality-report.v1',
@@ -319,6 +338,73 @@ test('quality repair plan converts diagnostics into auditable suggestions', () =
   assert.ok(plan.suggestions.some((suggestion) => suggestion.kind === 'slot-remap'));
   assert.ok(plan.suggestions.some((suggestion) => suggestion.kind === 'project-import-fix'));
   assert.equal(plan.suggestions.every((suggestion) => suggestion.futureApply.supported === false), true);
+});
+
+test('quality repair plan maps visual diagnostics to visual-layout-review', () => {
+  const report = {
+    status: 'warn',
+    diagnostics: [],
+    dimensions: {
+      visual: {
+        diagnostics: [
+          { code: 'quality.visual.changedPixelsHigh', severity: 'warn', message: 'Pixels drifted', nodeId: 'hero' },
+          { code: 'quality.visual.layoutBoundsDrift', severity: 'warn', message: 'Bounds drifted', path: 'screens/home.png' }
+        ]
+      }
+    }
+  };
+
+  const plan = buildQualityRepairPlan(report);
+
+  assert.equal(plan.suggestions.length, 2);
+  assert.equal(plan.suggestions.every((suggestion) => suggestion.kind === 'visual-layout-review'), true);
+  assert.equal(plan.suggestions.every((suggestion) => suggestion.dimension === 'visual'), true);
+});
+
+test('quality repair plan deduplicates repeated diagnostics across report sections', () => {
+  const duplicate = {
+    code: 'quality.component.slotMissing',
+    severity: 'warn',
+    message: 'Slot missing',
+    nodeId: 'layer.button'
+  };
+  const report = {
+    status: 'warn',
+    diagnostics: [duplicate],
+    dimensions: {
+      componentMapping: {
+        diagnostics: [duplicate]
+      }
+    }
+  };
+
+  const plan = buildQualityRepairPlan(report);
+
+  assert.equal(plan.suggestions.length, 1);
+  assert.equal(plan.suggestions[0].kind, 'slot-remap');
+});
+
+test('quality repair plan sanitizes deep selectors across emitted payload strings', () => {
+  const report = {
+    status: 'warn',
+    diagnostics: [
+      {
+        code: 'quality.component.slotMissing',
+        severity: 'warn',
+        message: 'Avoid :deep(.child) and ::v-deep(.legacy) in repairs',
+        nodeId: 'node::v-deep(.legacy)',
+        path: 'src/components/:deep(button).vue'
+      }
+    ]
+  };
+
+  const plan = buildQualityRepairPlan(report);
+  const serialized = JSON.stringify(plan);
+
+  assert.equal(serialized.includes(':deep'), false);
+  assert.equal(serialized.includes('::v-deep'), false);
+  assert.equal(plan.suggestions[0].target.nodeId.includes('[prohibited-deep-selector]'), true);
+  assert.equal(plan.suggestions[0].target.path.includes('[prohibited-deep-selector]'), true);
 });
 
 test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
