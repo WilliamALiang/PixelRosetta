@@ -77,23 +77,21 @@ async function pathInfo(filePath) {
 async function assertNoSymlinkInSuppliedPath(
   filePath,
   label,
-  { mustExist = true, leafType = null, allowMissingLeaf = false } = {}
+  { leafType = null, allowMissingLeaf = false } = {}
 ) {
   const absolutePath = resolve(filePath);
   const { root } = parse(absolutePath);
   const segments = absolutePath.slice(root.length).split(sep).filter(Boolean);
   let current = root;
-  let missingLeaf = false;
 
   for (let index = 0; index < segments.length; index += 1) {
     current = join(current, segments[index]);
     const info = await pathInfo(current);
     if (!info) {
-      if (!allowMissingLeaf) {
-        throw new Error(`${label} does not exist: ${filePath}`);
+      if (allowMissingLeaf && index === segments.length - 1) {
+        return absolutePath;
       }
-      missingLeaf = index === segments.length - 1;
-      break;
+      throw new Error(`${label} does not exist: ${filePath}`);
     }
     if (info.isSymbolicLink()) {
       throw new Error(`${label} uses symlink: ${filePath}`);
@@ -109,22 +107,16 @@ async function assertNoSymlinkInSuppliedPath(
     }
   }
 
-  if (!allowMissingLeaf && mustExist && missingLeaf) {
-    throw new Error(`${label} does not exist: ${filePath}`);
-  }
-
   return absolutePath;
 }
 
 export async function prepareQualityOutDir(outDir) {
   const resolvedOutDir = await assertNoSymlinkInSuppliedPath(outDir, 'outDir', {
-    mustExist: false,
     leafType: 'directory',
     allowMissingLeaf: true
   });
   await mkdir(resolvedOutDir, { recursive: true });
   await assertNoSymlinkInSuppliedPath(resolvedOutDir, 'outDir', {
-    mustExist: true,
     leafType: 'directory'
   });
   return resolvedOutDir;
@@ -132,7 +124,6 @@ export async function prepareQualityOutDir(outDir) {
 
 export async function writeJsonArtifact(filePath, value) {
   await assertNoSymlinkInSuppliedPath(dirname(filePath), 'artifact parent', {
-    mustExist: true,
     leafType: 'directory'
   });
   const info = await pathInfo(filePath);

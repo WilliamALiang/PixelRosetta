@@ -34,6 +34,22 @@ test('quality schema helpers aggregate weighted dimensions and status', () => {
   assert.equal(result.weights.visual, 0.35);
 });
 
+test('quality schema helpers reweight degraded visual results', () => {
+  const result = aggregateQualityDimensions({
+    visual: { score: 0.4, degraded: true, diagnostics: [] },
+    componentMapping: { score: 0.9, diagnostics: [] },
+    projectIntegration: { score: 0.95, diagnostics: [] }
+  });
+
+  assert.deepEqual(result.weights, {
+    visual: 0.15,
+    componentMapping: 0.5,
+    projectIntegration: 0.35
+  });
+  assert.equal(Number(result.score.toFixed(3)), 0.843);
+  assert.equal(result.status, 'warn');
+});
+
 test('quality status fails on block diagnostics regardless of score', () => {
   const status = qualityStatus(0.98, 0.85, [
     qualityDiagnostic('quality.project.validationBlocked', 'block', 'Validation failed')

@@ -50,3 +50,13 @@
 ### Concerns
 
 - The task brief includes the incorrect `0.844` expected value. I implemented and tested against the correct weighted result `0.843`.
+
+### Review finding follow-up
+
+- Tightened `assertNoSymlinkInSuppliedPath()` so `allowMissingLeaf` only permits the final path segment to be absent. Missing ancestors now throw `${label} does not exist: ${filePath}` immediately, and the dead `mustExist`/`missingLeaf` flow was removed.
+- Added focused coverage for `visual.degraded === true` reweighting, including assertions for the degraded weights, resulting score (`0.843`), and resulting status (`warn`).
+- Verification command:
+  - `pnpm exec node --test tests/quality.test.js`
+- Verification output summary:
+  - Initial run exposed an incorrect degraded-score expectation in the new test (`0.822` vs actual `0.843`).
+  - Final run: PASS, 5 tests passed, 0 failed
