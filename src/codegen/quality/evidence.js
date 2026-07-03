@@ -79,6 +79,10 @@ async function readPackArtifactJsonIfExists(packDir, fileName, label) {
   return readJsonIfExists(artifactPath);
 }
 
+function isContainedPath(parentPath, childPath) {
+  return childPath === parentPath || childPath.startsWith(`${parentPath}${sep}`);
+}
+
 export async function loadQualityEvidence({
   planFile,
   projectRoot,
@@ -113,6 +117,12 @@ export async function loadQualityEvidence({
     : null;
 
   const packDir = dirname(resolvedPlanFile);
+  if (resolvedOutDir && !isContainedPath(resolvedOutDir, resolvedPlanFile)) {
+    throw new Error('planFile must be inside outDir');
+  }
+  if (resolvedOutDir && !isContainedPath(resolvedOutDir, packDir)) {
+    throw new Error('packDir must be inside outDir');
+  }
   const plan = await readJsonIfExists(resolvedPlanFile);
   const validationReport = await readPackArtifactJsonIfExists(
     packDir,

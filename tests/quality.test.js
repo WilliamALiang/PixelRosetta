@@ -189,6 +189,18 @@ test('loadQualityEvidence rejects symlinked outDir', async () => {
   }), /outDir uses symlink/);
 });
 
+test('loadQualityEvidence rejects plan file outside provided outDir', async () => {
+  const fixture = await writeQualityFixture();
+  const otherOutDir = join(fixture.base, 'other-pack');
+  await mkdir(otherOutDir, { recursive: true });
+
+  await assert.rejects(() => loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: otherOutDir
+  }), /planFile must be inside outDir/);
+});
+
 test('loadQualityEvidence rejects symlinked optional pack artifact and keeps missing optional artifacts null', async () => {
   const fixture = await writeQualityFixture();
   const externalReport = join(fixture.base, 'external-report.json');

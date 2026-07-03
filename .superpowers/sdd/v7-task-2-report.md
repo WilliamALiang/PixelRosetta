@@ -94,3 +94,18 @@
 
 - Command: `pnpm exec node --test tests/quality.test.js`
 - Result: PASS, 14 tests passed, 0 failed, 0 skipped, duration ~237ms.
+
+## Remaining review finding: outDir containment for evidence loading
+
+- Hardened `loadQualityEvidence` so a provided `outDir` must lexically contain both the resolved `planFile` and its derived `packDir`, using separator-guarded resolved-path checks after the existing symlink validation.
+- Preserved the current behavior where missing optional pack artifacts still load as `null` when the resolved pack directory is valid and inside `outDir`.
+- Added a focused regression test that builds a valid integration pack in one directory, passes a different valid non-symlink `outDir`, and asserts `loadQualityEvidence` rejects it with `planFile must be inside outDir`.
+
+### Remaining finding verification
+
+- RED:
+  - Command: `pnpm exec node --test tests/quality.test.js`
+  - Result: FAIL, `loadQualityEvidence rejects plan file outside provided outDir` reported `Missing expected rejection.`
+- GREEN:
+  - Command: `pnpm exec node --test tests/quality.test.js`
+  - Result: PASS, 15 tests passed, 0 failed, 0 skipped, duration ~227ms.
