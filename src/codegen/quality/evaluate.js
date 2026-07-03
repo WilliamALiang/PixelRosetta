@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { evaluateComponentMapping } from './component-mapping.js';
 import { loadQualityEvidence } from './evidence.js';
@@ -20,7 +20,8 @@ export async function evaluateIntegrationQuality(options = {}) {
     projectRoot: options.projectRoot,
     pageSpecFile: options.pageSpecFile ?? null,
     expectedScreenshot: options.expectedScreenshot ?? null,
-    actualScreenshot: options.actualScreenshot ?? null
+    actualScreenshot: options.actualScreenshot ?? null,
+    outDir: options.planFile ? dirname(options.planFile) : null
   });
   const dimensions = {
     visual: await evaluateVisualQuality(evidence),

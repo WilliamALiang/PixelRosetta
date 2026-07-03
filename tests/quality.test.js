@@ -603,6 +603,8 @@ test('visual quality degrades cleanly when screenshots are unavailable', async (
 test('evaluateIntegrationQuality writes report and repair plan artifacts', async () => {
   const fixture = await writeQualityFixture();
   const evaluationOutDir = join(fixture.base, 'quality-out');
+  const packReportPath = join(fixture.outDir, 'pixelrosetta.quality-report.json');
+  const packRepairPlanPath = join(fixture.outDir, 'pixelrosetta.quality-repair-plan.json');
 
   const result = await evaluateIntegrationQuality({
     planFile: fixture.planFile,
@@ -621,9 +623,11 @@ test('evaluateIntegrationQuality writes report and repair plan artifacts', async
   assert.equal(typeof result.score, 'number');
   assert.equal(result.threshold, 0.85);
   assert.equal(typeof result.dimensions, 'object');
-  assert.equal(typeof result.reportFile, 'string');
-  assert.equal(typeof result.repairPlanFile, 'string');
+  assert.equal(result.reportFile, join(evaluationOutDir, 'pixelrosetta.quality-report.json'));
+  assert.equal(result.repairPlanFile, join(evaluationOutDir, 'pixelrosetta.quality-repair-plan.json'));
   assert.ok(['pass', 'warn', 'fail'].includes(result.status));
+  await assert.rejects(() => readFile(packReportPath, 'utf8'), /ENOENT/);
+  await assert.rejects(() => readFile(packRepairPlanPath, 'utf8'), /ENOENT/);
 });
 
 test('evaluateIntegrationQuality does not require outDir and skips artifact writes', async () => {

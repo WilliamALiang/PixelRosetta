@@ -109,3 +109,42 @@ Result: PASS (`46` tests, `0` failures)
 - `tests/quality.test.js`
 - `tests/mcp.test.js`
 - `.superpowers/sdd/v7-task-5-report.md`
+
+## Evidence containment reconciliation
+
+### Finding addressed
+
+- Updated `src/codegen/quality/evaluate.js` so `evaluateIntegrationQuality(...)` now calls `loadQualityEvidence(...)` with `outDir: dirname(options.planFile)`.
+- This keeps evidence loading anchored to the integration pack directory, so the existing `planFile` / `packDir` containment checks and symlink rejection still run through the public quality surfaces.
+- Artifact output remains independent: report and repair-plan files are still written only through `prepareQualityOutDir(options.outDir)` and `writeJsonArtifact(...)`.
+
+### Test coverage adjustment
+
+- Tightened `tests/quality.test.js` in `evaluateIntegrationQuality writes report and repair plan artifacts` to assert:
+  - `reportFile` and `repairPlanFile` land under the separate evaluation `outDir`
+  - no quality artifacts are written back into the integration pack directory beside `planFile`
+- Left the direct `loadQualityEvidence(...)` containment tests unchanged so they continue to cover the lower-level rejection paths directly.
+
+### Verification evidence
+
+Command:
+
+```bash
+pnpm exec node --test tests/quality.test.js tests/mcp.test.js --test-name-pattern "quality-check|evaluate_integration_quality|exports the v1 MCP tool definitions"
+```
+
+Result: PASS (`46` tests, `0` failures)
+
+Command:
+
+```bash
+pnpm exec node --test tests/quality.test.js tests/mcp.test.js
+```
+
+Result: PASS (`46` tests, `0` failures)
+
+### Files updated for containment fix
+
+- `src/codegen/quality/evaluate.js`
+- `tests/quality.test.js`
+- `.superpowers/sdd/v7-task-5-report.md`
