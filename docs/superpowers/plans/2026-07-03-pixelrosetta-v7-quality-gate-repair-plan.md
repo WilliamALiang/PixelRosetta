@@ -8,6 +8,18 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, JSON artifact protocols, static filesystem reads, existing PixelRosetta visual diff data when available, no runtime network access, no dependency installation.
 
+## Implementation Status (2026-07-04)
+
+Status: implemented and locally verified on branch `pixelrosetta-v6-project-integration-pack`.
+
+- Added the v7 read-only quality gate modules under `src/codegen/quality/`.
+- Added CLI `quality-check` and MCP `evaluate_integration_quality`.
+- Exported `evaluateIntegrationQuality` from the public package entrypoint and documented public types.
+- Extended the agent smoke flow to generate a v6 Vue integration pack and verify v7 quality artifacts on disk.
+- Hardened evidence handling after review: real v6 pack fingerprint evidence cannot be masked by plan metadata, blocked validation reports are honored, required pack artifacts and adapter-lock entries are validated, screenshot files must exist and be PNGs, and macOS `/var`/`/tmp` root aliases are handled without allowing pack/project symlink escapes.
+- Verified with `pnpm test` (259 pass, 0 fail), `pnpm exec node scripts/smoke-agent.mjs`, `git diff --check HEAD`, and safety scans for singular `componentLibrary`, project execution, dependency installation, destructive deletion, and deep selector emission.
+- Final reviewer rerun was blocked by external usage limits after two earlier review rounds; all Critical/Important issues from those review rounds were fixed and covered by regression tests.
+
 ## Global Constraints
 
 - v7 never writes to the target project.
