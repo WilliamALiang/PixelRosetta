@@ -458,6 +458,15 @@ test('CLI quality-check rejects non-numeric threshold', async () => {
   assert.match(result.stderr, /threshold must be a valid number|invalid threshold|threshold/i);
 });
 
+test('smoke script verifies v7 quality artifacts on disk', async () => {
+  const smoke = await readFile(new URL('../scripts/smoke-agent.mjs', import.meta.url), 'utf8');
+
+  assert.match(smoke, /evaluate_integration_quality/);
+  assert.match(smoke, /pixelrosetta\.quality-report\.json/);
+  assert.match(smoke, /pixelrosetta\.quality-repair-plan\.json/);
+  assert.match(smoke, /verifiedQualityArtifacts/);
+});
+
 test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
   const fixture = await writeQualityFixture();
   const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));

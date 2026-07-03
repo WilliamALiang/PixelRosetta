@@ -553,6 +553,78 @@ export interface ApplyIntegrationPlanReport {
   reportPath?: string;
 }
 
+export interface QualityDiagnostic {
+  code: string;
+  severity: 'info' | 'warn' | 'block';
+  message: string;
+  nodeId?: string | null;
+  path?: string | null;
+  actionId?: string | null;
+  [key: string]: unknown;
+}
+
+export interface QualityDimensionResult {
+  score: number;
+  degraded?: boolean;
+  evidence: string[];
+  diagnostics: QualityDiagnostic[];
+}
+
+export interface QualityDimensions {
+  visual: QualityDimensionResult;
+  componentMapping: QualityDimensionResult;
+  projectIntegration: QualityDimensionResult;
+}
+
+export interface EvaluateIntegrationQualityOptions {
+  planFile: string;
+  projectRoot: string;
+  pageSpecFile?: string | null;
+  expectedScreenshot?: string | null;
+  actualScreenshot?: string | null;
+  threshold?: number;
+  outDir?: string | null;
+}
+
+export interface EvaluateIntegrationQualityResult {
+  status: 'pass' | 'warn' | 'fail';
+  score: number;
+  threshold: number;
+  dimensions: QualityDimensions;
+  reportFile?: string | null;
+  repairPlanFile?: string | null;
+}
+
+export interface QualityReport extends EvaluateIntegrationQualityResult {
+  schemaVersion: 'pixelrosetta.quality-report.v1';
+  createdAt: string;
+  weights: { visual: number; componentMapping: number; projectIntegration: number };
+  inputs: Record<string, unknown>;
+  diagnostics: QualityDiagnostic[];
+}
+
+export interface QualityRepairSuggestion {
+  id: string;
+  kind: 'component-remap' | 'slot-remap' | 'theme-token-adjustment' | 'shared-override-adjustment' | 'project-import-fix' | 'visual-layout-review' | 'manual-review';
+  dimension: 'visual' | 'componentMapping' | 'projectIntegration';
+  risk: 'low' | 'medium' | 'high';
+  confidence: number;
+  requiresAcceptance: boolean;
+  target: Record<string, unknown>;
+  evidence: string[];
+  proposedChange: Record<string, unknown>;
+  futureApply: { supported: false; reason: string };
+}
+
+export interface QualityRepairPlan {
+  schemaVersion: 'pixelrosetta.quality-repair-plan.v1';
+  createdAt: string;
+  status: 'clean' | 'needs-review' | 'blocked';
+  sourceReport: string;
+  suggestions: QualityRepairSuggestion[];
+  diagnostics: QualityDiagnostic[];
+}
+
 export interface ScreenshotViewport {
   width?: number;
   height?: number;
@@ -659,6 +731,9 @@ export function writeHtmlPreview(spec: AgentPageSpec, outDir: string): Promise<{
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
+export function evaluateIntegrationQuality(
+  options: EvaluateIntegrationQualityOptions
+): Promise<EvaluateIntegrationQualityResult>;
 export function runHtmlRepairLoop(
   input: RunHtmlRepairLoopInput,
   dependencies?: RunHtmlRepairLoopDependencies

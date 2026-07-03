@@ -334,6 +334,27 @@ Agents can call `apply_integration_plan` with `planFile`, `projectRoot`, and
 `acceptedActionIds` for the same guarded flow. Dry-run generation and guarded
 apply never installs dependencies or executes target project code.
 
+### v7 Quality Gate
+
+v7 evaluates a reviewed Vue Project Integration Pack and writes a quality report
+plus an advisory repair plan:
+
+```bash
+node src/cli.js quality-check /tmp/pixelrosetta-vue/pixelrosetta.integration-plan.json \
+  --project-root /path/to/vue-project \
+  --out /tmp/pixelrosetta-quality
+```
+
+The command writes `pixelrosetta.quality-report.json` and
+`pixelrosetta.quality-repair-plan.json`. The report scores visual,
+component-mapping, and project-integration quality. Browserless environments
+still produce a report with `visual.degraded: true`.
+
+Agents can call `evaluate_integration_quality` with `planFile`, `projectRoot`,
+and `outDir` for the same read-only flow. v7 never installs dependencies,
+executes target project code, or writes to the target project. Repair plan
+suggestions are advisory only and no repair apply command is exposed in v7.
+
 ## Golden Updates
 
 Run:

@@ -295,6 +295,17 @@ test('README documents v6 project integration pack dry-run and guarded apply', a
   assert.match(readme, /never installs dependencies or executes target project code/i);
 });
 
+test('public types and README document v7 quality gate', async () => {
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(types, /interface EvaluateIntegrationQualityOptions/);
+  assert.match(types, /interface QualityRepairPlan/);
+  assert.match(readme, /v7 Quality Gate/);
+  assert.match(readme, /quality-check/);
+  assert.match(readme, /evaluate_integration_quality/);
+});
+
 test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-smoke-helper-'));
   const files = requiredIntegrationPackArtifacts.map((artifact) => ({ path: join(outDir, artifact) }));

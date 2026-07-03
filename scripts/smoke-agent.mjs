@@ -264,13 +264,15 @@ async function main() {
   const diffDir = join(outDir, 'diff');
   const codegenDir = join(outDir, 'react');
   const integrationPackDir = join(outDir, 'vue-integration-pack');
+  const qualityDir = join(outDir, 'quality');
   const integrationProjectRoot = join(outDir, 'vue-project');
   await Promise.all([
     previewDir,
     screenshotDir,
     diffDir,
     codegenDir,
-    integrationPackDir
+    integrationPackDir,
+    qualityDir
   ].map((dir) => mkdir(dir, { recursive: true })));
   await createSmokeVueProject(integrationProjectRoot);
 
@@ -341,6 +343,24 @@ async function main() {
       requiredArtifacts: requiredIntegrationPackArtifacts,
       label: 'Vue integration pack smoke'
     });
+    const quality = await client.request('tools/call', {
+      name: 'evaluate_integration_quality',
+      arguments: {
+        planFile: join(integrationPackDir, 'pixelrosetta.integration-plan.json'),
+        projectRoot: integrationProjectRoot,
+        outDir: qualityDir
+      }
+    });
+    const qualityReportPath = join(qualityDir, 'pixelrosetta.quality-report.json');
+    const qualityRepairPlanPath = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
+    const qualityReport = await readNonEmptyJson(qualityReportPath, 'Quality gate smoke');
+    const qualityRepairPlan = await readNonEmptyJson(qualityRepairPlanPath, 'Quality gate smoke');
+    if (qualityReport.schemaVersion !== 'pixelrosetta.quality-report.v1') {
+      throw new Error('quality smoke did not write a v7 quality report');
+    }
+    if (qualityRepairPlan.schemaVersion !== 'pixelrosetta.quality-repair-plan.v1') {
+      throw new Error('quality smoke did not write a v7 repair plan');
+    }
 
     process.stdout.write(`${JSON.stringify({
       ok: true,
@@ -375,6 +395,11 @@ async function main() {
           validationStatus: verifiedIntegrationArtifacts.validationReport.status,
           validationDiagnostics: verifiedIntegrationArtifacts.validationReport.diagnostics.length
         }
+      },
+      qualityGate: {
+        status: quality.structuredContent.status,
+        score: quality.structuredContent.score,
+        verifiedQualityArtifacts: [qualityReportPath, qualityRepairPlanPath]
       }
     }, null, 2)}\n`);
   } finally {
