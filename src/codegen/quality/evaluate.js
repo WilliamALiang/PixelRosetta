@@ -15,7 +15,13 @@ import { evaluateVisualQuality } from './visual.js';
 
 export async function evaluateIntegrationQuality(options = {}) {
   const threshold = options.threshold ?? QUALITY_DEFAULT_THRESHOLD;
-  const evidence = await loadQualityEvidence(options);
+  const evidence = await loadQualityEvidence({
+    planFile: options.planFile,
+    projectRoot: options.projectRoot,
+    pageSpecFile: options.pageSpecFile ?? null,
+    expectedScreenshot: options.expectedScreenshot ?? null,
+    actualScreenshot: options.actualScreenshot ?? null
+  });
   const dimensions = {
     visual: await evaluateVisualQuality(evidence),
     componentMapping: evaluateComponentMapping(evidence),

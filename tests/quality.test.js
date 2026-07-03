@@ -553,15 +553,10 @@ test('visual quality degrades cleanly when screenshots are unavailable', async (
 
 test('evaluateIntegrationQuality writes report and repair plan artifacts', async () => {
   const fixture = await writeQualityFixture();
-  const evaluationOutDir = join(fixture.outDir, 'quality-out');
-  const planFile = join(evaluationOutDir, 'pixelrosetta.integration-plan.json');
-  const validationReportFile = join(evaluationOutDir, 'integration-validation-report.json');
-  await mkdir(evaluationOutDir, { recursive: true });
-  await writeFile(planFile, await readFile(fixture.planFile, 'utf8'), 'utf8');
-  await writeFile(validationReportFile, await readFile(fixture.validationReportFile, 'utf8'), 'utf8');
+  const evaluationOutDir = join(fixture.base, 'quality-out');
 
   const result = await evaluateIntegrationQuality({
-    planFile,
+    planFile: fixture.planFile,
     projectRoot: fixture.projectRoot,
     outDir: evaluationOutDir,
     threshold: 0.85
@@ -579,5 +574,21 @@ test('evaluateIntegrationQuality writes report and repair plan artifacts', async
   assert.equal(typeof result.dimensions, 'object');
   assert.equal(typeof result.reportFile, 'string');
   assert.equal(typeof result.repairPlanFile, 'string');
+  assert.ok(['pass', 'warn', 'fail'].includes(result.status));
+});
+
+test('evaluateIntegrationQuality does not require outDir and skips artifact writes', async () => {
+  const fixture = await writeQualityFixture();
+
+  const result = await evaluateIntegrationQuality({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    threshold: 0.85
+  });
+
+  assert.equal(typeof result.score, 'number');
+  assert.equal(result.threshold, 0.85);
+  assert.equal(result.reportFile, null);
+  assert.equal(result.repairPlanFile, null);
   assert.ok(['pass', 'warn', 'fail'].includes(result.status));
 });
