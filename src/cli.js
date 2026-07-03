@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { generateHtmlUi } from './codegen/html.js';
+import { evaluateIntegrationQuality } from './codegen/quality/evaluate.js';
 import { applyIntegrationPlan } from './codegen/integration/apply.js';
 import { generateReactUi } from './codegen/react.js';
 import { generateVueUi } from './codegen/vue.js';
@@ -62,6 +63,7 @@ function usage() {
       'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
+      'pixelrosetta quality-check <integration-plan-json> --project-root <dir> --out <dir> [--page-spec <file>] [--expected-screenshot <png>] [--actual-screenshot <png>] [--threshold <score>]',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -184,6 +186,34 @@ async function applyPlanCommand(args) {
     acceptedActionIds,
     dryRun,
     outDir
+  }));
+}
+
+async function qualityCheckCommand(args) {
+  const planFile = args[0];
+  const projectRoot = readFlag(args, '--project-root');
+  const outDir = readFlag(args, '--out');
+  const pageSpecFile = readFlag(args, '--page-spec');
+  const expectedScreenshot = readFlag(args, '--expected-screenshot');
+  const actualScreenshot = readFlag(args, '--actual-screenshot');
+  const thresholdValue = readFlag(args, '--threshold', '0.85');
+  if (!planFile || !projectRoot || !outDir) {
+    throw new Error('quality-check requires <integration-plan-json> --project-root <dir> --out <dir>');
+  }
+
+  const threshold = Number(thresholdValue);
+  if (!Number.isFinite(threshold)) {
+    throw new Error('quality-check requires --threshold to be a valid number');
+  }
+
+  printJson(await evaluateIntegrationQuality({
+    planFile,
+    projectRoot,
+    outDir,
+    pageSpecFile,
+    expectedScreenshot,
+    actualScreenshot,
+    threshold
   }));
 }
 
@@ -420,6 +450,11 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'apply-plan') {
     await applyPlanCommand(args);
+    return;
+  }
+
+  if (command === 'quality-check') {
+    await qualityCheckCommand(args);
     return;
   }
 

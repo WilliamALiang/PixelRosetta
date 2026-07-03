@@ -1,0 +1,77 @@
+# Task 5 Report: CLI And MCP Quality Gate Surfaces
+
+## What I implemented
+
+- Added CLI command `quality-check` in `src/cli.js`.
+  - Calls `evaluateIntegrationQuality(...)`.
+  - Requires `<integration-plan-json> --project-root <dir> --out <dir>`.
+  - Accepts optional `--page-spec`, `--expected-screenshot`, `--actual-screenshot`, and `--threshold`.
+  - Prints the structured quality result JSON.
+  - Added clear validation for missing required arguments and invalid numeric threshold input.
+
+- Added MCP tool `evaluate_integration_quality` in `src/mcp/tools.js`.
+  - Exposed in `pixelRosettaTools`.
+  - Calls `evaluateIntegrationQuality(...)`.
+  - Requires `planFile`, `projectRoot`, and `outDir`.
+  - Supports optional `pageSpecFile`, `expectedScreenshot`, `actualScreenshot`, and `threshold`.
+  - Returns the structured result through `toolResult(...)`.
+
+- Added test coverage in `tests/quality.test.js` and `tests/mcp.test.js`.
+  - CLI test verifies `quality-check` succeeds and emits `pixelrosetta.quality-report.json` and `pixelrosetta.quality-repair-plan.json`.
+  - MCP test verifies `evaluate_integration_quality` is callable, returns a numeric score, and writes a readable quality report artifact.
+  - Updated the MCP tool-definition expectation to include `evaluate_integration_quality`.
+  - Fixed the new MCP test fixture to use `realpath(tmpdir())` so it respects the existing symlink-rejection path-safety model.
+
+## Tests and results
+
+### RED evidence
+
+Command:
+
+```bash
+pnpm exec node --test tests/quality.test.js tests/mcp.test.js --test-name-pattern "quality-check|evaluate_integration_quality"
+```
+
+Result: FAIL
+
+- `Unknown PixelRosetta MCP tool: evaluate_integration_quality`
+- CLI `quality-check` process exited with status `1`
+
+### GREEN evidence
+
+Command:
+
+```bash
+pnpm exec node --test tests/quality.test.js tests/mcp.test.js --test-name-pattern "quality-check|evaluate_integration_quality|exports the v1 MCP tool definitions"
+```
+
+Result: PASS (`45` tests, `0` failures)
+
+### Additional verification
+
+Command:
+
+```bash
+pnpm exec node --test tests/quality.test.js tests/mcp.test.js
+```
+
+Result: PASS (`45` tests, `0` failures)
+
+## Files changed
+
+- `src/cli.js`
+- `src/mcp/tools.js`
+- `tests/quality.test.js`
+- `tests/mcp.test.js`
+
+## Self-review findings
+
+- The new CLI and MCP surfaces are thin wrappers over `evaluateIntegrationQuality`, with no repair-apply or mutation path added.
+- The change stays within the ownership boundary from the brief.
+- Required CLI validation is explicit and readable.
+- Existing v7 constraints remain intact because the quality gate only evaluates and writes artifacts to `outDir`.
+- The MCP test now intentionally uses the real tmp path so it matches the established symlink-containment rules instead of masking them.
+
+## Concerns
+
+- None at this point.

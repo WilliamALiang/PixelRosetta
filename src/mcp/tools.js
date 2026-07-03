@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { generateHtmlUi } from '../codegen/html.js';
+import { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
 import { applyIntegrationPlan } from '../codegen/integration/apply.js';
 import { generateReactUi } from '../codegen/react.js';
 import { generateVueUi } from '../codegen/vue.js';
@@ -238,6 +239,23 @@ export const pixelRosettaTools = [
           description: 'Action ids explicitly accepted for apply.'
         },
         dryRun: { type: 'boolean', description: 'When true, validate and report without writing project files.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
+    name: 'evaluate_integration_quality',
+    description: 'Evaluate a PixelRosetta Vue integration pack and write quality report and repair-plan artifacts.',
+    inputSchema: {
+      type: 'object',
+      required: ['planFile', 'projectRoot', 'outDir'],
+      properties: {
+        planFile: { type: 'string', description: 'Path to pixelrosetta.integration-plan.json.' },
+        projectRoot: { type: 'string', description: 'Target Vue project root for static quality checks.' },
+        pageSpecFile: { type: 'string', description: 'Optional Agent Page Spec JSON artifact.' },
+        expectedScreenshot: { type: 'string', description: 'Optional expected PNG screenshot.' },
+        actualScreenshot: { type: 'string', description: 'Optional generated PNG screenshot.' },
+        threshold: { type: 'number', description: 'Quality score threshold.' },
         outDir: outDirProperty
       }
     }
@@ -489,6 +507,18 @@ export async function callPixelRosettaTool(name, args = {}) {
       acceptedActionIds: args.acceptedActionIds ?? [],
       dryRun: Boolean(args.dryRun),
       outDir: args.outDir ?? null
+    }));
+  }
+
+  if (name === 'evaluate_integration_quality') {
+    return toolResult(await evaluateIntegrationQuality({
+      planFile: args.planFile,
+      projectRoot: args.projectRoot,
+      pageSpecFile: args.pageSpecFile ?? null,
+      expectedScreenshot: args.expectedScreenshot ?? null,
+      actualScreenshot: args.actualScreenshot ?? null,
+      threshold: args.threshold ?? 0.85,
+      outDir: args.outDir
     }));
   }
 

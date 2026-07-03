@@ -33,6 +33,7 @@ test('exports the v1 MCP tool definitions', () => {
       'convert_design_to_code',
       'convert_design_to_react',
       'apply_integration_plan',
+      'evaluate_integration_quality',
       'validate_page_spec'
     ]
   );
@@ -141,6 +142,40 @@ test('validate_page_spec returns validation diagnostics for artifacts', async ()
   });
 
   assert.deepEqual(result.structuredContent, { valid: true, diagnostics: [] });
+});
+
+test('evaluate_integration_quality MCP tool evaluates v6 integration pack quality', async () => {
+  const outDir = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-mcp-quality-'));
+  const projectRoot = join(outDir, 'project');
+  const packDir = join(outDir, 'pack');
+  await mkdir(join(projectRoot, 'src'), { recursive: true });
+  await mkdir(packDir, { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0' } }), 'utf8');
+  await writeFile(join(projectRoot, 'src/main.ts'), 'import { createApp } from "vue";\n', 'utf8');
+  const planFile = join(packDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    policy: { defaultMode: 'dry-run', allowProjectWrites: false, allowPackageInstall: false },
+    actions: [],
+    files: [],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(join(packDir, 'integration-validation-report.json'), JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-validation.v1',
+    status: 'pass',
+    diagnostics: []
+  }), 'utf8');
+
+  const result = await callPixelRosettaTool('evaluate_integration_quality', {
+    planFile,
+    projectRoot,
+    outDir: join(outDir, 'quality')
+  });
+
+  assert.equal(typeof result.structuredContent.score, 'number');
+  assert.match(result.structuredContent.reportFile, /quality-report\.json$/);
+  assert.ok(JSON.parse(await readFile(result.structuredContent.reportFile, 'utf8')));
 });
 
 test('apply_integration_plan MCP tool applies accepted supported integration action', async () => {

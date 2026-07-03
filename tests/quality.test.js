@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, realpath, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   QUALITY_DEFAULT_THRESHOLD,
@@ -22,6 +24,8 @@ import { evaluateComponentMapping } from '../src/codegen/quality/component-mappi
 import { evaluateIntegrationQuality } from '../src/codegen/quality/evaluate.js';
 import { buildQualityRepairPlan } from '../src/codegen/quality/repair-plan.js';
 import { evaluateVisualQuality } from '../src/codegen/quality/visual.js';
+
+const cliPath = new URL('../src/cli.js', import.meta.url);
 
 async function writeQualityFixture() {
   const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-fixture-'));
@@ -407,6 +411,27 @@ test('quality repair plan sanitizes deep selectors across emitted payload string
   assert.equal(serialized.includes('::v-deep'), false);
   assert.equal(plan.suggestions[0].target.nodeId.includes('[prohibited-deep-selector]'), true);
   assert.equal(plan.suggestions[0].target.path.includes('[prohibited-deep-selector]'), true);
+});
+
+test('CLI quality-check writes quality report and repair plan', async () => {
+  const fixture = await writeQualityFixture();
+  const outDir = join(fixture.base, 'cli-quality');
+  const result = spawnSync(process.execPath, [
+    fileURLToPath(cliPath),
+    'quality-check',
+    fixture.planFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--out',
+    outDir,
+    '--threshold',
+    '0.85'
+  ], { encoding: 'utf8' });
+
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.reportFile.endsWith('pixelrosetta.quality-report.json'), true);
+  assert.equal(output.repairPlanFile.endsWith('pixelrosetta.quality-repair-plan.json'), true);
 });
 
 test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
