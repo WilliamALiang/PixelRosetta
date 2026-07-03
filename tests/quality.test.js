@@ -19,7 +19,9 @@ import {
   loadQualityEvidence
 } from '../src/codegen/quality/project-integration.js';
 import { evaluateComponentMapping } from '../src/codegen/quality/component-mapping.js';
+import { evaluateIntegrationQuality } from '../src/codegen/quality/evaluate.js';
 import { buildQualityRepairPlan } from '../src/codegen/quality/repair-plan.js';
+import { evaluateVisualQuality } from '../src/codegen/quality/visual.js';
 
 async function writeQualityFixture() {
   const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-quality-fixture-'));
@@ -535,4 +537,47 @@ test('project integration quality blocks exact reviewer command and delete varia
     diagnostic.artifact === 'pageSpec' &&
     diagnostic.match === 'delete src/legacy'
   ));
+});
+
+test('visual quality degrades cleanly when screenshots are unavailable', async () => {
+  const result = await evaluateVisualQuality({
+    expectedScreenshot: null,
+    actualScreenshot: null,
+    pageSpec: { layoutTree: { id: 'root', children: [] }, tokens: {} }
+  });
+
+  assert.equal(result.degraded, true);
+  assert.equal(result.score < 1, true);
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.visual.screenshotMissing'));
+});
+
+test('evaluateIntegrationQuality writes report and repair plan artifacts', async () => {
+  const fixture = await writeQualityFixture();
+  const evaluationOutDir = join(fixture.outDir, 'quality-out');
+  const planFile = join(evaluationOutDir, 'pixelrosetta.integration-plan.json');
+  const validationReportFile = join(evaluationOutDir, 'integration-validation-report.json');
+  await mkdir(evaluationOutDir, { recursive: true });
+  await writeFile(planFile, await readFile(fixture.planFile, 'utf8'), 'utf8');
+  await writeFile(validationReportFile, await readFile(fixture.validationReportFile, 'utf8'), 'utf8');
+
+  const result = await evaluateIntegrationQuality({
+    planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: evaluationOutDir,
+    threshold: 0.85
+  });
+
+  const report = JSON.parse(await readFile(result.reportFile, 'utf8'));
+  const repairPlan = JSON.parse(await readFile(result.repairPlanFile, 'utf8'));
+
+  assert.equal(report.schemaVersion, 'pixelrosetta.quality-report.v1');
+  assert.equal(report.createdAt, new Date(0).toISOString());
+  assert.equal(repairPlan.schemaVersion, 'pixelrosetta.quality-repair-plan.v1');
+  assert.equal(repairPlan.createdAt, new Date(0).toISOString());
+  assert.equal(typeof result.score, 'number');
+  assert.equal(result.threshold, 0.85);
+  assert.equal(typeof result.dimensions, 'object');
+  assert.equal(typeof result.reportFile, 'string');
+  assert.equal(typeof result.repairPlanFile, 'string');
+  assert.ok(['pass', 'warn', 'fail'].includes(result.status));
 });
