@@ -1,4 +1,4 @@
-import { lstat, mkdir, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, join, parse, resolve, sep } from 'node:path';
 
 export const QUALITY_REPORT_SCHEMA_VERSION = 'pixelrosetta.quality-report.v1';
@@ -74,6 +74,15 @@ async function pathInfo(filePath) {
   }
 }
 
+async function allowedDarwinRootAlias(current, root, segment, index) {
+  if (index !== 0 || !['tmp', 'var'].includes(segment)) {
+    return null;
+  }
+  const aliasTarget = await realpath(current).catch(() => null);
+  const expectedTarget = join(root, 'private', segment);
+  return aliasTarget === expectedTarget ? aliasTarget : null;
+}
+
 async function assertNoSymlinkInSuppliedPath(
   filePath,
   label,
@@ -89,11 +98,16 @@ async function assertNoSymlinkInSuppliedPath(
     const info = await pathInfo(current);
     if (!info) {
       if (allowMissingLeaf && index === segments.length - 1) {
-        return absolutePath;
+        return current;
       }
       throw new Error(`${label} does not exist: ${filePath}`);
     }
     if (info.isSymbolicLink()) {
+      const aliasTarget = await allowedDarwinRootAlias(current, root, segments[index], index);
+      if (aliasTarget) {
+        current = aliasTarget;
+        continue;
+      }
       throw new Error(`${label} uses symlink: ${filePath}`);
     }
     if (index < segments.length - 1 && !info.isDirectory()) {
@@ -107,7 +121,7 @@ async function assertNoSymlinkInSuppliedPath(
     }
   }
 
-  return absolutePath;
+  return current;
 }
 
 export async function prepareQualityOutDir(outDir) {

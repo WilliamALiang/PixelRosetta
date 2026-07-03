@@ -1,4 +1,4 @@
-import { lstat, readFile } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { dirname, join, parse, resolve, sep } from 'node:path';
 
 import { scanVueProject } from '../binding/project-scan.js';
@@ -12,6 +12,15 @@ async function pathInfo(filePath) {
     }
     throw error;
   }
+}
+
+async function allowedDarwinRootAlias(current, root, segment, index) {
+  if (index !== 0 || !['tmp', 'var'].includes(segment)) {
+    return null;
+  }
+  const aliasTarget = await realpath(current).catch(() => null);
+  const expectedTarget = join(root, 'private', segment);
+  return aliasTarget === expectedTarget ? aliasTarget : null;
 }
 
 async function assertPathDoesNotUseSymlink(
@@ -36,6 +45,11 @@ async function assertPathDoesNotUseSymlink(
       break;
     }
     if (info.isSymbolicLink()) {
+      const aliasTarget = await allowedDarwinRootAlias(current, root, segments[index], index);
+      if (aliasTarget) {
+        current = aliasTarget;
+        continue;
+      }
       throw new Error(`${label} uses symlink: ${filePath}`);
     }
     if (index < segments.length - 1 && !info.isDirectory()) {
@@ -53,7 +67,7 @@ async function assertPathDoesNotUseSymlink(
     throw new Error(`${label} does not exist: ${filePath}`);
   }
 
-  return absolutePath;
+  return current;
 }
 
 async function readJsonIfExists(filePath) {

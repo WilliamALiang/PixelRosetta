@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, realpath, symlink, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, realpath, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -128,6 +128,48 @@ test('quality artifact writer rejects symlinked outDir and writes stable JSON', 
 
   assert.match(content, /"ok": true/);
   assert.match(content, /\n$/);
+});
+
+test('quality helpers allow the macOS /var temp alias without treating pack artifacts as symlinked', async () => {
+  const tempRoot = tmpdir();
+  let varInfo;
+  try {
+    varInfo = await lstat('/var');
+  } catch {
+    return;
+  }
+  if (!tempRoot.startsWith('/var/') || !varInfo.isSymbolicLink() || await realpath('/var') !== '/private/var') {
+    return;
+  }
+
+  const base = await mkdtemp(join(tempRoot, 'pixelrosetta-quality-var-alias-'));
+  const packDir = join(base, 'pack');
+  const projectRoot = join(base, 'project');
+  await mkdir(packDir, { recursive: true });
+  await mkdir(join(projectRoot, 'src'), { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({
+    dependencies: { vue: '^3.5.0' }
+  }), 'utf8');
+
+  const planFile = join(packDir, 'pixelrosetta.integration-plan.json');
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    policy: { defaultMode: 'dry-run', allowProjectWrites: false, allowPackageInstall: false },
+    actions: [],
+    files: [],
+    diagnostics: []
+  }, null, 2), 'utf8');
+
+  const preparedOutDir = await prepareQualityOutDir(join(base, 'quality'));
+  assert.match(preparedOutDir, /pixelrosetta-quality-var-alias-/);
+
+  const evidence = await loadQualityEvidence({
+    planFile,
+    projectRoot,
+    outDir: packDir
+  });
+  assert.equal(evidence.plan.schemaVersion, 'pixelrosetta.integration-plan.v1');
 });
 
 test('prepareQualityOutDir rejects missing non-leaf parent path', async () => {
