@@ -127,12 +127,21 @@ export async function loadHandoffEvidence(options = {}) {
       { path: projectRoot }
     ));
   }
+  const plan = await readJsonArtifact(planFile, 'planFile', { mustExist: true });
+  if (plan?.project?.root && resolve(plan.project.root) !== resolve(projectRoot)) {
+    diagnostics.push(handoffDiagnostic(
+      'handoff.projectRoot.mismatch',
+      'block',
+      'Supplied projectRoot does not match integration plan project root',
+      { planProjectRoot: resolve(plan.project.root), projectRoot }
+    ));
+  }
 
   return {
     planFile,
     packDir,
     projectRoot,
-    plan: await readJsonArtifact(planFile, 'planFile', { mustExist: true }),
+    plan,
     qualityReport: await safeOptionalJson(options.qualityReportFile, 'qualityReportFile', diagnostics, 'quality-report'),
     qualityRepairPlan: await safeOptionalJson(options.qualityRepairPlanFile, 'qualityRepairPlanFile', diagnostics, 'quality-repair-plan'),
     artifacts,

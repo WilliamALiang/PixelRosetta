@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 
-import { prepareArtifactOutDir, writeJsonArtifact } from '../artifacts.js';
+import { assertSafePath, isContainedPath, prepareArtifactOutDir, writeJsonArtifact } from '../artifacts.js';
 import { loadHandoffEvidence } from './evidence.js';
 import { buildVisualEvidence, loadVisualEvidence } from './visual-evidence.js';
 import {
@@ -77,6 +77,19 @@ async function resolveVisualEvidence(options, outDir, diagnostics) {
 }
 
 export async function createAgentHandoff(options = {}) {
+  if (!options.outDir) {
+    throw new Error('createAgentHandoff requires outDir');
+  }
+  if (!options.projectRoot) {
+    throw new Error('createAgentHandoff requires projectRoot');
+  }
+  const projectRoot = await assertSafePath(options.projectRoot, 'projectRoot', {
+    mustExist: true,
+    leafType: 'directory'
+  });
+  if (isContainedPath(projectRoot, options.outDir)) {
+    throw new Error('outDir must not be inside projectRoot');
+  }
   const outDir = await prepareArtifactOutDir(options.outDir, 'outDir');
   const evidence = await loadHandoffEvidence(options);
   const diagnostics = [...evidence.diagnostics];

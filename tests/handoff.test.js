@@ -191,3 +191,37 @@ test('createAgentHandoff blocks when required pack artifacts are missing', async
   const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
   assert.ok(handoff.diagnostics.some((diagnostic) => diagnostic.severity === 'block'));
 });
+
+test('createAgentHandoff blocks when plan project root does not match supplied projectRoot', async () => {
+  const fixture = await writeHandoffFixture();
+  const otherProjectRoot = join(fixture.base, 'other-project');
+  await mkdir(otherProjectRoot, { recursive: true });
+
+  const result = await createAgentHandoff({
+    planFile: fixture.planFile,
+    projectRoot: otherProjectRoot,
+    qualityReportFile: fixture.qualityReportFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    outDir: join(fixture.base, 'handoff-root-mismatch')
+  });
+
+  assert.equal(result.status, 'blocked');
+  const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
+  assert.ok(handoff.diagnostics.some((diagnostic) => diagnostic.code === 'handoff.projectRoot.mismatch'));
+});
+
+test('createAgentHandoff rejects outDir inside projectRoot before writing artifacts', async () => {
+  const fixture = await writeHandoffFixture();
+  const outDir = join(fixture.projectRoot, 'pixelrosetta-handoff');
+
+  await assert.rejects(
+    () => createAgentHandoff({
+      planFile: fixture.planFile,
+      projectRoot: fixture.projectRoot,
+      qualityReportFile: fixture.qualityReportFile,
+      qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+      outDir
+    }),
+    /outDir must not be inside projectRoot/
+  );
+});
