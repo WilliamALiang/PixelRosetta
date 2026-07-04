@@ -40,6 +40,15 @@ function compactDiagnostic(diagnostic, fixtureId) {
   };
 }
 
+function browserUnavailableSkip(fixtureId) {
+  return {
+    id: fixtureId,
+    code: 'visual.browserUnavailable',
+    severity: 'warning',
+    message: 'Golden screenshot capture was skipped because browser rendering was marked unavailable.'
+  };
+}
+
 async function main(argv = process.argv.slice(2)) {
   // v4 EN: Golden updates capture real screenshots only; browser gaps become explicit skips.
   // v4 中文：golden 更新只采集真实截图；浏览器缺失会变成显式跳过项。
@@ -54,6 +63,11 @@ async function main(argv = process.argv.slice(2)) {
   await mkdir(outDir, { recursive: true });
 
   for (const fixture of manifest.fixtures.filter((item) => item.referenceScreenshot)) {
+    if (acceptBrowserUnavailable) {
+      skipped.push(browserUnavailableSkip(fixture.id));
+      continue;
+    }
+
     const factory = factories[fixture.archiveFactory];
     if (!factory) {
       skipped.push({

@@ -24,6 +24,12 @@ test('update-goldens writes a deterministic report for browserless environments'
         archiveFactory: 'sketchArchiveWithRichTextRuns',
         referenceScreenshot: 'goldens/typography-rich-text.png',
         expected: { importer: 'sketch', minAssetCount: 0, sourceLayerIds: ['artboard-home'] }
+      },
+      {
+        id: 'missing-factory-still-skipped',
+        archiveFactory: 'missingFactory',
+        referenceScreenshot: 'goldens/missing-factory-still-skipped.png',
+        expected: { importer: 'sketch', minAssetCount: 0, sourceLayerIds: ['artboard-home'] }
       }
     ]
   }, null, 2), 'utf8');
@@ -43,6 +49,12 @@ test('update-goldens writes a deterministic report for browserless environments'
   const report = JSON.parse(await readFile(reportPath, 'utf8'));
   assert.equal(report.ok, true);
   assert.equal(report.updated.length, 0);
-  assert.equal(report.skipped[0].id, 'typography-rich-text');
-  assert.ok(['visual.browserUnavailable', 'visual.playwrightMissing'].includes(report.skipped[0].code));
+  assert.deepEqual(report.skipped.map((item) => item.id), [
+    'typography-rich-text',
+    'missing-factory-still-skipped'
+  ]);
+  assert.deepEqual(report.skipped.map((item) => item.code), [
+    'visual.browserUnavailable',
+    'visual.browserUnavailable'
+  ]);
 });
