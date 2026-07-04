@@ -141,6 +141,8 @@ Available tools:
 - `convert_design_to_react`
 - `apply_integration_plan`
 - `evaluate_integration_quality`
+- `create_agent_handoff`
+- `validate_component_adapter`
 - `validate_page_spec`
 
 Large artifacts are written to disk and returned by path.
@@ -357,6 +359,34 @@ and `outDir` for the same read-only flow. v7 never installs dependencies,
 executes target project code, or writes to the target project. Repair plan
 suggestions are advisory only and no repair apply command is exposed in v7.
 
+### v8 Agent Readiness Pack
+
+v8 creates a single agent-facing handoff bundle from v6 integration-pack
+artifacts, v7 quality artifacts, optional visual evidence, and optional adapter
+validation reports:
+
+```bash
+node src/cli.js handoff /tmp/pixelrosetta-vue/pixelrosetta.integration-plan.json \
+  --project-root /path/to/vue-project \
+  --quality-report /tmp/pixelrosetta-quality/pixelrosetta.quality-report.json \
+  --quality-repair-plan /tmp/pixelrosetta-quality/pixelrosetta.quality-repair-plan.json \
+  --out /tmp/pixelrosetta-handoff
+```
+
+The command writes `pixelrosetta.agent-handoff.json` and, when visual inputs are
+missing, an honest degraded `pixelrosetta.visual-evidence.json`. The handoff is
+the first artifact downstream agents should read.
+
+Adapter authors can validate declarative Vue component-library adapters:
+
+```bash
+node src/cli.js validate-adapter path/to/adapter.json --fixtures path/to/fixtures --out /tmp/pixelrosetta-adapter-validation
+```
+
+v8 remains read-only with respect to target projects. It does not install
+dependencies, run Vite, execute Vue or adapter code, or apply quality repair
+suggestions.
+
 ## Golden Updates
 
 Run:
@@ -426,6 +456,15 @@ Example Claude Desktop MCP configuration:
   framework integration.
 - Browser screenshots require local Playwright/browser support. When unavailable,
   the runtime returns diagnostics instead of claiming pixel verification.
+
+## v8 Runtime Boundaries
+
+- Agents should start from `pixelrosetta.agent-handoff.json` when it exists.
+- Visual evidence may be `available`, `partial`, `degraded`, or `invalid`;
+  degraded evidence is explicit and never represented as a fake screenshot.
+- Adapter validation is declarative and read-only; adapter files are parsed as
+  data, not executed as code.
+- Handoff `nextActions` are recommendations and not commands.
 
 ## Normalized Fixture Format
 

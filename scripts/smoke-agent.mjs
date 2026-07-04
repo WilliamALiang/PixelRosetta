@@ -265,6 +265,7 @@ async function main() {
   const codegenDir = join(outDir, 'react');
   const integrationPackDir = join(outDir, 'vue-integration-pack');
   const qualityDir = join(outDir, 'quality');
+  const handoffDir = join(outDir, 'handoff');
   const integrationProjectRoot = join(outDir, 'vue-project');
   await Promise.all([
     previewDir,
@@ -272,7 +273,8 @@ async function main() {
     diffDir,
     codegenDir,
     integrationPackDir,
-    qualityDir
+    qualityDir,
+    handoffDir
   ].map((dir) => mkdir(dir, { recursive: true })));
   await createSmokeVueProject(integrationProjectRoot);
 
@@ -361,6 +363,21 @@ async function main() {
     if (qualityRepairPlan.schemaVersion !== 'pixelrosetta.quality-repair-plan.v1') {
       throw new Error('quality smoke did not write a v7 repair plan');
     }
+    const handoff = await client.request('tools/call', {
+      name: 'create_agent_handoff',
+      arguments: {
+        planFile: join(integrationPackDir, 'pixelrosetta.integration-plan.json'),
+        projectRoot: integrationProjectRoot,
+        qualityReportFile: qualityReportPath,
+        qualityRepairPlanFile: qualityRepairPlanPath,
+        outDir: handoffDir
+      }
+    });
+    const handoffPath = join(handoffDir, 'pixelrosetta.agent-handoff.json');
+    const handoffArtifact = await readNonEmptyJson(handoffPath, 'Agent handoff smoke');
+    if (handoffArtifact.schemaVersion !== 'pixelrosetta.agent-handoff.v1') {
+      throw new Error('handoff smoke did not write a v8 agent handoff');
+    }
 
     process.stdout.write(`${JSON.stringify({
       ok: true,
@@ -400,6 +417,11 @@ async function main() {
         status: quality.structuredContent.status,
         score: quality.structuredContent.score,
         verifiedQualityArtifacts: [qualityReportPath, qualityRepairPlanPath]
+      },
+      agentHandoff: {
+        status: handoff.structuredContent.status,
+        handoffFile: handoff.structuredContent.handoffFile,
+        visualEvidenceFile: handoff.structuredContent.visualEvidenceFile
       }
     }, null, 2)}\n`);
   } finally {
