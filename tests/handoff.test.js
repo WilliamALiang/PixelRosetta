@@ -90,3 +90,23 @@ test('visual evidence marks explicitly supplied invalid PNGs as invalid', async 
   assert.equal(evidence.degraded, true);
   assert.ok(evidence.diagnostics.some((diagnostic) => diagnostic.code === 'visual.screenshotInvalid'));
 });
+
+test('visual evidence marks explicitly supplied invalid diff reports as invalid', async () => {
+  const base = await tempDir('pixelrosetta-visual-invalid-diff-');
+  const expectedScreenshot = join(base, 'expected.png');
+  const actualScreenshot = join(base, 'actual.png');
+  const diffReportFile = join(base, 'missing-report.json');
+  await writePng(expectedScreenshot);
+  await writePng(actualScreenshot);
+
+  const evidence = await buildVisualEvidence({
+    expectedScreenshot,
+    actualScreenshot,
+    diffReportFile,
+    outDir: join(base, 'out')
+  });
+
+  assert.equal(evidence.status, 'invalid');
+  assert.equal(evidence.degraded, true);
+  assert.ok(evidence.diagnostics.some((diagnostic) => diagnostic.code === 'visual.diffReportInvalid'));
+});

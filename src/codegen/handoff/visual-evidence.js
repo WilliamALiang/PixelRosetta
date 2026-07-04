@@ -65,7 +65,7 @@ export async function buildVisualEvidence(options = {}) {
     try {
       diffReport = await readJsonArtifact(inputs.diffReportFile, 'diffReportFile', { mustExist: true });
     } catch (error) {
-      diagnostics.push(handoffDiagnostic('visual.diffReportMissing', 'warn', error.message, { path: inputs.diffReportFile }));
+      diagnostics.push(handoffDiagnostic('visual.diffReportInvalid', 'warn', error.message, { path: inputs.diffReportFile }));
     }
   }
 
@@ -78,7 +78,10 @@ export async function buildVisualEvidence(options = {}) {
 
   const hasValidScreenshots = expected.valid && actual.valid;
   const hasDiff = Boolean(diffReport);
-  const invalid = diagnostics.some((diagnostic) => diagnostic.code === 'visual.screenshotInvalid');
+  const invalid = diagnostics.some((diagnostic) => (
+    diagnostic.code === 'visual.screenshotInvalid' ||
+    diagnostic.code === 'visual.diffReportInvalid'
+  ));
   const status = invalid ? 'invalid' : hasValidScreenshots && hasDiff ? 'available' : hasValidScreenshots || hasDiff ? 'partial' : 'degraded';
   const evidence = {
     schemaVersion: VISUAL_EVIDENCE_SCHEMA_VERSION,
