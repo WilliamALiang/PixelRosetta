@@ -38,6 +38,8 @@ test('exports the v1 MCP tool definitions', () => {
       'convert_design_to_react',
       'apply_integration_plan',
       'evaluate_integration_quality',
+      'create_agent_handoff',
+      'validate_component_adapter',
       'validate_page_spec'
     ]
   );
@@ -184,6 +186,61 @@ test('evaluate_integration_quality MCP tool evaluates v6 integration pack qualit
   const repairPlan = JSON.parse(await readFile(result.structuredContent.repairPlanFile, 'utf8'));
   assert.equal(report.schemaVersion, QUALITY_REPORT_SCHEMA_VERSION);
   assert.equal(repairPlan.schemaVersion, QUALITY_REPAIR_PLAN_SCHEMA_VERSION);
+});
+
+test('create_agent_handoff MCP tool writes handoff artifact', async () => {
+  const base = await applyTempDir('pixelrosetta-mcp-handoff-');
+  const projectRoot = join(base, 'project');
+  const packDir = join(base, 'pack');
+  const qualityDir = join(base, 'quality');
+  await mkdir(projectRoot, { recursive: true });
+  await mkdir(packDir, { recursive: true });
+  await mkdir(qualityDir, { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0' } }), 'utf8');
+  await writeFile(join(packDir, 'pixelrosetta.integration-plan.json'), JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    createdAt: new Date(0).toISOString(),
+    source: { designFile: 'fixture.sketch' },
+    project: { root: projectRoot },
+    policy: { defaultMode: 'dry-run', allowProjectWrites: false, allowPackageInstall: false },
+    actions: [],
+    files: [],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(join(packDir, 'component-map.generated.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.component-map.v1', entries: [] }), 'utf8');
+  await writeFile(join(packDir, 'adapter-lock.generated.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.adapter-lock.v1', runtime: 'vue3', adapters: [] }), 'utf8');
+  await writeFile(join(packDir, 'integration-validation-report.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.integration-validation.v1', status: 'pass', diagnostics: [] }), 'utf8');
+  await writeFile(join(packDir, 'usage-notes.md'), '# usage\n', 'utf8');
+  await writeFile(join(qualityDir, 'pixelrosetta.quality-report.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.quality-report.v1', status: 'pass', score: 0.9, threshold: 0.85, diagnostics: [] }), 'utf8');
+  await writeFile(join(qualityDir, 'pixelrosetta.quality-repair-plan.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.quality-repair-plan.v1', suggestions: [] }), 'utf8');
+
+  const result = await callPixelRosettaTool('create_agent_handoff', {
+    planFile: join(packDir, 'pixelrosetta.integration-plan.json'),
+    projectRoot,
+    qualityReportFile: join(qualityDir, 'pixelrosetta.quality-report.json'),
+    qualityRepairPlanFile: join(qualityDir, 'pixelrosetta.quality-repair-plan.json'),
+    outDir: join(base, 'handoff')
+  });
+
+  assert.match(result.structuredContent.handoffFile, /pixelrosetta\.agent-handoff\.json$/);
+});
+
+test('validate_component_adapter MCP tool writes validation report', async () => {
+  const base = await applyTempDir('pixelrosetta-mcp-adapter-');
+  const adapterFile = join(base, 'adapter.json');
+  await writeFile(adapterFile, JSON.stringify({
+    protocolVersion: 'pixelrosetta.component-binding.v1',
+    id: 'test-lib',
+    runtime: 'vue3',
+    components: [{ name: 'TestButton', roles: ['button'], props: {} }]
+  }), 'utf8');
+
+  const result = await callPixelRosettaTool('validate_component_adapter', {
+    adapterFile,
+    outDir: join(base, 'adapter-validation')
+  });
+
+  assert.match(result.structuredContent.reportFile, /pixelrosetta\.adapter-validation-report\.json$/);
 });
 
 test('apply_integration_plan MCP tool applies accepted supported integration action', async () => {

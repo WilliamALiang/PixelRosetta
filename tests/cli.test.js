@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -114,4 +114,69 @@ test('validate returns status 0 for valid specs and status 1 for invalid specs',
   const output = jsonStdout(invalidResult);
   assert.equal(output.valid, false);
   assert.equal(output.diagnostics[0].code, 'schema.required');
+});
+
+test('handoff CLI writes v8 agent handoff artifact', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-handoff-'));
+  const projectRoot = join(base, 'project');
+  const packDir = join(base, 'pack');
+  const qualityDir = join(base, 'quality');
+  const handoffDir = join(base, 'handoff');
+  await Promise.all([
+    mkdir(projectRoot, { recursive: true }),
+    mkdir(packDir, { recursive: true }),
+    mkdir(qualityDir, { recursive: true })
+  ]);
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0' } }), 'utf8');
+  await writeFile(join(packDir, 'pixelrosetta.integration-plan.json'), JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    createdAt: new Date(0).toISOString(),
+    source: { designFile: 'fixture.sketch' },
+    project: { root: projectRoot, detectedVueVersion: '^3.5.0' },
+    policy: { defaultMode: 'dry-run', allowProjectWrites: false, allowPackageInstall: false },
+    actions: [],
+    files: [],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(join(packDir, 'component-map.generated.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.component-map.v1', entries: [] }), 'utf8');
+  await writeFile(join(packDir, 'adapter-lock.generated.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.adapter-lock.v1', runtime: 'vue3', adapters: [] }), 'utf8');
+  await writeFile(join(packDir, 'integration-validation-report.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.integration-validation.v1', status: 'pass', diagnostics: [] }), 'utf8');
+  await writeFile(join(packDir, 'usage-notes.md'), '# usage\n', 'utf8');
+  await writeFile(join(qualityDir, 'pixelrosetta.quality-report.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.quality-report.v1', status: 'pass', score: 0.9, threshold: 0.85, diagnostics: [] }), 'utf8');
+  await writeFile(join(qualityDir, 'pixelrosetta.quality-repair-plan.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.quality-repair-plan.v1', suggestions: [] }), 'utf8');
+
+  const result = runCli([
+    'handoff',
+    join(packDir, 'pixelrosetta.integration-plan.json'),
+    '--project-root',
+    projectRoot,
+    '--quality-report',
+    join(qualityDir, 'pixelrosetta.quality-report.json'),
+    '--quality-repair-plan',
+    join(qualityDir, 'pixelrosetta.quality-repair-plan.json'),
+    '--out',
+    handoffDir
+  ]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  assert.match(output.handoffFile, /pixelrosetta\.agent-handoff\.json$/);
+});
+
+test('validate-adapter CLI writes adapter validation report', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-adapter-'));
+  const adapterFile = join(base, 'adapter.json');
+  const outDir = join(base, 'out');
+  await writeFile(adapterFile, JSON.stringify({
+    protocolVersion: 'pixelrosetta.component-binding.v1',
+    id: 'test-lib',
+    runtime: 'vue3',
+    components: [{ name: 'TestButton', roles: ['button'], props: {} }]
+  }), 'utf8');
+
+  const result = runCli(['validate-adapter', adapterFile, '--out', outDir]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  assert.match(output.reportFile, /pixelrosetta\.adapter-validation-report\.json$/);
 });

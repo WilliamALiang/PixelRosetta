@@ -1,6 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { validateComponentAdapter } from '../codegen/adapters/validate.js';
+import { createAgentHandoff } from '../codegen/handoff/create.js';
 import { generateHtmlUi } from '../codegen/html.js';
 import { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
 import { applyIntegrationPlan } from '../codegen/integration/apply.js';
@@ -253,9 +255,44 @@ export const pixelRosettaTools = [
         planFile: { type: 'string', description: 'Path to pixelrosetta.integration-plan.json.' },
         projectRoot: { type: 'string', description: 'Target Vue project root for static quality checks.' },
         pageSpecFile: { type: 'string', description: 'Optional Agent Page Spec JSON artifact.' },
+        visualEvidenceFile: { type: 'string', description: 'Optional PixelRosetta Visual Evidence Protocol JSON artifact.' },
         expectedScreenshot: { type: 'string', description: 'Optional expected PNG screenshot.' },
         actualScreenshot: { type: 'string', description: 'Optional generated PNG screenshot.' },
         threshold: { type: 'number', description: 'Quality score threshold.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
+    name: 'create_agent_handoff',
+    description: 'Write a conservative PixelRosetta v8 agent handoff artifact from validated integration-pack evidence.',
+    inputSchema: {
+      type: 'object',
+      required: ['planFile', 'projectRoot', 'outDir'],
+      properties: {
+        planFile: { type: 'string', description: 'Path to pixelrosetta.integration-plan.json.' },
+        projectRoot: { type: 'string', description: 'Target Vue project root. Must match the plan project root.' },
+        outDir: outDirProperty,
+        qualityReportFile: { type: 'string', description: 'Optional pixelrosetta.quality-report.json artifact.' },
+        qualityRepairPlanFile: { type: 'string', description: 'Optional pixelrosetta.quality-repair-plan.json artifact.' },
+        visualEvidenceFile: { type: 'string', description: 'Optional PixelRosetta Visual Evidence Protocol JSON artifact.' },
+        pageSpecFile: { type: 'string', description: 'Optional Agent Page Spec JSON artifact.' },
+        expectedScreenshot: { type: 'string', description: 'Optional expected PNG screenshot.' },
+        actualScreenshot: { type: 'string', description: 'Optional actual PNG screenshot.' },
+        diffReportFile: { type: 'string', description: 'Optional visual diff report JSON artifact.' },
+        diffImageFile: { type: 'string', description: 'Optional visual diff PNG artifact.' }
+      }
+    }
+  },
+  {
+    name: 'validate_component_adapter',
+    description: 'Validate a declarative Vue component-library adapter file and optional fixtures without importing project code.',
+    inputSchema: {
+      type: 'object',
+      required: ['adapterFile'],
+      properties: {
+        adapterFile: { type: 'string', description: 'Path to a declarative adapter JSON artifact.' },
+        fixturesDir: { type: 'string', description: 'Optional directory of adapter validation fixtures.' },
         outDir: outDirProperty
       }
     }
@@ -515,10 +552,35 @@ export async function callPixelRosettaTool(name, args = {}) {
       planFile: args.planFile,
       projectRoot: args.projectRoot,
       pageSpecFile: args.pageSpecFile ?? null,
+      visualEvidenceFile: args.visualEvidenceFile ?? null,
       expectedScreenshot: args.expectedScreenshot ?? null,
       actualScreenshot: args.actualScreenshot ?? null,
       threshold: args.threshold ?? 0.85,
       outDir: args.outDir
+    }));
+  }
+
+  if (name === 'create_agent_handoff') {
+    return toolResult(await createAgentHandoff({
+      planFile: args.planFile,
+      projectRoot: args.projectRoot,
+      outDir: args.outDir,
+      qualityReportFile: args.qualityReportFile ?? null,
+      qualityRepairPlanFile: args.qualityRepairPlanFile ?? null,
+      visualEvidenceFile: args.visualEvidenceFile ?? null,
+      pageSpecFile: args.pageSpecFile ?? null,
+      expectedScreenshot: args.expectedScreenshot ?? null,
+      actualScreenshot: args.actualScreenshot ?? null,
+      diffReportFile: args.diffReportFile ?? null,
+      diffImageFile: args.diffImageFile ?? null
+    }));
+  }
+
+  if (name === 'validate_component_adapter') {
+    return toolResult(await validateComponentAdapter({
+      adapterFile: args.adapterFile,
+      fixturesDir: args.fixturesDir ?? null,
+      outDir: args.outDir ?? null
     }));
   }
 

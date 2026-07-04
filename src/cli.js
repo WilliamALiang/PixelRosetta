@@ -3,6 +3,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { validateComponentAdapter } from './codegen/adapters/validate.js';
+import { createAgentHandoff } from './codegen/handoff/create.js';
 import { generateHtmlUi } from './codegen/html.js';
 import { evaluateIntegrationQuality } from './codegen/quality/evaluate.js';
 import { normalizeQualityThreshold } from './codegen/quality/schema.js';
@@ -65,6 +67,8 @@ function usage() {
       'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
       'pixelrosetta quality-check <integration-plan-json> --project-root <dir> --out <dir> [--page-spec <file>] [--expected-screenshot <png>] [--actual-screenshot <png>] [--threshold <score>]',
+      'pixelrosetta handoff <integration-plan-json> --project-root <dir> --quality-report <file> --quality-repair-plan <file> --visual-evidence <file> --out <dir>',
+      'pixelrosetta validate-adapter <adapter-json> --fixtures <dir> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -195,6 +199,7 @@ async function qualityCheckCommand(args) {
   const projectRoot = readFlag(args, '--project-root');
   const outDir = readFlag(args, '--out');
   const pageSpecFile = readFlag(args, '--page-spec');
+  const visualEvidenceFile = readFlag(args, '--visual-evidence');
   const expectedScreenshot = readFlag(args, '--expected-screenshot');
   const actualScreenshot = readFlag(args, '--actual-screenshot');
   const thresholdValue = readFlag(args, '--threshold', '0.85');
@@ -209,9 +214,44 @@ async function qualityCheckCommand(args) {
     projectRoot,
     outDir,
     pageSpecFile,
+    visualEvidenceFile,
     expectedScreenshot,
     actualScreenshot,
     threshold
+  }));
+}
+
+async function handoffCommand(args) {
+  const planFile = args[0];
+  const projectRoot = readFlag(args, '--project-root');
+  const outDir = readFlag(args, '--out');
+  if (!planFile || !projectRoot || !outDir) {
+    throw new Error('handoff requires <integration-plan-json> --project-root <dir> --out <dir>');
+  }
+  printJson(await createAgentHandoff({
+    planFile,
+    projectRoot,
+    outDir,
+    qualityReportFile: readFlag(args, '--quality-report'),
+    qualityRepairPlanFile: readFlag(args, '--quality-repair-plan'),
+    visualEvidenceFile: readFlag(args, '--visual-evidence'),
+    pageSpecFile: readFlag(args, '--page-spec'),
+    expectedScreenshot: readFlag(args, '--expected-screenshot'),
+    actualScreenshot: readFlag(args, '--actual-screenshot'),
+    diffReportFile: readFlag(args, '--diff-report'),
+    diffImageFile: readFlag(args, '--diff-image')
+  }));
+}
+
+async function validateAdapterCommand(args) {
+  const adapterFile = args[0];
+  if (!adapterFile) {
+    throw new Error('validate-adapter requires <adapter-json>');
+  }
+  printJson(await validateComponentAdapter({
+    adapterFile,
+    fixturesDir: readFlag(args, '--fixtures'),
+    outDir: readFlag(args, '--out')
   }));
 }
 
@@ -453,6 +493,16 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'quality-check') {
     await qualityCheckCommand(args);
+    return;
+  }
+
+  if (command === 'handoff') {
+    await handoffCommand(args);
+    return;
+  }
+
+  if (command === 'validate-adapter') {
+    await validateAdapterCommand(args);
     return;
   }
 

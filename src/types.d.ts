@@ -580,6 +580,7 @@ export interface EvaluateIntegrationQualityOptions {
   planFile: string;
   projectRoot: string;
   pageSpecFile?: string | null;
+  visualEvidenceFile?: string | null;
   expectedScreenshot?: string | null;
   actualScreenshot?: string | null;
   threshold?: number;
@@ -721,6 +722,45 @@ export interface RunHtmlRepairLoopDependencies {
   }) => Promise<ApplyHtmlRepairPlanResult>;
 }
 
+export type AgentHandoffStatus = 'ready' | 'needs-review' | 'blocked';
+export type VisualEvidenceStatus = 'available' | 'partial' | 'degraded' | 'invalid';
+export type AdapterValidationStatus = 'pass' | 'warn' | 'fail';
+
+export interface CreateAgentHandoffOptions {
+  planFile: string;
+  projectRoot: string;
+  outDir: string;
+  qualityReportFile?: string | null;
+  qualityRepairPlanFile?: string | null;
+  visualEvidenceFile?: string | null;
+  pageSpecFile?: string | null;
+  expectedScreenshot?: string | null;
+  actualScreenshot?: string | null;
+  diffReportFile?: string | null;
+  diffImageFile?: string | null;
+}
+
+export interface CreateAgentHandoffResult {
+  status: AgentHandoffStatus;
+  handoffFile: string;
+  visualEvidenceFile?: string | null;
+  diagnostics: Diagnostic[];
+}
+
+export interface ValidateComponentAdapterOptions {
+  adapterFile?: string | null;
+  adapter?: Record<string, unknown> | null;
+  fixturesDir?: string | null;
+  outDir?: string | null;
+}
+
+export interface ValidateComponentAdapterResult {
+  status: AdapterValidationStatus;
+  score: number;
+  report: Record<string, unknown>;
+  reportFile?: string | null;
+}
+
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
@@ -731,9 +771,13 @@ export function writeHtmlPreview(spec: AgentPageSpec, outDir: string): Promise<{
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
+export function createAgentHandoff(options: CreateAgentHandoffOptions): Promise<CreateAgentHandoffResult>;
 export function evaluateIntegrationQuality(
   options: EvaluateIntegrationQualityOptions
 ): Promise<EvaluateIntegrationQualityResult>;
+export function validateComponentAdapter(
+  options: ValidateComponentAdapterOptions
+): Promise<ValidateComponentAdapterResult>;
 export function runHtmlRepairLoop(
   input: RunHtmlRepairLoopInput,
   dependencies?: RunHtmlRepairLoopDependencies
