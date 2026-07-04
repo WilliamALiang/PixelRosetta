@@ -20,11 +20,19 @@ async function allowedDarwinRootAlias(current, root, segment, index) {
   return aliasTarget === expectedTarget ? aliasTarget : null;
 }
 
+function assertNoRawTraversal(filePath, label) {
+  const segments = String(filePath).split(/[\\/]+/);
+  if (segments.includes('..')) {
+    throw new Error(`${label} path traversal is not allowed: ${filePath}`);
+  }
+}
+
 export async function assertSafePath(
   filePath,
   label,
   { mustExist = true, leafType = null, allowMissingLeaf = false } = {}
 ) {
+  assertNoRawTraversal(filePath, label);
   const absolutePath = resolve(filePath);
   const { root } = parse(absolutePath);
   const segments = absolutePath.slice(root.length).split(sep).filter(Boolean);

@@ -104,9 +104,23 @@ export function normalizeAdapterToV2(adapter) {
     libraryVersionRange: adapter.libraryVersionRange ?? 'project',
     imports: adapter.imports ?? {},
     defaultTheme: adapter.defaultTheme ?? {},
+    ...(Array.isArray(adapter.componentLibraries)
+      ? {
+          componentLibraries: adapter.componentLibraries
+            .map((library) => ({
+              id: library.id,
+              ...(typeof library.priority === 'number' ? { priority: library.priority } : {}),
+              ...(library.versionRange ? { versionRange: library.versionRange } : {})
+            }))
+            .filter((library) => library.id)
+        }
+      : {}),
+    ...(Array.isArray(adapter.unsupportedRoles) ? { unsupportedRoles: [...adapter.unsupportedRoles] } : {}),
     components: (adapter.components ?? []).map((component) => ({
       name: component.name,
       roles: component.roles ?? [],
+      ...(component.library ? { library: component.library } : {}),
+      ...(component.libraryId ? { libraryId: component.libraryId } : {}),
       props: Object.fromEntries(Object.entries(component.props ?? {}).map(([key, value]) => [key, normalizeProp(value)])),
       ...(Object.prototype.hasOwnProperty.call(component, 'slots')
         ? { slots: normalizeSlots(component.slots) }

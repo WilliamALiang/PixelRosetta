@@ -9,7 +9,7 @@ import {
 import { ADAPTER_VALIDATION_REPORT_SCHEMA_VERSION } from '../handoff/schema.js';
 import { loadAdapterFixtures } from './fixtures.js';
 
-const REQUIRED_SEMANTICS = ['button', 'input', 'card', 'image', 'tag'];
+const REQUIRED_SEMANTICS = ['button', 'input', 'card', 'image', 'list', 'tab', 'modal', 'form', 'navigation', 'tag'];
 const DEEP_SELECTOR_PATTERN = /(^|[^-]):deep\b|::v-deep\b/;
 
 function diagnostic(code, severity, message, details = {}) {
@@ -30,10 +30,88 @@ function schemaDimension(adapter) {
 
 function semanticsDimension(adapter) {
   const roles = new Set(adapter.components.flatMap((component) => component.roles ?? []));
-  const missing = REQUIRED_SEMANTICS.filter((role) => !roles.has(role));
+  const unsupportedRoles = new Set(Array.isArray(adapter.unsupportedRoles) ? adapter.unsupportedRoles : []);
+  const missing = REQUIRED_SEMANTICS.filter((role) => !roles.has(role) && !unsupportedRoles.has(role));
+  const explicitlyUnsupported = REQUIRED_SEMANTICS.filter((role) => !roles.has(role) && unsupportedRoles.has(role));
   return {
     score: scoreFromMissing(REQUIRED_SEMANTICS.length, missing.length),
-    diagnostics: missing.map((role) => diagnostic('adapterValidation.semanticCoverageMissing', 'warn', `Adapter does not declare a component for semantic role: ${role}`, { role }))
+    diagnostics: [
+      ...missing.map((role) => diagnostic('adapterValidation.semanticCoverageMissing', 'warn', `Adapter does not declare a component for semantic role: ${role}`, { role })),
+      ...explicitlyUnsupported.map((role) => diagnostic('adapterValidation.semanticCoverageUnsupported', 'info', `Adapter explicitly marks semantic role as unsupported: ${role}`, { role }))
+    ]
+  };
+}
+
+function libraryIdsFromMetadata(componentLibraries) {
+  return new Set(componentLibraries.map((library) => library.id));
+}
+
+function componentLibraryReferences(component) {
+  const references = [];
+  if (typeof component.library === 'string') references.push(component.library);
+  if (typeof component.libraryId === 'string') references.push(component.libraryId);
+  for (const sourceRef of component.sourceRefs ?? []) {
+    if (typeof sourceRef?.library === 'string') references.push(sourceRef.library);
+    if (typeof sourceRef?.libraryId === 'string') references.push(sourceRef.libraryId);
+  }
+  return [...new Set(references)];
+}
+
+function normalizedComponentLibraries(adapter, rawAdapter = adapter) {
+  const componentLibraries = rawAdapter?.componentLibraries ?? adapter.componentLibraries;
+  if (!Array.isArray(componentLibraries)) return [];
+  return componentLibraries
+    .map((library) => ({
+      id: typeof library?.id === 'string' ? library.id : null,
+      ...(typeof library?.priority === 'number' ? { priority: library.priority } : {}),
+      ...(typeof library?.versionRange === 'string' ? { versionRange: library.versionRange } : {})
+    }))
+    .filter((library) => library.id);
+}
+
+function componentLibrariesDimension(adapter, rawAdapter = adapter) {
+  const componentLibraries = rawAdapter?.componentLibraries ?? adapter.componentLibraries;
+  if (componentLibraries === undefined) {
+    return { score: 1, diagnostics: [] };
+  }
+  const diagnostics = [];
+  if (!Array.isArray(componentLibraries) || componentLibraries.length === 0) {
+    return {
+      score: 0,
+      diagnostics: [
+        diagnostic('adapterValidation.componentLibrariesInvalid', 'error', 'componentLibraries must be a non-empty array when provided')
+      ]
+    };
+  }
+
+  const seen = new Set();
+  for (const [index, library] of componentLibraries.entries()) {
+    if (!library || typeof library !== 'object' || typeof library.id !== 'string' || library.id.length === 0) {
+      diagnostics.push(diagnostic('adapterValidation.componentLibraryIdMissing', 'error', 'componentLibraries entries require string id', { path: `componentLibraries[${index}].id` }));
+      continue;
+    }
+    if (seen.has(library.id)) {
+      diagnostics.push(diagnostic('adapterValidation.componentLibraryDuplicate', 'error', `Duplicate component library id: ${library.id}`, { library: library.id }));
+    }
+    seen.add(library.id);
+    if (library.priority !== undefined && (typeof library.priority !== 'number' || !Number.isFinite(library.priority))) {
+      diagnostics.push(diagnostic('adapterValidation.componentLibraryPriorityInvalid', 'error', `Component library priority must be a finite number: ${library.id}`, { library: library.id }));
+    }
+  }
+
+  const libraryIds = libraryIdsFromMetadata(normalizedComponentLibraries(adapter, rawAdapter));
+  const components = Array.isArray(rawAdapter?.components) ? rawAdapter.components : adapter.components;
+  for (const component of components ?? []) {
+    for (const library of componentLibraryReferences(component)) {
+      if (!libraryIds.has(library)) {
+        diagnostics.push(diagnostic('adapterValidation.componentLibraryUnknown', 'error', `Component ${component.name} references unknown component library: ${library}`, { component: component.name, library }));
+      }
+    }
+  }
+
+  return {
+    score: diagnostics.length === 0 ? 1 : 0,
+    diagnostics
   };
 }
 
@@ -170,6 +248,7 @@ export async function validateComponentAdapter(options = {}) {
     semantics: semanticsDimension(adapter),
     slots: slotsDimension(adapter),
     theme: themeDimension(adapter),
+    componentLibraries: componentLibrariesDimension(adapter, rawAdapter),
     overridePolicy: overridePolicyDimension(adapter, rawAdapter),
     fixtures: fixturesDimension(adapter, fixtures)
   };
@@ -179,7 +258,11 @@ export async function validateComponentAdapter(options = {}) {
   const report = {
     schemaVersion: ADAPTER_VALIDATION_REPORT_SCHEMA_VERSION,
     createdAt: new Date(0).toISOString(),
-    adapter: { id: adapter.id, version: String(adapter.adapterSdkVersion) },
+    adapter: {
+      id: adapter.id,
+      version: String(adapter.adapterSdkVersion),
+      componentLibraries: normalizedComponentLibraries(adapter, rawAdapter)
+    },
     status,
     score,
     dimensions,

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import {
@@ -28,6 +29,28 @@ async function safeOptionalJson(filePath, label, diagnostics, role) {
       error.message,
       { role, path: resolve(filePath) }
     ));
+    return null;
+  }
+}
+
+async function safeJsonPayload(filePath, label, role) {
+  try {
+    const value = await readJsonArtifact(filePath, label, { mustExist: false });
+    return value == null ? null : { role, value };
+  } catch {
+    return null;
+  }
+}
+
+async function safeTextPayload(filePath, label, role) {
+  try {
+    const safePath = await assertSafePath(filePath, label, { mustExist: false, leafType: 'file' });
+    const value = await readFile(safePath, 'utf8').catch((error) => {
+      if (error?.code === 'ENOENT') return null;
+      throw error;
+    });
+    return value == null ? null : { role, value };
+  } catch {
     return null;
   }
 }
@@ -88,16 +111,22 @@ export async function loadHandoffEvidence(options = {}) {
   const packDir = dirname(planFile);
   const diagnostics = [];
   const artifacts = [];
+  const artifactPayloads = [];
 
   for (const [role, fileName, schemaVersion, required] of REQUIRED_PACK_ARTIFACTS) {
+    const artifactPath = role === 'integration-plan' ? planFile : join(packDir, fileName);
     const result = await describeArtifact({
       role,
-      path: role === 'integration-plan' ? planFile : join(packDir, fileName),
+      path: artifactPath,
       expectedSchemaVersion: schemaVersion,
       required
     });
     artifacts.push(result.artifact);
     diagnostics.push(...result.diagnostics);
+    const payload = schemaVersion
+      ? await safeJsonPayload(artifactPath, role, role)
+      : await safeTextPayload(artifactPath, role, role);
+    if (payload) artifactPayloads.push(payload);
   }
 
   const optionalArtifacts = [
@@ -128,6 +157,9 @@ export async function loadHandoffEvidence(options = {}) {
     ));
   }
   const plan = await readJsonArtifact(planFile, 'planFile', { mustExist: true });
+  if (!artifactPayloads.some((payload) => payload.role === 'integration-plan')) {
+    artifactPayloads.push({ role: 'integration-plan', value: plan });
+  }
   if (plan?.project?.root && resolve(plan.project.root) !== resolve(projectRoot)) {
     diagnostics.push(handoffDiagnostic(
       'handoff.projectRoot.mismatch',
@@ -137,14 +169,20 @@ export async function loadHandoffEvidence(options = {}) {
     ));
   }
 
+  const qualityReport = await safeOptionalJson(options.qualityReportFile, 'qualityReportFile', diagnostics, 'quality-report');
+  const qualityRepairPlan = await safeOptionalJson(options.qualityRepairPlanFile, 'qualityRepairPlanFile', diagnostics, 'quality-repair-plan');
+  if (qualityReport) artifactPayloads.push({ role: 'quality-report', value: qualityReport });
+  if (qualityRepairPlan) artifactPayloads.push({ role: 'quality-repair-plan', value: qualityRepairPlan });
+
   return {
     planFile,
     packDir,
     projectRoot,
     plan,
-    qualityReport: await safeOptionalJson(options.qualityReportFile, 'qualityReportFile', diagnostics, 'quality-report'),
-    qualityRepairPlan: await safeOptionalJson(options.qualityRepairPlanFile, 'qualityRepairPlanFile', diagnostics, 'quality-repair-plan'),
+    qualityReport,
+    qualityRepairPlan,
     artifacts,
+    artifactPayloads,
     diagnostics
   };
 }

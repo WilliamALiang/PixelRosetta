@@ -3,6 +3,7 @@ import { dirname, join, parse, resolve, sep } from 'node:path';
 
 import { scanVueProject } from '../binding/project-scan.js';
 import { loadVisualEvidence } from '../handoff/visual-evidence.js';
+import { qualityDiagnostic } from './schema.js';
 
 async function pathInfo(filePath) {
   try {
@@ -94,6 +95,40 @@ async function readPackArtifactJsonIfExists(packDir, fileName, label) {
   return readJsonIfExists(artifactPath);
 }
 
+async function loadOptionalVisualEvidence(filePath) {
+  if (!filePath) {
+    return { resolvedVisualEvidenceFile: null, visualEvidence: null };
+  }
+  try {
+    const resolvedVisualEvidenceFile = await assertPathDoesNotUseSymlink(filePath, 'visualEvidenceFile', {
+      mustExist: true,
+      leafType: 'file'
+    });
+    return {
+      resolvedVisualEvidenceFile,
+      visualEvidence: await loadVisualEvidence(resolvedVisualEvidenceFile)
+    };
+  } catch (error) {
+    const resolvedVisualEvidenceFile = resolve(filePath);
+    return {
+      resolvedVisualEvidenceFile,
+      visualEvidence: {
+        status: 'invalid',
+        degraded: true,
+        evidenceFile: resolvedVisualEvidenceFile,
+        diagnostics: [
+          qualityDiagnostic(
+            'quality.visualEvidence.invalidFile',
+            'warn',
+            error.message,
+            { path: resolvedVisualEvidenceFile }
+          )
+        ]
+      }
+    };
+  }
+}
+
 function isContainedPath(parentPath, childPath) {
   return childPath === parentPath || childPath.startsWith(`${parentPath}${sep}`);
 }
@@ -131,12 +166,7 @@ export async function loadQualityEvidence({
         leafType: 'file'
       })
     : null;
-  const resolvedVisualEvidenceFile = visualEvidenceFile
-    ? await assertPathDoesNotUseSymlink(visualEvidenceFile, 'visualEvidenceFile', {
-        mustExist: true,
-        leafType: 'file'
-      })
-    : null;
+  const { resolvedVisualEvidenceFile, visualEvidence } = await loadOptionalVisualEvidence(visualEvidenceFile);
 
   const packDir = dirname(resolvedPlanFile);
   if (resolvedOutDir && !isContainedPath(resolvedOutDir, resolvedPlanFile)) {
@@ -182,9 +212,6 @@ export async function loadQualityEvidence({
     'generationReport'
   );
   const pageSpec = await readJsonIfExists(resolvedPageSpecFile);
-  const visualEvidence = resolvedVisualEvidenceFile
-    ? await loadVisualEvidence(resolvedVisualEvidenceFile)
-    : null;
   const currentProject = await scanVueProject({ projectRoot: resolvedProjectRoot });
 
   return {

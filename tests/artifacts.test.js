@@ -47,6 +47,22 @@ test('artifact helpers reject symlinked paths and unsafe leaf types', async () =
   );
 });
 
+test('artifact helpers reject raw path traversal before resolving paths', async () => {
+  const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-artifacts-traversal-'));
+  const outDir = await prepareArtifactOutDir(join(base, 'out'));
+  const filePath = await writeJsonArtifact(join(outDir, 'artifact.json'), { ok: true });
+
+  await assert.rejects(
+    () => assertSafePath(`${outDir}/../out/artifact.json`, 'artifact', { mustExist: true, leafType: 'file' }),
+    /path traversal/
+  );
+  await assert.rejects(
+    () => prepareArtifactOutDir(`${base}/out/../other-out`),
+    /path traversal/
+  );
+  assert.deepEqual(await readJsonArtifact(filePath, 'artifact'), { ok: true });
+});
+
 test('artifact helpers validate PNG signatures without inventing visual evidence', async () => {
   const base = await mkdtemp(join(await realpath(tmpdir()), 'pixelrosetta-artifacts-png-'));
   const pngPath = join(base, 'image.png');

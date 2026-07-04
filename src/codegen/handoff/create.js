@@ -9,7 +9,56 @@ import {
   readinessStatus
 } from './schema.js';
 
-const UNSAFE_INPUT_PATTERN = /pnpm install|npm install|yarn add|rm -rf|vite|exec\(|spawn\(/i;
+const UNSAFE_INPUT_RULES = [
+  {
+    category: 'package install',
+    pattern: /\b(?:pnpm|npm|yarn|bun)\s+(?:install|add|ci|dlx)\b|\bnpx\b/i
+  },
+  {
+    category: 'project execution',
+    pattern: /\b(?:pnpm|npm|yarn|bun)\s+run\s+(?:build|dev)\b|\bnode\s+(?:\.\/)?scripts\/[^\s"'`]+|\bvite\s+(?:build|dev)\b|\b(?:exec|spawn)\s*\(/i
+  },
+  {
+    category: 'destructive delete',
+    pattern: /\brm\s+-(?:r[fm]*|f)\b(?:\s+[^\s"'`]+)?|\b(?:delete|remove)\s+(?:the\s+)?(?:(?:file|dir|directory|folder)\s+)?(?:\.\/)?[^\s"'`]+/i
+  },
+  {
+    category: 'deep selector',
+    pattern: /(^|[^-]):deep\b|::v-deep\b/i
+  }
+];
+
+function stableArtifactText(value) {
+  if (typeof value === 'string') return value;
+  if (value == null) return '';
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function unsafeArtifactDiagnostics(payloads = []) {
+  const diagnostics = [];
+  const seen = new Set();
+  for (const payload of payloads) {
+    const text = stableArtifactText(payload.value);
+    for (const rule of UNSAFE_INPUT_RULES) {
+      const match = text.match(rule.pattern);
+      if (!match) continue;
+      const key = `${payload.role}:${rule.category}:${match[0]}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      diagnostics.push(handoffDiagnostic(
+        'handoff.inputUnsafeActionDetected',
+        'block',
+        `${payload.role} contains unsafe ${rule.category} text`,
+        { role: payload.role, category: rule.category, match: match[0] }
+      ));
+    }
+  }
+  return diagnostics;
+}
 
 function nextActions({ qualityReport, qualityRepairPlan }) {
   const actions = [];
@@ -102,13 +151,7 @@ export async function createAgentHandoff(options = {}) {
       'Visual evidence is invalid and needs review'
     ));
   }
-  if (UNSAFE_INPUT_PATTERN.test(JSON.stringify(evidence.plan))) {
-    diagnostics.push(handoffDiagnostic(
-      'handoff.inputUnsafeActionDetected',
-      'block',
-      'Input artifacts mention unsafe project execution or installation'
-    ));
-  }
+  diagnostics.push(...unsafeArtifactDiagnostics(evidence.artifactPayloads));
 
   const qualityGate = qualityGateSummary(evidence);
   const status = readinessStatus({

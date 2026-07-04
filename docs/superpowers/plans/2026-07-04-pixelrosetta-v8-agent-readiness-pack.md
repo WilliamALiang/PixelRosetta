@@ -17,6 +17,7 @@ Status: implemented and locally verified on branch `pixelrosetta-v6-project-inte
 - Added Adapter Validation Kit for declarative Vue component-library adapters.
 - Connected visual evidence to v7 quality evaluation.
 - Exposed v8 through CLI, MCP, public exports, TypeScript declarations, README, and agent smoke.
+- Addressed final review fixes for expanded adapter semantics, plural component-library metadata, unsafe artifact scanning, invalid visual-evidence degradation, and raw path-traversal rejection.
 - Verified with focused v8 tests, `pnpm test`, `pnpm exec node scripts/smoke-agent.mjs`, `git diff --check HEAD`, and safety scans.
 
 ## Global Constraints

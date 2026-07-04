@@ -83,6 +83,10 @@ export async function buildVisualEvidence(options = {}) {
     diagnostic.code === 'visual.diffReportInvalid'
   ));
   const status = invalid ? 'invalid' : hasValidScreenshots && hasDiff ? 'available' : hasValidScreenshots || hasDiff ? 'partial' : 'degraded';
+  const invalidReason = diagnostics.find((diagnostic) => (
+    diagnostic.code === 'visual.screenshotInvalid' ||
+    diagnostic.code === 'visual.diffReportInvalid'
+  ))?.code ?? null;
   const evidence = {
     schemaVersion: VISUAL_EVIDENCE_SCHEMA_VERSION,
     createdAt: new Date(0).toISOString(),
@@ -102,7 +106,7 @@ export async function buildVisualEvidence(options = {}) {
     clusters: clustersFromDiff(diffReport),
     fallback: {
       used: status === 'degraded',
-      reason: status === 'degraded' ? 'visual.evidenceMissing' : null
+      reason: status === 'degraded' ? 'visual.evidenceMissing' : invalidReason
     },
     diagnostics
   };

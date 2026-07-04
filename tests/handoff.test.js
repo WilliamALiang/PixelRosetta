@@ -89,6 +89,7 @@ test('visual evidence marks explicitly supplied invalid PNGs as invalid', async 
 
   assert.equal(evidence.status, 'invalid');
   assert.equal(evidence.degraded, true);
+  assert.equal(evidence.fallback.reason, 'visual.screenshotInvalid');
   assert.ok(evidence.diagnostics.some((diagnostic) => diagnostic.code === 'visual.screenshotInvalid'));
 });
 
@@ -109,6 +110,7 @@ test('visual evidence marks explicitly supplied invalid diff reports as invalid'
 
   assert.equal(evidence.status, 'invalid');
   assert.equal(evidence.degraded, true);
+  assert.equal(evidence.fallback.reason, 'visual.diffReportInvalid');
   assert.ok(evidence.diagnostics.some((diagnostic) => diagnostic.code === 'visual.diffReportInvalid'));
 });
 
@@ -211,6 +213,36 @@ test('createAgentHandoff blocks when required pack artifacts are missing', async
   assert.equal(result.status, 'blocked');
   const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
   assert.ok(handoff.diagnostics.some((diagnostic) => diagnostic.severity === 'block'));
+});
+
+test('createAgentHandoff blocks unsafe commands in quality and pack artifacts', async () => {
+  const fixture = await writeHandoffFixture();
+  await writeFile(fixture.qualityRepairPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [{ command: 'npm install ant-design-vue' }]
+  }), 'utf8');
+  await writeFile(join(fixture.packDir, 'usage-notes.md'), 'Run vite build before review.\n', 'utf8');
+
+  const result = await createAgentHandoff({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    qualityReportFile: fixture.qualityReportFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    outDir: join(fixture.base, 'handoff-unsafe-artifacts')
+  });
+
+  assert.equal(result.status, 'blocked');
+  const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
+  assert.ok(handoff.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'handoff.inputUnsafeActionDetected' &&
+    diagnostic.role === 'quality-repair-plan' &&
+    diagnostic.match === 'npm install'
+  )));
+  assert.ok(handoff.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'handoff.inputUnsafeActionDetected' &&
+    diagnostic.role === 'usage-notes' &&
+    diagnostic.match === 'vite build'
+  )));
 });
 
 test('createAgentHandoff blocks when plan project root does not match supplied projectRoot', async () => {

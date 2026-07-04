@@ -856,6 +856,25 @@ test('evaluateIntegrationQuality consumes Visual Evidence Protocol files', async
   assert.equal(report.inputs.visualEvidenceFile, visualEvidence.evidenceFile);
 });
 
+test('evaluateIntegrationQuality degrades invalid optional Visual Evidence Protocol files', async () => {
+  const fixture = await writeQualityFixture();
+  const missingVisualEvidenceFile = join(fixture.base, 'missing-visual-evidence.json');
+
+  const result = await evaluateIntegrationQuality({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    visualEvidenceFile: missingVisualEvidenceFile,
+    outDir: join(fixture.base, 'quality-invalid-visual-evidence')
+  });
+
+  assert.equal(result.dimensions.visual.degraded, true);
+  assert.ok(result.dimensions.visual.evidence.includes('visualEvidence.status.invalid'));
+  assert.ok(result.dimensions.visual.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'quality.visualEvidence.invalidFile' &&
+    diagnostic.path === missingVisualEvidenceFile
+  )));
+});
+
 test('evaluateIntegrationQuality does not require outDir and skips artifact writes', async () => {
   const fixture = await writeQualityFixture();
 

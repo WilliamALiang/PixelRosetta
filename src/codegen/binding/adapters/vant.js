@@ -27,7 +27,12 @@ export const vantAdapter = {
     VanCard: { source: 'vant', name: 'Card', as: 'VanCard' },
     VanImage: { source: 'vant', name: 'Image', as: 'VanImage' },
     VanTag: { source: 'vant', name: 'Tag', as: 'VanTag' },
-    VanBadge: { source: 'vant', name: 'Badge', as: 'VanBadge' }
+    VanBadge: { source: 'vant', name: 'Badge', as: 'VanBadge' },
+    VanList: { source: 'vant', name: 'List', as: 'VanList' },
+    VanTabs: { source: 'vant', name: 'Tabs', as: 'VanTabs' },
+    VanPopup: { source: 'vant', name: 'Popup', as: 'VanPopup' },
+    VanForm: { source: 'vant', name: 'Form', as: 'VanForm' },
+    VanTabbar: { source: 'vant', name: 'Tabbar', as: 'VanTabbar' }
   },
   components: [
     {
@@ -67,6 +72,36 @@ export const vantAdapter = {
     { name: 'VanCard', roles: ['card', 'panel'], props: { title: 'string', desc: 'string' } },
     { name: 'VanImage', roles: ['image'], props: { fit: ['contain', 'cover', 'fill', 'none', 'scale-down'] } },
     { name: 'VanTag', roles: ['tag', 'status'], props: { type: ['primary', 'success', 'danger', 'warning'] } },
-    { name: 'VanBadge', roles: ['badge', 'notification-count'], props: { content: 'string' } }
+    { name: 'VanBadge', roles: ['badge', 'notification-count'], props: { content: 'string' } },
+    {
+      name: 'VanList',
+      roles: ['list'],
+      props: { loading: 'boolean', finished: 'boolean' },
+      slots: [{ name: 'default', accepts: ['list-row', 'card', 'text'], regionHints: ['body'] }]
+    },
+    {
+      name: 'VanTabs',
+      roles: ['tab'],
+      props: { type: ['line', 'card'], sticky: 'boolean' },
+      slots: [{ name: 'default', accepts: ['tab-pane'], regionHints: ['body'] }]
+    },
+    {
+      name: 'VanPopup',
+      roles: ['modal'],
+      props: { show: 'boolean', position: ['center', 'top', 'bottom', 'left', 'right'] },
+      slots: [{ name: 'default', accepts: ['text', 'form', 'container'], regionHints: ['body'] }]
+    },
+    {
+      name: 'VanForm',
+      roles: ['form'],
+      props: { labelWidth: 'string' },
+      slots: [{ name: 'default', accepts: ['input', 'button', 'form-field'], regionHints: ['body'] }]
+    },
+    {
+      name: 'VanTabbar',
+      roles: ['navigation'],
+      props: { route: 'boolean', fixed: 'boolean' },
+      slots: [{ name: 'default', accepts: ['tabbar-item', 'link', 'icon-text'], regionHints: ['body'] }]
+    }
   ]
 };

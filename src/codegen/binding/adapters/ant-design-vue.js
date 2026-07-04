@@ -26,7 +26,12 @@ export const antDesignVueAdapter = {
     ACard: { source: 'ant-design-vue', name: 'Card', as: 'ACard' },
     AImage: { source: 'ant-design-vue', name: 'Image', as: 'AImage' },
     ATag: { source: 'ant-design-vue', name: 'Tag', as: 'ATag' },
-    ABadge: { source: 'ant-design-vue', name: 'Badge', as: 'ABadge' }
+    ABadge: { source: 'ant-design-vue', name: 'Badge', as: 'ABadge' },
+    AList: { source: 'ant-design-vue', name: 'List', as: 'AList' },
+    ATabs: { source: 'ant-design-vue', name: 'Tabs', as: 'ATabs' },
+    AModal: { source: 'ant-design-vue', name: 'Modal', as: 'AModal' },
+    AForm: { source: 'ant-design-vue', name: 'Form', as: 'AForm' },
+    AMenu: { source: 'ant-design-vue', name: 'Menu', as: 'AMenu' }
   },
   components: [
     {
@@ -61,6 +66,39 @@ export const antDesignVueAdapter = {
     },
     { name: 'AImage', roles: ['image'], props: { preview: 'boolean' } },
     { name: 'ATag', roles: ['tag', 'status'], props: { color: 'string' } },
-    { name: 'ABadge', roles: ['badge', 'notification-count'], props: { count: 'number', status: ['success', 'processing', 'default', 'error', 'warning'] } }
+    { name: 'ABadge', roles: ['badge', 'notification-count'], props: { count: 'number', status: ['success', 'processing', 'default', 'error', 'warning'] } },
+    {
+      name: 'AList',
+      roles: ['list'],
+      props: { bordered: 'boolean', size: ['default', 'small', 'large'] },
+      slots: [{ name: 'default', accepts: ['list-row', 'card', 'text'], regionHints: ['body'] }]
+    },
+    {
+      name: 'ATabs',
+      roles: ['tab'],
+      props: { type: ['line', 'card', 'editable-card'], size: ['large', 'middle', 'small'] },
+      slots: [{ name: 'default', accepts: ['tab-pane'], regionHints: ['body'] }]
+    },
+    {
+      name: 'AModal',
+      roles: ['modal'],
+      props: { open: 'boolean', title: 'string' },
+      slots: [
+        { name: 'default', accepts: ['text', 'form', 'container'], regionHints: ['body'] },
+        { name: 'footer', accepts: ['button', 'button-group'], regionHints: ['bottom', 'actions'] }
+      ]
+    },
+    {
+      name: 'AForm',
+      roles: ['form'],
+      props: { layout: ['horizontal', 'vertical', 'inline'] },
+      slots: [{ name: 'default', accepts: ['input', 'button', 'form-field'], regionHints: ['body'] }]
+    },
+    {
+      name: 'AMenu',
+      roles: ['navigation'],
+      props: { mode: ['vertical', 'horizontal', 'inline'] },
+      slots: [{ name: 'default', accepts: ['menu-item', 'link', 'icon-text'], regionHints: ['body'] }]
+    }
   ]
 };

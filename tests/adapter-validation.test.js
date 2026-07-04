@@ -35,6 +35,24 @@ test('validateComponentAdapter warns for missing semantic coverage and slot meta
   assert.ok(result.report.dimensions.semantics.score < 1);
 });
 
+test('validateComponentAdapter treats explicit unsupported semantic roles as intentional coverage', async () => {
+  const adapter = normalizeAdapterToV2(antDesignVueAdapter);
+  adapter.components = adapter.components.filter((component) => ['AButton', 'AInput'].includes(component.name));
+  adapter.unsupportedRoles = ['card', 'image', 'tag', 'list', 'tab', 'modal', 'form', 'navigation'];
+
+  const result = await validateComponentAdapter({ adapter });
+
+  assert.equal(result.report.dimensions.semantics.score, 1);
+  assert.ok(result.report.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'adapterValidation.semanticCoverageUnsupported' &&
+    diagnostic.role === 'modal'
+  )));
+  assert.equal(
+    result.report.diagnostics.some((diagnostic) => diagnostic.code === 'adapterValidation.semanticCoverageMissing'),
+    false
+  );
+});
+
 test('validateComponentAdapter rejects singular componentLibrary and unsafe override policies', async () => {
   const adapter = normalizeAdapterToV2(vantAdapter);
   adapter.componentLibrary = 'vant';
@@ -68,6 +86,32 @@ test('validateComponentAdapter rejects singular componentLibrary before adapter 
 
   assert.equal(result.status, 'fail');
   assert.ok(result.report.diagnostics.some((diagnostic) => diagnostic.code === 'adapterValidation.componentLibrarySingularRejected'));
+});
+
+test('validateComponentAdapter validates plural componentLibraries metadata', async () => {
+  const adapter = normalizeAdapterToV2(antDesignVueAdapter);
+  adapter.componentLibraries = [
+    { id: 'ant-design-vue', priority: 90 },
+    { id: 'vant', priority: 60 }
+  ];
+  adapter.components[0].library = 'ant-design-vue';
+  adapter.components[1].sourceRefs = [{ library: 'vant', component: 'VanField' }];
+
+  const result = await validateComponentAdapter({ adapter });
+
+  assert.equal(result.status, 'pass');
+  assert.equal(result.report.adapter.componentLibraries.length, 2);
+  assert.equal(result.report.dimensions.componentLibraries.score, 1);
+
+  const invalid = structuredClone(adapter);
+  invalid.components[0].library = 'missing-library';
+  const invalidResult = await validateComponentAdapter({ adapter: invalid });
+
+  assert.equal(invalidResult.status, 'fail');
+  assert.ok(invalidResult.report.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'adapterValidation.componentLibraryUnknown' &&
+    diagnostic.component === invalid.components[0].name
+  )));
 });
 
 test('validateComponentAdapter reads JSON adapter files and fixture expectations', async () => {
