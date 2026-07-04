@@ -1,5 +1,7 @@
-import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises';
-import { dirname, join, parse, resolve, sep } from 'node:path';
+import {
+  prepareArtifactOutDir,
+  writeJsonArtifact as writeSharedJsonArtifact
+} from '../artifacts.js';
 
 export const QUALITY_REPORT_SCHEMA_VERSION = 'pixelrosetta.quality-report.v1';
 export const QUALITY_REPAIR_PLAN_SCHEMA_VERSION = 'pixelrosetta.quality-repair-plan.v1';
@@ -74,90 +76,10 @@ export function aggregateQualityDimensions(dimensions, options = {}) {
   };
 }
 
-async function pathInfo(filePath) {
-  try {
-    return await lstat(filePath);
-  } catch (error) {
-    if (error?.code === 'ENOENT') {
-      return null;
-    }
-    throw error;
-  }
-}
-
-async function allowedDarwinRootAlias(current, root, segment, index) {
-  if (index !== 0 || !['tmp', 'var'].includes(segment)) {
-    return null;
-  }
-  const aliasTarget = await realpath(current).catch(() => null);
-  const expectedTarget = join(root, 'private', segment);
-  return aliasTarget === expectedTarget ? aliasTarget : null;
-}
-
-async function assertNoSymlinkInSuppliedPath(
-  filePath,
-  label,
-  { leafType = null, allowMissingLeaf = false } = {}
-) {
-  const absolutePath = resolve(filePath);
-  const { root } = parse(absolutePath);
-  const segments = absolutePath.slice(root.length).split(sep).filter(Boolean);
-  let current = root;
-
-  for (let index = 0; index < segments.length; index += 1) {
-    current = join(current, segments[index]);
-    const info = await pathInfo(current);
-    if (!info) {
-      if (allowMissingLeaf && index === segments.length - 1) {
-        return current;
-      }
-      throw new Error(`${label} does not exist: ${filePath}`);
-    }
-    if (info.isSymbolicLink()) {
-      const aliasTarget = await allowedDarwinRootAlias(current, root, segments[index], index);
-      if (aliasTarget) {
-        current = aliasTarget;
-        continue;
-      }
-      throw new Error(`${label} uses symlink: ${filePath}`);
-    }
-    if (index < segments.length - 1 && !info.isDirectory()) {
-      throw new Error(`${label} parent is not a directory: ${filePath}`);
-    }
-    if (index === segments.length - 1 && leafType === 'directory' && !info.isDirectory()) {
-      throw new Error(`${label} must be a directory: ${filePath}`);
-    }
-    if (index === segments.length - 1 && leafType === 'file' && !info.isFile()) {
-      throw new Error(`${label} must be a file: ${filePath}`);
-    }
-  }
-
-  return current;
-}
-
 export async function prepareQualityOutDir(outDir) {
-  const resolvedOutDir = await assertNoSymlinkInSuppliedPath(outDir, 'outDir', {
-    leafType: 'directory',
-    allowMissingLeaf: true
-  });
-  await mkdir(resolvedOutDir, { recursive: true });
-  await assertNoSymlinkInSuppliedPath(resolvedOutDir, 'outDir', {
-    leafType: 'directory'
-  });
-  return resolvedOutDir;
+  return prepareArtifactOutDir(outDir, 'outDir');
 }
 
 export async function writeJsonArtifact(filePath, value) {
-  await assertNoSymlinkInSuppliedPath(dirname(filePath), 'artifact parent', {
-    leafType: 'directory'
-  });
-  const info = await pathInfo(filePath);
-  if (info?.isSymbolicLink()) {
-    throw new Error(`artifact uses symlink: ${filePath}`);
-  }
-  if (info && !info.isFile()) {
-    throw new Error(`artifact path is not a file: ${filePath}`);
-  }
-  await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-  return filePath;
+  return writeSharedJsonArtifact(filePath, value);
 }
