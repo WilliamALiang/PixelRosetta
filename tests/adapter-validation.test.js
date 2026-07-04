@@ -47,6 +47,29 @@ test('validateComponentAdapter rejects singular componentLibrary and unsafe over
   assert.ok(result.report.diagnostics.some((diagnostic) => diagnostic.code === 'adapterValidation.deepSelectorAllowed'));
 });
 
+test('validateComponentAdapter rejects singular componentLibrary before adapter normalization', async () => {
+  const result = await validateComponentAdapter({
+    adapter: {
+      protocolVersion: 'pixelrosetta.component-binding.v1',
+      id: 'raw-lib',
+      runtime: 'vue3',
+      componentLibrary: 'raw-lib',
+      defaultTheme: { colorPrimary: '#1677ff' },
+      themeCapabilities: { tokens: { colorPrimary: 'theme.token.colorPrimary' } },
+      components: [
+        { name: 'RawButton', roles: ['button'], props: {} },
+        { name: 'RawInput', roles: ['input'], props: {} },
+        { name: 'RawCard', roles: ['card'], props: {} },
+        { name: 'RawImage', roles: ['image'], props: {} },
+        { name: 'RawTag', roles: ['tag'], props: {} }
+      ]
+    }
+  });
+
+  assert.equal(result.status, 'fail');
+  assert.ok(result.report.diagnostics.some((diagnostic) => diagnostic.code === 'adapterValidation.componentLibrarySingularRejected'));
+});
+
 test('validateComponentAdapter reads JSON adapter files and fixture expectations', async () => {
   const base = await tempDir('pixelrosetta-adapter-validation-');
   const fixturesDir = join(base, 'fixtures');

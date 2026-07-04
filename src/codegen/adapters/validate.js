@@ -78,7 +78,7 @@ function findUnsafeSelectorValues(value, path = '') {
   return matches;
 }
 
-function overridePolicyDimension(adapter) {
+function overridePolicyDimension(adapter, rawAdapter = adapter) {
   const diagnostics = [];
   for (const component of adapter.components) {
     if (component.stylePolicy?.allowDeepSelector) {
@@ -95,7 +95,10 @@ function overridePolicyDimension(adapter) {
       );
     }
   }
-  if (Object.prototype.hasOwnProperty.call(adapter, 'componentLibrary')) {
+  if (
+    Object.prototype.hasOwnProperty.call(adapter, 'componentLibrary') ||
+    Object.prototype.hasOwnProperty.call(rawAdapter ?? {}, 'componentLibrary')
+  ) {
     diagnostics.push(diagnostic('adapterValidation.componentLibrarySingularRejected', 'error', 'Use componentLibraries-style multi-library metadata; singular componentLibrary is not allowed'));
   }
   return {
@@ -167,7 +170,7 @@ export async function validateComponentAdapter(options = {}) {
     semantics: semanticsDimension(adapter),
     slots: slotsDimension(adapter),
     theme: themeDimension(adapter),
-    overridePolicy: overridePolicyDimension(adapter),
+    overridePolicy: overridePolicyDimension(adapter, rawAdapter),
     fixtures: fixturesDimension(adapter, fixtures)
   };
   const diagnostics = Object.values(dimensions).flatMap((dimension) => dimension.diagnostics ?? []);
