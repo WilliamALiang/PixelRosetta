@@ -12,6 +12,7 @@ import {
   buildVisualEvidence,
   loadVisualEvidence
 } from '../src/codegen/handoff/visual-evidence.js';
+import { createAgentHandoff } from '../src/codegen/handoff/create.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -109,4 +110,84 @@ test('visual evidence marks explicitly supplied invalid diff reports as invalid'
   assert.equal(evidence.status, 'invalid');
   assert.equal(evidence.degraded, true);
   assert.ok(evidence.diagnostics.some((diagnostic) => diagnostic.code === 'visual.diffReportInvalid'));
+});
+
+async function writeHandoffFixture() {
+  const base = await tempDir('pixelrosetta-handoff-fixture-');
+  const packDir = join(base, 'pack');
+  const qualityDir = join(base, 'quality');
+  const projectRoot = join(base, 'project');
+  await mkdir(packDir, { recursive: true });
+  await mkdir(qualityDir, { recursive: true });
+  await mkdir(join(projectRoot, 'src'), { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0' } }), 'utf8');
+
+  const planFile = join(packDir, 'pixelrosetta.integration-plan.json');
+  const qualityReportFile = join(qualityDir, 'pixelrosetta.quality-report.json');
+  const qualityRepairPlanFile = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
+  await writeFile(planFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    createdAt: new Date(0).toISOString(),
+    source: { designFile: 'fixture.sketch', pageSpecHash: 'sha256:page' },
+    project: { root: projectRoot, packageJsonHash: 'sha256:package', detectedVueVersion: '^3.5.0' },
+    policy: { defaultMode: 'dry-run', allowProjectWrites: false, allowPackageInstall: false },
+    actions: [],
+    files: [],
+    diagnostics: []
+  }, null, 2), 'utf8');
+  await writeFile(join(packDir, 'component-map.generated.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.component-map.v1', entries: [] }), 'utf8');
+  await writeFile(join(packDir, 'adapter-lock.generated.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.adapter-lock.v1', runtime: 'vue3', adapters: [] }), 'utf8');
+  await writeFile(join(packDir, 'integration-validation-report.json'), JSON.stringify({ schemaVersion: 'pixelrosetta.integration-validation.v1', status: 'pass', diagnostics: [] }), 'utf8');
+  await writeFile(join(packDir, 'usage-notes.md'), '# usage\n', 'utf8');
+  await writeFile(qualityReportFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-report.v1',
+    status: 'warn',
+    score: 0.82,
+    threshold: 0.85,
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(qualityRepairPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: []
+  }), 'utf8');
+  return { base, packDir, projectRoot, planFile, qualityReportFile, qualityRepairPlanFile };
+}
+
+test('createAgentHandoff writes a conservative needs-review handoff', async () => {
+  const fixture = await writeHandoffFixture();
+  const result = await createAgentHandoff({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    qualityReportFile: fixture.qualityReportFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    outDir: join(fixture.base, 'handoff')
+  });
+
+  assert.equal(result.status, 'needs-review');
+  assert.match(result.handoffFile, /pixelrosetta\.agent-handoff\.json$/);
+
+  const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
+  assert.equal(handoff.schemaVersion, HANDOFF_SCHEMA_VERSION);
+  assert.equal(handoff.status, 'needs-review');
+  assert.equal(handoff.qualityGate.status, 'warn');
+  assert.equal(handoff.visualEvidence.status, 'degraded');
+  assert.ok(handoff.artifacts.some((artifact) => artifact.role === 'integration-plan' && artifact.status === 'ready'));
+  assert.ok(handoff.readiness.nextActions.some((action) => action.id === 'action.review-quality-repair-plan'));
+});
+
+test('createAgentHandoff blocks when required pack artifacts are missing', async () => {
+  const fixture = await writeHandoffFixture();
+  await writeFile(join(fixture.packDir, 'adapter-lock.generated.json'), '', 'utf8');
+
+  const result = await createAgentHandoff({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    qualityReportFile: fixture.qualityReportFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    outDir: join(fixture.base, 'handoff-blocked')
+  });
+
+  assert.equal(result.status, 'blocked');
+  const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
+  assert.ok(handoff.diagnostics.some((diagnostic) => diagnostic.severity === 'block'));
 });
