@@ -2,6 +2,7 @@ import { lstat, readFile, realpath } from 'node:fs/promises';
 import { dirname, join, parse, resolve, sep } from 'node:path';
 
 import { scanVueProject } from '../binding/project-scan.js';
+import { loadVisualEvidence } from '../handoff/visual-evidence.js';
 
 async function pathInfo(filePath) {
   try {
@@ -101,6 +102,7 @@ export async function loadQualityEvidence({
   planFile,
   projectRoot,
   pageSpecFile = null,
+  visualEvidenceFile = null,
   expectedScreenshot = null,
   actualScreenshot = null,
   outDir = null
@@ -125,6 +127,12 @@ export async function loadQualityEvidence({
     : null;
   const resolvedPageSpecFile = pageSpecFile
     ? await assertPathDoesNotUseSymlink(pageSpecFile, 'pageSpecFile', {
+        mustExist: true,
+        leafType: 'file'
+      })
+    : null;
+  const resolvedVisualEvidenceFile = visualEvidenceFile
+    ? await assertPathDoesNotUseSymlink(visualEvidenceFile, 'visualEvidenceFile', {
         mustExist: true,
         leafType: 'file'
       })
@@ -174,6 +182,9 @@ export async function loadQualityEvidence({
     'generationReport'
   );
   const pageSpec = await readJsonIfExists(resolvedPageSpecFile);
+  const visualEvidence = resolvedVisualEvidenceFile
+    ? await loadVisualEvidence(resolvedVisualEvidenceFile)
+    : null;
   const currentProject = await scanVueProject({ projectRoot: resolvedProjectRoot });
 
   return {
@@ -182,6 +193,7 @@ export async function loadQualityEvidence({
     projectRoot: resolvedProjectRoot,
     outDir: resolvedOutDir,
     pageSpecFile: resolvedPageSpecFile,
+    visualEvidenceFile: resolvedVisualEvidenceFile,
     expectedScreenshot,
     actualScreenshot,
     plan,
@@ -193,6 +205,7 @@ export async function loadQualityEvidence({
     projectContextReport,
     generationReport,
     pageSpec,
+    visualEvidence,
     currentProject
   };
 }

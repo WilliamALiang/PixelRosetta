@@ -33,6 +33,26 @@ async function screenshotInfo(filePath) {
 
 export async function evaluateVisualQuality(evidence = {}) {
   const diagnostics = [];
+  if (evidence.visualEvidence) {
+    const visualEvidence = evidence.visualEvidence;
+    const baseEvidence = [`visualEvidence.status.${visualEvidence.status}`];
+    if (visualEvidence.status === 'available') {
+      const changedRatio = Number(visualEvidence.metrics?.changedRatio ?? 0);
+      const threshold = Number(visualEvidence.metrics?.threshold ?? 0.01);
+      return {
+        score: Math.max(0, Math.min(1, 1 - Math.max(0, changedRatio - threshold))),
+        degraded: false,
+        evidence: [...baseEvidence, 'visualEvidence.metrics.changedRatio'],
+        diagnostics: visualEvidence.diagnostics ?? []
+      };
+    }
+    return {
+      score: evidence.pageSpec ? 0.72 : 0.6,
+      degraded: true,
+      evidence: baseEvidence,
+      diagnostics: visualEvidence.diagnostics ?? []
+    };
+  }
   const expectedScreenshot = await screenshotInfo(evidence.expectedScreenshot);
   const actualScreenshot = await screenshotInfo(evidence.actualScreenshot);
 

@@ -175,6 +175,27 @@ test('createAgentHandoff writes a conservative needs-review handoff', async () =
   assert.ok(handoff.readiness.nextActions.some((action) => action.id === 'action.review-quality-repair-plan'));
 });
 
+test('createAgentHandoff consumes visual evidence artifacts when supplied', async () => {
+  const fixture = await writeHandoffFixture();
+  const visualDir = join(fixture.base, 'visual');
+  await mkdir(visualDir, { recursive: true });
+  const visualEvidence = await buildVisualEvidence({ outDir: visualDir });
+
+  const result = await createAgentHandoff({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    qualityReportFile: fixture.qualityReportFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    visualEvidenceFile: visualEvidence.evidenceFile,
+    outDir: join(fixture.base, 'handoff-visual')
+  });
+
+  const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
+  assert.equal(handoff.visualEvidence.evidenceFile, visualEvidence.evidenceFile);
+  assert.equal(handoff.visualEvidence.status, visualEvidence.status);
+  assert.ok(handoff.artifacts.some((artifact) => artifact.role === 'visual-evidence' && artifact.status === 'ready'));
+});
+
 test('createAgentHandoff blocks when required pack artifacts are missing', async () => {
   const fixture = await writeHandoffFixture();
   await writeFile(join(fixture.packDir, 'adapter-lock.generated.json'), '', 'utf8');

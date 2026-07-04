@@ -19,6 +19,7 @@ export async function evaluateIntegrationQuality(options = {}) {
     planFile: options.planFile,
     projectRoot: options.projectRoot,
     pageSpecFile: options.pageSpecFile ?? null,
+    visualEvidenceFile: options.visualEvidenceFile ?? null,
     expectedScreenshot: options.expectedScreenshot ?? null,
     actualScreenshot: options.actualScreenshot ?? null,
     outDir: options.planFile ? dirname(options.planFile) : null
@@ -39,7 +40,8 @@ export async function evaluateIntegrationQuality(options = {}) {
     inputs: {
       planFile: options.planFile,
       projectRoot: options.projectRoot,
-      pageSpecFile: options.pageSpecFile ?? null
+      pageSpecFile: options.pageSpecFile ?? null,
+      visualEvidenceFile: options.visualEvidenceFile ?? null
     },
     dimensions,
     diagnostics: aggregate.diagnostics

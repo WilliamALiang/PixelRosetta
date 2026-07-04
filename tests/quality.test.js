@@ -25,6 +25,7 @@ import { evaluateComponentMapping } from '../src/codegen/quality/component-mappi
 import { evaluateIntegrationQuality } from '../src/codegen/quality/evaluate.js';
 import { buildQualityRepairPlan } from '../src/codegen/quality/repair-plan.js';
 import { evaluateVisualQuality } from '../src/codegen/quality/visual.js';
+import { buildVisualEvidence } from '../src/codegen/handoff/visual-evidence.js';
 
 const cliPath = new URL('../src/cli.js', import.meta.url);
 
@@ -834,6 +835,25 @@ test('evaluateIntegrationQuality writes report and repair plan artifacts', async
   assert.ok(['pass', 'warn', 'fail'].includes(result.status));
   await assert.rejects(() => readFile(packReportPath, 'utf8'), /ENOENT/);
   await assert.rejects(() => readFile(packRepairPlanPath, 'utf8'), /ENOENT/);
+});
+
+test('evaluateIntegrationQuality consumes Visual Evidence Protocol files', async () => {
+  const fixture = await writeQualityFixture();
+  const visualDir = join(fixture.base, 'visual');
+  await mkdir(visualDir, { recursive: true });
+  const visualEvidence = await buildVisualEvidence({ outDir: visualDir });
+
+  const result = await evaluateIntegrationQuality({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    visualEvidenceFile: visualEvidence.evidenceFile,
+    outDir: join(fixture.base, 'quality-with-visual-evidence')
+  });
+
+  assert.equal(result.dimensions.visual.degraded, true);
+  assert.ok(result.dimensions.visual.evidence.includes('visualEvidence.status.degraded'));
+  const report = JSON.parse(await readFile(result.reportFile, 'utf8'));
+  assert.equal(report.inputs.visualEvidenceFile, visualEvidence.evidenceFile);
 });
 
 test('evaluateIntegrationQuality does not require outDir and skips artifact writes', async () => {
