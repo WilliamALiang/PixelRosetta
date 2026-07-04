@@ -8,6 +8,17 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, JSON artifact protocols, existing PixelRosetta Vue binding and quality modules, no runtime network access, no dependency installation.
 
+## Implementation Status (2026-07-04)
+
+Status: implemented and locally verified on branch `pixelrosetta-v6-project-integration-pack`.
+
+- Added shared artifact safety and hashing helpers.
+- Added Visual Evidence Protocol and v8 Agent Handoff Bundle.
+- Added Adapter Validation Kit for declarative Vue component-library adapters.
+- Connected visual evidence to v7 quality evaluation.
+- Exposed v8 through CLI, MCP, public exports, TypeScript declarations, README, and agent smoke.
+- Verified with focused v8 tests, `pnpm test`, `pnpm exec node scripts/smoke-agent.mjs`, `git diff --check HEAD`, and safety scans.
+
 ## Global Constraints
 
 - v8 never writes to `projectRoot`.
