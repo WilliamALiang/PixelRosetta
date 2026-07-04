@@ -1,0 +1,191 @@
+import { join } from 'node:path';
+
+import { normalizeAdapterToV2, validateAdapterV2 } from '../binding/adapter-sdk-v2.js';
+import {
+  prepareArtifactOutDir,
+  readJsonArtifact,
+  writeJsonArtifact
+} from '../artifacts.js';
+import { ADAPTER_VALIDATION_REPORT_SCHEMA_VERSION } from '../handoff/schema.js';
+import { loadAdapterFixtures } from './fixtures.js';
+
+const REQUIRED_SEMANTICS = ['button', 'input', 'card', 'image', 'tag'];
+const DEEP_SELECTOR_PATTERN = /(^|[^-]):deep\b|::v-deep\b/;
+
+function diagnostic(code, severity, message, details = {}) {
+  return { code, severity, message, ...details };
+}
+
+function scoreFromMissing(total, missing) {
+  return total === 0 ? 1 : Math.max(0, (total - missing) / total);
+}
+
+function schemaDimension(adapter) {
+  const result = validateAdapterV2(adapter);
+  return {
+    score: result.valid ? 1 : 0,
+    diagnostics: result.diagnostics.map((item) => diagnostic(item.code, 'error', item.message, { path: item.path }))
+  };
+}
+
+function semanticsDimension(adapter) {
+  const roles = new Set(adapter.components.flatMap((component) => component.roles ?? []));
+  const missing = REQUIRED_SEMANTICS.filter((role) => !roles.has(role));
+  return {
+    score: scoreFromMissing(REQUIRED_SEMANTICS.length, missing.length),
+    diagnostics: missing.map((role) => diagnostic('adapterValidation.semanticCoverageMissing', 'warn', `Adapter does not declare a component for semantic role: ${role}`, { role }))
+  };
+}
+
+function slotsDimension(adapter) {
+  const slotComponents = adapter.components.filter((component) => component.slots && Object.keys(component.slots).length > 0);
+  const invalid = slotComponents.filter((component) => Object.values(component.slots).some((slot) => !Array.isArray(slot.accepts) || slot.accepts.length === 0));
+  return {
+    score: invalid.length === 0 ? 1 : scoreFromMissing(slotComponents.length, invalid.length),
+    diagnostics: invalid.map((component) => diagnostic('adapterValidation.slotAcceptsMissing', 'warn', `Component ${component.name} has a slot without accepted content kinds`, { component: component.name }))
+  };
+}
+
+function themeDimension(adapter) {
+  const componentsWithTheme = adapter.components.filter((component) => Object.keys(component.themeCapabilities ?? {}).length > 0);
+  const score = componentsWithTheme.length > 0 ? Math.min(1, componentsWithTheme.length / Math.max(1, adapter.components.length * 0.5)) : 0;
+  return {
+    score,
+    diagnostics: score === 0 ? [diagnostic('adapterValidation.themeCapabilitiesMissing', 'warn', 'Adapter does not declare theme token or CSS variable capabilities')] : []
+  };
+}
+
+function findUnsafeSelectorValues(value, path = '') {
+  const matches = [];
+  if (typeof value === 'string') {
+    if (DEEP_SELECTOR_PATTERN.test(value)) {
+      matches.push({ path, value });
+    }
+    return matches;
+  }
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      matches.push(...findUnsafeSelectorValues(item, `${path}[${index}]`));
+    }
+    return matches;
+  }
+  if (!value || typeof value !== 'object') return matches;
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'blockedSelectors') continue;
+    const childPath = path ? `${path}.${key}` : key;
+    matches.push(...findUnsafeSelectorValues(item, childPath));
+  }
+  return matches;
+}
+
+function overridePolicyDimension(adapter) {
+  const diagnostics = [];
+  for (const component of adapter.components) {
+    if (component.stylePolicy?.allowDeepSelector) {
+      diagnostics.push(diagnostic('adapterValidation.deepSelectorAllowed', 'error', `Component ${component.name} allows deep selectors`, { component: component.name }));
+    }
+    for (const match of findUnsafeSelectorValues(component.stylePolicy ?? {}, 'stylePolicy')) {
+      diagnostics.push(
+        diagnostic(
+          'adapterValidation.deepSelectorAllowed',
+          'error',
+          `Component ${component.name} contains unsafe deep selector policy value`,
+          { component: component.name, path: match.path, value: match.value }
+        )
+      );
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(adapter, 'componentLibrary')) {
+    diagnostics.push(diagnostic('adapterValidation.componentLibrarySingularRejected', 'error', 'Use componentLibraries-style multi-library metadata; singular componentLibrary is not allowed'));
+  }
+  return {
+    score: diagnostics.length === 0 ? 1 : 0,
+    diagnostics
+  };
+}
+
+function hasExpectedSlot(component, slotName) {
+  if (!slotName || slotName === 'default') {
+    return true;
+  }
+  return Boolean(component.slots?.[slotName]);
+}
+
+function hasExpectedThemeToken(component, themeToken) {
+  if (!themeToken) {
+    return true;
+  }
+  return Boolean(component.themeCapabilities?.[themeToken]);
+}
+
+function fixturesDimension(adapter, fixtures) {
+  if (fixtures.length === 0) return { score: 1, diagnostics: [] };
+  const diagnostics = [];
+  let failedFixtures = 0;
+  for (const fixture of fixtures) {
+    let fixtureFailed = false;
+    const expectedComponent = fixture.expected?.component;
+    const component = adapter.components.find((candidate) => candidate.name === expectedComponent);
+    if (!component) {
+      diagnostics.push(diagnostic('adapterValidation.fixtureComponentMissing', 'warn', `Fixture ${fixture.name} expected missing component ${expectedComponent}`, { fixture: fixture.name }));
+      failedFixtures += 1;
+      continue;
+    }
+    const slotName = fixture.expected?.slot;
+    if (!hasExpectedSlot(component, slotName)) {
+      diagnostics.push(diagnostic('adapterValidation.fixtureSlotMissing', 'warn', `Fixture ${fixture.name} expected missing slot ${slotName}`, { fixture: fixture.name, component: expectedComponent }));
+      fixtureFailed = true;
+    }
+    const themeToken = fixture.expected?.themeToken;
+    if (!hasExpectedThemeToken(component, themeToken)) {
+      diagnostics.push(diagnostic('adapterValidation.fixtureThemeTokenMissing', 'warn', `Fixture ${fixture.name} expected missing theme token ${themeToken}`, { fixture: fixture.name, component: expectedComponent }));
+      fixtureFailed = true;
+    }
+    if (fixtureFailed) {
+      failedFixtures += 1;
+    }
+  }
+  return {
+    score: scoreFromMissing(fixtures.length, failedFixtures),
+    diagnostics
+  };
+}
+
+function statusFromDimensions(dimensions) {
+  const diagnostics = Object.values(dimensions).flatMap((dimension) => dimension.diagnostics ?? []);
+  if (diagnostics.some((item) => item.severity === 'error')) return 'fail';
+  if (diagnostics.some((item) => item.severity === 'warn')) return 'warn';
+  return 'pass';
+}
+
+export async function validateComponentAdapter(options = {}) {
+  const rawAdapter = options.adapter ?? await readJsonArtifact(options.adapterFile, 'adapterFile', { mustExist: true });
+  const adapter = rawAdapter.schemaVersion === 'pixelrosetta.adapter.v2' ? rawAdapter : normalizeAdapterToV2(rawAdapter);
+  const fixtures = await loadAdapterFixtures(options.fixturesDir ?? null);
+  const dimensions = {
+    schema: schemaDimension(adapter),
+    semantics: semanticsDimension(adapter),
+    slots: slotsDimension(adapter),
+    theme: themeDimension(adapter),
+    overridePolicy: overridePolicyDimension(adapter),
+    fixtures: fixturesDimension(adapter, fixtures)
+  };
+  const diagnostics = Object.values(dimensions).flatMap((dimension) => dimension.diagnostics ?? []);
+  const score = Object.values(dimensions).reduce((sum, dimension) => sum + dimension.score, 0) / Object.keys(dimensions).length;
+  const status = statusFromDimensions(dimensions);
+  const report = {
+    schemaVersion: ADAPTER_VALIDATION_REPORT_SCHEMA_VERSION,
+    createdAt: new Date(0).toISOString(),
+    adapter: { id: adapter.id, version: String(adapter.adapterSdkVersion) },
+    status,
+    score,
+    dimensions,
+    diagnostics
+  };
+  let reportFile = null;
+  if (options.outDir) {
+    const outDir = await prepareArtifactOutDir(options.outDir, 'outDir');
+    reportFile = await writeJsonArtifact(join(outDir, 'pixelrosetta.adapter-validation-report.json'), report);
+  }
+  return { status, score, report, reportFile };
+}

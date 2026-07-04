@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { normalizeAdapterToV2 } from '../src/codegen/binding/adapter-sdk-v2.js';
+import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-vue.js';
+import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
+import { validateComponentAdapter } from '../src/codegen/adapters/validate.js';
+
+async function tempDir(prefix) {
+  return mkdtemp(join(await realpath(tmpdir()), prefix));
+}
+
+test('validateComponentAdapter passes built-in Ant Design Vue and Vant adapters', async () => {
+  const antResult = await validateComponentAdapter({ adapter: normalizeAdapterToV2(antDesignVueAdapter) });
+  const vantResult = await validateComponentAdapter({ adapter: normalizeAdapterToV2(vantAdapter) });
+
+  assert.equal(antResult.report.schemaVersion, 'pixelrosetta.adapter-validation-report.v1');
+  assert.equal(antResult.status, 'pass');
+  assert.equal(vantResult.status, 'pass');
+  assert.equal(antResult.report.dimensions.schema.score, 1);
+  assert.equal(vantResult.report.dimensions.theme.score > 0.7, true);
+});
+
+test('validateComponentAdapter warns for missing semantic coverage and slot metadata', async () => {
+  const adapter = normalizeAdapterToV2(antDesignVueAdapter);
+  adapter.components = adapter.components.filter((component) => component.name === 'AButton');
+
+  const result = await validateComponentAdapter({ adapter });
+
+  assert.equal(result.status, 'warn');
+  assert.ok(result.report.diagnostics.some((diagnostic) => diagnostic.code === 'adapterValidation.semanticCoverageMissing'));
+  assert.ok(result.report.dimensions.semantics.score < 1);
+});
+
+test('validateComponentAdapter rejects singular componentLibrary and unsafe override policies', async () => {
+  const adapter = normalizeAdapterToV2(vantAdapter);
+  adapter.componentLibrary = 'vant';
+  adapter.components[0].stylePolicy.allowDeepSelector = true;
+
+  const result = await validateComponentAdapter({ adapter });
+
+  assert.equal(result.status, 'fail');
+  assert.ok(result.report.diagnostics.some((diagnostic) => diagnostic.code === 'adapterValidation.componentLibrarySingularRejected'));
+  assert.ok(result.report.diagnostics.some((diagnostic) => diagnostic.code === 'adapterValidation.deepSelectorAllowed'));
+});
+
+test('validateComponentAdapter reads JSON adapter files and fixture expectations', async () => {
+  const base = await tempDir('pixelrosetta-adapter-validation-');
+  const fixturesDir = join(base, 'fixtures');
+  const outDir = join(base, 'out');
+  const adapterFile = join(base, 'adapter.json');
+  await mkdir(fixturesDir, { recursive: true });
+  await writeFile(adapterFile, JSON.stringify(normalizeAdapterToV2(antDesignVueAdapter), null, 2), 'utf8');
+  await writeFile(join(fixturesDir, 'button.json'), JSON.stringify({
+    name: 'button',
+    intent: { role: 'button', intent: 'primary-action' },
+    expected: { component: 'AButton', slot: 'default', themeToken: 'colorPrimary', fallback: false }
+  }, null, 2), 'utf8');
+
+  const result = await validateComponentAdapter({ adapterFile, fixturesDir, outDir });
+
+  assert.match(result.reportFile, /pixelrosetta\.adapter-validation-report\.json$/);
+  assert.equal(result.status, 'pass');
+  const report = JSON.parse(await readFile(result.reportFile, 'utf8'));
+  assert.equal(report.dimensions.fixtures.score, 1);
+});
