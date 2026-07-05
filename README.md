@@ -537,6 +537,31 @@ explicit diagnostics instead of silent confidence.
 This is parser/export-only source fidelity work. It does not apply project
 changes, install packages, or run target project code.
 
+### v10.4 Agent Workflow Packaging
+
+v10.4 adds a concise `workflowSummary` to `pixelrosetta.agent-handoff.json`.
+It summarizes artifact readiness, diagnostic counts, degraded visual evidence,
+multi-library adapter guidance, and safe next-step hints for MCP tools and CLI
+subcommands. The hints are structured metadata, not shell commands, so agents
+still need explicit review and accepted ids before guarded apply.
+
+Mixed-library Vue example:
+
+```json
+{
+  "componentLibraries": [
+    { "id": "ant-design-vue", "priority": 90 },
+    { "id": "vant", "priority": 70 }
+  ],
+  "threshold": 0.82
+}
+```
+
+Adapter authors should validate new adapters with `validate_component_adapter`
+or `node src/cli.js validate-adapter <adapter.json> --out <dir>`. Adapter data
+must use `componentLibraries` metadata and should document props, slots,
+variants, and style policy. Singular `componentLibrary` is rejected.
+
 ## Golden Updates
 
 Run:

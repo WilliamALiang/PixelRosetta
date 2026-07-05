@@ -137,7 +137,10 @@ export const pixelRosettaTools = [
         profile: { type: 'string', description: 'Optional project profile name.' },
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
-        componentBindingConfig: { type: 'object', description: 'Optional Vue Component Binding Protocol v1 config.' },
+        componentBindingConfig: {
+          type: 'object',
+          description: 'Optional Vue Component Binding Protocol v1 config. Use componentLibraries for mixed Ant Design Vue, Vant, and project-local adapters.'
+        },
         projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
         integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
         bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
@@ -207,7 +210,10 @@ export const pixelRosettaTools = [
         profile: { type: 'string' },
         reactProfile: { type: 'string' },
         vueProfile: { type: 'string' },
-        componentBindingConfig: { type: 'object' },
+        componentBindingConfig: {
+          type: 'object',
+          description: 'Optional Vue Component Binding Protocol v1 config. Use componentLibraries for mixed Ant Design Vue, Vant, and project-local adapters.'
+        },
         projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
         integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
         bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
@@ -267,7 +273,7 @@ export const pixelRosettaTools = [
   },
   {
     name: 'create_agent_handoff',
-    description: 'Write a conservative PixelRosetta v8 agent handoff artifact from validated integration-pack evidence.',
+    description: 'Write a conservative PixelRosetta agent handoff artifact with workflowSummary safe next-step hints from validated integration-pack evidence.',
     inputSchema: {
       type: 'object',
       required: ['planFile', 'projectRoot', 'outDir'],
@@ -276,7 +282,7 @@ export const pixelRosettaTools = [
         projectRoot: { type: 'string', description: 'Target Vue project root. Must match the plan project root.' },
         outDir: outDirProperty,
         qualityReportFile: { type: 'string', description: 'Optional pixelrosetta.quality-report.json artifact.' },
-        qualityRepairPlanFile: { type: 'string', description: 'Optional pixelrosetta.quality-repair-plan.json artifact.' },
+        qualityRepairPlanFile: { type: 'string', description: 'Optional pixelrosetta.quality-repair-plan.json artifact used to build safe next-step hints.' },
         visualEvidenceFile: { type: 'string', description: 'Optional PixelRosetta Visual Evidence Protocol JSON artifact.' },
         pageSpecFile: { type: 'string', description: 'Optional Agent Page Spec JSON artifact.' },
         expectedScreenshot: { type: 'string', description: 'Optional expected PNG screenshot.' },

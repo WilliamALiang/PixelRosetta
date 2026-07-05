@@ -469,6 +469,9 @@ async function main() {
     if (handoffArtifact.schemaVersion !== 'pixelrosetta.agent-handoff.v1') {
       throw new Error('handoff smoke did not write a v8 agent handoff');
     }
+    if (handoffArtifact.workflowSummary?.schemaVersion !== 'pixelrosetta.workflow-summary.v1') {
+      throw new Error('handoff smoke did not write a v10.4 workflow summary');
+    }
     const guardedHandoffPath = componentMapSuggestion
       ? join(handoffDir, 'pixelrosetta.agent-handoff.guard-ready.json')
       : handoff.structuredContent.handoffFile;
@@ -577,7 +580,12 @@ async function main() {
       agentHandoff: {
         status: handoff.structuredContent.status,
         handoffFile: handoff.structuredContent.handoffFile,
-        visualEvidenceFile: handoff.structuredContent.visualEvidenceFile
+        visualEvidenceFile: handoff.structuredContent.visualEvidenceFile,
+        workflowSummary: {
+          status: handoffArtifact.workflowSummary.status,
+          safeNextSteps: handoffArtifact.workflowSummary.safeNextSteps.length,
+          componentLibraries: handoffArtifact.workflowSummary.componentLibraries.examples
+        }
       },
       guardedRepair: {
         status: guardedRepair.structuredContent.status,

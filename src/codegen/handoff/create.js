@@ -160,7 +160,6 @@ function buildWorkflowSummary({ status, evidence, qualityGate, visualEvidence, d
     componentLibraries: {
       mode: 'multi-library',
       configField: 'componentLibraries',
-      rejectedField: 'componentLibrary',
       examples: ['ant-design-vue', 'vant']
     },
     safeNextSteps

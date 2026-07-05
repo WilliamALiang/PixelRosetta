@@ -62,6 +62,18 @@ test('generate_ui_code and convert_design_to_code expose optional projectRoot sc
   }
 });
 
+test('MCP schemas document mixed-library config and workflow summaries', () => {
+  const generateTool = pixelRosettaTools.find((candidate) => candidate.name === 'generate_ui_code');
+  const convertTool = pixelRosettaTools.find((candidate) => candidate.name === 'convert_design_to_code');
+  const handoffTool = pixelRosettaTools.find((candidate) => candidate.name === 'create_agent_handoff');
+
+  assert.match(generateTool.inputSchema.properties.componentBindingConfig.description, /componentLibraries/i);
+  assert.match(convertTool.inputSchema.properties.componentBindingConfig.description, /Ant Design Vue/i);
+  assert.match(convertTool.inputSchema.properties.componentBindingConfig.description, /Vant/i);
+  assert.match(handoffTool.description, /workflowSummary/);
+  assert.match(handoffTool.inputSchema.properties.qualityRepairPlanFile.description, /safe next/i);
+});
+
 test('guarded repair MCP schemas expose v9.2 component-map fields', () => {
   const createTool = pixelRosettaTools.find((candidate) => candidate.name === 'create_guarded_repair_plan');
   const applyTool = pixelRosettaTools.find((candidate) => candidate.name === 'apply_guarded_repair');

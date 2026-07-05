@@ -849,7 +849,6 @@ export interface AgentWorkflowSummary {
   componentLibraries: {
     mode: 'multi-library';
     configField: 'componentLibraries';
-    rejectedField: 'componentLibrary';
     examples: string[];
   };
   safeNextSteps: Array<Record<string, unknown>>;

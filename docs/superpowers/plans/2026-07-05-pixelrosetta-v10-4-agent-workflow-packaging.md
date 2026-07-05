@@ -8,6 +8,23 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, existing PixelRosetta MCP/CLI modules, Node built-in test runner, no dependency installation, no target-project execution, no target-project write-scope expansion.
 
+## Implementation Status (2026-07-05)
+
+Status: implemented and verified.
+
+Implemented v10.4 agent workflow packaging with `workflowSummary`, safe
+next-step hints, mixed-library MCP descriptions, README adapter guidance, smoke
+coverage, and focused/full verification.
+
+Verification completed:
+
+- `pnpm exec node --test tests/handoff.test.js` passed.
+- `pnpm exec node --test tests/mcp.test.js tests/vue-codegen.test.js tests/handoff.test.js` passed 63/63.
+- `pnpm exec node scripts/smoke-agent.mjs` passed and reported `agentHandoff.workflowSummary`.
+- `pnpm test` passed 336/336.
+- `git diff --check HEAD` passed.
+- Safety scans produced only expected hits in docs, tests, smoke startup, validators, and existing guarded safety code.
+
 ## Global Constraints
 
 - v10.4 improves documentation, reports, smoke coverage, and tool ergonomics only.
@@ -50,7 +67,7 @@
 - Produces return payload field:
   - `CreateAgentHandoffResult.workflowSummary`
 
-- [ ] **Step 1: Write failing workflow summary tests**
+- [x] **Step 1: Write failing workflow summary tests**
 
 In `tests/handoff.test.js`, extend `createAgentHandoff writes a conservative needs-review handoff`:
 
@@ -91,7 +108,7 @@ In `createAgentHandoff blocks unsafe commands in quality and pack artifacts`, ap
   );
 ```
 
-- [ ] **Step 2: Run failing focused tests**
+- [x] **Step 2: Run failing focused tests**
 
 Run:
 
@@ -101,7 +118,7 @@ pnpm exec node --test tests/handoff.test.js
 
 Expected: FAIL because `workflowSummary` does not exist.
 
-- [ ] **Step 3: Implement workflow summary helpers**
+- [x] **Step 3: Implement workflow summary helpers**
 
 In `src/codegen/handoff/create.js`, add near the existing helper functions:
 
@@ -174,7 +191,6 @@ function workflowSummary({ status, evidence, qualityGate, visualEvidence, diagno
     componentLibraries: {
       mode: 'multi-library',
       configField: 'componentLibraries',
-      rejectedField: 'componentLibrary',
       examples: ['ant-design-vue', 'vant']
     },
     safeNextSteps
@@ -182,7 +198,7 @@ function workflowSummary({ status, evidence, qualityGate, visualEvidence, diagno
 }
 ```
 
-- [ ] **Step 4: Attach summary to handoff and return payload**
+- [x] **Step 4: Attach summary to handoff and return payload**
 
 In `createAgentHandoff`, replace the handoff object construction with:
 
@@ -229,7 +245,7 @@ Return the same summary:
 
 If the exact object construction differs, keep the final artifact and return payload equivalent.
 
-- [ ] **Step 5: Update public types**
+- [x] **Step 5: Update public types**
 
 In `src/types.d.ts`, add:
 
@@ -247,7 +263,6 @@ export interface AgentWorkflowSummary {
   componentLibraries: {
     mode: 'multi-library';
     configField: 'componentLibraries';
-    rejectedField: 'componentLibrary';
     examples: string[];
   };
   safeNextSteps: Array<Record<string, unknown>>;
@@ -256,7 +271,7 @@ export interface AgentWorkflowSummary {
 
 Add `workflowSummary: AgentWorkflowSummary;` to `CreateAgentHandoffResult`.
 
-- [ ] **Step 6: Run focused tests**
+- [x] **Step 6: Run focused tests**
 
 Run:
 
@@ -266,7 +281,7 @@ pnpm exec node --test tests/handoff.test.js
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/codegen/handoff/create.js src/types.d.ts tests/handoff.test.js
@@ -294,7 +309,7 @@ git commit -m "feat: add agent workflow summary"
   - README v10.4 guidance
   - clearer MCP descriptions
 
-- [ ] **Step 1: Add MCP description tests**
+- [x] **Step 1: Add MCP description tests**
 
 In `tests/mcp.test.js`, add:
 
@@ -312,7 +327,7 @@ test('MCP schemas document mixed-library config and workflow summaries', () => {
 });
 ```
 
-- [ ] **Step 2: Add README test assertions**
+- [x] **Step 2: Add README test assertions**
 
 In `tests/vue-codegen.test.js`, extend the README test:
 
@@ -325,7 +340,7 @@ In `tests/vue-codegen.test.js`, extend the README test:
   assert.match(readme, /validate_component_adapter/);
 ```
 
-- [ ] **Step 3: Run failing docs/MCP tests**
+- [x] **Step 3: Run failing docs/MCP tests**
 
 Run:
 
@@ -335,7 +350,7 @@ pnpm exec node --test tests/mcp.test.js tests/vue-codegen.test.js
 
 Expected: FAIL because descriptions and README do not mention v10.4 yet.
 
-- [ ] **Step 4: Update MCP descriptions**
+- [x] **Step 4: Update MCP descriptions**
 
 In `src/mcp/tools.js`, update descriptions:
 
@@ -353,7 +368,7 @@ description: 'Write a conservative PixelRosetta agent handoff artifact with work
 qualityRepairPlanFile: { type: 'string', description: 'Optional pixelrosetta.quality-repair-plan.json artifact used to build safe next-step hints.' }
 ```
 
-- [ ] **Step 5: Update smoke output**
+- [x] **Step 5: Update smoke output**
 
 In `scripts/smoke-agent.mjs`, after reading `handoffArtifact`, assert:
 
@@ -373,7 +388,7 @@ In the final JSON under `agentHandoff`, add:
         }
 ```
 
-- [ ] **Step 6: Update README guidance**
+- [x] **Step 6: Update README guidance**
 
 In `README.md`, add after v10.3:
 
@@ -404,7 +419,7 @@ must use `componentLibraries` metadata and should document props, slots,
 variants, and style policy. Singular `componentLibrary` is rejected.
 ```
 
-- [ ] **Step 7: Run focused tests and smoke**
+- [x] **Step 7: Run focused tests and smoke**
 
 Run:
 
@@ -415,7 +430,7 @@ pnpm exec node scripts/smoke-agent.mjs
 
 Expected: PASS and smoke JSON includes `agentHandoff.workflowSummary`.
 
-- [ ] **Step 8: Run final verification**
+- [x] **Step 8: Run final verification**
 
 Run:
 
@@ -428,7 +443,7 @@ rg -n "exec\\(|spawn\\(|pnpm install|npm install|yarn add|rm -rf|:deep|::v-deep|
 
 Expected: tests pass; diff check clean; singular `componentLibrary` only appears in rejection tests, validators, and docs; execution/install/deep-selector hits remain limited to existing safety tests, validators, docs, and smoke server startup.
 
-- [ ] **Step 9: Update implementation status**
+- [x] **Step 9: Update implementation status**
 
 Add near the top of this plan:
 
@@ -451,7 +466,7 @@ Verification completed:
 - Safety scans produced only expected hits in docs, tests, smoke startup, validators, and existing guarded safety code.
 ```
 
-- [ ] **Step 10: Commit**
+- [x] **Step 10: Commit**
 
 ```bash
 git add src/mcp/tools.js tests/mcp.test.js scripts/smoke-agent.mjs README.md tests/vue-codegen.test.js docs/superpowers/plans/2026-07-05-pixelrosetta-v10-4-agent-workflow-packaging.md
