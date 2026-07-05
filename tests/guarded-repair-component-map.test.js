@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  GUARDED_REPAIR_COMPONENT_MAP_PATCH_FILE,
+  GUARDED_REPAIR_COMPONENT_MAP_PATCH_SCHEMA_VERSION,
+  GUARDED_REPAIR_REPAIRED_COMPONENT_MAP_FILE,
+  applyComponentMapRepairPatch,
+  buildComponentMapRepairPatch,
+  componentMapRepairActionId,
+  isComponentMapSuggestionKind,
+  validateComponentMapRepairPatch
+} from '../src/codegen/guarded-repair/component-map.js';
+
+const componentMap = {
+  schemaVersion: 'pixelrosetta.component-map.v1',
+  projectFingerprint: 'sha256:project',
+  entries: [{
+    signature: {
+      role: 'button',
+      intent: 'primary-action',
+      visualBucket: { height: 'small', radius: 'medium', fillFamily: 'primary' }
+    },
+    binding: {
+      library: 'ant-design-vue',
+      component: 'AButton',
+      props: { type: 'primary', size: 'small' },
+      slots: { default: 'text' },
+      stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+    },
+    evidence: ['existing'],
+    confidence: 0.74,
+    sourceRefs: [{ nodeId: 'button-1' }]
+  }]
+};
+
+const adapterLock = {
+  schemaVersion: 'pixelrosetta.adapter-lock.v1',
+  runtime: 'vue3',
+  adapters: [{
+    id: 'vant',
+    adapterSdkVersion: 2,
+    libraryVersionRange: '^4',
+    detectedLibraryVersion: '4.9.0',
+    catalogHash: 'sha256:vant'
+  }]
+};
+
+test('component-map repair schema exposes v9.2 constants and action helpers', () => {
+  assert.equal(GUARDED_REPAIR_COMPONENT_MAP_PATCH_SCHEMA_VERSION, 'pixelrosetta.component-map-repair-patch.v1');
+  assert.equal(GUARDED_REPAIR_COMPONENT_MAP_PATCH_FILE, 'patches/component-map.repair-patch.json');
+  assert.equal(GUARDED_REPAIR_REPAIRED_COMPONENT_MAP_FILE, 'component-map.repaired.json');
+  assert.equal(isComponentMapSuggestionKind('component-remap'), true);
+  assert.equal(isComponentMapSuggestionKind('slot-remap'), true);
+  assert.equal(isComponentMapSuggestionKind('shared-override-adjustment'), false);
+  assert.equal(componentMapRepairActionId('component-remap', 0), 'repair.component-map.component-remap.1');
+});
+
+test('component-map repair patch remaps a library component and preserves style policy', () => {
+  const suggestion = {
+    id: 'suggestion.component.1',
+    kind: 'component-remap',
+    risk: 'low',
+    proposedChange: {
+      match: { role: 'button', intent: 'primary-action' },
+      binding: {
+        library: 'vant',
+        component: 'VanButton',
+        props: { type: 'primary', size: 'small' },
+        slots: { default: 'text' },
+        stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+      }
+    },
+    evidence: ['quality.component.lowConfidenceBinding']
+  };
+  const { patch, diagnostics } = buildComponentMapRepairPatch({ componentMap, adapterLock, suggestion, index: 0 });
+  assert.deepEqual(diagnostics, []);
+  assert.equal(patch.schemaVersion, GUARDED_REPAIR_COMPONENT_MAP_PATCH_SCHEMA_VERSION);
+  assert.equal(validateComponentMapRepairPatch(patch, adapterLock).length, 0);
+
+  const result = applyComponentMapRepairPatch({ componentMap, patch });
+  assert.equal(result.diagnostics.length, 0);
+  assert.equal(result.componentMap.entries[0].binding.library, 'vant');
+  assert.equal(result.componentMap.entries[0].binding.component, 'VanButton');
+  assert.equal(result.componentMap.entries[0].binding.stylePolicy.themeFirst, true);
+});
+
+test('component-map repair patch updates slots without source code payloads', () => {
+  const suggestion = {
+    id: 'suggestion.slot.1',
+    kind: 'slot-remap',
+    risk: 'low',
+    proposedChange: {
+      match: { role: 'button', intent: 'primary-action' },
+      slots: { default: 'text', icon: 'node' }
+    }
+  };
+  const { patch, diagnostics } = buildComponentMapRepairPatch({ componentMap, adapterLock, suggestion, index: 1 });
+  assert.deepEqual(diagnostics, []);
+  const result = applyComponentMapRepairPatch({ componentMap, patch });
+  assert.deepEqual(result.componentMap.entries[0].binding.slots, { default: 'text', icon: 'node' });
+});
