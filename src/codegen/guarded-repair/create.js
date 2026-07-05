@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -25,6 +25,11 @@ import {
   buildComponentMapRepairPatch,
   isComponentMapSuggestionKind
 } from './component-map.js';
+import {
+  buildProjectIntegrationAction,
+  insertSideEffectImport,
+  isProjectIntegrationSuggestionKind
+} from './project-integration.js';
 
 function cssDeclarationsText(declarations = {}) {
   return Object.entries(declarations)
@@ -119,6 +124,11 @@ async function supportedCssAction({ suggestion, index, patchLines, diagnostics }
   };
 }
 
+function actionWithoutContent(action) {
+  const { content, ...rest } = action;
+  return rest;
+}
+
 export async function createGuardedRepairPlan(options = {}) {
   if (!options.outDir) {
     throw new Error('createGuardedRepairPlan requires outDir');
@@ -128,6 +138,8 @@ export async function createGuardedRepairPlan(options = {}) {
   const diagnostics = [...evidence.diagnostics];
   const patchLines = [];
   const componentMapPatches = [];
+  const projectIntegrationPatches = [];
+  const themeCssContents = [];
   const actions = [];
   let repairedComponentMap = evidence.componentMap ?? null;
 
@@ -188,6 +200,67 @@ export async function createGuardedRepairPlan(options = {}) {
       });
       continue;
     }
+    if (isProjectIntegrationSuggestionKind(suggestion.kind) && suggestion.risk === 'low') {
+      const { action, diagnostics: projectDiagnostics } = buildProjectIntegrationAction({
+        suggestion,
+        index
+      });
+      if (!action || projectDiagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+        actions.push({
+          ...unsupportedAction(suggestion, index),
+          reason: 'Project integration repair action is unsafe or incomplete',
+          diagnostics: projectDiagnostics
+        });
+        continue;
+      }
+
+      if (action.kind === 'theme-css-write') {
+        themeCssContents.push(action.content);
+        actions.push({
+          ...actionWithoutContent(action),
+          contentHash: null,
+          preflight: {
+            projectFingerprint: evidence.handoff?.project?.fingerprint ?? null
+          }
+        });
+        continue;
+      }
+
+      const targetFile = join(evidence.projectRoot, action.targetPath);
+      let targetSource = '';
+      try {
+        targetSource = await readFile(targetFile, 'utf8');
+      } catch (error) {
+        actions.push({
+          ...unsupportedAction(suggestion, index),
+          reason: `Project integration target file cannot be read: ${error.code ?? error.message}`,
+          diagnostics: projectDiagnostics
+        });
+        continue;
+      }
+      const inserted = insertSideEffectImport(targetSource, action.importSource);
+      if (inserted.diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+        actions.push({
+          ...unsupportedAction(suggestion, index),
+          reason: 'Project integration import patch is unsafe',
+          diagnostics: inserted.diagnostics
+        });
+        continue;
+      }
+      projectIntegrationPatches.push({
+        contentFile: action.contentFile,
+        content: inserted.code
+      });
+      actions.push({
+        ...actionWithoutContent(action),
+        contentHash: null,
+        preflight: {
+          projectFingerprint: evidence.handoff?.project?.fingerprint ?? null,
+          targetPath: action.targetPath
+        }
+      });
+      continue;
+    }
     if (!isSupportedSuggestionKind(suggestion.kind) || suggestion.risk !== 'low') {
       actions.push(unsupportedAction(suggestion, index));
       continue;
@@ -204,10 +277,33 @@ export async function createGuardedRepairPlan(options = {}) {
     patchHash = await hashFile(patchFile);
   }
 
+  if (projectIntegrationPatches.length > 0) {
+    const patchesDir = join(outDir, 'patches/project-integration');
+    await mkdir(patchesDir, { recursive: true });
+    for (const patch of projectIntegrationPatches) {
+      await writeFile(join(outDir, patch.contentFile), patch.content, 'utf8');
+    }
+  }
+
+  let themeCssHash = null;
+  if (themeCssContents.length > 0) {
+    const patchesDir = join(outDir, 'patches');
+    await mkdir(patchesDir, { recursive: true });
+    const themeCssFile = join(patchesDir, 'pixelrosetta-theme.css');
+    await writeFile(themeCssFile, themeCssContents.join('\n'), 'utf8');
+    themeCssHash = await hashFile(themeCssFile);
+  }
+
   for (const action of actions) {
     if (action.supported && action.contentFile === 'patches/pixelrosetta-overrides.css') {
       action.contentHash = patchHash;
       action.preflight.projectFingerprint = evidence.handoff?.project?.fingerprint ?? null;
+    }
+    if (action.supported && action.kind === 'theme-css-write') {
+      action.contentHash = themeCssHash;
+    }
+    if (action.supported && (action.kind === 'style-entry-import' || action.kind === 'library-style-import')) {
+      action.contentHash = await hashFile(join(outDir, action.contentFile));
     }
   }
 

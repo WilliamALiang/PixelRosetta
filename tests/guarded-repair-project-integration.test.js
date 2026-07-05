@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { createGuardedRepairPlan } from '../src/codegen/guarded-repair/create.js';
 import { loadGuardedRepairEvidence } from '../src/codegen/guarded-repair/evidence.js';
 import {
   GUARDED_REPAIR_LIBRARY_STYLE_IMPORTS,
@@ -108,4 +109,40 @@ test('guarded repair evidence loads optional project integration artifacts', asy
   assert.ok(evidence.source.integrationPlanHash.startsWith('sha256:'));
   assert.ok(evidence.source.projectContextHash.startsWith('sha256:'));
   assert.ok(evidence.source.themeDeltaReportHash.startsWith('sha256:'));
+});
+
+test('guarded repair plan creates style-entry import and theme css actions', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-3-create-'));
+  await mkdir(join(root, 'src'), { recursive: true });
+  await writeFile(join(root, 'src/main.ts'), "import { createApp } from 'vue';\ncreateApp({}).mount('#app');\n", 'utf8');
+  const outDir = join(root, 'guarded');
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [
+      {
+        id: 'suggestion.style-entry.1',
+        kind: 'style-entry-import',
+        risk: 'low',
+        proposedChange: { targetPath: 'src/main.ts', importSource: './styles/pixelrosetta-overrides.css' }
+      },
+      {
+        id: 'suggestion.theme.1',
+        kind: 'theme-token-adjustment',
+        risk: 'low',
+        proposedChange: { cssVariables: { '--van-primary-color': '#1677ff' } }
+      }
+    ]
+  });
+
+  const result = await createGuardedRepairPlan({ handoffFile, qualityRepairPlanFile, projectRoot: root, outDir });
+  assert.deepEqual(result.actions.map((action) => action.kind), ['style-entry-import', 'theme-css-write']);
+  const importPatch = await readFile(join(outDir, 'patches/project-integration/repair.project-integration.style-entry-import.1.txt'), 'utf8');
+  assert.match(importPatch, /import '\.\/styles\/pixelrosetta-overrides\.css';/);
+  const themeCss = await readFile(join(outDir, 'patches/pixelrosetta-theme.css'), 'utf8');
+  assert.match(themeCss, /--van-primary-color: #1677ff;/);
 });
