@@ -620,6 +620,14 @@ geometry, map those regions only to slots declared by the adapter, record
 `slotAssignments` in the binding report, and render safe Vue named slots such
 as `<template #title>` and `<template #extra>` in generated SFC output.
 
+v12.4 adds a theme-first compiler report for project-aware Vue generation.
+`theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and
+orders styling decisions as `project-theme`, `official-theme`,
+`shared-override`, then `component-local-fallback`. This makes the intended
+priority explicit for agents: use detected project theme first, fall back to
+library defaults when no project theme exists, and only then consider shared
+or local style overrides.
+
 ### v11.2 Responsive Layout Inference
 
 v11.2 adds a read-only responsive layout analyzer for Page Spec geometry and

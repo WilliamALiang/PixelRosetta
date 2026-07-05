@@ -283,6 +283,7 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   const adapterPath = filePath(result, 'project-component-adapter.json');
   const themePatchPath = filePath(result, 'theme-patch-plan.json');
   const overridesPath = filePath(result, 'shared-overrides-plan.json');
+  const themeCompilerPath = filePath(result, 'theme-compiler-report.json');
   const bindingsPath = filePath(result, 'component-bindings-report.json');
   const styleStrategyPath = filePath(result, 'style-strategy-report.json');
   const reportPath = filePath(result, 'generation-report.json');
@@ -292,6 +293,7 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   assert.equal(adapterPath, join(outDir, 'project-component-adapter.json'));
   assert.equal(themePatchPath, join(outDir, 'theme-patch-plan.json'));
   assert.equal(overridesPath, join(outDir, 'shared-overrides-plan.json'));
+  assert.equal(themeCompilerPath, join(outDir, 'theme-compiler-report.json'));
   assert.equal(styleStrategyPath, join(outDir, 'style-strategy-report.json'));
   assert.ok(
     result.files.findIndex((file) => file.path === themePatchPath) <
@@ -303,6 +305,7 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
   const themePlan = JSON.parse(await readFile(themePatchPath, 'utf8'));
   const sharedPlan = JSON.parse(await readFile(overridesPath, 'utf8'));
+  const themeCompiler = JSON.parse(await readFile(themeCompilerPath, 'utf8'));
   const report = JSON.parse(await readFile(reportPath, 'utf8'));
   const app = await readFile(appPath, 'utf8');
   const candidateLibraries = new Set(bindings.decisions.flatMap((decision) => (
@@ -326,6 +329,9 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   assert.ok(themePlanFileIndex >= 0);
   assert.ok(themePlanFileIndex < sharedPlanFileIndex);
   assert.ok(report.files.some((file) => file.role === 'style-strategy-report'));
+  assert.ok(report.files.some((file) => file.role === 'theme-compiler-report'));
+  assert.equal(themeCompiler.schemaVersion, 'pixelrosetta.theme-compiler.v1');
+  assert.ok(themeCompiler.summary.totalEntries > 0);
   assert.ok(sharedPlan.rejected.length > 0 || sharedPlan.patches.length > 0);
   for (const entry of [...(sharedPlan.patches ?? []), ...(sharedPlan.rejected ?? [])]) {
     assert.equal(typeof entry.confidence, 'number');

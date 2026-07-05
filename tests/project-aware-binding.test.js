@@ -20,6 +20,7 @@ import {
   projectThemeForAdapter,
   resolveEffectiveTheme
 } from '../src/codegen/binding/theme.js';
+import { compileThemeStrategy } from '../src/codegen/binding/theme-compiler.js';
 
 async function createVueProject() {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-project-'));
@@ -397,4 +398,49 @@ test('shared override plan is report-only data and does not require projectRoot'
   assert.ok(Array.isArray(plan.rejected[0].reasons));
   assert.deepEqual(plan.rejected[0].diagnostics, []);
   assert.deepEqual(plan.rejected[0].sourceRefs, []);
+});
+
+test('theme compiler report orders theme-first decisions before shared overrides', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const projectTheme = projectThemeForAdapter({ adapter: vantAdapter, projectContext: context });
+  const effective = resolveEffectiveTheme({ adapter: vantAdapter, projectTheme });
+  const delta = analyzeThemeDelta({
+    adapter: vantAdapter,
+    effectiveTheme: effective.effectiveTheme,
+    designTokens: {
+      primaryColor: '#2563eb',
+      unsupportedPaddingInline: 12
+    }
+  });
+  const sharedPlan = createSharedOverridesPlan({
+    bindingReport: {
+      decisions: [{
+        selected: { library: 'vant', component: 'VanButton' },
+        styleResolution: { ignored: ['internal-padding'], wrapperStyle: { width: '168px' } },
+        candidates: []
+      }]
+    }
+  });
+
+  const report = compileThemeStrategy({
+    themeResults: {
+      vant: {
+        ...delta,
+        themeSource: { projectConfig: projectTheme.source }
+      }
+    },
+    sharedOverridesPlan: sharedPlan
+  });
+
+  assert.equal(report.schemaVersion, 'pixelrosetta.theme-compiler.v1');
+  assert.deepEqual(report.entries.map((entry) => entry.strategy), [
+    'project-theme',
+    'shared-override',
+    'component-local-fallback',
+    'component-local-fallback'
+  ]);
+  assert.equal(report.summary.projectThemeCount, 1);
+  assert.equal(report.summary.sharedOverrideCount, 1);
+  assert.equal(report.summary.componentLocalFallbackCount, 2);
 });

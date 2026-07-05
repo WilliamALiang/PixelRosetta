@@ -430,6 +430,30 @@ export interface AdapterConformanceReport {
   diagnostics: Array<Diagnostic | Record<string, unknown>>;
 }
 
+export interface ThemeCompilerReport {
+  schemaVersion: 'pixelrosetta.theme-compiler.v1';
+  summary: {
+    totalEntries: number;
+    projectThemeCount: number;
+    officialThemeCount: number;
+    sharedOverrideCount: number;
+    componentLocalFallbackCount: number;
+  };
+  entries: Array<{
+    id: string;
+    library?: string | null;
+    component?: string;
+    property?: string;
+    strategy: 'project-theme' | 'official-theme' | 'shared-override' | 'component-local-fallback' | string;
+    operation?: string;
+    path?: string | null;
+    current?: unknown;
+    target?: unknown;
+    reasons: string[];
+  }>;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
 export interface ComponentBindingCandidate extends ProjectAwareMetadata {
   library: string;
   component: string;

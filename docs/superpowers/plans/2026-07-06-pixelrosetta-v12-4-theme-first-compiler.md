@@ -16,6 +16,22 @@
 
 ---
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented `src/codegen/binding/theme-compiler.js`, the
+`pixelrosetta.theme-compiler.v1` report, project-aware Vue artifact emission
+as `theme-compiler-report.json`, public TypeScript report types, README
+documentation, and focused tests for project theme, official theme, shared
+override, and component fallback classifications.
+
+Verification completed:
+
+- `pnpm exec node --test tests/theme-compiler.test.js tests/project-aware-binding.test.js tests/vue-codegen.test.js` passed 46/46.
+- `pnpm test` passed.
+- `git diff --check HEAD` passed.
+
 ### Task 1: Theme Compiler Report
 
 **Files:**
@@ -26,10 +42,10 @@
 - Produces: `THEME_COMPILER_REPORT_SCHEMA_VERSION`
 - Produces: `compileThemeStrategy({ themeResults, sharedOverridesPlan }): object`
 
-- [ ] Add tests for project theme, official theme, shared override, and fallback classifications.
-- [ ] Implement deterministic classification and summary counts.
-- [ ] Run `pnpm exec node --test tests/theme-compiler.test.js`.
-- [ ] Commit with `git commit -m "feat: compile theme-first strategy"`.
+- [x] Add tests for project theme, official theme, shared override, and fallback classifications.
+- [x] Implement deterministic classification and summary counts.
+- [x] Run `pnpm exec node --test tests/theme-compiler.test.js`.
+- [x] Commit with `git commit -m "feat: compile theme-first strategy"`.
 
 ### Task 2: Vue Report Integration
 
@@ -42,9 +58,8 @@
 - Adds generated artifact role `theme-compiler-report`
 - Writes `theme-compiler-report.json`
 
-- [ ] Add tests that a component profile project write includes the theme compiler report.
-- [ ] Write the report beside existing theme and override plans.
-- [ ] Document theme-first precedence.
-- [ ] Run focused project-aware tests.
-- [ ] Commit with `git commit -m "feat: write theme compiler report"`.
-
+- [x] Add tests that a component profile project write includes the theme compiler report.
+- [x] Write the report beside existing theme and override plans.
+- [x] Document theme-first precedence.
+- [x] Run focused project-aware tests.
+- [x] Commit with `git commit -m "feat: write theme compiler report"`.

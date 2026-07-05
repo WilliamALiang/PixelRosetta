@@ -31,6 +31,7 @@ import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
 import { buildStyleStrategyReport } from './binding/style-strategy.js';
 import { analyzeThemeDelta, projectThemeForAdapter, resolveEffectiveTheme } from './binding/theme.js';
+import { compileThemeStrategy } from './binding/theme-compiler.js';
 
 const builtInAdapters = [antDesignVueAdapter, vantAdapter];
 
@@ -288,6 +289,7 @@ export async function generateVueUi(spec, {
   const projectAdapterPath = join(outDir, 'project-component-adapter.json');
   const themePatchPlanPath = join(outDir, 'theme-patch-plan.json');
   const sharedOverridesPlanPath = join(outDir, 'shared-overrides-plan.json');
+  const themeCompilerReportPath = join(outDir, 'theme-compiler-report.json');
   const diagnostics = [...(spec.diagnostics ?? [])];
   const responsiveLayout = inferPageResponsiveLayout(spec);
   const responsiveCssReport = responsiveCss
@@ -377,6 +379,9 @@ export async function generateVueUi(spec, {
   const sharedOverridesPlan = projectContext
     ? createSharedOverridesPlan({ bindingReport })
     : null;
+  const themeCompilerReport = profile === 'component' && bindingReport
+    ? compileThemeStrategy({ themeResults: themeReport.themeResults, sharedOverridesPlan })
+    : null;
 
   if (profile === 'component') {
     files.push({ path: themeReportPath, role: 'theme-report' });
@@ -388,6 +393,7 @@ export async function generateVueUi(spec, {
     files.push({ path: projectAdapterPath, role: 'project-adapter' });
     files.push({ path: themePatchPlanPath, role: 'theme-patch-plan' });
     files.push({ path: sharedOverridesPlanPath, role: 'shared-overrides-plan' });
+    files.push({ path: themeCompilerReportPath, role: 'theme-compiler-report' });
   }
 
   await writeFile(appPath, renderVueSfc(spec, {
@@ -408,6 +414,7 @@ export async function generateVueUi(spec, {
     await writeGenerationReport({ reportPath: projectAdapterPath, report: projectAdapter });
     await writeGenerationReport({ reportPath: themePatchPlanPath, report: themePatchPlan });
     await writeGenerationReport({ reportPath: sharedOverridesPlanPath, report: sharedOverridesPlan });
+    await writeGenerationReport({ reportPath: themeCompilerReportPath, report: themeCompilerReport });
   }
   if (integrationPack && projectContext && bindingReport) {
     const normalizedAdapters = adapters.map((adapter) => normalizeAdapterToV2(adapter));
