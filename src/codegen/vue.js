@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -22,9 +22,10 @@ import { bindPageSpecComponents } from './binding/engine.js';
 import { createSharedOverridesPlan, createThemePatchPlan } from './binding/patch-plan.js';
 import { buildProjectAdapter } from './binding/project-adapter.js';
 import { scanVueProject } from './binding/project-scan.js';
-import { readComponentMap } from './integration/component-map.js';
+import { COMPONENT_MAP_SCHEMA_VERSION, readComponentMap } from './integration/component-map.js';
 import { writeIntegrationPack } from './integration/pack.js';
 import { inferPageResponsiveLayout } from './layout/responsive.js';
+import { componentMapFromFeedback, normalizeFeedbackMemory } from './memory/feedback.js';
 import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
 import { buildStyleStrategyReport } from './binding/style-strategy.js';
@@ -195,13 +196,57 @@ function renderVueSfc(spec, { bindingReport = null } = {}) {
   return `${renderScript(imports)}\n\n${renderTemplate(spec, { bindingReport })}\n\n${renderStyle(spec)}\n`;
 }
 
+async function readFeedbackComponentMap(filePath, projectFingerprint) {
+  if (!filePath || !projectFingerprint) {
+    return null;
+  }
+  try {
+    const feedback = normalizeFeedbackMemory(JSON.parse(await readFile(filePath, 'utf8')));
+    return componentMapFromFeedback(feedback, projectFingerprint);
+  } catch (error) {
+    return {
+      schemaVersion: COMPONENT_MAP_SCHEMA_VERSION,
+      projectFingerprint,
+      entries: [],
+      diagnostics: [{
+        code: 'feedback.memoryReadFailed',
+        severity: 'warning',
+        message: error.message
+      }]
+    };
+  }
+}
+
+function mergeBindingMemory({ bindingMemory, feedbackMemory, projectFingerprint }) {
+  const entries = [];
+  const diagnostics = [];
+  if (bindingMemory?.projectFingerprint === projectFingerprint) {
+    entries.push(...(bindingMemory.entries ?? []));
+    diagnostics.push(...(bindingMemory.diagnostics ?? []));
+  }
+  if (feedbackMemory?.projectFingerprint === projectFingerprint) {
+    entries.push(...(feedbackMemory.entries ?? []));
+    diagnostics.push(...(feedbackMemory.diagnostics ?? []));
+  }
+  if (entries.length === 0 && diagnostics.length === 0) {
+    return null;
+  }
+  return {
+    schemaVersion: COMPONENT_MAP_SCHEMA_VERSION,
+    projectFingerprint,
+    entries,
+    diagnostics
+  };
+}
+
 export async function generateVueUi(spec, {
   outDir,
   profile = 'absolute',
   componentBindingConfig = null,
   projectRoot = null,
   integrationPack = false,
-  bindingMemoryFile = null
+  bindingMemoryFile = null,
+  feedbackMemoryFile = null
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const appPath = join(outDir, 'App.vue');
@@ -259,16 +304,27 @@ export async function generateVueUi(spec, {
   const bindingMemory = integrationPack && projectContext
     ? await readComponentMap(bindingMemoryFile)
     : null;
+  const feedbackMemory = integrationPack && projectContext
+    ? await readFeedbackComponentMap(feedbackMemoryFile, projectContext.projectFingerprint)
+    : null;
+  const effectiveBindingMemory = mergeBindingMemory({
+    bindingMemory,
+    feedbackMemory,
+    projectFingerprint: projectContext?.projectFingerprint ?? null
+  });
   const bindingReport = profile === 'component'
     ? bindPageSpecComponents({
       semanticNodes,
       adapters,
       config: normalizedConfig,
       themeResults: themeReport.themeResults,
-      bindingMemory,
+      bindingMemory: effectiveBindingMemory,
       projectFingerprint: projectContext?.projectFingerprint ?? null
     })
     : null;
+  if (bindingReport && effectiveBindingMemory?.diagnostics?.length) {
+    bindingReport.diagnostics.push(...effectiveBindingMemory.diagnostics);
+  }
   const styleStrategyReport = profile === 'component' && bindingReport
     ? buildStyleStrategyReport({ bindingReport, themeResults: themeReport.themeResults })
     : null;

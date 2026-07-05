@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { generateVueUi } from '../src/codegen/vue.js';
 import { RESPONSIVE_LAYOUT_SCHEMA_VERSION } from '../src/codegen/layout/responsive.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
+import { FEEDBACK_MEMORY_SCHEMA_VERSION } from '../src/codegen/memory/feedback.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { requiredIntegrationPackArtifacts, verifyIntegrationPackArtifacts } from '../scripts/smoke-agent.mjs';
 
@@ -581,6 +582,101 @@ test('generateVueUi does not reuse generated binding memory across different pro
   assert.equal(memoryButtonB.selected?.component, 'AButton');
   assert.equal(memoryButtonB.selected?.memoryMatched, undefined);
   assert.equal(memoryMapB.projectFingerprint, baselineMapB.projectFingerprint);
+});
+
+test('generateVueUi uses approved feedback memory only for matching project fingerprints', async () => {
+  const specOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-spec-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: specOutDir
+  });
+  const projectRoot = await createProjectAwareVueProject({ includeLocalComponent: false });
+  const baselineOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-baseline-'));
+  const baselineRun = await generateVueUi(spec, {
+    outDir: baselineOutDir,
+    profile: 'component',
+    projectRoot,
+    integrationPack: true
+  });
+  const baselineBindings = JSON.parse(await readFile(filePath(baselineRun, 'component-bindings-report.json'), 'utf8'));
+  const baselineMap = JSON.parse(await readFile(filePath(baselineRun, 'component-map.generated.json'), 'utf8'));
+  const baselineButton = baselineBindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+  const buttonEntry = baselineMap.entries.find((entry) => entry.signature?.role === 'button');
+
+  assert.equal(baselineButton.selected?.library, 'ant-design-vue');
+  assert.equal(baselineButton.selected?.component, 'AButton');
+  assert.ok(buttonEntry);
+
+  const feedbackMemoryFile = join(specOutDir, 'feedback-memory.json');
+  await writeFile(feedbackMemoryFile, JSON.stringify({
+    schemaVersion: FEEDBACK_MEMORY_SCHEMA_VERSION,
+    projects: [{
+      projectFingerprint: baselineMap.projectFingerprint,
+      records: [{
+        id: 'feedback.button.vant.approved',
+        kind: 'component-mapping',
+        status: 'approved',
+        signature: buttonEntry.signature,
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary' },
+          slots: { default: 'text' },
+          stylePolicy: {
+            themeFirst: true,
+            allowSharedOverride: true,
+            allowComponentOverride: false
+          }
+        },
+        evidence: ['human.accepted.vant']
+      }]
+    }]
+  }), 'utf8');
+
+  const feedbackOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-match-'));
+  const feedbackRun = await generateVueUi(spec, {
+    outDir: feedbackOutDir,
+    profile: 'component',
+    projectRoot,
+    integrationPack: true,
+    feedbackMemoryFile
+  });
+  const feedbackBindings = JSON.parse(await readFile(filePath(feedbackRun, 'component-bindings-report.json'), 'utf8'));
+  const feedbackButton = feedbackBindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(feedbackButton.selected?.library, 'vant');
+  assert.equal(feedbackButton.selected?.component, 'VanButton');
+  assert.equal(feedbackButton.selected?.memoryMatched, true);
+  assert.ok(feedbackButton.selected?.evidence?.includes('feedback-memory:feedback.button.vant.approved'));
+
+  const staleFeedbackMemoryFile = join(specOutDir, 'feedback-memory-stale.json');
+  await writeFile(staleFeedbackMemoryFile, JSON.stringify({
+    schemaVersion: FEEDBACK_MEMORY_SCHEMA_VERSION,
+    projects: [{
+      projectFingerprint: 'project-old',
+      records: [{
+        id: 'feedback.button.vant.stale',
+        kind: 'component-mapping',
+        status: 'approved',
+        signature: buttonEntry.signature,
+        binding: { library: 'vant', component: 'VanButton', props: {}, slots: { default: 'text' } }
+      }]
+    }]
+  }), 'utf8');
+  const staleOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-stale-'));
+  const staleRun = await generateVueUi(spec, {
+    outDir: staleOutDir,
+    profile: 'component',
+    projectRoot,
+    integrationPack: true,
+    feedbackMemoryFile: staleFeedbackMemoryFile
+  });
+  const staleBindings = JSON.parse(await readFile(filePath(staleRun, 'component-bindings-report.json'), 'utf8'));
+  const staleButton = staleBindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(staleButton.selected?.library, 'ant-design-vue');
+  assert.equal(staleButton.selected?.component, 'AButton');
+  assert.equal(staleButton.selected?.memoryMatched, undefined);
 });
 
 test('CLI generate supports Vue target', async () => {

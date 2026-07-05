@@ -282,6 +282,28 @@ export interface ComponentBindingConfig {
   style?: Record<string, unknown>;
 }
 
+export interface FeedbackMemoryRecord {
+  id: string;
+  kind: 'component-mapping' | 'slot' | 'theme' | 'style' | string;
+  status: 'approved' | 'rejected' | 'pending' | string;
+  signature?: Record<string, unknown>;
+  binding?: Record<string, unknown>;
+  evidence?: string[];
+  reason?: string;
+  [key: string]: unknown;
+}
+
+export interface FeedbackMemoryProject {
+  projectFingerprint: string;
+  records: FeedbackMemoryRecord[];
+}
+
+export interface FeedbackMemory {
+  schemaVersion: 'pixelrosetta.feedback-memory.v1';
+  projects: FeedbackMemoryProject[];
+  diagnostics?: Array<Diagnostic | Record<string, unknown>>;
+}
+
 export type ResponsiveLayoutStrategy =
   | 'flex-row'
   | 'flex-column'
@@ -518,6 +540,7 @@ export interface GenerateVueUiOptions {
   projectRoot?: string | null;
   integrationPack?: boolean;
   bindingMemoryFile?: string | null;
+  feedbackMemoryFile?: string | null;
 }
 
 export interface GenerateVueUiResult {

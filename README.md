@@ -616,6 +616,23 @@ JSON artifacts remain canonical for agents and automation. The HTML report is
 static, escapes artifact-provided text, contains no executable project commands,
 and writes only under the caller-provided `outDir`.
 
+### v11.4 Feedback Memory Loop
+
+v11.4 defines `pixelrosetta.feedback-memory.v1` for project-scoped feedback
+records. Each project entry is keyed by `projectFingerprint`, and records can
+capture approved or rejected component mappings, slot choices, theme feedback,
+and style feedback.
+
+Vue component generation accepts `feedbackMemoryFile` alongside the existing
+`bindingMemoryFile` path when `integrationPack` and `projectRoot` are enabled.
+Approved component-mapping feedback for the current `projectFingerprint` is
+converted into existing component-map binding memory, so future runs can reuse
+confirmed choices. Feedback from another fingerprint is ignored. Rejected
+records produce diagnostics but are not auto-applied as repairs.
+
+Feedback memory writes only to explicit artifact paths chosen by the caller and
+does not modify target projects, install packages, or run target project code.
+
 ## Golden Updates
 
 Run:

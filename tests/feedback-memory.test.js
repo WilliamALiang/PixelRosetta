@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import {
@@ -128,4 +129,15 @@ test('normalizeFeedbackMemory preserves slot, theme, and style feedback records'
   assert.equal(project.records.find((record) => record.kind === 'theme').token, 'colorPrimary');
   assert.equal(project.records.find((record) => record.kind === 'style').properties.height, '32px');
   assert.equal(memoryForProject(memory, 'project-b'), null);
+});
+
+test('public types and README document v11.4 feedback memory loop', async () => {
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(types, /FeedbackMemory/);
+  assert.match(types, /feedbackMemoryFile\?: string \| null/);
+  assert.match(readme, /v11\.4 Feedback Memory Loop/);
+  assert.match(readme, /pixelrosetta\.feedback-memory\.v1/);
+  assert.match(readme, /projectFingerprint/);
 });

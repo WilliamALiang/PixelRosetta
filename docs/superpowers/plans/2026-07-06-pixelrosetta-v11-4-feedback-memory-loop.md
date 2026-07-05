@@ -63,21 +63,21 @@ Run: `git add src/codegen/memory/feedback.js tests/feedback-memory.test.js && gi
 - Modify: `README.md`
 - Modify: `docs/superpowers/plans/2026-07-06-pixelrosetta-v11-4-feedback-memory-loop.md`
 
-- [ ] **Step 1: Write failing test**
+- [x] **Step 1: Write failing test**
 
 Extend Vue codegen tests to pass `feedbackMemoryFile` and assert approved feedback can influence existing binding memory while mismatched fingerprints are ignored.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run: `pnpm exec node --test tests/vue-codegen.test.js`
 
 Expected: FAIL because `feedbackMemoryFile` is not supported.
 
-- [ ] **Step 3: Implement integration**
+- [x] **Step 3: Implement integration**
 
 Add an optional `feedbackMemoryFile` option to `generateVueUi`. When integration pack and project context are enabled, read feedback memory, convert approved records to component-map memory for the same fingerprint, and merge with existing `bindingMemoryFile` preference without lowering validation.
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run:
 - `pnpm exec node --test tests/feedback-memory.test.js tests/vue-codegen.test.js`
@@ -87,6 +87,6 @@ Run:
 
 Expected: all pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run: `git add src/codegen/vue.js tests/vue-codegen.test.js src/types.d.ts README.md docs/superpowers/plans/2026-07-06-pixelrosetta-v11-4-feedback-memory-loop.md && git commit -m "feat: use project feedback memory"`
