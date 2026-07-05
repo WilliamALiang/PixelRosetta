@@ -684,6 +684,99 @@ function symbolInstanceChildren(layer, geometry, context) {
   ));
 }
 
+function fixedConstraints(mask) {
+  if (typeof mask !== 'number') {
+    return undefined;
+  }
+
+  return {
+    raw: mask,
+    fixed: {
+      left: Boolean(mask & 1),
+      width: Boolean(mask & 2),
+      right: Boolean(mask & 4),
+      top: Boolean(mask & 8),
+      height: Boolean(mask & 16),
+      bottom: Boolean(mask & 32)
+    }
+  };
+}
+
+function stackAxis(value) {
+  if (value === 0 || value === 'horizontal') {
+    return 'horizontal';
+  }
+  if (value === 1 || value === 'vertical') {
+    return 'vertical';
+  }
+  return undefined;
+}
+
+function stackAlignment(value) {
+  if (value === 0 || value === 'start') {
+    return 'start';
+  }
+  if (value === 1 || value === 'center') {
+    return 'center';
+  }
+  if (value === 2 || value === 'end') {
+    return 'end';
+  }
+  return undefined;
+}
+
+function stackPadding(layout) {
+  return layout.padding ?? {
+    top: layout.paddingTop ?? 0,
+    right: layout.paddingRight ?? 0,
+    bottom: layout.paddingBottom ?? 0,
+    left: layout.paddingLeft ?? 0
+  };
+}
+
+function stackLayout(layout) {
+  if (!layout || typeof layout !== 'object' || layout.isEnabled === false) {
+    return undefined;
+  }
+
+  const axis = stackAxis(layout.axis ?? layout.direction);
+  if (!axis) {
+    return undefined;
+  }
+
+  return {
+    mode: 'stack',
+    axis,
+    spacing: layout.spacing ?? layout.gap ?? 0,
+    padding: stackPadding(layout),
+    alignment: stackAlignment(layout.alignment) ?? 'start'
+  };
+}
+
+function layoutHints(layer, context = {}) {
+  const hints = {};
+  const constraints = fixedConstraints(layer.resizingConstraint);
+  const layout = layer.layout ?? layer.groupLayout ?? layer.flow?.layout;
+  const autoLayout = stackLayout(layout);
+
+  if (constraints) {
+    hints.constraints = constraints;
+  }
+  if (autoLayout) {
+    hints.autoLayout = autoLayout;
+  } else if (layout && layout.isEnabled !== false) {
+    context.diagnostics?.push({
+      code: 'importer.sketch.layoutUnsupported',
+      severity: 'warning',
+      message: `Sketch layout for layer "${layer.name ?? layer.do_objectID}" is not supported yet`,
+      path: layer.do_objectID,
+      sourceLayerIds: layer.do_objectID ? [layer.do_objectID] : []
+    });
+  }
+
+  return Object.keys(hints).length > 0 ? hints : undefined;
+}
+
 function convertLayer(layer, parentOffset = { x: 0, y: 0 }, index = 0, context = {}) {
   // v1 EN: Convert each Sketch layer into the normalized tree used by Page Spec export.
   // v1 中文：把每个 Sketch 图层转换为 Page Spec 导出所需的规范化树节点。
@@ -700,6 +793,10 @@ function convertLayer(layer, parentOffset = { x: 0, y: 0 }, index = 0, context =
     mask: layer.hasClippingMask === true,
     children: (layer.layers ?? []).map((child, childIndex) => convertLayer(child, childOffset, childIndex, context))
   };
+  const hints = layoutHints(layer, context);
+  if (hints) {
+    base.layoutHints = hints;
+  }
 
   if (layer._class === 'artboard') {
     return {
@@ -881,7 +978,8 @@ async function readSketchArchive(absolutePath) {
   }
 
   const symbolMasters = collectSymbolMasters(document, entries);
-  const root = convertLayer(artboard, { x: 0, y: 0 }, 0, { symbolMasters });
+  const diagnostics = [];
+  const root = convertLayer(artboard, { x: 0, y: 0 }, 0, { symbolMasters, diagnostics });
   return {
     schemaVersion: 'sketch-archive-1.0.0',
     sourceFile: absolutePath,
@@ -901,7 +999,7 @@ async function readSketchArchive(absolutePath) {
     root,
     layerCount: countLayers(root),
     assets: collectAssets(root, entries),
-    diagnostics: []
+    diagnostics
   };
 }
 

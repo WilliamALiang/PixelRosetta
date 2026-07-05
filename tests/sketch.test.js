@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
+import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
 import {
   minimalSketchArchive,
   sketchArchiveWithArtboardBackground,
@@ -17,6 +17,7 @@ import {
   sketchArchiveWithInnerShadow,
   sketchArchiveWithImageFill,
   sketchArchiveWithItalicText,
+  sketchArchiveWithLayoutHints,
   sketchArchiveWithLetterSpacing,
   sketchArchiveWithMaskedBitmap,
   sketchArchiveWithMultiplyBlend,
@@ -541,4 +542,48 @@ test('preserves enabled inner shadow from binary .sketch archives', async () => 
     { x: 0, y: 2, blur: 8, spread: 0, color: '#00000040' }
   ]);
   assert.equal(field.styles.radius, 12);
+});
+
+test('preserves Sketch layout constraints and stack layout hints', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-layout-hints-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLayoutHints());
+
+  const ast = await parseDesignFile(sketchPath);
+  const stack = ast.root.children.find((child) => child.sourceId === 'layout-hints-stack');
+  const title = stack.children.find((child) => child.sourceId === 'layout-hints-title');
+
+  assert.deepEqual(stack.layoutHints.constraints.fixed, {
+    left: true,
+    width: false,
+    right: true,
+    top: true,
+    height: false,
+    bottom: false
+  });
+  assert.deepEqual(stack.layoutHints.autoLayout, {
+    mode: 'stack',
+    axis: 'horizontal',
+    spacing: 12,
+    padding: { top: 8, right: 16, bottom: 8, left: 16 },
+    alignment: 'center'
+  });
+  assert.equal(title.layoutHints.constraints.fixed.width, true);
+  assert.ok(ast.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'importer.sketch.layoutUnsupported' &&
+    diagnostic.sourceLayerIds.includes('unsupported-layout-panel')
+  )));
+});
+
+test('exports Sketch layout hints into Page Spec layout nodes', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-spec-layout-hints-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLayoutHints());
+
+  const spec = await exportPageSpec(sketchPath, { profile: 'default', assetOutDir: outDir });
+  const stack = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('layout-hints-stack'));
+
+  assert.equal(stack.layoutHints.autoLayout.axis, 'horizontal');
+  assert.equal(stack.layoutHints.constraints.fixed.right, true);
+  assert.ok(spec.diagnostics.some((diagnostic) => diagnostic.code === 'importer.sketch.layoutUnsupported'));
 });

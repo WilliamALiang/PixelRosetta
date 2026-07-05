@@ -845,6 +845,57 @@ function innerShadowLayer() {
   };
 }
 
+function layoutHintsGroupLayer() {
+  return {
+    _class: 'group',
+    do_objectID: 'layout-hints-stack',
+    name: 'Layout Hints Stack',
+    frame: { x: 96, y: 320, width: 360, height: 88 },
+    resizingConstraint: 1 | 4 | 8,
+    layout: {
+      _class: 'MSImmutableStackLayout',
+      axis: 0,
+      spacing: 12,
+      padding: { top: 8, right: 16, bottom: 8, left: 16 },
+      alignment: 1
+    },
+    layers: [
+      {
+        _class: 'text',
+        do_objectID: 'layout-hints-title',
+        name: 'Layout Hints Title',
+        frame: { x: 16, y: 8, width: 140, height: 24 },
+        resizingConstraint: 1 | 2 | 8,
+        attributedString: {
+          string: 'Flexible',
+          attributes: [
+            {
+              location: 0,
+              length: 8,
+              attributes: {
+                MSAttributedStringFontAttribute: {
+                  attributes: { name: 'Inter-Medium', size: 18 }
+                },
+                paragraphStyle: { minimumLineHeight: 24, maximumLineHeight: 24 },
+                MSAttributedStringColorAttribute: { red: 0.067, green: 0.094, blue: 0.153, alpha: 1 }
+              }
+            }
+          ]
+        },
+        layers: []
+      },
+      {
+        _class: 'group',
+        do_objectID: 'unsupported-layout-panel',
+        name: 'Unsupported Layout Panel',
+        frame: { x: 168, y: 8, width: 160, height: 56 },
+        layout: { _class: 'MSImmutableUnknownLayout', isEnabled: true },
+        layers: []
+      }
+    ]
+  };
+}
+
 function sketchPage({
   includeArtboardBackground = false,
   includeBitmap = false,
@@ -874,7 +925,8 @@ function sketchPage({
   includeRectanglePathRadius = false,
   includeBlurredShape = false,
   includeMultiplyBlend = false,
-  includeInnerShadow = false
+  includeInnerShadow = false,
+  includeLayoutHints = false
 } = {}) {
   const artboardLayers = [
     {
@@ -1029,6 +1081,9 @@ function sketchPage({
   }
   if (includeInnerShadow) {
     artboardLayers.push(innerShadowLayer());
+  }
+  if (includeLayoutHints) {
+    artboardLayers.push(layoutHintsGroupLayer());
   }
 
   return {
@@ -1270,5 +1325,12 @@ export function sketchArchiveWithInnerShadow() {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],
     ['pages/page-home.json', JSON.stringify(sketchPage({ includeInnerShadow: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithLayoutHints() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeLayoutHints: true }))]
   ], 8);
 }

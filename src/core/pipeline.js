@@ -201,6 +201,7 @@ function toLayoutNode(node) {
     text: node.text,
     shape: node.shape,
     path: node.path,
+    ...(node.layoutHints ? { layoutHints: node.layoutHints } : {}),
     asset: node.asset,
     children: node.children.map(toLayoutNode)
   };
@@ -405,7 +406,7 @@ export async function exportPageSpec(filePath, options = {}) {
   if (design.unsupported) {
     throw new Error(design.diagnostics[0].message);
   }
-  const diagnostics = [];
+  const diagnostics = [...(design.diagnostics ?? [])];
   const config = options.config ?? {};
   const threshold = confidenceThreshold(config, options.confidenceThreshold ?? 0.5);
   await writeAssetFiles(design.assets, options.assetOutDir);
