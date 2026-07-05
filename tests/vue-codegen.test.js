@@ -361,6 +361,9 @@ test('README documents v9.1 guarded repair loop and v9.2/v9.3 repair roadmap', a
   assert.match(readme, /v10\.2 Theme Style Strategy Resolver/);
   assert.match(readme, /style-strategy-report\.json/);
   assert.match(readme, /theme-first style/i);
+  assert.match(readme, /v10\.3 Sketch Layout Hints/);
+  assert.match(readme, /layoutHints/);
+  assert.match(readme, /parser\/export-only/i);
 });
 
 test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {

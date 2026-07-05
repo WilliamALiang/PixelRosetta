@@ -8,6 +8,22 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, dependency-light Sketch zip importer, Agent Page Spec export pipeline, Node built-in test runner, no dependency installation, no target-project execution.
 
+## Implementation Status (2026-07-05)
+
+Status: implemented and verified.
+
+Implemented v10.3 Sketch layout hints with decoded resizing constraints, simple
+stack layout metadata, unsupported-layout diagnostics, Page Spec `layoutHints`,
+README documentation, and focused/full verification.
+
+Verification completed:
+
+- `pnpm exec node --test tests/sketch.test.js` first failed on missing `layoutHints`, as expected.
+- `pnpm exec node --test tests/sketch.test.js tests/vue-codegen.test.js` passed 58/58.
+- `pnpm test` passed 335/335.
+- `git diff --check HEAD` passed.
+- Safety scans produced only expected hits in docs, tests, importer/export code, validators, and existing guarded safety code.
+
 ## Global Constraints
 
 - v10.3 changes parser/export artifacts only.
@@ -41,7 +57,7 @@
   - AST node `layoutHints.autoLayout`
   - importer diagnostic `importer.sketch.layoutUnsupported`
 
-- [ ] **Step 1: Add fixture helper**
+- [x] **Step 1: Add fixture helper**
 
 In `tests/helpers/sketch-archive.js`, add a `layoutHintsGroupLayer()` helper:
 
@@ -111,7 +127,7 @@ export function sketchArchiveWithLayoutHints() {
 }
 ```
 
-- [ ] **Step 2: Add failing Sketch tests**
+- [x] **Step 2: Add failing Sketch tests**
 
 In `tests/sketch.test.js`, add `sketchArchiveWithLayoutHints` to the import list and append:
 
@@ -161,7 +177,7 @@ test('exports Sketch layout hints into Page Spec layout nodes', async () => {
 });
 ```
 
-- [ ] **Step 3: Run tests and verify failure**
+- [x] **Step 3: Run tests and verify failure**
 
 Run:
 
@@ -171,7 +187,7 @@ pnpm exec node --test tests/sketch.test.js
 
 Expected: FAIL because `layoutHints` and unsupported layout diagnostics are not implemented.
 
-- [ ] **Step 4: Commit failing tests**
+- [x] **Step 4: Commit failing tests**
 
 Do not commit failing tests separately. Continue directly to Task 2.
 
@@ -194,7 +210,7 @@ Do not commit failing tests separately. Continue directly to Task 2.
   - `node.layoutHints.autoLayout`
   - diagnostics pushed into archive AST
 
-- [ ] **Step 1: Implement layout hint helpers**
+- [x] **Step 1: Implement layout hint helpers**
 
 In `src/importers/sketch.js`, add:
 
@@ -283,7 +299,7 @@ function layoutHints(layer, context = {}) {
 }
 ```
 
-- [ ] **Step 2: Attach layout hints to converted nodes**
+- [x] **Step 2: Attach layout hints to converted nodes**
 
 Inside `convertLayer`, after `base` is created, add:
 
@@ -303,7 +319,7 @@ const root = convertLayer(artboard, { x: 0, y: 0 }, 0, { symbolMasters, diagnost
 
 Return `diagnostics` instead of `[]`.
 
-- [ ] **Step 3: Run focused tests**
+- [x] **Step 3: Run focused tests**
 
 Run:
 
@@ -313,7 +329,7 @@ pnpm exec node --test tests/sketch.test.js
 
 Expected: AST layout-hint test passes, Page Spec export test still fails until Task 3.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add src/importers/sketch.js tests/helpers/sketch-archive.js tests/sketch.test.js
@@ -336,7 +352,7 @@ git commit -m "feat: preserve Sketch layout hints"
 - Produces:
   - Page Spec `layoutTree.*.layoutHints`
 
-- [ ] **Step 1: Copy layout hints into Page Spec layout nodes**
+- [x] **Step 1: Copy layout hints into Page Spec layout nodes**
 
 In `src/core/pipeline.js`, update `toLayoutNode(node)`:
 
@@ -350,7 +366,7 @@ Use a conditional property if preferred:
 ...(node.layoutHints ? { layoutHints: node.layoutHints } : {}),
 ```
 
-- [ ] **Step 2: Run focused tests**
+- [x] **Step 2: Run focused tests**
 
 Run:
 
@@ -360,7 +376,7 @@ pnpm exec node --test tests/sketch.test.js
 
 Expected: PASS.
 
-- [ ] **Step 3: Update README docs test coverage**
+- [x] **Step 3: Update README docs test coverage**
 
 In `README.md`, add after v10.2:
 
@@ -384,7 +400,7 @@ assert.match(readme, /layoutHints/);
 assert.match(readme, /parser\/export-only/i);
 ```
 
-- [ ] **Step 4: Run docs and focused tests**
+- [x] **Step 4: Run docs and focused tests**
 
 Run:
 
@@ -394,7 +410,7 @@ pnpm exec node --test tests/sketch.test.js tests/vue-codegen.test.js
 
 Expected: PASS.
 
-- [ ] **Step 5: Run final verification**
+- [x] **Step 5: Run final verification**
 
 Run:
 
@@ -407,7 +423,7 @@ rg -n "exec\\(|spawn\\(|pnpm install|npm install|yarn add|rm -rf|:deep|::v-deep|
 
 Expected: tests pass; diff check clean; safety scans only hit validators, tests, docs, importer/export layout-hint code, and existing guarded safety code.
 
-- [ ] **Step 6: Update implementation status**
+- [x] **Step 6: Update implementation status**
 
 Add near the top of this plan:
 
@@ -428,7 +444,7 @@ Verification completed:
 - Safety scans produced only expected hits in docs, tests, importer/export code, and existing guarded safety code.
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/core/pipeline.js README.md tests/sketch.test.js tests/vue-codegen.test.js docs/superpowers/plans/2026-07-05-pixelrosetta-v10-3-sketch-layout-hints.md

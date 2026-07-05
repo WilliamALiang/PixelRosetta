@@ -527,6 +527,16 @@ variable can solve the same visual difference, and it keeps unsupported internal
 styling in review-only diagnostics. It does not add new target-project write
 classes, install packages, or run target project code.
 
+### v10.3 Sketch Layout Hints
+
+v10.3 preserves optional Sketch layout facts in parser and Page Spec artifacts.
+Binary `.sketch` imports can now include `layoutHints` for resizing constraints
+and simple stack layout metadata. Unsupported Sketch layout objects produce
+explicit diagnostics instead of silent confidence.
+
+This is parser/export-only source fidelity work. It does not apply project
+changes, install packages, or run target project code.
+
 ## Golden Updates
 
 Run:
