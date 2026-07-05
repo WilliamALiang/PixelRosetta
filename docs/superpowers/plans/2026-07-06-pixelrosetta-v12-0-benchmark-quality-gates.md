@@ -17,6 +17,21 @@
 
 ---
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented threshold normalization, report-level `gateStatus`, deterministic
+`benchmark.gate.*` diagnostics, smoke summary gate reporting, README workflow
+documentation, and focused corpus tests.
+
+Verification completed:
+
+- `pnpm exec node --test tests/corpus.test.js` passed 10/10.
+- `pnpm exec node scripts/smoke-corpus.mjs` passed with `"ok": true` and `"gateStatus": "pass"`.
+- `pnpm test` passed.
+- `git diff --check HEAD` passed.
+
 ### Task 1: Manifest Thresholds
 
 **Files:**
@@ -28,10 +43,10 @@
 - Consumes: `loadBenchmarkCorpus({ manifestFile })`
 - Produces: normalized `corpus.thresholds`
 
-- [ ] Add tests proving manifest-level thresholds are loaded, default to permissive values, and reject invalid negative values.
-- [ ] Implement threshold normalization with `minAverageScore`, `maxFailCount`, and `maxDiagnosticCount`.
-- [ ] Run `pnpm exec node --test tests/corpus.test.js`.
-- [ ] Commit with `git commit -m "feat: add benchmark quality thresholds"`.
+- [x] Add tests proving manifest-level thresholds are loaded, default to permissive values, and reject invalid negative values.
+- [x] Implement threshold normalization with `minAverageScore`, `maxFailCount`, and `maxDiagnosticCount`.
+- [x] Run `pnpm exec node --test tests/corpus.test.js`.
+- [x] Commit with `git commit -m "feat: add benchmark quality thresholds"`.
 
 ### Task 2: Gate Evaluation
 
@@ -43,11 +58,11 @@
 - Produces: `evaluateBenchmarkGates({ summary, thresholds }): object`
 - Extends: `runBenchmarkCorpus(...).gateStatus`
 
-- [ ] Add tests for pass and fail gate outcomes.
-- [ ] Implement gate diagnostics with stable codes under `benchmark.gate.*`.
-- [ ] Include gate output in `pixelrosetta.benchmark-report.json`.
-- [ ] Run `pnpm exec node --test tests/corpus.test.js`.
-- [ ] Commit with `git commit -m "feat: evaluate benchmark quality gates"`.
+- [x] Add tests for pass and fail gate outcomes.
+- [x] Implement gate diagnostics with stable codes under `benchmark.gate.*`.
+- [x] Include gate output in `pixelrosetta.benchmark-report.json`.
+- [x] Run `pnpm exec node --test tests/corpus.test.js`.
+- [x] Commit with `git commit -m "feat: evaluate benchmark quality gates"`.
 
 ### Task 3: Documentation And Verification
 
@@ -55,8 +70,7 @@
 - Modify: `README.md`
 - Modify: `docs/superpowers/plans/2026-07-06-pixelrosetta-v12-0-benchmark-quality-gates.md`
 
-- [ ] Document benchmark gate fields and the smoke command.
-- [ ] Record commands run and results in this plan.
-- [ ] Run `pnpm exec node scripts/smoke-corpus.mjs`, `pnpm test`, and `git diff --check HEAD`.
-- [ ] Commit with `git commit -m "docs: document benchmark gates"`.
-
+- [x] Document benchmark gate fields and the smoke command.
+- [x] Record commands run and results in this plan.
+- [x] Run `pnpm exec node scripts/smoke-corpus.mjs`, `pnpm test`, and `git diff --check HEAD`.
+- [x] Commit with `git commit -m "docs: document benchmark gates"`.

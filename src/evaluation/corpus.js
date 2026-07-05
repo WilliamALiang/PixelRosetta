@@ -9,6 +9,11 @@ export const BENCHMARK_REPORT_SCHEMA_VERSION = 'pixelrosetta.benchmark-report.v1
 
 const repoRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const defaultManifestFile = join(repoRoot, 'fixtures/evaluation/v11-corpus.json');
+const defaultThresholds = {
+  minAverageScore: 0,
+  maxFailCount: Number.MAX_SAFE_INTEGER,
+  maxDiagnosticCount: Number.MAX_SAFE_INTEGER
+};
 
 function resolveRepoPath(filePath) {
   if (!filePath) {
@@ -62,6 +67,25 @@ function normalizeCase(entry) {
   };
 }
 
+function normalizeThresholdNumber(value, name, { min = 0, max = Number.MAX_SAFE_INTEGER } = {}) {
+  const number = value == null ? defaultThresholds[name] : Number(value);
+  if (!Number.isFinite(number) || number < min || number > max) {
+    throw new Error(`Benchmark threshold ${name} must be between ${min} and ${max}`);
+  }
+  if (name.startsWith('max') && !Number.isInteger(number)) {
+    throw new Error(`Benchmark threshold ${name} must be an integer`);
+  }
+  return number;
+}
+
+function normalizeThresholds(thresholds = {}) {
+  return {
+    minAverageScore: normalizeThresholdNumber(thresholds.minAverageScore, 'minAverageScore', { min: 0, max: 1 }),
+    maxFailCount: normalizeThresholdNumber(thresholds.maxFailCount, 'maxFailCount'),
+    maxDiagnosticCount: normalizeThresholdNumber(thresholds.maxDiagnosticCount, 'maxDiagnosticCount')
+  };
+}
+
 export async function loadBenchmarkCorpus({ manifestFile = defaultManifestFile } = {}) {
   const resolvedManifest = resolveRepoPath(manifestFile);
   const parsed = JSON.parse(await readFile(resolvedManifest, 'utf8'));
@@ -84,6 +108,7 @@ export async function loadBenchmarkCorpus({ manifestFile = defaultManifestFile }
   return {
     schemaVersion: BENCHMARK_CORPUS_SCHEMA_VERSION,
     manifestFile: resolvedManifest,
+    thresholds: normalizeThresholds(parsed.thresholds),
     cases
   };
 }
@@ -100,6 +125,52 @@ export function summarizeBenchmarkResults(results = []) {
       : 0,
     caseIds: results.map((entry) => entry.id).sort(),
     diagnosticCount: results.reduce((sum, entry) => sum + (entry.diagnostics?.length ?? 0), 0)
+  };
+}
+
+export function evaluateBenchmarkGates({ summary = {}, thresholds = defaultThresholds } = {}) {
+  const normalizedThresholds = normalizeThresholds(thresholds);
+  const diagnostics = [];
+  const averageScore = Number(summary.averageScore ?? 0);
+  const failCount = Number(summary.failCount ?? 0);
+  const diagnosticCount = Number(summary.diagnosticCount ?? 0);
+
+  if (averageScore < normalizedThresholds.minAverageScore) {
+    diagnostics.push({
+      code: 'benchmark.gate.averageScoreLow',
+      severity: 'error',
+      message: `Average score ${averageScore} is below threshold ${normalizedThresholds.minAverageScore}`,
+      metric: 'averageScore',
+      actual: averageScore,
+      threshold: normalizedThresholds.minAverageScore
+    });
+  }
+  if (failCount > normalizedThresholds.maxFailCount) {
+    diagnostics.push({
+      code: 'benchmark.gate.failCountHigh',
+      severity: 'error',
+      message: `Fail count ${failCount} exceeds threshold ${normalizedThresholds.maxFailCount}`,
+      metric: 'failCount',
+      actual: failCount,
+      threshold: normalizedThresholds.maxFailCount
+    });
+  }
+  if (diagnosticCount > normalizedThresholds.maxDiagnosticCount) {
+    diagnostics.push({
+      code: 'benchmark.gate.diagnosticCountHigh',
+      severity: 'error',
+      message: `Diagnostic count ${diagnosticCount} exceeds threshold ${normalizedThresholds.maxDiagnosticCount}`,
+      metric: 'diagnosticCount',
+      actual: diagnosticCount,
+      threshold: normalizedThresholds.maxDiagnosticCount
+    });
+  }
+
+  return {
+    status: diagnostics.length ? 'fail' : 'pass',
+    passed: diagnostics.length === 0,
+    thresholds: normalizedThresholds,
+    diagnostics
   };
 }
 
@@ -181,11 +252,16 @@ export async function runBenchmarkCorpus({
     schemaVersion: BENCHMARK_REPORT_SCHEMA_VERSION,
     corpus: {
       schemaVersion: corpus.schemaVersion,
-      manifestFile: corpus.manifestFile
+      manifestFile: corpus.manifestFile,
+      thresholds: corpus.thresholds
     },
     summary: summarizeBenchmarkResults(results),
     cases: results
   };
+  report.gateStatus = evaluateBenchmarkGates({
+    summary: report.summary,
+    thresholds: corpus.thresholds
+  });
   const reportFile = join(resolvedOutDir, 'pixelrosetta.benchmark-report.json');
   await writeJson(reportFile, report);
   return { ...report, reportFile };

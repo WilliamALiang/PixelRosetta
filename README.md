@@ -571,6 +571,23 @@ under a caller-provided `outDir` and writes
 `pixelrosetta.benchmark-report.json` with deterministic pass/degraded/fail
 counts.
 
+v12.0 adds report-level benchmark gates. A corpus manifest can declare:
+
+```json
+{
+  "thresholds": {
+    "minAverageScore": 0.95,
+    "maxFailCount": 0,
+    "maxDiagnosticCount": 0
+  }
+}
+```
+
+The generated benchmark report includes `gateStatus.status`,
+`gateStatus.passed`, the normalized thresholds, and blocking
+`benchmark.gate.*` diagnostics when the summary misses a threshold. Manifests
+without thresholds keep permissive v11 behavior.
+
 Run the local smoke check with:
 
 ```bash
