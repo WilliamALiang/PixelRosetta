@@ -24,6 +24,7 @@ import { buildProjectAdapter } from './binding/project-adapter.js';
 import { scanVueProject } from './binding/project-scan.js';
 import { readComponentMap } from './integration/component-map.js';
 import { writeIntegrationPack } from './integration/pack.js';
+import { inferPageResponsiveLayout } from './layout/responsive.js';
 import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
 import { buildStyleStrategyReport } from './binding/style-strategy.js';
@@ -213,10 +214,19 @@ export async function generateVueUi(spec, {
   const themePatchPlanPath = join(outDir, 'theme-patch-plan.json');
   const sharedOverridesPlanPath = join(outDir, 'shared-overrides-plan.json');
   const diagnostics = [...(spec.diagnostics ?? [])];
+  const responsiveLayout = inferPageResponsiveLayout(spec);
   const files = [
     { path: appPath, role: 'vue-sfc' },
     { path: reportPath, role: 'report' }
   ];
+  const buildGenerationReport = () => ({
+    target: 'vue',
+    profile,
+    files,
+    diagnostics,
+    sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? [],
+    responsiveLayout
+  });
   const config = normalizeBindingConfig(componentBindingConfig ?? {
     componentLibraries: [
       { id: 'ant-design-vue', priority: 80 },
@@ -284,13 +294,7 @@ export async function generateVueUi(spec, {
   await writeFile(appPath, renderVueSfc(spec, { bindingReport }), 'utf8');
   await writeGenerationReport({
     reportPath,
-    report: {
-      target: 'vue',
-      profile,
-      files,
-      diagnostics,
-      sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? []
-    }
+    report: buildGenerationReport()
   });
   if (profile === 'component') {
     await writeGenerationReport({ reportPath: themeReportPath, report: legacyThemeReport(themeReport) });
@@ -318,13 +322,7 @@ export async function generateVueUi(spec, {
     files.push(...pack.files);
     await writeGenerationReport({
       reportPath,
-      report: {
-        target: 'vue',
-        profile,
-        files,
-        diagnostics,
-        sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? []
-      }
+      report: buildGenerationReport()
     });
   }
 

@@ -6,6 +6,7 @@ import { dirname, join, sep } from 'node:path';
 import { test } from 'node:test';
 
 import { generateVueUi } from '../src/codegen/vue.js';
+import { RESPONSIVE_LAYOUT_SCHEMA_VERSION } from '../src/codegen/layout/responsive.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { requiredIntegrationPackArtifacts, verifyIntegrationPackArtifacts } from '../scripts/smoke-agent.mjs';
@@ -49,6 +50,30 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.equal(report.target, 'vue');
   assert.equal(report.profile, 'absolute');
   assert.deepEqual(report.diagnostics, []);
+});
+
+test('generateVueUi writes responsive layout inference into generation report', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-report-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+  spec.layoutTree.layoutHints = {
+    autoLayout: {
+      mode: 'stack',
+      axis: 'vertical',
+      spacing: 16,
+      padding: { top: 24, right: 24, bottom: 24, left: 24 }
+    }
+  };
+
+  const result = await generateVueUi(spec, { outDir });
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(report.responsiveLayout.schemaVersion, RESPONSIVE_LAYOUT_SCHEMA_VERSION);
+  assert.equal(report.responsiveLayout.root.strategy, 'flex-column');
+  assert.equal(report.responsiveLayout.root.gap, 16);
+  assert.ok(report.responsiveLayout.summary.flexColumnCount >= 1);
 });
 
 test('public types expose v9.1 and v9.2 guarded repair loop', async () => {
@@ -276,6 +301,7 @@ test('generateVueUi writes v6 integration pack artifacts only when requested', a
 
   assert.equal(plan.policy.defaultMode, 'dry-run');
   assert.equal(plan.policy.allowProjectWrites, false);
+  assert.equal(report.responsiveLayout.schemaVersion, RESPONSIVE_LAYOUT_SCHEMA_VERSION);
   assert.ok(report.files.some((file) => file.role === 'integration-plan'));
 });
 

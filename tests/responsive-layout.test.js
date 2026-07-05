@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+import {
+  RESPONSIVE_LAYOUT_SCHEMA_VERSION,
+  inferPageResponsiveLayout,
+  inferResponsiveLayout
+} from '../src/codegen/layout/responsive.js';
+
+function layoutNode(overrides = {}) {
+  return {
+    id: 'layout-root',
+    name: 'Root',
+    type: 'frame',
+    sourceLayerIds: ['root'],
+    geometry: { x: 0, y: 0, width: 320, height: 240 },
+    children: [],
+    ...overrides
+  };
+}
+
+function child(id, x, y, width, height) {
+  return {
+    id,
+    name: id,
+    type: 'group',
+    sourceLayerIds: [id],
+    geometry: { x, y, width, height },
+    children: []
+  };
+}
+
+test('inferResponsiveLayout converts Sketch horizontal stack hints into flex-row', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    layoutHints: {
+      autoLayout: {
+        mode: 'stack',
+        axis: 'horizontal',
+        spacing: 12,
+        padding: { top: 8, right: 16, bottom: 8, left: 16 },
+        alignment: 'center'
+      }
+    },
+    children: [
+      child('left', 16, 8, 80, 32),
+      child('right', 108, 8, 80, 32)
+    ]
+  }));
+
+  assert.equal(result.schemaVersion, RESPONSIVE_LAYOUT_SCHEMA_VERSION);
+  assert.equal(result.strategy, 'flex-row');
+  assert.equal(result.confidence, 0.92);
+  assert.equal(result.gap, 12);
+  assert.deepEqual(result.padding, { top: 8, right: 16, bottom: 8, left: 16 });
+  assert.ok(result.reasons.includes('layoutHints.autoLayout.stack.horizontal'));
+});
+
+test('inferResponsiveLayout infers flex-column from non-overlapping vertical geometry', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    children: [
+      child('title', 24, 20, 220, 32),
+      child('body', 24, 68, 220, 80),
+      child('cta', 24, 164, 120, 36)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'flex-column');
+  assert.equal(result.gap, 16);
+  assert.ok(result.reasons.includes('geometry.vertical-stack'));
+});
+
+test('inferResponsiveLayout preserves pinned constraints as constrained-absolute', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    layoutHints: {
+      constraints: {
+        fixed: { left: true, width: false, right: true, top: true, height: false, bottom: false }
+      }
+    },
+    children: [child('pinned', 12, 12, 120, 40)]
+  }));
+
+  assert.equal(result.strategy, 'constrained-absolute');
+  assert.equal(result.constraints.fixed.right, true);
+  assert.ok(result.reasons.includes('layoutHints.constraints.fixed'));
+});
+
+test('inferResponsiveLayout falls back to absolute for overlapping geometry', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    children: [
+      child('base', 20, 20, 120, 80),
+      child('overlay', 80, 40, 120, 80)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'absolute');
+  assert.equal(result.diagnostics[0].code, 'layout.responsive.overlap');
+});
+
+test('inferPageResponsiveLayout returns a page-level report tree', () => {
+  const result = inferPageResponsiveLayout({
+    layoutTree: layoutNode({
+      children: [child('title', 24, 20, 220, 32), child('body', 24, 68, 220, 80)]
+    })
+  });
+
+  assert.equal(result.schemaVersion, RESPONSIVE_LAYOUT_SCHEMA_VERSION);
+  assert.equal(result.root.strategy, 'flex-column');
+  assert.equal(result.summary.flexColumnCount, 1);
+  assert.equal(result.summary.absoluteCount, 0);
+});
+
+test('public types and README document v11.2 responsive layout inference', async () => {
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(types, /ResponsiveLayoutReport/);
+  assert.match(types, /responsiveLayout: ResponsiveLayoutReport/);
+  assert.match(readme, /v11\.2 Responsive Layout Inference/);
+  assert.match(readme, /responsiveLayout/);
+  assert.match(readme, /constrained-absolute/);
+});

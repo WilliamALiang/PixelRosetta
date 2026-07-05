@@ -28,27 +28,27 @@
 - Produces: `inferResponsiveLayout(layoutNode: object): object`
 - Produces: `inferPageResponsiveLayout(pageSpec: object): object`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Add tests for horizontal stack hints producing `flex-row`, vertical geometry producing `flex-column`, pinned constraints producing `constrained-absolute`, and ambiguous overlap producing `absolute` with diagnostics.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run: `pnpm exec node --test tests/responsive-layout.test.js`
 
 Expected: FAIL because `responsive.js` does not exist.
 
-- [ ] **Step 3: Implement analyzer**
+- [x] **Step 3: Implement analyzer**
 
 Use `layoutHints.autoLayout.axis` first, then non-overlapping child geometry, then constraints. Return confidence, strategy, reasons, diagnostics, and per-node children.
 
-- [ ] **Step 4: Verify GREEN**
+- [x] **Step 4: Verify GREEN**
 
 Run: `pnpm exec node --test tests/responsive-layout.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run: `git add src/codegen/layout/responsive.js tests/responsive-layout.test.js && git commit -m "feat: infer responsive layout strategy"`
 
@@ -59,21 +59,21 @@ Run: `git add src/codegen/layout/responsive.js tests/responsive-layout.test.js &
 - Modify: `tests/vue-codegen.test.js`
 - Modify: `src/types.d.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Extend Vue codegen tests to assert `generation-report.json.responsiveLayout.schemaVersion` and a layout strategy for a Page Spec with `layoutHints`.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run: `pnpm exec node --test tests/vue-codegen.test.js`
 
 Expected: FAIL because Vue reports do not include `responsiveLayout`.
 
-- [ ] **Step 3: Implement report field**
+- [x] **Step 3: Implement report field**
 
 Import `inferPageResponsiveLayout` in `src/codegen/vue.js`, compute once per generation, and write it into both initial and integration-pack generation reports.
 
-- [ ] **Step 4: Verify**
+- [x] **Step 4: Verify**
 
 Run:
 - `pnpm exec node --test tests/responsive-layout.test.js tests/vue-codegen.test.js`
@@ -82,6 +82,6 @@ Run:
 
 Expected: all pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run: `git add src/codegen/vue.js src/types.d.ts tests/vue-codegen.test.js && git commit -m "feat: include responsive layout report"`

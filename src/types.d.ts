@@ -282,6 +282,42 @@ export interface ComponentBindingConfig {
   style?: Record<string, unknown>;
 }
 
+export type ResponsiveLayoutStrategy =
+  | 'flex-row'
+  | 'flex-column'
+  | 'constrained-absolute'
+  | 'absolute'
+  | 'leaf'
+  | string;
+
+export interface ResponsiveLayoutNode {
+  schemaVersion: 'pixelrosetta.responsive-layout.v1';
+  nodeId: string;
+  sourceLayerIds: string[];
+  strategy: ResponsiveLayoutStrategy;
+  confidence: number;
+  gap?: number;
+  padding?: { top: number; right: number; bottom: number; left: number };
+  constraints?: Record<string, unknown>;
+  reasons: string[];
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+  children: ResponsiveLayoutNode[];
+}
+
+export interface ResponsiveLayoutSummary {
+  flexRowCount: number;
+  flexColumnCount: number;
+  constrainedAbsoluteCount: number;
+  absoluteCount: number;
+  diagnosticCount: number;
+}
+
+export interface ResponsiveLayoutReport {
+  schemaVersion: 'pixelrosetta.responsive-layout.v1';
+  root: ResponsiveLayoutNode;
+  summary: ResponsiveLayoutSummary;
+}
+
 export interface AdapterSdkV3LibraryRegistration {
   id: string;
   priority?: number;
@@ -489,6 +525,15 @@ export interface GenerateVueUiResult {
   profile: VueGenerationProfile;
   files: GeneratedFile[];
   diagnostics: Diagnostic[];
+}
+
+export interface VueGenerationReport {
+  target: 'vue';
+  profile: VueGenerationProfile;
+  files: GeneratedFile[];
+  diagnostics: Diagnostic[];
+  sourceLayerIds: string[];
+  responsiveLayout: ResponsiveLayoutReport;
 }
 
 export type IntegrationStatus = 'pass' | 'warn' | 'block';

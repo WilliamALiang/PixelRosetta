@@ -590,6 +590,20 @@ surfaces, style policies, and compatibility diagnostics.
 
 Adapter SDK v3 can describe Ant Design Vue, Vant, Element Plus, Naive UI, or internal libraries without hard-coding one selected library. Adapter payloads remain declarative JSON; executable fields such as `transform`, `render`, `setup`, `matcher`, `handler`, and `factory` are rejected, and deep selector style policies remain blocked.
 
+### v11.2 Responsive Layout Inference
+
+v11.2 adds a read-only responsive layout analyzer for Page Spec geometry and
+Sketch `layoutHints`. Vue generation now embeds
+`generation-report.json.responsiveLayout` with a deterministic
+`pixelrosetta.responsive-layout.v1` report tree.
+
+The analyzer prefers Sketch stack hints, then non-overlapping geometry, then
+pinned constraints. Strategies include `flex-row`, `flex-column`,
+`constrained-absolute`, `absolute`, and `leaf`; ambiguous or overlapping
+layouts degrade to `absolute` with diagnostics. This report is advisory only:
+it does not write to target projects, install packages, run Vite, or change the
+guarded repair write scope.
+
 ## Golden Updates
 
 Run:
