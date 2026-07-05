@@ -343,6 +343,12 @@ test('patch plans preserve project-aware metadata on patches and rejections', as
           sourceRefs: [{ path: 'src/components/BaseButton.vue', line: 1 }]
         },
         styleResolution: { ignored: ['internal-padding'], wrapperStyle: { width: '168px' } },
+        styleStrategy: {
+          decisions: [
+            { strategy: 'shared-override', reasons: ['stylePolicy.allowSharedOverride'] },
+            { strategy: 'manual-review', reasons: ['stylePolicy.manualReview'] }
+          ]
+        },
         candidates: []
       }]
     }
@@ -360,6 +366,8 @@ test('patch plans preserve project-aware metadata on patches and rejections', as
   assert.deepEqual(primaryColorPatch.diagnostics, themeSource.diagnostics);
   assert.deepEqual(primaryColorPatch.sourceRefs, themeSource.sourceRefs);
   assert.ok(sharedPlan.patches[0].reasons.includes('role.button'));
+  assert.ok(sharedPlan.patches[0].reasons.includes('style-strategy.shared-override'));
+  assert.ok(sharedPlan.rejected[0].reasons.includes('style-strategy.manual-review'));
   assert.deepEqual(sharedPlan.patches[0].diagnostics, sharedPlan.rejected[0].diagnostics);
   assert.deepEqual(sharedPlan.patches[0].sourceRefs, sharedPlan.rejected[0].sourceRefs);
 });

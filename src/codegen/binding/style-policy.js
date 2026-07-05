@@ -13,6 +13,28 @@ function primaryTypeFor(component) {
   return 'primary';
 }
 
+function numericValue(value) {
+  const parsed = Number.parseFloat(String(value ?? '').replace(/px$/, ''));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function themeCoversVisualProperty(property, themeDelta = {}, semanticNode = {}) {
+  const keysByProperty = {
+    height: ['controlHeight', 'buttonDefaultHeight'],
+    radius: ['borderRadius', 'buttonBorderRadius'],
+    fill: ['colorPrimary', 'primaryColor']
+  };
+  const keys = keysByProperty[property] ?? [];
+  if (property === 'height') {
+    const targetHeight = numericValue(semanticNode.visual?.height);
+    return keys.some((key) => {
+      const deltaTarget = numericValue(themeDelta[key]?.target);
+      return targetHeight !== null && deltaTarget !== null && targetHeight === deltaTarget;
+    });
+  }
+  return keys.some((key) => themeDelta[key]);
+}
+
 export function resolveStyleForComponent({ component, semanticNode, themeDelta = {} }) {
   const policy = component.stylePolicy ?? {};
   const themeTokensApplied = {};
@@ -20,6 +42,7 @@ export function resolveStyleForComponent({ component, semanticNode, themeDelta =
   const propsApplied = {};
   const wrapperStyle = {};
   const ignored = [];
+  const themeCoveredProperties = [];
 
   for (const [key, delta] of Object.entries(themeDelta)) {
     if (delta.strategy === 'theme-token') {
@@ -37,7 +60,14 @@ export function resolveStyleForComponent({ component, semanticNode, themeDelta =
   if (typeof semanticNode.visual?.width === 'number' && canUseWrapperProperty(policy, 'width')) {
     wrapperStyle.width = `${semanticNode.visual.width}px`;
   }
-  if (typeof semanticNode.visual?.height === 'number' && canUseWrapperProperty(policy, 'height')) {
+  if (themeCoversVisualProperty('height', themeDelta, semanticNode)) {
+    themeCoveredProperties.push('height');
+  }
+  if (
+    typeof semanticNode.visual?.height === 'number' &&
+    canUseWrapperProperty(policy, 'height') &&
+    !themeCoveredProperties.includes('height')
+  ) {
     wrapperStyle.height = `${semanticNode.visual.height}px`;
   }
 
@@ -50,6 +80,7 @@ export function resolveStyleForComponent({ component, semanticNode, themeDelta =
     propsApplied,
     cssVarsApplied,
     wrapperStyle,
+    themeCoveredProperties,
     ignored,
     fallback: false
   };

@@ -386,8 +386,40 @@ test('style policy prefers theme and safe props before blocked overrides', () =>
 
   assert.deepEqual(result.themeTokensApplied, { controlHeight: 28 });
   assert.deepEqual(result.propsApplied, { type: 'primary' });
+  assert.deepEqual(result.themeCoveredProperties, ['height']);
+  assert.equal(Object.hasOwn(result.wrapperStyle, 'height'), false);
   assert.ok(result.ignored.includes('internal-padding'));
   assert.equal(result.fallback, false);
+});
+
+test('binding engine attaches style strategy to selected component decisions', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 28, radius: 8, fill: '#1677ff' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.82
+    }),
+    themeResults: {
+      'ant-design-vue': {
+        themeDelta: {
+          controlHeight: { current: 32, target: 28, strategy: 'theme-token', path: 'theme.token.controlHeight' }
+        }
+      }
+    }
+  });
+
+  assert.equal(decision.styleStrategy.summary.themeTokenCount, 1);
+  assert.equal(decision.styleStrategy.themeFirst, true);
+  assert.ok(decision.styleStrategy.decisions[0].reasons.includes('theme-first.theme-token'));
 });
 
 test('style strategy resolver classifies theme, shared override, and manual review decisions', () => {

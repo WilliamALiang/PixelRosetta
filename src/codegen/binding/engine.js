@@ -2,6 +2,7 @@ import { bindingFallback, libraryBinding } from './protocol.js';
 import { compareRankedCandidates, scoreComponentCandidate } from './ranking.js';
 import { assignSlots } from './slots.js';
 import { resolveStyleForComponent } from './style-policy.js';
+import { resolveStyleStrategyForDecision } from './style-strategy.js';
 import { matchBindingMemory } from '../integration/component-map.js';
 
 function libraryPriority(config, adapterId) {
@@ -147,15 +148,24 @@ export function bindSemanticNode({
     candidates: publicCandidateList
   });
 
-  return {
+  const selected = publicCandidates([best])[0];
+  const result = {
     semanticNode,
     candidates: publicCandidateList,
-    selected: publicCandidates([best])[0],
+    selected,
     binding,
     styleResolution,
     slotAssignments,
     fallback: false,
     reasons: best.reasons
+  };
+
+  return {
+    ...result,
+    styleStrategy: resolveStyleStrategyForDecision({
+      decision: result,
+      themeResult: themeResults[best.library] ?? {}
+    })
   };
 }
 
