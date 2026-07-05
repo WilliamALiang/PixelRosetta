@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { applyGuardedRepair } from '../src/codegen/guarded-repair/apply.js';
 import { createGuardedRepairPlan } from '../src/codegen/guarded-repair/create.js';
 import { loadGuardedRepairEvidence } from '../src/codegen/guarded-repair/evidence.js';
 import {
@@ -145,4 +146,64 @@ test('guarded repair plan creates style-entry import and theme css actions', asy
   assert.match(importPatch, /import '\.\/styles\/pixelrosetta-overrides\.css';/);
   const themeCss = await readFile(join(outDir, 'patches/pixelrosetta-theme.css'), 'utf8');
   assert.match(themeCss, /--van-primary-color: #1677ff;/);
+});
+
+async function createProjectIntegrationPlanFixture(root) {
+  await mkdir(join(root, 'src/styles'), { recursive: true });
+  await writeFile(join(root, 'src/main.ts'), "import { createApp } from 'vue';\ncreateApp({}).mount('#app');\n", 'utf8');
+  const outDir = join(root, 'guarded');
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [
+      {
+        id: 'suggestion.style-entry.1',
+        kind: 'style-entry-import',
+        risk: 'low',
+        proposedChange: { targetPath: 'src/main.ts', importSource: './styles/pixelrosetta-overrides.css' }
+      },
+      {
+        id: 'suggestion.theme.1',
+        kind: 'theme-token-adjustment',
+        risk: 'low',
+        proposedChange: { cssVariables: { '--van-primary-color': '#1677ff' } }
+      }
+    ]
+  });
+  return createGuardedRepairPlan({ handoffFile, qualityRepairPlanFile, projectRoot: root, outDir });
+}
+
+test('guarded repair apply dry-runs project integration actions', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-3-apply-dry-'));
+  const plan = await createProjectIntegrationPlanFixture(root);
+  const report = await applyGuardedRepair({
+    guardedRepairPlanFile: plan.planFile,
+    projectRoot: root,
+    acceptedRepairIds: plan.actions.map((action) => action.id),
+    dryRun: true
+  });
+  assert.equal(report.status, 'pass');
+  assert.equal(report.skipped.length, 2);
+  const main = await readFile(join(root, 'src/main.ts'), 'utf8');
+  assert.doesNotMatch(main, /pixelrosetta-overrides/);
+});
+
+test('guarded repair apply writes accepted project integration actions', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-3-apply-real-'));
+  const plan = await createProjectIntegrationPlanFixture(root);
+  const report = await applyGuardedRepair({
+    guardedRepairPlanFile: plan.planFile,
+    projectRoot: root,
+    acceptedRepairIds: plan.actions.map((action) => action.id),
+    dryRun: false
+  });
+  assert.equal(report.status, 'pass');
+  const main = await readFile(join(root, 'src/main.ts'), 'utf8');
+  assert.match(main, /import '\.\/styles\/pixelrosetta-overrides\.css';/);
+  const theme = await readFile(join(root, 'src/styles/pixelrosetta-theme.css'), 'utf8');
+  assert.match(theme, /--van-primary-color: #1677ff;/);
 });

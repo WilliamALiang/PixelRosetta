@@ -13,6 +13,11 @@ import {
   assertAllowedRepairTargetPath,
   validateCssPatchContent
 } from './schema.js';
+import {
+  GUARDED_REPAIR_THEME_TARGET_PATH,
+  assertAllowedStyleEntryPath,
+  insertSideEffectImport
+} from './project-integration.js';
 
 async function prepareAcceptedCssAction({ planDir, projectRoot, action }) {
   if (action.supported !== true) {
@@ -93,12 +98,83 @@ async function prepareAcceptedComponentMapAction({ planDir, integrationPackDir, 
   };
 }
 
+async function prepareAcceptedProjectImportAction({ projectRoot, action }) {
+  if (action.supported !== true) {
+    throw new Error(`Accepted repair action is unsupported: ${action.id}`);
+  }
+  const targetPath = assertAllowedStyleEntryPath(action.targetPath);
+  const target = resolve(projectRoot, targetPath);
+  if (!isContainedPath(projectRoot, target)) {
+    throw new Error(`project integration target escapes projectRoot: ${action.targetPath}`);
+  }
+  await assertSafePath(target, 'project integration target', {
+    mustExist: true,
+    leafType: 'file'
+  });
+  const current = await readFile(target, 'utf8');
+  const inserted = insertSideEffectImport(current, action.importSource);
+  if (inserted.diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+    throw new Error(`project integration import is unsafe: ${inserted.diagnostics.map((item) => item.code).join(', ')}`);
+  }
+  return {
+    repairId: action.id,
+    kind: action.kind,
+    target,
+    content: inserted.code,
+    bytes: Buffer.byteLength(inserted.code)
+  };
+}
+
+async function prepareAcceptedThemeCssAction({ planDir, projectRoot, action }) {
+  if (action.supported !== true) {
+    throw new Error(`Accepted repair action is unsupported: ${action.id}`);
+  }
+  if (action.targetPath !== GUARDED_REPAIR_THEME_TARGET_PATH) {
+    throw new Error(`theme-css-write target path is not allowlisted: ${action.targetPath}`);
+  }
+  const target = resolve(projectRoot, GUARDED_REPAIR_THEME_TARGET_PATH);
+  if (!isContainedPath(projectRoot, target)) {
+    throw new Error(`theme CSS target escapes projectRoot: ${action.targetPath}`);
+  }
+  await assertSafePath(dirname(target), 'theme CSS parent', {
+    mustExist: true,
+    leafType: 'directory'
+  });
+
+  const contentFile = resolve(planDir, action.contentFile ?? '');
+  if (!isContainedPath(planDir, contentFile)) {
+    throw new Error(`theme CSS contentFile escapes plan directory: ${action.contentFile}`);
+  }
+  await assertSafePath(contentFile, 'theme CSS contentFile', {
+    mustExist: true,
+    leafType: 'file'
+  });
+  const content = await readFile(contentFile, 'utf8');
+  const diagnostics = validateCssPatchContent(content);
+  if (diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+    throw new Error(`theme CSS content is unsafe: ${diagnostics.map((item) => item.code).join(', ')}`);
+  }
+  return {
+    repairId: action.id,
+    kind: action.kind,
+    target,
+    content,
+    bytes: Buffer.byteLength(content)
+  };
+}
+
 async function prepareAcceptedAction({ planDir, projectRoot, integrationPackDir, action }) {
   if (action.kind === 'css-patch-write') {
     return prepareAcceptedCssAction({ planDir, projectRoot, action });
   }
   if (action.kind === 'component-map-update') {
     return prepareAcceptedComponentMapAction({ planDir, integrationPackDir, action });
+  }
+  if (action.kind === 'style-entry-import' || action.kind === 'library-style-import') {
+    return prepareAcceptedProjectImportAction({ projectRoot, action });
+  }
+  if (action.kind === 'theme-css-write') {
+    return prepareAcceptedThemeCssAction({ planDir, projectRoot, action });
   }
   throw new Error(`Accepted repair action kind is unsupported for apply: ${action.kind}`);
 }
