@@ -51,6 +51,8 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.equal(report.target, 'vue');
   assert.equal(report.profile, 'absolute');
   assert.deepEqual(report.diagnostics, []);
+  assert.equal(report.responsiveCss.enabled, false);
+  assert.equal(app.match(/flex-direction:/g), null);
 });
 
 test('generateVueUi writes responsive layout inference into generation report', async () => {
@@ -75,6 +77,34 @@ test('generateVueUi writes responsive layout inference into generation report', 
   assert.equal(report.responsiveLayout.root.strategy, 'flex-column');
   assert.equal(report.responsiveLayout.root.gap, 16);
   assert.ok(report.responsiveLayout.summary.flexColumnCount >= 1);
+});
+
+test('generateVueUi appends responsive CSS only when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-css-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+  spec.layoutTree.layoutHints = {
+    autoLayout: {
+      mode: 'stack',
+      axis: 'vertical',
+      spacing: 16,
+      padding: { top: 24, right: 24, bottom: 24, left: 24 }
+    }
+  };
+
+  const result = await generateVueUi(spec, { outDir, responsiveCss: true });
+  const app = await readFile(filePath(result, 'App.vue'), 'utf8');
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.match(app, /\.pr-page \{\n  position: relative;\n  display: flex;/);
+  assert.match(app, /flex-direction: column;/);
+  assert.match(app, /gap: 16px;/);
+  assert.match(app, /padding: 24px 24px 24px 24px;/);
+  assert.equal(report.responsiveCss.enabled, true);
+  assert.ok(report.responsiveCss.blockCount > 0);
+  assert.ok(report.responsiveCss.diagnostics.some((entry) => entry.code === 'responsive.css.absoluteFallback'));
 });
 
 test('public types expose v9.1 and v9.2 guarded repair loop', async () => {

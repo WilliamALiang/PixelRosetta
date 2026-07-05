@@ -621,6 +621,13 @@ layouts degrade to `absolute` with diagnostics. This report is advisory only:
 it does not write to target projects, install packages, run Vite, or change the
 guarded repair write scope.
 
+v12.1 can opt into generated responsive Vue CSS by passing
+`responsiveCss: true` to `generateVueUi`. The generated SFC then appends scoped
+CSS blocks for safe `flex-row`, `flex-column`, and `constrained-absolute`
+strategies while preserving absolute positioning for ambiguous nodes. The
+generation report includes `responsiveCss.enabled`, `responsiveCss.blockCount`,
+and `responsive.css.*` diagnostics so agents can review fallback risk.
+
 ### v11.3 Human Review Report
 
 v11.3 adds a deterministic local HTML review artifact,

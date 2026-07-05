@@ -340,6 +340,13 @@ export interface ResponsiveLayoutReport {
   summary: ResponsiveLayoutSummary;
 }
 
+export interface ResponsiveCssReport {
+  schemaVersion: 'pixelrosetta.responsive-css.v1';
+  enabled: boolean;
+  blockCount: number;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
 export interface AdapterSdkV3LibraryRegistration {
   id: string;
   priority?: number;
@@ -541,6 +548,7 @@ export interface GenerateVueUiOptions {
   integrationPack?: boolean;
   bindingMemoryFile?: string | null;
   feedbackMemoryFile?: string | null;
+  responsiveCss?: boolean;
 }
 
 export interface GenerateVueUiResult {
@@ -557,6 +565,7 @@ export interface VueGenerationReport {
   diagnostics: Diagnostic[];
   sourceLayerIds: string[];
   responsiveLayout: ResponsiveLayoutReport;
+  responsiveCss: ResponsiveCssReport;
 }
 
 export type IntegrationStatus = 'pass' | 'warn' | 'block';

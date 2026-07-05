@@ -25,6 +25,7 @@ import { scanVueProject } from './binding/project-scan.js';
 import { COMPONENT_MAP_SCHEMA_VERSION, readComponentMap } from './integration/component-map.js';
 import { writeIntegrationPack } from './integration/pack.js';
 import { inferPageResponsiveLayout } from './layout/responsive.js';
+import { buildResponsiveCss } from './layout/responsive-css.js';
 import { componentMapFromFeedback, normalizeFeedbackMemory } from './memory/feedback.js';
 import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
@@ -173,7 +174,7 @@ function renderScript(imports = '') {
   return imports ? `<script setup>\n${imports}\n</script>` : '<script setup>\n</script>';
 }
 
-function renderStyle(spec) {
+function renderStyle(spec, { responsiveCssBlocks = [] } = {}) {
   const root = spec.layoutTree;
   const rootFill = firstFill(root) ?? '#ffffff';
   const nodes = (root.children ?? []).flatMap(flattenNodes);
@@ -185,15 +186,16 @@ function renderStyle(spec) {
       `background: ${rootFill};`,
       'overflow: hidden;'
     ]),
-    ...nodes.map(nodeCss)
+    ...nodes.map(nodeCss),
+    ...responsiveCssBlocks
   ].join('\n\n');
 
   return `<style scoped>\n${css}\n</style>`;
 }
 
-function renderVueSfc(spec, { bindingReport = null } = {}) {
+function renderVueSfc(spec, { bindingReport = null, responsiveCssBlocks = [] } = {}) {
   const imports = bindingReport ? renderImports(bindingReport.decisions) : '';
-  return `${renderScript(imports)}\n\n${renderTemplate(spec, { bindingReport })}\n\n${renderStyle(spec)}\n`;
+  return `${renderScript(imports)}\n\n${renderTemplate(spec, { bindingReport })}\n\n${renderStyle(spec, { responsiveCssBlocks })}\n`;
 }
 
 async function readFeedbackComponentMap(filePath, projectFingerprint) {
@@ -246,7 +248,8 @@ export async function generateVueUi(spec, {
   projectRoot = null,
   integrationPack = false,
   bindingMemoryFile = null,
-  feedbackMemoryFile = null
+  feedbackMemoryFile = null,
+  responsiveCss = false
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const appPath = join(outDir, 'App.vue');
@@ -260,6 +263,13 @@ export async function generateVueUi(spec, {
   const sharedOverridesPlanPath = join(outDir, 'shared-overrides-plan.json');
   const diagnostics = [...(spec.diagnostics ?? [])];
   const responsiveLayout = inferPageResponsiveLayout(spec);
+  const responsiveCssReport = responsiveCss
+    ? buildResponsiveCss({ pageSpec: spec, responsiveLayout })
+    : {
+        schemaVersion: 'pixelrosetta.responsive-css.v1',
+        cssBlocks: [],
+        diagnostics: []
+      };
   const files = [
     { path: appPath, role: 'vue-sfc' },
     { path: reportPath, role: 'report' }
@@ -270,7 +280,13 @@ export async function generateVueUi(spec, {
     files,
     diagnostics,
     sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? [],
-    responsiveLayout
+    responsiveLayout,
+    responsiveCss: {
+      schemaVersion: responsiveCssReport.schemaVersion,
+      enabled: Boolean(responsiveCss),
+      blockCount: responsiveCssReport.cssBlocks.length,
+      diagnostics: responsiveCssReport.diagnostics
+    }
   });
   const config = normalizeBindingConfig(componentBindingConfig ?? {
     componentLibraries: [
@@ -347,7 +363,10 @@ export async function generateVueUi(spec, {
     files.push({ path: sharedOverridesPlanPath, role: 'shared-overrides-plan' });
   }
 
-  await writeFile(appPath, renderVueSfc(spec, { bindingReport }), 'utf8');
+  await writeFile(appPath, renderVueSfc(spec, {
+    bindingReport,
+    responsiveCssBlocks: responsiveCss ? responsiveCssReport.cssBlocks : []
+  }), 'utf8');
   await writeGenerationReport({
     reportPath,
     report: buildGenerationReport()
