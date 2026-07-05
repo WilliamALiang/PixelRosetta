@@ -1,25 +1,11 @@
 import { bindingFallback, libraryBinding } from './protocol.js';
+import { compareRankedCandidates, scoreComponentCandidate } from './ranking.js';
 import { assignSlots } from './slots.js';
 import { resolveStyleForComponent } from './style-policy.js';
 import { matchBindingMemory } from '../integration/component-map.js';
 
 function libraryPriority(config, adapterId) {
-  return config.componentLibraries.find((library) => library.id === adapterId)?.priority ?? 0;
-}
-
-function componentMatches(component, semanticNode) {
-  return component.roles?.includes(semanticNode.role) || component.roles?.includes(semanticNode.intent);
-}
-
-function confidenceFor({ adapter, component, semanticNode, config }) {
-  if (!componentMatches(component, semanticNode)) {
-    return 0;
-  }
-  const priorityScore = Math.min(0.1, libraryPriority(config, adapter.id) / 1000);
-  const intentScore = component.roles?.includes(semanticNode.intent) ? 0.1 : 0;
-  const visualScore = semanticNode.visual?.fill ? 0.05 : 0;
-  const projectScore = adapter.id === 'project-local' ? Math.min(0.12, component.projectConfidence ?? 0) : 0;
-  return Math.min(0.99, 0.76 + priorityScore + intentScore + visualScore + projectScore);
+  return (config.componentLibraries ?? []).find((library) => library.id === adapterId)?.priority ?? 0;
 }
 
 function importFor(adapter, componentName) {
@@ -31,7 +17,20 @@ function importFor(adapter, componentName) {
 }
 
 function publicCandidates(candidates) {
-  return candidates.map(({ library, component, confidence, reasons, evidence, diagnostics, sourceRefs, memoryMatched }) => ({
+  return candidates.map(({
+    library,
+    component,
+    confidence,
+    reasons,
+    evidence,
+    diagnostics,
+    sourceRefs,
+    memoryMatched,
+    scoreBreakdown,
+    propKeys,
+    slotCapabilities,
+    stylePolicy
+  }) => ({
     library,
     component,
     confidence,
@@ -39,8 +38,19 @@ function publicCandidates(candidates) {
     ...(memoryMatched ? { memoryMatched } : {}),
     ...(evidence?.length ? { evidence } : {}),
     ...(diagnostics?.length ? { diagnostics } : {}),
-    ...(sourceRefs?.length ? { sourceRefs } : {})
+    ...(sourceRefs?.length ? { sourceRefs } : {}),
+    ...(scoreBreakdown ? { scoreBreakdown } : {}),
+    ...(propKeys?.length ? { propKeys } : {}),
+    ...(slotCapabilities?.length ? { slotCapabilities } : {}),
+    ...(stylePolicy ? { stylePolicy } : {})
   }));
+}
+
+function slotCapabilitiesFor(component = {}) {
+  if (Array.isArray(component.slots)) {
+    return component.slots.map((slot) => slot.name).filter(Boolean);
+  }
+  return Object.keys(component.slots ?? {});
 }
 
 function fallbackElement(semanticNode) {
@@ -63,24 +73,24 @@ export function bindSemanticNode({
 }) {
   const candidates = [];
   for (const adapter of adapters) {
-    if (!config.componentLibraries.some((library) => library.id === adapter.id)) {
+    if (!(config.componentLibraries ?? []).some((library) => library.id === adapter.id)) {
       continue;
     }
     for (const component of adapter.components ?? []) {
-      const confidence = confidenceFor({ adapter, component, semanticNode, config });
-      if (confidence <= 0) {
-        continue;
-      }
       const memoryMatch = matchBindingMemory({
         semanticNode,
         candidate: { library: adapter.id, component: component.name },
         bindingMemory,
         projectFingerprint
       });
+      const ranking = scoreComponentCandidate({ adapter, component, semanticNode, config, memoryMatch });
+      if (ranking.confidence <= 0) {
+        continue;
+      }
       candidates.push({
         library: adapter.id,
         component: component.name,
-        confidence: Math.min(0.99, confidence + (memoryMatch ? 0.04 : 0)),
+        confidence: ranking.confidence,
         adapter,
         componentCatalog: component,
         memoryMatched: Boolean(memoryMatch),
@@ -88,21 +98,16 @@ export function bindSemanticNode({
         evidence: [...(component.evidence ?? []), ...(memoryMatch?.evidence ?? [])],
         diagnostics: component.diagnostics ?? [],
         sourceRefs: component.sourceRefs ?? [],
-        reasons: [
-          component.roles?.includes(semanticNode.role) ? `role.${semanticNode.role}` : null,
-          component.roles?.includes(semanticNode.intent) ? `intent.${semanticNode.intent}` : null,
-          memoryMatch ? 'binding-memory.match' : null,
-          ...(component.reasons ?? [])
-        ].filter(Boolean)
+        reasons: ranking.reasons,
+        scoreBreakdown: ranking.scoreBreakdown,
+        propKeys: Object.keys(component.props ?? {}),
+        slotCapabilities: slotCapabilitiesFor(component),
+        stylePolicy: component.stylePolicy ?? null
       });
     }
   }
 
-  candidates.sort((a, b) => (
-    b.confidence - a.confidence ||
-    Number(b.memoryMatched) - Number(a.memoryMatched) ||
-    b.priority - a.priority
-  ));
+  candidates.sort(compareRankedCandidates);
   const publicCandidateList = publicCandidates(candidates);
   const best = candidates[0];
   if (!best || best.confidence < config.threshold) {

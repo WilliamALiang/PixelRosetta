@@ -283,6 +283,36 @@ test('binding engine selects per-node library candidates with confidence and fal
   assert.ok(decision.candidates[0].confidence >= 0.82);
 });
 
+test('binding engine exposes explainable candidate metadata and stable ranking', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 28, radius: 8, fill: '#1677ff' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [vantAdapter, antDesignVueAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [
+        { id: 'vant', priority: 80 },
+        { id: 'ant-design-vue', priority: 80 }
+      ],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+
+  assert.equal(decision.selected.library, 'ant-design-vue');
+  assert.equal(decision.selected.component, 'AButton');
+  assert.ok(decision.selected.scoreBreakdown.role > 0);
+  assert.ok(decision.selected.propKeys.includes('type'));
+  assert.equal(decision.selected.stylePolicy.themeFirst === true || decision.selected.stylePolicy.mode === 'theme-first', true);
+  assert.ok(decision.binding.reasons.includes('visual.fill.primary'));
+});
+
 test('binding engine falls back when confidence is below threshold', () => {
   const semanticNode = {
     id: 'semantic-unknown',
