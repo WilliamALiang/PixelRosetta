@@ -51,6 +51,15 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.deepEqual(report.diagnostics, []);
 });
 
+test('public types expose v9.1 guarded repair loop', async () => {
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+
+  assert.match(types, /CreateGuardedRepairPlanOptions/);
+  assert.match(types, /ApplyGuardedRepairOptions/);
+  assert.match(types, /createGuardedRepairPlan/);
+  assert.match(types, /applyGuardedRepair/);
+});
+
 test('generateVueUi component profile writes binding and theme reports', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-component-'));
   const spec = await exportPageSpec(fixturePath.pathname, {

@@ -34,13 +34,29 @@ export async function loadGuardedRepairEvidence({
       'qualityRepairPlanFile schemaVersion must be pixelrosetta.quality-repair-plan.v1'
     ));
   }
-  if (handoff?.project?.root && resolve(handoff.project.root) !== resolve(resolvedProjectRoot)) {
-    diagnostics.push(guardedRepairDiagnostic(
-      'guardedRepair.projectRoot.mismatch',
-      'block',
-      'Supplied projectRoot does not match handoff project root',
-      { handoffProjectRoot: resolve(handoff.project.root), projectRoot: resolve(resolvedProjectRoot) }
-    ));
+  if (handoff?.project?.root) {
+    let handoffProjectRoot = null;
+    try {
+      handoffProjectRoot = await assertSafePath(handoff.project.root, 'handoff projectRoot', {
+        mustExist: true,
+        leafType: 'directory'
+      });
+    } catch (error) {
+      diagnostics.push(guardedRepairDiagnostic(
+        'guardedRepair.handoff.projectRootInvalid',
+        'block',
+        error.message,
+        { handoffProjectRoot: resolve(handoff.project.root) }
+      ));
+    }
+    if (handoffProjectRoot && resolve(handoffProjectRoot) !== resolve(resolvedProjectRoot)) {
+      diagnostics.push(guardedRepairDiagnostic(
+        'guardedRepair.projectRoot.mismatch',
+        'block',
+        'Supplied projectRoot does not match handoff project root',
+        { handoffProjectRoot: resolve(handoffProjectRoot), projectRoot: resolve(resolvedProjectRoot) }
+      ));
+    }
   }
   if (handoff?.status === 'blocked') {
     diagnostics.push(guardedRepairDiagnostic(

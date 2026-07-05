@@ -180,3 +180,95 @@ test('validate-adapter CLI writes adapter validation report', async () => {
   const output = jsonStdout(result);
   assert.match(output.reportFile, /pixelrosetta\.adapter-validation-report\.json$/);
 });
+
+async function writeCliGuardedRepairFixture(base) {
+  const projectRoot = join(base, 'project');
+  const handoffDir = join(base, 'handoff');
+  const qualityDir = join(base, 'quality');
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await mkdir(handoffDir, { recursive: true });
+  await mkdir(qualityDir, { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0' } }), 'utf8');
+  const handoffFile = join(handoffDir, 'pixelrosetta.agent-handoff.json');
+  const qualityRepairPlanFile = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
+  await writeFile(handoffFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'needs-review',
+    project: { root: projectRoot, fingerprint: 'project:fingerprint-a' },
+    readiness: { blocking: [], warnings: [], nextActions: [] },
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(qualityRepairPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    status: 'needs-review',
+    suggestions: [{
+      id: 'repair.shared-override-adjustment.1',
+      kind: 'shared-override-adjustment',
+      risk: 'low',
+      requiresAcceptance: true,
+      evidence: ['fixture'],
+      proposedChange: {
+        cssSelector: '.pixelrosetta-repair-cli',
+        cssDeclarations: { 'margin-top': '8px' }
+      }
+    }],
+    diagnostics: []
+  }), 'utf8');
+  return { projectRoot, handoffFile, qualityRepairPlanFile };
+}
+
+test('guarded-repair-plan CLI writes v9.1 guarded repair artifacts', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-guarded-repair-'));
+  const fixture = await writeCliGuardedRepairFixture(base);
+  const outDir = join(base, 'v9');
+
+  const result = runCli([
+    'guarded-repair-plan',
+    fixture.handoffFile,
+    '--quality-repair-plan',
+    fixture.qualityRepairPlanFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--out',
+    outDir
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.match(output.planFile, /pixelrosetta\.guarded-repair-plan\.json$/);
+  assert.equal(output.status, 'needs-review');
+});
+
+test('apply-guarded-repair CLI dry-runs accepted v9.1 repair actions', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-guarded-apply-'));
+  const fixture = await writeCliGuardedRepairFixture(base);
+  const outDir = join(base, 'v9');
+  const createResult = runCli([
+    'guarded-repair-plan',
+    fixture.handoffFile,
+    '--quality-repair-plan',
+    fixture.qualityRepairPlanFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--out',
+    outDir
+  ]);
+  const created = JSON.parse(createResult.stdout);
+
+  const applyResult = runCli([
+    'apply-guarded-repair',
+    created.planFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--accept',
+    'repair.shared-override-adjustment.1',
+    '--dry-run',
+    '--out',
+    join(base, 'apply-report')
+  ]);
+
+  assert.equal(applyResult.status, 0, applyResult.stderr);
+  const output = JSON.parse(applyResult.stdout);
+  assert.equal(output.dryRun, true);
+  assert.equal(output.skipped[0].reason, 'dry-run');
+});

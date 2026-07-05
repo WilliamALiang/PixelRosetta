@@ -4,6 +4,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { validateComponentAdapter } from './codegen/adapters/validate.js';
+import { applyGuardedRepair } from './codegen/guarded-repair/apply.js';
+import { createGuardedRepairPlan } from './codegen/guarded-repair/create.js';
 import { createAgentHandoff } from './codegen/handoff/create.js';
 import { generateHtmlUi } from './codegen/html.js';
 import { evaluateIntegrationQuality } from './codegen/quality/evaluate.js';
@@ -68,6 +70,8 @@ function usage() {
       'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
       'pixelrosetta quality-check <integration-plan-json> --project-root <dir> --out <dir> [--page-spec <file>] [--expected-screenshot <png>] [--actual-screenshot <png>] [--threshold <score>]',
       'pixelrosetta handoff <integration-plan-json> --project-root <dir> --quality-report <file> --quality-repair-plan <file> --visual-evidence <file> --out <dir>',
+      'pixelrosetta guarded-repair-plan <agent-handoff-json> --quality-repair-plan <file> --project-root <dir> --out <dir>',
+      'pixelrosetta apply-guarded-repair <guarded-repair-plan-json> --project-root <dir> --accept <repair-id> [--dry-run] [--out <dir>]',
       'pixelrosetta validate-adapter <adapter-json> --fixtures <dir> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
@@ -240,6 +244,39 @@ async function handoffCommand(args) {
     actualScreenshot: readFlag(args, '--actual-screenshot'),
     diffReportFile: readFlag(args, '--diff-report'),
     diffImageFile: readFlag(args, '--diff-image')
+  }));
+}
+
+async function guardedRepairPlanCommand(args) {
+  const handoffFile = args[0];
+  const qualityRepairPlanFile = readFlag(args, '--quality-repair-plan');
+  const projectRoot = readFlag(args, '--project-root');
+  const outDir = readFlag(args, '--out');
+  if (!handoffFile || !qualityRepairPlanFile || !projectRoot || !outDir) {
+    throw new Error('guarded-repair-plan requires <agent-handoff-json> --quality-repair-plan <file> --project-root <dir> --out <dir>');
+  }
+  printJson(await createGuardedRepairPlan({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot,
+    outDir
+  }));
+}
+
+async function applyGuardedRepairCommand(args) {
+  const guardedRepairPlanFile = args[0];
+  const projectRoot = readFlag(args, '--project-root');
+  const acceptedRepairIds = readRepeatedFlag(args, '--accept');
+  const outDir = readFlag(args, '--out');
+  if (!guardedRepairPlanFile || !projectRoot) {
+    throw new Error('apply-guarded-repair requires <guarded-repair-plan-json> --project-root <dir>');
+  }
+  printJson(await applyGuardedRepair({
+    guardedRepairPlanFile,
+    projectRoot,
+    acceptedRepairIds,
+    dryRun: hasFlag(args, '--dry-run'),
+    outDir
   }));
 }
 
@@ -498,6 +535,16 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'handoff') {
     await handoffCommand(args);
+    return;
+  }
+
+  if (command === 'guarded-repair-plan') {
+    await guardedRepairPlanCommand(args);
+    return;
+  }
+
+  if (command === 'apply-guarded-repair') {
+    await applyGuardedRepairCommand(args);
     return;
   }
 

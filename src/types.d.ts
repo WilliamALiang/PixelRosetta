@@ -553,6 +553,87 @@ export interface ApplyIntegrationPlanReport {
   reportPath?: string;
 }
 
+export type GuardedRepairPlanStatus = 'clean' | 'needs-review' | 'blocked';
+export type GuardedRepairApplyStatus = 'pass' | 'warn' | 'fail';
+
+export interface GuardedRepairDiagnostic {
+  code: string;
+  severity: 'info' | 'warn' | 'block';
+  message: string;
+  [key: string]: unknown;
+}
+
+export interface GuardedRepairAction {
+  id: string;
+  sourceSuggestionId?: string | null;
+  kind: 'css-patch-write' | 'unsupported' | string;
+  risk?: 'low' | 'medium' | 'high';
+  requiresAcceptance?: boolean;
+  supported?: boolean;
+  targetPath?: string | null;
+  contentFile?: string | null;
+  contentHash?: string | null;
+  evidence?: string[];
+  futureVersion?: 'v9.2' | 'v9.3' | string;
+  reason?: string;
+  preflight?: Record<string, unknown>;
+}
+
+export interface GuardedRepairRecommendation {
+  id: string;
+  kind: string;
+  message: string;
+  futureVersion?: 'v9.2' | 'v9.3' | string;
+  [key: string]: unknown;
+}
+
+export interface CreateGuardedRepairPlanOptions {
+  handoffFile: string;
+  qualityRepairPlanFile: string;
+  projectRoot: string;
+  outDir: string;
+}
+
+export interface CreateGuardedRepairPlanResult {
+  status: GuardedRepairPlanStatus;
+  planFile: string;
+  actions: GuardedRepairAction[];
+  diagnostics: GuardedRepairDiagnostic[];
+  recommendations: GuardedRepairRecommendation[];
+}
+
+export interface ApplyGuardedRepairOptions {
+  guardedRepairPlanFile: string;
+  projectRoot: string;
+  acceptedRepairIds?: string[];
+  dryRun?: boolean;
+  outDir?: string | null;
+}
+
+export interface ApplyGuardedRepairAppliedAction {
+  repairId: string;
+  path: string;
+  bytes: number;
+}
+
+export interface ApplyGuardedRepairSkippedAction {
+  repairId: string;
+  reason: string;
+  path?: string;
+  bytes?: number;
+}
+
+export interface ApplyGuardedRepairResult {
+  schemaVersion: 'pixelrosetta.guarded-repair-apply-report.v1';
+  status: GuardedRepairApplyStatus;
+  dryRun: boolean;
+  applied: ApplyGuardedRepairAppliedAction[];
+  skipped: ApplyGuardedRepairSkippedAction[];
+  diagnostics: GuardedRepairDiagnostic[];
+  touchedFiles: string[];
+  reportPath?: string;
+}
+
 export interface QualityDiagnostic {
   code: string;
   severity: 'info' | 'warn' | 'block';
@@ -772,6 +853,12 @@ export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptio
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
 export function createAgentHandoff(options: CreateAgentHandoffOptions): Promise<CreateAgentHandoffResult>;
+export function createGuardedRepairPlan(
+  options: CreateGuardedRepairPlanOptions
+): Promise<CreateGuardedRepairPlanResult>;
+export function applyGuardedRepair(
+  options: ApplyGuardedRepairOptions
+): Promise<ApplyGuardedRepairResult>;
 export function evaluateIntegrationQuality(
   options: EvaluateIntegrationQualityOptions
 ): Promise<EvaluateIntegrationQualityResult>;
