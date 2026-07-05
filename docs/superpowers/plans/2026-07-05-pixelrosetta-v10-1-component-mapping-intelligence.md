@@ -8,6 +8,22 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, existing PixelRosetta binding adapters, component-map artifacts, no runtime network access, no dependency installation, no target-project execution.
 
+## Implementation Status (2026-07-05)
+
+Status: implemented and verified.
+
+Implemented v10.1 explainable component mapping with deterministic candidate
+ranking, score breakdowns, richer candidate metadata, component-map ranking
+evidence, README documentation, and smoke summary output.
+
+Verification completed:
+
+- `pnpm exec node --test tests/component-binding.test.js tests/vue-codegen.test.js` passed.
+- `pnpm exec node scripts/smoke-agent.mjs` passed with `rankingEvidence: 3`.
+- `pnpm test` passed with 330 tests.
+- `git diff --check HEAD` passed.
+- Safety scans produced only expected hits in docs, tests, validators, smoke, and ranking implementation.
+
 ## Global Constraints
 
 - v10.1 must not expand target-project write scope.
@@ -52,7 +68,7 @@
   - `scoreComponentCandidate({ adapter, component, semanticNode, config, memoryMatch }): { confidence, scoreBreakdown, reasons }`
   - `compareRankedCandidates(left, right): number`
 
-- [ ] **Step 1: Write failing ranking tests**
+- [x] **Step 1: Write failing ranking tests**
 
 Append to `tests/component-binding.test.js`:
 
@@ -103,7 +119,7 @@ test('component ranking comparator is deterministic for equal confidence candida
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -113,7 +129,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: FAIL with `ERR_MODULE_NOT_FOUND` for `src/codegen/binding/ranking.js`.
 
-- [ ] **Step 3: Implement ranking helper**
+- [x] **Step 3: Implement ranking helper**
 
 Create `src/codegen/binding/ranking.js`:
 
@@ -186,7 +202,7 @@ export function compareRankedCandidates(left, right) {
 }
 ```
 
-- [ ] **Step 4: Run focused tests**
+- [x] **Step 4: Run focused tests**
 
 Run:
 
@@ -196,7 +212,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/binding/ranking.js tests/component-binding.test.js
@@ -219,7 +235,7 @@ git commit -m "feat: add explainable component ranking"
   - candidates include `scoreBreakdown`, `propKeys`, `slotCapabilities`, and `stylePolicy`
   - selected binding reasons use ranking reasons
 
-- [ ] **Step 1: Add failing engine metadata test**
+- [x] **Step 1: Add failing engine metadata test**
 
 Append to `tests/component-binding.test.js`:
 
@@ -255,7 +271,7 @@ test('binding engine exposes explainable candidate metadata and stable ranking',
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -265,7 +281,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: FAIL because candidate public metadata does not include `scoreBreakdown`, `propKeys`, or `stylePolicy`, and sorting is not stable by library/component.
 
-- [ ] **Step 3: Update engine imports and remove local scoring helpers**
+- [x] **Step 3: Update engine imports and remove local scoring helpers**
 
 In `src/codegen/binding/engine.js`, add:
 
@@ -275,7 +291,7 @@ import { compareRankedCandidates, scoreComponentCandidate } from './ranking.js';
 
 Remove local `componentMatches` and `confidenceFor` helpers. Keep local `libraryPriority`.
 
-- [ ] **Step 4: Expand publicCandidates**
+- [x] **Step 4: Expand publicCandidates**
 
 Update `publicCandidates(candidates)` so each public candidate includes:
 
@@ -294,7 +310,7 @@ slotCapabilities: Object.keys(componentCatalog.slots ?? {}),
 stylePolicy: componentCatalog.stylePolicy ?? null,
 ```
 
-- [ ] **Step 5: Use ranking helper in candidate loop**
+- [x] **Step 5: Use ranking helper in candidate loop**
 
 Inside the candidate loop, after `memoryMatch`, call:
 
@@ -331,7 +347,7 @@ Then sort with:
 candidates.sort(compareRankedCandidates);
 ```
 
-- [ ] **Step 6: Run focused tests**
+- [x] **Step 6: Run focused tests**
 
 Run:
 
@@ -341,7 +357,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/codegen/binding/engine.js tests/component-binding.test.js
@@ -363,7 +379,7 @@ git commit -m "feat: expose component ranking evidence"
 - Produces:
   - component map entries with `ranking: { scoreBreakdown, reasons }`
 
-- [ ] **Step 1: Add failing component-map evidence test**
+- [x] **Step 1: Add failing component-map evidence test**
 
 Append to `tests/component-binding.test.js`:
 
@@ -410,7 +426,7 @@ test('component map persists selected ranking evidence for future agents', () =>
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -420,7 +436,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: FAIL because component-map entries do not include `ranking`.
 
-- [ ] **Step 3: Persist ranking evidence**
+- [x] **Step 3: Persist ranking evidence**
 
 In `src/codegen/integration/component-map.js`, add to each entry:
 
@@ -431,7 +447,7 @@ ranking: {
 }
 ```
 
-- [ ] **Step 4: Run tests**
+- [x] **Step 4: Run tests**
 
 Run:
 
@@ -441,7 +457,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/integration/component-map.js tests/component-binding.test.js
@@ -467,7 +483,7 @@ git commit -m "feat: persist component ranking evidence"
   - smoke output `componentMapping.rankingEvidence`
   - implementation status in this plan
 
-- [ ] **Step 1: Add failing docs/smoke tests**
+- [x] **Step 1: Add failing docs/smoke tests**
 
 In `tests/vue-codegen.test.js`, extend the README/smoke assertions with:
 
@@ -478,7 +494,7 @@ assert.match(readme, /ranking evidence/i);
 assert.match(smoke, /rankingEvidence/);
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -488,7 +504,7 @@ pnpm exec node --test tests/vue-codegen.test.js
 
 Expected: FAIL because docs and smoke output do not mention v10.1 ranking evidence.
 
-- [ ] **Step 3: Update README**
+- [x] **Step 3: Update README**
 
 Add after the v10.0 section:
 
@@ -504,7 +520,7 @@ components without expanding guarded repair writes or executing target project
 code.
 ```
 
-- [ ] **Step 4: Update smoke output**
+- [x] **Step 4: Update smoke output**
 
 In `scripts/smoke-agent.mjs`, add under `integrationPack.verificationSummary`:
 
@@ -514,7 +530,7 @@ rankingEvidence: verifiedIntegrationArtifacts.componentMap.entries
   .length
 ```
 
-- [ ] **Step 5: Run focused and full verification**
+- [x] **Step 5: Run focused and full verification**
 
 Run:
 
@@ -529,7 +545,7 @@ rg -n "exec\\(|spawn\\(|pnpm install|npm install|yarn add|rm -rf|:deep|::v-deep|
 
 Expected: tests pass; smoke includes nonzero `rankingEvidence` when component-map entries exist; diff check clean; safety scans only hit validators, tests, docs, smoke field names, and ranking implementation.
 
-- [ ] **Step 6: Update implementation status**
+- [x] **Step 6: Update implementation status**
 
 Add near the top of this plan:
 
@@ -551,7 +567,7 @@ Verification completed:
 - Safety scans produced only expected hits in docs, tests, validators, smoke, and ranking implementation.
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add README.md scripts/smoke-agent.mjs tests/vue-codegen.test.js docs/superpowers/plans/2026-07-05-pixelrosetta-v10-1-component-mapping-intelligence.md

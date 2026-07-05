@@ -505,6 +505,16 @@ does not expand guarded project writes. It does not run the target project,
 install dependencies, edit business Vue components, or change package/build
 files.
 
+### v10.1 Component Mapping Intelligence
+
+v10.1 makes Vue component-library selection more explainable. Binding reports
+and component-map entries include ranking evidence such as `scoreBreakdown`,
+candidate reasons, prop keys, slot capabilities, and style policy metadata.
+
+This improves multi-library mapping for Ant Design Vue, Vant, and project-local
+components without expanding guarded repair writes or executing target project
+code.
+
 ## Golden Updates
 
 Run:

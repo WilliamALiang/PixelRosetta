@@ -547,6 +547,9 @@ async function main() {
         verificationSummary: {
           planActions: verifiedIntegrationArtifacts.plan.actions.length,
           componentMapEntries: verifiedIntegrationArtifacts.componentMap.entries.length,
+          rankingEvidence: verifiedIntegrationArtifacts.componentMap.entries.filter((entry) => (
+            entry.ranking?.scoreBreakdown
+          )).length,
           adapterLockAdapters: verifiedIntegrationArtifacts.adapterLock.adapters.length,
           validationStatus: verifiedIntegrationArtifacts.validationReport.status,
           validationDiagnostics: verifiedIntegrationArtifacts.validationReport.diagnostics.length
