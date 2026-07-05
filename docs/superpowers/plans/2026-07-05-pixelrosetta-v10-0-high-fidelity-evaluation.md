@@ -14,13 +14,16 @@ Status: implemented and verified.
 
 Implemented v10.0 read-only high-fidelity evaluation with source-traceable
 layout regions, visual cluster mapping, advisory quality diagnostics, repair
-suggestion evidence, README documentation, and smoke summary output.
+suggestion evidence, README documentation, smoke summary output, and
+null-safe missing-evidence handling for degraded quality inputs.
 
 Verification completed:
 
 - `pnpm exec node --test tests/quality.test.js tests/vue-codegen.test.js` passed 70/70.
+- `pnpm exec node --test tests/quality.test.js` passed 46/46 after the
+  missing optional evidence regression check was added.
 - `pnpm exec node scripts/smoke-agent.mjs` passed with `qualityGate.highFidelity`.
-- `pnpm test` passed 326/326.
+- `pnpm test` passed 337/337.
 - `git diff --check HEAD` passed.
 - Safety scans produced only expected hits in docs, tests, validators, smoke,
   and high-fidelity implementation.
