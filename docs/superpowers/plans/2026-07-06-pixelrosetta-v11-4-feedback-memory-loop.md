@@ -30,27 +30,27 @@
 - Produces: `memoryForProject(memory: object, projectFingerprint: string): object | null`
 - Produces: `componentMapFromFeedback(memory: object, projectFingerprint: string): object | null`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Add tests for deterministic merge ordering, fingerprint mismatch rejection, approved component mapping conversion, rejected mapping diagnostics, and slot/theme feedback preservation.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run: `pnpm exec node --test tests/feedback-memory.test.js`
 
 Expected: FAIL because `feedback.js` does not exist.
 
-- [ ] **Step 3: Implement memory module**
+- [x] **Step 3: Implement memory module**
 
 Normalize records by id, reject missing project fingerprints, dedupe by record id, and convert approved mapping records into `pixelrosetta.component-map.v1` entries.
 
-- [ ] **Step 4: Verify GREEN**
+- [x] **Step 4: Verify GREEN**
 
 Run: `pnpm exec node --test tests/feedback-memory.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run: `git add src/codegen/memory/feedback.js tests/feedback-memory.test.js && git commit -m "feat: add feedback memory artifacts"`
 
