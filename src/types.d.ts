@@ -282,6 +282,64 @@ export interface ComponentBindingConfig {
   style?: Record<string, unknown>;
 }
 
+export interface AdapterSdkV3LibraryRegistration {
+  id: string;
+  priority?: number;
+  versionRange?: string;
+}
+
+export interface AdapterSdkV3ComponentCapability {
+  libraryId: string;
+  roles: string[];
+  props: string[];
+  slots: string[];
+  themeCapabilities: string[];
+  stylePolicy: Record<string, unknown>;
+}
+
+export interface AdapterSdkV3SlotContract {
+  accepts: string[];
+  required: boolean;
+  regionHints?: string[];
+}
+
+export interface AdapterSdkV3ThemeSurface {
+  kind: 'token' | 'css-var' | string;
+  valueType: 'string' | 'number' | string;
+  variable?: string;
+  components: string[];
+}
+
+export interface AdapterSdkV3Registry {
+  componentLibraries: AdapterSdkV3LibraryRegistration[];
+  capabilityMatrix: Record<string, AdapterSdkV3ComponentCapability>;
+  slotContracts: Record<string, Record<string, AdapterSdkV3SlotContract>>;
+  themeSurfaces: Record<string, AdapterSdkV3ThemeSurface>;
+  stylePolicies: Record<string, Record<string, unknown>>;
+}
+
+export interface AdapterSdkV3 {
+  schemaVersion: 'pixelrosetta.adapter.v3';
+  adapterSdkVersion: 3;
+  id: string;
+  displayName?: string;
+  runtime: 'vue3' | string;
+  componentLibraries?: AdapterSdkV3LibraryRegistration[];
+  registry: AdapterSdkV3Registry;
+  components: Array<Record<string, unknown>>;
+  diagnostics?: Array<Diagnostic | Record<string, unknown>>;
+}
+
+export interface AdapterRegistrySummary {
+  schemaVersion: 'pixelrosetta.adapter-registry-summary.v1';
+  adapterId: string | null;
+  libraryIds: string[];
+  componentCount: number;
+  roleCoverage: string[];
+  themeSurfaceCount: number;
+  slotContractCount: number;
+}
+
 export interface ComponentBindingCandidate extends ProjectAwareMetadata {
   library: string;
   component: string;

@@ -581,6 +581,15 @@ The corpus runner is local-only. It does not fetch external Sketch files, instal
 dependencies, run Vite, execute target project code, or write outside the
 provided benchmark output directory.
 
+### v11.1 Adapter SDK v3 Registry
+
+v11.1 adds a JSON-only Adapter SDK v3 registry layer for Vue component-library
+onboarding. v3 keeps v2 component normalization and adds a registry with plural
+`componentLibraries`, component capability matrix, slot contracts, theme
+surfaces, style policies, and compatibility diagnostics.
+
+Adapter SDK v3 can describe Ant Design Vue, Vant, Element Plus, Naive UI, or internal libraries without hard-coding one selected library. Adapter payloads remain declarative JSON; executable fields such as `transform`, `render`, `setup`, `matcher`, `handler`, and `factory` are rejected, and deep selector style policies remain blocked.
+
 ## Golden Updates
 
 Run:

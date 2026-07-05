@@ -8,6 +8,22 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, existing adapter fixtures, no network, no dependency install.
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented Adapter SDK v3 normalization, validation, registry summaries,
+multi-library capability matrix, slot/theme/style registry metadata, public
+types, README documentation, and executable/deep-selector safety diagnostics.
+
+Verification completed:
+
+- `pnpm exec node --test tests/adapter-sdk-v3.test.js` passed 6/6.
+- `pnpm exec node --test tests/adapter-sdk-v3.test.js tests/vue-codegen.test.js` passed 31/31.
+- `pnpm exec node scripts/smoke-agent.mjs` passed.
+- `pnpm test` passed 350/350.
+- `git diff --check HEAD` passed.
+
 ## Global Constraints
 
 - Do not expand target-project write scope.
