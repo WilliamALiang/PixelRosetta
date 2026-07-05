@@ -1089,6 +1089,8 @@ export interface CreateReviewReportOptions {
   qualityReportFile?: string | null;
   componentMapFile?: string | null;
   responsiveLayoutFile?: string | null;
+  themeCompilerFile?: string | null;
+  feedbackMemoryFile?: string | null;
 }
 
 export interface ReviewReportSections {
@@ -1096,6 +1098,8 @@ export interface ReviewReportSections {
   quality: Record<string, unknown>;
   componentMap: Record<string, unknown>;
   responsiveLayout: Record<string, unknown>;
+  themeCompiler: Record<string, unknown>;
+  feedback: Record<string, unknown>;
 }
 
 export interface CreateReviewReportResult {

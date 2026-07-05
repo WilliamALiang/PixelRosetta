@@ -661,6 +661,12 @@ JSON artifacts remain canonical for agents and automation. The HTML report is
 static, escapes artifact-provided text, contains no executable project commands,
 and writes only under the caller-provided `outDir`.
 
+v12.6 upgrades the report with local filtering rows and optional theme compiler
+and feedback memory summaries. `createReviewReport` accepts
+`themeCompilerFile` and `feedbackMemoryFile`, embeds escaped local review data,
+and renders section/severity filters without external scripts, styles, fonts,
+network resources, or target-project commands.
+
 ### v11.4 Feedback Memory Loop
 
 v11.4 defines `pixelrosetta.feedback-memory.v1` for project-scoped feedback

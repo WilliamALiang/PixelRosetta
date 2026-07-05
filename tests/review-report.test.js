@@ -62,13 +62,40 @@ test('createReviewReport writes escaped human review HTML from quality and hando
       }
     }
   });
+  const themeCompilerFile = await writeJson(join(outDir, 'theme-compiler-report.json'), {
+    schemaVersion: 'pixelrosetta.theme-compiler.v1',
+    summary: {
+      totalEntries: 2,
+      projectThemeCount: 1,
+      officialThemeCount: 0,
+      sharedOverrideCount: 1,
+      componentLocalFallbackCount: 0
+    },
+    entries: [
+      { strategy: 'project-theme', library: 'vant', property: 'primaryColor' },
+      { strategy: 'shared-override', library: 'vant', component: 'VanButton', property: 'width' }
+    ],
+    diagnostics: []
+  });
+  const feedbackMemoryFile = await writeJson(join(outDir, 'feedback-memory.json'), {
+    schemaVersion: 'pixelrosetta.feedback-memory.v1',
+    projects: [{
+      projectFingerprint: 'project-a',
+      records: [
+        { id: 'feedback.a', kind: 'component-mapping', status: 'approved' },
+        { id: 'feedback.b', kind: 'style', status: 'pending' }
+      ]
+    }]
+  });
 
   const result = await createReviewReport({
     outDir,
     handoffFile,
     qualityReportFile,
     componentMapFile,
-    responsiveLayoutFile
+    responsiveLayoutFile,
+    themeCompilerFile,
+    feedbackMemoryFile
   });
   const html = await readFile(result.reportFile, 'utf8');
 
@@ -76,14 +103,23 @@ test('createReviewReport writes escaped human review HTML from quality and hando
   assert.equal(result.sections.quality.status, 'ready');
   assert.equal(result.sections.componentMap.status, 'ready');
   assert.equal(result.sections.responsiveLayout.status, 'ready');
+  assert.equal(result.sections.themeCompiler.status, 'ready');
+  assert.equal(result.sections.feedback.summary.recordCount, 2);
   assert.match(html, /Quality status/);
+  assert.match(html, /Review Rows/);
+  assert.match(html, /section-filter/);
+  assert.match(html, /severity-filter/);
+  assert.match(html, /Theme Compiler/);
+  assert.match(html, /Feedback Memory/);
   assert.match(html, /warn/);
   assert.match(html, /ant-design-vue/);
   assert.match(html, /vant/);
   assert.match(html, /flex-column/);
   assert.match(html, /safe\.create-guarded-repair-plan/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
-  assert.doesNotMatch(html, /<script/i);
+  assert.doesNotMatch(html, /<script>alert/i);
+  assert.doesNotMatch(html, /<script[^>]+src=/i);
+  assert.doesNotMatch(html, /https?:\/\//i);
   assert.doesNotMatch(html, /\b(?:pnpm|npm|yarn|bun)\s+(?:install|add|ci)\b/i);
 });
 
@@ -98,6 +134,8 @@ test('createReviewReport degrades missing optional artifacts without failing rep
   assert.equal(result.sections.handoff.status, 'missing');
   assert.equal(result.sections.componentMap.status, 'missing');
   assert.equal(result.sections.responsiveLayout.status, 'missing');
+  assert.equal(result.sections.themeCompiler.status, 'missing');
+  assert.equal(result.sections.feedback.status, 'missing');
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'review.inputMissing'));
   assert.match(html, /missing/i);
 });

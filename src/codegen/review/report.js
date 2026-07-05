@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { prepareArtifactOutDir, readJsonArtifact } from '../artifacts.js';
 import { escapeHtml } from '../shared.js';
+import { summarizeFeedbackMemory } from '../memory/feedback.js';
 
 export const REVIEW_REPORT_SCHEMA_VERSION = 'pixelrosetta.review-report.v1';
 
@@ -92,6 +93,70 @@ function summarizeResponsiveLayout(input, diagnostics) {
   };
 }
 
+function summarizeThemeCompiler(input) {
+  const artifact = input.artifact ?? {};
+  return {
+    status: input.status,
+    summary: artifact.summary ?? null,
+    entries: Array.isArray(artifact.entries) ? artifact.entries : []
+  };
+}
+
+function summarizeFeedback(input) {
+  if (!input.artifact) {
+    return {
+      status: input.status,
+      summary: null
+    };
+  }
+  return {
+    status: input.status,
+    summary: summarizeFeedbackMemory(input.artifact)
+  };
+}
+
+function reviewRows(sections, diagnostics) {
+  const rows = [
+    {
+      section: 'quality',
+      severity: sections.quality.qualityStatus === 'pass' ? 'info' : 'warning',
+      label: 'Quality status',
+      value: metricValue(sections.quality.qualityStatus)
+    },
+    {
+      section: 'responsive',
+      severity: sections.responsiveLayout.summary?.diagnosticCount > 0 ? 'warning' : 'info',
+      label: 'Responsive strategy',
+      value: metricValue(sections.responsiveLayout.strategy)
+    },
+    ...sections.componentMap.components.map((entry) => ({
+      section: 'components',
+      severity: 'info',
+      label: entry.library ?? 'component',
+      value: entry.component ?? ''
+    })),
+    ...sections.themeCompiler.entries.map((entry) => ({
+      section: 'theme',
+      severity: entry.strategy === 'component-local-fallback' ? 'warning' : 'info',
+      label: entry.strategy,
+      value: [entry.library, entry.component, entry.property].filter(Boolean).join(':')
+    })),
+    ...(sections.feedback.summary ? [{
+      section: 'feedback',
+      severity: sections.feedback.summary.conflictCount > 0 ? 'warning' : 'info',
+      label: 'Feedback records',
+      value: String(sections.feedback.summary.recordCount)
+    }] : []),
+    ...diagnostics.map((entry) => ({
+      section: 'diagnostics',
+      severity: entry.severity ?? 'warning',
+      label: entry.code,
+      value: entry.message
+    }))
+  ];
+  return rows;
+}
+
 function listItems(items, renderItem) {
   if (!items.length) {
     return '<li class="muted">missing</li>';
@@ -103,11 +168,23 @@ function metricValue(value) {
   return value == null ? 'missing' : String(value);
 }
 
+function safeJson(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
+
 function renderHtml(sections, diagnostics) {
   const quality = sections.quality;
   const handoff = sections.handoff;
   const componentMap = sections.componentMap;
   const responsiveLayout = sections.responsiveLayout;
+  const themeCompiler = sections.themeCompiler;
+  const feedback = sections.feedback;
+  const rows = reviewRows(sections, diagnostics);
+  const sectionNames = [...new Set(rows.map((row) => row.section))].sort();
+  const severityNames = [...new Set(rows.map((row) => row.severity))].sort();
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -122,11 +199,38 @@ function renderHtml(sections, diagnostics) {
     dt { color: #4b5563; font-weight: 600; }
     dd { margin: 0; }
     code { background: #f3f4f6; border-radius: 4px; padding: 1px 4px; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-top: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { color: #4b5563; font-size: 12px; text-transform: uppercase; }
+    .filters { display: flex; gap: 12px; margin: 16px 0; }
     .muted { color: #6b7280; }
   </style>
 </head>
 <body>
   <h1>PixelRosetta Review Report</h1>
+  <section>
+    <h2>Review Rows</h2>
+    <div class="filters">
+      <label>Section
+        <select id="section-filter">
+          <option value="">All</option>
+${sectionNames.map((section) => `          <option value="${escapeHtml(section)}">${escapeHtml(section)}</option>`).join('\n')}
+        </select>
+      </label>
+      <label>Severity
+        <select id="severity-filter">
+          <option value="">All</option>
+${severityNames.map((severity) => `          <option value="${escapeHtml(severity)}">${escapeHtml(severity)}</option>`).join('\n')}
+        </select>
+      </label>
+    </div>
+    <table>
+      <thead><tr><th>Section</th><th>Severity</th><th>Label</th><th>Value</th></tr></thead>
+      <tbody>
+${rows.map((row) => `        <tr data-section="${escapeHtml(row.section)}" data-severity="${escapeHtml(row.severity)}"><td>${escapeHtml(row.section)}</td><td>${escapeHtml(row.severity)}</td><td><code>${escapeHtml(row.label)}</code></td><td>${escapeHtml(row.value)}</td></tr>`).join('\n')}
+      </tbody>
+    </table>
+  </section>
   <section>
     <h2>Quality</h2>
     <dl>
@@ -159,11 +263,43 @@ ${listItems(handoff.safeNextSteps, (step) => `      <li><code>${escapeHtml(step.
     </ul>
   </section>
   <section>
+    <h2>Theme Compiler</h2>
+    <dl>
+      <dt>Status</dt><dd>${escapeHtml(metricValue(themeCompiler.status))}</dd>
+      <dt>Total entries</dt><dd>${escapeHtml(metricValue(themeCompiler.summary?.totalEntries))}</dd>
+      <dt>Project theme</dt><dd>${escapeHtml(metricValue(themeCompiler.summary?.projectThemeCount))}</dd>
+      <dt>Shared overrides</dt><dd>${escapeHtml(metricValue(themeCompiler.summary?.sharedOverrideCount))}</dd>
+    </dl>
+  </section>
+  <section>
+    <h2>Feedback Memory</h2>
+    <dl>
+      <dt>Status</dt><dd>${escapeHtml(metricValue(feedback.status))}</dd>
+      <dt>Records</dt><dd>${escapeHtml(metricValue(feedback.summary?.recordCount))}</dd>
+      <dt>Conflicts</dt><dd>${escapeHtml(metricValue(feedback.summary?.conflictCount))}</dd>
+    </dl>
+  </section>
+  <section>
     <h2>Review Diagnostics</h2>
     <ul>
 ${listItems(diagnostics, (entry) => `      <li><code>${escapeHtml(entry.code)}</code> ${escapeHtml(entry.message)}</li>`)}
     </ul>
   </section>
+  <script id="review-data" type="application/json">${safeJson({ sections, diagnostics, rows })}</script>
+  <script>
+    const sectionFilter = document.getElementById('section-filter');
+    const severityFilter = document.getElementById('severity-filter');
+    const rows = Array.from(document.querySelectorAll('tr[data-section]'));
+    function applyFilters() {
+      for (const row of rows) {
+        const sectionOk = !sectionFilter.value || row.dataset.section === sectionFilter.value;
+        const severityOk = !severityFilter.value || row.dataset.severity === severityFilter.value;
+        row.hidden = !(sectionOk && severityOk);
+      }
+    }
+    sectionFilter.addEventListener('change', applyFilters);
+    severityFilter.addEventListener('change', applyFilters);
+  </script>
 </body>
 </html>
 `;
@@ -174,24 +310,30 @@ export async function createReviewReport({
   handoffFile = null,
   qualityReportFile = null,
   componentMapFile = null,
-  responsiveLayoutFile = null
+  responsiveLayoutFile = null,
+  themeCompilerFile = null,
+  feedbackMemoryFile = null
 } = {}) {
   if (!outDir) {
     throw new Error('createReviewReport requires outDir');
   }
   const resolvedOutDir = await prepareArtifactOutDir(outDir, 'outDir');
   const diagnostics = [];
-  const [handoff, quality, componentMap, responsiveLayoutInput] = await Promise.all([
+  const [handoff, quality, componentMap, responsiveLayoutInput, themeCompilerInput, feedbackMemoryInput] = await Promise.all([
     readOptionalArtifact(handoffFile, 'handoff', diagnostics),
     readOptionalArtifact(qualityReportFile, 'quality-report', diagnostics),
     readOptionalArtifact(componentMapFile, 'component-map', diagnostics),
-    readOptionalArtifact(responsiveLayoutFile, 'responsive-layout', diagnostics)
+    readOptionalArtifact(responsiveLayoutFile, 'responsive-layout', diagnostics),
+    readOptionalArtifact(themeCompilerFile, 'theme-compiler', diagnostics),
+    readOptionalArtifact(feedbackMemoryFile, 'feedback-memory', diagnostics)
   ]);
   const sections = {
     handoff: summarizeHandoff(handoff),
     quality: summarizeQuality(quality),
     componentMap: summarizeComponentMap(componentMap),
-    responsiveLayout: summarizeResponsiveLayout(responsiveLayoutInput, diagnostics)
+    responsiveLayout: summarizeResponsiveLayout(responsiveLayoutInput, diagnostics),
+    themeCompiler: summarizeThemeCompiler(themeCompilerInput),
+    feedback: summarizeFeedback(feedbackMemoryInput)
   };
   const reportFile = join(resolvedOutDir, 'pixelrosetta.review.html');
   await writeFile(reportFile, renderHtml(sections, diagnostics), 'utf8');

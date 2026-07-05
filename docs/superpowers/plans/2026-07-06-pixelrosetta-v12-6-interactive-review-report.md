@@ -16,6 +16,21 @@
 
 ---
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented review rows, section/severity filters, escaped embedded review
+data, optional `themeCompilerFile` and `feedbackMemoryFile` inputs, theme and
+feedback report sections, public TypeScript option fields, README
+documentation, and focused tests proving no external script or URL is emitted.
+
+Verification completed:
+
+- `pnpm exec node --test tests/review-report.test.js` passed 3/3.
+- `pnpm test` passed.
+- `git diff --check HEAD` passed.
+
 ### Task 1: Review Data Model
 
 **Files:**
@@ -26,10 +41,10 @@
 - Extends: `createReviewReport(...).sections`
 - Adds: component, responsive, feedback, and theme summary rows when artifacts are supplied.
 
-- [ ] Add tests for richer sections and escaped embedded data.
-- [ ] Normalize section rows into deterministic arrays.
-- [ ] Run `pnpm exec node --test tests/review-report.test.js`.
-- [ ] Commit with `git commit -m "feat: enrich review report data"`.
+- [x] Add tests for richer sections and escaped embedded data.
+- [x] Normalize section rows into deterministic arrays.
+- [x] Run `pnpm exec node --test tests/review-report.test.js`.
+- [x] Commit with `git commit -m "feat: enrich review report data"`.
 
 ### Task 2: Local Filters
 
@@ -41,9 +56,8 @@
 **Interfaces:**
 - Keeps: `createReviewReport({ outDir, ...artifactFiles })`
 
-- [ ] Add tests that generated HTML includes filter controls and no external URLs.
-- [ ] Render severity and section filters with inline script.
-- [ ] Document review report workflow.
-- [ ] Run review report tests.
-- [ ] Commit with `git commit -m "feat: add local review report filters"`.
-
+- [x] Add tests that generated HTML includes filter controls and no external URLs.
+- [x] Render severity and section filters with inline script.
+- [x] Document review report workflow.
+- [x] Run review report tests.
+- [x] Commit with `git commit -m "feat: add local review report filters"`.
