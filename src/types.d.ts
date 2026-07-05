@@ -836,6 +836,25 @@ export type AgentHandoffStatus = 'ready' | 'needs-review' | 'blocked';
 export type VisualEvidenceStatus = 'available' | 'partial' | 'degraded' | 'invalid';
 export type AdapterValidationStatus = 'pass' | 'warn' | 'fail';
 
+export interface AgentWorkflowSummary {
+  schemaVersion: 'pixelrosetta.workflow-summary.v1';
+  status: AgentHandoffStatus;
+  summary: string;
+  artifacts: Record<string, string[]>;
+  diagnostics: {
+    blockingCount: number;
+    warningCount: number;
+    visualEvidenceDegraded: boolean;
+  };
+  componentLibraries: {
+    mode: 'multi-library';
+    configField: 'componentLibraries';
+    rejectedField: 'componentLibrary';
+    examples: string[];
+  };
+  safeNextSteps: Array<Record<string, unknown>>;
+}
+
 export interface CreateAgentHandoffOptions {
   planFile: string;
   projectRoot: string;
@@ -854,6 +873,7 @@ export interface CreateAgentHandoffResult {
   status: AgentHandoffStatus;
   handoffFile: string;
   visualEvidenceFile?: string | null;
+  workflowSummary: AgentWorkflowSummary;
   diagnostics: Diagnostic[];
 }
 
