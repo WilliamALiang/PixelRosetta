@@ -1,12 +1,29 @@
 # PixelRosetta v10.0 High-Fidelity Evaluation Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add a read-only high-fidelity quality dimension that maps visual drift and design facts to component-level evidence for better repair planning.
 
 **Architecture:** Introduce a focused `src/codegen/quality/high-fidelity.js` module that derives deterministic region and component findings from existing Page Spec, Visual Evidence, component map, and quality evidence. Wire the result into `evaluateIntegrationQuality` as an advisory `dimensions.highFidelity` dimension whose diagnostics feed repair suggestions without expanding guarded repair write permissions. Keep existing visual/component/project scoring backward compatible.
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, deterministic JSON artifacts, existing PixelRosetta quality/evidence helpers, no runtime network access, no dependency installation, no target-project execution.
+
+## Implementation Status (2026-07-05)
+
+Status: implemented and verified.
+
+Implemented v10.0 read-only high-fidelity evaluation with source-traceable
+layout regions, visual cluster mapping, advisory quality diagnostics, repair
+suggestion evidence, README documentation, and smoke summary output.
+
+Verification completed:
+
+- `pnpm exec node --test tests/quality.test.js tests/vue-codegen.test.js` passed 70/70.
+- `pnpm exec node scripts/smoke-agent.mjs` passed with `qualityGate.highFidelity`.
+- `pnpm test` passed 326/326.
+- `git diff --check HEAD` passed.
+- Safety scans produced only expected hits in docs, tests, validators, smoke,
+  and high-fidelity implementation.
 
 ## Global Constraints
 
@@ -49,7 +66,7 @@
   - `mapClusterToRegion(cluster, regions): { region, overlapRatio }`
   - `evaluateHighFidelity(evidence): { score, degraded, evidence, regions, components, diagnostics }`
 
-- [ ] **Step 1: Write failing module tests**
+- [x] **Step 1: Write failing module tests**
 
 Append to `tests/quality.test.js`:
 
@@ -142,7 +159,7 @@ test('high fidelity quality emits component-level visual drift findings', () => 
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -152,7 +169,7 @@ pnpm exec node --test tests/quality.test.js
 
 Expected: FAIL with `ERR_MODULE_NOT_FOUND` for `src/codegen/quality/high-fidelity.js`.
 
-- [ ] **Step 3: Implement high-fidelity module**
+- [x] **Step 3: Implement high-fidelity module**
 
 Create `src/codegen/quality/high-fidelity.js`:
 
@@ -306,7 +323,7 @@ export function evaluateHighFidelity(evidence = {}) {
 }
 ```
 
-- [ ] **Step 4: Run focused tests**
+- [x] **Step 4: Run focused tests**
 
 Run:
 
@@ -316,7 +333,7 @@ pnpm exec node --test tests/quality.test.js
 
 Expected: PASS, including the three new high-fidelity tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/quality/high-fidelity.js tests/quality.test.js
@@ -340,7 +357,7 @@ git commit -m "feat: add high-fidelity quality analysis"
   - `evaluateIntegrationQuality(...).dimensions.highFidelity`
   - `aggregateQualityDimensions` includes optional high-fidelity diagnostics in status decisions while preserving existing score weights.
 
-- [ ] **Step 1: Add failing integration tests**
+- [x] **Step 1: Add failing integration tests**
 
 Append to `tests/quality.test.js`:
 
@@ -400,7 +417,7 @@ test('aggregateQualityDimensions preserves existing weighted score with advisory
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -410,7 +427,7 @@ pnpm exec node --test tests/quality.test.js
 
 Expected: FAIL because `dimensions.highFidelity` is not present and aggregate diagnostics ignore unknown dimensions.
 
-- [ ] **Step 3: Wire evaluate.js**
+- [x] **Step 3: Wire evaluate.js**
 
 Modify `src/codegen/quality/evaluate.js`:
 
@@ -429,7 +446,7 @@ const dimensions = {
 };
 ```
 
-- [ ] **Step 4: Wire schema diagnostics**
+- [x] **Step 4: Wire schema diagnostics**
 
 Modify `src/codegen/quality/schema.js` by replacing the fixed diagnostics array in `aggregateQualityDimensions` with:
 
@@ -440,7 +457,7 @@ const diagnostics = Object.values(dimensions)
 
 Do not change `QUALITY_DEFAULT_WEIGHTS` or existing score calculation.
 
-- [ ] **Step 5: Run quality tests**
+- [x] **Step 5: Run quality tests**
 
 Run:
 
@@ -450,7 +467,7 @@ pnpm exec node --test tests/quality.test.js
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/codegen/quality/evaluate.js src/codegen/quality/schema.js tests/quality.test.js
@@ -472,7 +489,7 @@ git commit -m "feat: include high-fidelity quality dimension"
   - quality repair suggestions for `quality.fidelity.visualRegionDrift`
   - sanitized `proposedChange.region` and `proposedChange.sourceLayerIds`
 
-- [ ] **Step 1: Add failing repair-plan tests**
+- [x] **Step 1: Add failing repair-plan tests**
 
 Append to `tests/quality.test.js`:
 
@@ -509,7 +526,7 @@ test('quality repair plan converts high-fidelity drift into visual layout review
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -519,7 +536,7 @@ pnpm exec node --test tests/quality.test.js
 
 Expected: FAIL because high-fidelity diagnostics are not included by `allDiagnostics()` and their dimension is not classified.
 
-- [ ] **Step 3: Update repair-plan diagnostic mapping**
+- [x] **Step 3: Update repair-plan diagnostic mapping**
 
 Modify `src/codegen/quality/repair-plan.js`:
 
@@ -585,7 +602,7 @@ Then in `suggestionForDiagnostic`, replace `proposedChange: { ... }` with:
 proposedChange: proposedChangeForDiagnostic(kind, diagnostic),
 ```
 
-- [ ] **Step 4: Run quality tests**
+- [x] **Step 4: Run quality tests**
 
 Run:
 
@@ -595,7 +612,7 @@ pnpm exec node --test tests/quality.test.js
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/quality/repair-plan.js tests/quality.test.js
@@ -618,7 +635,7 @@ git commit -m "feat: surface high-fidelity repair evidence"
   - README v10.0 section
   - smoke output `qualityGate.highFidelity`
 
-- [ ] **Step 1: Add failing README/smoke tests**
+- [x] **Step 1: Add failing README/smoke tests**
 
 Modify the existing README test in `tests/vue-codegen.test.js` that covers repair docs to also assert:
 
@@ -636,7 +653,7 @@ assert.match(smoke, /highFidelity/);
 assert.match(smoke, /visualRegionDrift/);
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -646,7 +663,7 @@ pnpm exec node --test tests/vue-codegen.test.js
 
 Expected: FAIL because README and smoke do not mention high-fidelity fields.
 
-- [ ] **Step 3: Update README**
+- [x] **Step 3: Update README**
 
 Add after the v9.3 section in `README.md`:
 
@@ -664,7 +681,7 @@ install dependencies, edit business Vue components, or change package/build
 files.
 ```
 
-- [ ] **Step 4: Update smoke output**
+- [x] **Step 4: Update smoke output**
 
 In `scripts/smoke-agent.mjs`, include:
 
@@ -684,7 +701,7 @@ highFidelity: {
 
 Place it inside the existing `qualityGate` object.
 
-- [ ] **Step 5: Run public tests**
+- [x] **Step 5: Run public tests**
 
 Run:
 
@@ -694,7 +711,7 @@ pnpm exec node --test tests/vue-codegen.test.js
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add README.md scripts/smoke-agent.mjs tests/vue-codegen.test.js
@@ -712,7 +729,7 @@ git commit -m "docs: document high-fidelity evaluation"
 - Consumes: all v10.0 tasks
 - Produces: plan implementation status and final verification notes
 
-- [ ] **Step 1: Run focused tests**
+- [x] **Step 1: Run focused tests**
 
 Run:
 
@@ -722,7 +739,7 @@ pnpm exec node --test tests/quality.test.js tests/vue-codegen.test.js
 
 Expected: PASS.
 
-- [ ] **Step 2: Run v9/v10 smoke**
+- [x] **Step 2: Run v9/v10 smoke**
 
 Run:
 
@@ -732,7 +749,7 @@ pnpm exec node scripts/smoke-agent.mjs
 
 Expected: PASS and output includes `qualityGate.highFidelity`.
 
-- [ ] **Step 3: Run full test suite**
+- [x] **Step 3: Run full test suite**
 
 Run:
 
@@ -742,7 +759,7 @@ pnpm test
 
 Expected: PASS.
 
-- [ ] **Step 4: Run diff and safety checks**
+- [x] **Step 4: Run diff and safety checks**
 
 Run:
 
@@ -754,7 +771,7 @@ rg -n "exec\\(|spawn\\(|pnpm install|npm install|yarn add|rm -rf|:deep|::v-deep|
 
 Expected: diff check clean; singular `componentLibrary` appears only in historical docs or rejection checks; safety scan hits are limited to validators, tests, docs, smoke output names, high-fidelity implementation, and command names.
 
-- [ ] **Step 5: Update implementation status**
+- [x] **Step 5: Update implementation status**
 
 Add near the top of this plan:
 
@@ -776,7 +793,7 @@ Verification completed:
 - Safety scans produced only expected hits in docs, tests, validators, smoke, and high-fidelity implementation.
 ```
 
-- [ ] **Step 6: Commit status update**
+- [x] **Step 6: Commit status update**
 
 ```bash
 git add docs/superpowers/plans/2026-07-05-pixelrosetta-v10-0-high-fidelity-evaluation.md
