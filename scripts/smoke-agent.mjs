@@ -289,6 +289,34 @@ function createSmokeComponentMapSuggestion(componentMap, adapterLock) {
   };
 }
 
+function createSmokeProjectIntegrationSuggestions() {
+  return [
+    {
+      id: 'smoke.style-entry-import.1',
+      kind: 'style-entry-import',
+      risk: 'low',
+      requiresAcceptance: true,
+      evidence: ['smoke.project-integration'],
+      proposedChange: {
+        targetPath: 'src/main.ts',
+        importSource: './styles/pixelrosetta-theme.css'
+      }
+    },
+    {
+      id: 'smoke.theme-token-adjustment.1',
+      kind: 'theme-token-adjustment',
+      risk: 'low',
+      requiresAcceptance: true,
+      evidence: ['smoke.theme-delta'],
+      proposedChange: {
+        cssVariables: {
+          '--van-primary-color': '#1677ff'
+        }
+      }
+    }
+  ];
+}
+
 async function stopServer(server) {
   if (server.exitCode !== null) {
     return;
@@ -414,12 +442,14 @@ async function main() {
       verifiedIntegrationArtifacts.componentMap,
       verifiedIntegrationArtifacts.adapterLock
     );
-    if (componentMapSuggestion) {
+    const projectIntegrationSuggestions = createSmokeProjectIntegrationSuggestions();
+    if (componentMapSuggestion || projectIntegrationSuggestions.length > 0) {
       qualityRepairPlan = {
         ...qualityRepairPlan,
         suggestions: [
           ...(qualityRepairPlan.suggestions ?? []),
-          componentMapSuggestion
+          ...(componentMapSuggestion ? [componentMapSuggestion] : []),
+          ...projectIntegrationSuggestions
         ]
       };
       await writeFile(qualityRepairPlanPath, `${JSON.stringify(qualityRepairPlan, null, 2)}\n`, 'utf8');
@@ -462,6 +492,9 @@ async function main() {
         projectRoot: integrationProjectRoot,
         componentMapFile: join(integrationPackDir, 'component-map.generated.json'),
         adapterLockFile: join(integrationPackDir, 'adapter-lock.generated.json'),
+        integrationPlanFile: join(integrationPackDir, 'pixelrosetta.integration-plan.json'),
+        projectContextFile: join(integrationPackDir, 'project-context-report.json'),
+        themeDeltaReportFile: join(integrationPackDir, 'theme-delta-report.json'),
         outDir: guardedRepairDir
       }
     });
@@ -534,6 +567,7 @@ async function main() {
         planFile: guardedRepair.structuredContent.planFile,
         acceptedRepairIds,
         componentMapRepairIds: acceptedRepairIds.filter((repairId) => repairId.startsWith('repair.component-map.')),
+        projectIntegrationRepairIds: acceptedRepairIds.filter((repairId) => repairId.startsWith('repair.project-integration.')),
         dryRunStatus: guardedApply.structuredContent.status
       }
     }, null, 2)}\n`);

@@ -70,6 +70,9 @@ test('guarded repair MCP schemas expose v9.2 component-map fields', () => {
   assert.equal(createTool.inputSchema.properties.componentMapFile.type, 'string');
   assert.equal(createTool.inputSchema.properties.adapterLockFile.type, 'string');
   assert.equal(createTool.inputSchema.properties.bindingReportFile.type, 'string');
+  assert.equal(createTool.inputSchema.properties.integrationPlanFile.type, 'string');
+  assert.equal(createTool.inputSchema.properties.projectContextFile.type, 'string');
+  assert.equal(createTool.inputSchema.properties.themeDeltaReportFile.type, 'string');
   assert.equal(applyTool.inputSchema.properties.integrationPackDir.type, 'string');
 });
 

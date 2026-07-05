@@ -294,6 +294,67 @@ async function writeCliComponentMapGuardedRepairFixture(base) {
   return { projectRoot, handoffFile, qualityRepairPlanFile, componentMapFile, adapterLockFile, integrationPackDir };
 }
 
+async function writeCliProjectIntegrationGuardedRepairFixture(base) {
+  const projectRoot = join(base, 'project');
+  const handoffDir = join(base, 'handoff');
+  const qualityDir = join(base, 'quality');
+  const packDir = join(base, 'pack');
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await mkdir(handoffDir, { recursive: true });
+  await mkdir(qualityDir, { recursive: true });
+  await mkdir(packDir, { recursive: true });
+  await writeFile(join(projectRoot, 'src/main.ts'), "import { createApp } from 'vue';\ncreateApp({}).mount('#app');\n", 'utf8');
+  const handoffFile = join(handoffDir, 'pixelrosetta.agent-handoff.json');
+  const qualityRepairPlanFile = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
+  const integrationPlanFile = join(packDir, 'pixelrosetta.integration-plan.json');
+  const projectContextFile = join(packDir, 'project-context-report.json');
+  const themeDeltaReportFile = join(packDir, 'theme-delta-report.json');
+  await writeFile(handoffFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root: projectRoot, fingerprint: 'project:fingerprint-a' },
+    readiness: { blocking: [], warnings: [], nextActions: [] },
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(qualityRepairPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    status: 'needs-review',
+    suggestions: [
+      {
+        id: 'suggestion.style-entry.1',
+        kind: 'style-entry-import',
+        risk: 'low',
+        proposedChange: { targetPath: 'src/main.ts', importSource: './styles/pixelrosetta-overrides.css' }
+      },
+      {
+        id: 'suggestion.theme.1',
+        kind: 'theme-token-adjustment',
+        risk: 'low',
+        proposedChange: { cssVariables: { '--van-primary-color': '#1677ff' } }
+      }
+    ],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(integrationPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    policy: { allowProjectWrites: false, allowPackageInstall: false },
+    actions: [],
+    files: [],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(projectContextFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.project-context.v1',
+    projectRoot,
+    dependencies: { vue: '^3.5.0', vant: '^4.9.0' }
+  }), 'utf8');
+  await writeFile(themeDeltaReportFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.theme-delta.v1',
+    remainingDeltas: []
+  }), 'utf8');
+  return { projectRoot, handoffFile, qualityRepairPlanFile, integrationPlanFile, projectContextFile, themeDeltaReportFile };
+}
+
 test('guarded-repair-plan CLI writes v9.1 guarded repair artifacts', async () => {
   const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-guarded-repair-'));
   const fixture = await writeCliGuardedRepairFixture(base);
@@ -341,6 +402,35 @@ test('guarded-repair-plan CLI writes v9.2 component-map repair artifacts', async
   assert.equal(output.actions[0].kind, 'component-map-update');
   const repaired = JSON.parse(await readFile(join(outDir, 'component-map.repaired.json'), 'utf8'));
   assert.equal(repaired.entries[0].binding.component, 'VanButton');
+});
+
+test('guarded-repair-plan CLI writes v9.3 project integration repair artifacts', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-project-integration-repair-'));
+  const fixture = await writeCliProjectIntegrationGuardedRepairFixture(base);
+  const outDir = join(base, 'v9');
+
+  const result = runCli([
+    'guarded-repair-plan',
+    fixture.handoffFile,
+    '--quality-repair-plan',
+    fixture.qualityRepairPlanFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--integration-plan',
+    fixture.integrationPlanFile,
+    '--project-context',
+    fixture.projectContextFile,
+    '--theme-delta-report',
+    fixture.themeDeltaReportFile,
+    '--out',
+    outDir
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.deepEqual(output.actions.map((action) => action.kind), ['style-entry-import', 'theme-css-write']);
+  const importPatch = await readFile(join(outDir, 'patches/project-integration/repair.project-integration.style-entry-import.1.txt'), 'utf8');
+  assert.match(importPatch, /pixelrosetta-overrides/);
 });
 
 test('apply-guarded-repair CLI dry-runs accepted v9.1 repair actions', async () => {

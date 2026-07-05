@@ -70,7 +70,7 @@ function usage() {
       'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
       'pixelrosetta quality-check <integration-plan-json> --project-root <dir> --out <dir> [--page-spec <file>] [--expected-screenshot <png>] [--actual-screenshot <png>] [--threshold <score>]',
       'pixelrosetta handoff <integration-plan-json> --project-root <dir> --quality-report <file> --quality-repair-plan <file> --visual-evidence <file> --out <dir>',
-      'pixelrosetta guarded-repair-plan <agent-handoff-json> --quality-repair-plan <file> --project-root <dir> [--component-map <file>] [--adapter-lock <file>] [--binding-report <file>] --out <dir>',
+      'pixelrosetta guarded-repair-plan <agent-handoff-json> --quality-repair-plan <file> --project-root <dir> [--component-map <file>] [--adapter-lock <file>] [--binding-report <file>] [--integration-plan <file>] [--project-context <file>] [--theme-delta-report <file>] --out <dir>',
       'pixelrosetta apply-guarded-repair <guarded-repair-plan-json> --project-root <dir> --accept <repair-id> [--integration-pack-dir <dir>] [--dry-run] [--out <dir>]',
       'pixelrosetta validate-adapter <adapter-json> --fixtures <dir> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
@@ -262,7 +262,10 @@ async function guardedRepairPlanCommand(args) {
     outDir,
     componentMapFile: readFlag(args, '--component-map'),
     adapterLockFile: readFlag(args, '--adapter-lock'),
-    bindingReportFile: readFlag(args, '--binding-report')
+    bindingReportFile: readFlag(args, '--binding-report'),
+    integrationPlanFile: readFlag(args, '--integration-plan'),
+    projectContextFile: readFlag(args, '--project-context'),
+    themeDeltaReportFile: readFlag(args, '--theme-delta-report')
   }));
 }
 

@@ -288,7 +288,7 @@ export const pixelRosettaTools = [
   },
   {
     name: 'create_guarded_repair_plan',
-    description: 'Create a PixelRosetta v9.1/v9.2 guarded repair plan from v8 handoff, v7 quality repair, and optional integration-pack artifacts.',
+    description: 'Create a PixelRosetta v9.1/v9.2/v9.3 guarded repair plan from v8 handoff, v7 quality repair, and optional integration-pack artifacts.',
     inputSchema: {
       type: 'object',
       required: ['handoffFile', 'qualityRepairPlanFile', 'projectRoot', 'outDir'],
@@ -299,6 +299,9 @@ export const pixelRosettaTools = [
         componentMapFile: { type: 'string', description: 'Optional path to PixelRosetta component-map.generated.json for v9.2 component-map repair.' },
         adapterLockFile: { type: 'string', description: 'Optional path to PixelRosetta adapter-lock.generated.json for v9.2 component-map validation.' },
         bindingReportFile: { type: 'string', description: 'Optional path to PixelRosetta component-bindings-report.json evidence.' },
+        integrationPlanFile: { type: 'string', description: 'Optional path to pixelrosetta.integration-plan.json for v9.3 project integration repair evidence.' },
+        projectContextFile: { type: 'string', description: 'Optional path to PixelRosetta project-context-report.json for v9.3 project integration repair evidence.' },
+        themeDeltaReportFile: { type: 'string', description: 'Optional path to PixelRosetta theme-delta-report.json for v9.3 theme repair evidence.' },
         outDir: outDirProperty
       }
     }
@@ -623,6 +626,9 @@ export async function callPixelRosettaTool(name, args = {}) {
       componentMapFile: args.componentMapFile ?? null,
       adapterLockFile: args.adapterLockFile ?? null,
       bindingReportFile: args.bindingReportFile ?? null,
+      integrationPlanFile: args.integrationPlanFile ?? null,
+      projectContextFile: args.projectContextFile ?? null,
+      themeDeltaReportFile: args.themeDeltaReportFile ?? null,
       outDir: args.outDir
     }));
   }

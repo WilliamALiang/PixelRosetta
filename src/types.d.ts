@@ -566,12 +566,26 @@ export interface GuardedRepairDiagnostic {
 export interface GuardedRepairAction {
   id: string;
   sourceSuggestionId?: string | null;
-  kind: 'css-patch-write' | 'component-map-update' | 'unsupported' | string;
-  sourceKind?: 'component-remap' | 'slot-remap' | string;
+  kind:
+    | 'css-patch-write'
+    | 'component-map-update'
+    | 'style-entry-import'
+    | 'library-style-import'
+    | 'theme-css-write'
+    | 'unsupported'
+    | string;
+  sourceKind?:
+    | 'component-remap'
+    | 'slot-remap'
+    | 'style-entry-import'
+    | 'library-style-import'
+    | 'theme-token-adjustment'
+    | string;
   risk?: 'low' | 'medium' | 'high';
   requiresAcceptance?: boolean;
   supported?: boolean;
   targetPath?: string | null;
+  importSource?: string | null;
   targetArtifact?: string | null;
   contentFile?: string | null;
   contentHash?: string | null;
@@ -601,6 +615,9 @@ export interface CreateGuardedRepairPlanOptions {
   componentMapFile?: string | null;
   adapterLockFile?: string | null;
   bindingReportFile?: string | null;
+  integrationPlanFile?: string | null;
+  projectContextFile?: string | null;
+  themeDeltaReportFile?: string | null;
 }
 
 export interface CreateGuardedRepairPlanResult {

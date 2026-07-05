@@ -451,6 +451,48 @@ node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.gu
 v9.2 never edits Vue SFCs, project imports, package files, or theme
 configuration. Project integration repairs remain v9.3 scope.
 
+### v9.3 Project Integration Repair
+
+v9.3 extends guarded repair to explicitly accepted project integration wiring.
+It converts low-risk `style-entry-import`, `library-style-import`, and
+`theme-token-adjustment` suggestions into:
+
+- `style-entry-import`
+- `library-style-import`
+- `theme-css-write`
+
+Create a v9.3 plan by passing the integration plan, read-only project context,
+and theme delta evidence from the Vue integration pack:
+
+```bash
+node src/cli.js guarded-repair-plan /tmp/pixelrosetta-handoff/pixelrosetta.agent-handoff.json \
+  --quality-repair-plan /tmp/pixelrosetta-quality/pixelrosetta.quality-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --integration-plan /tmp/pixelrosetta-vue/pixelrosetta.integration-plan.json \
+  --project-context /tmp/pixelrosetta-vue/project-context-report.json \
+  --theme-delta-report /tmp/pixelrosetta-vue/theme-delta-report.json \
+  --out /tmp/pixelrosetta-v9-repair
+```
+
+Accepted project integration repairs dry-run or write only allowlisted wiring
+files and PixelRosetta-managed CSS:
+
+```bash
+node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.guarded-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --accept repair.project-integration.style-entry-import.1 \
+  --accept repair.project-integration.theme-token-adjustment.2 \
+  --dry-run \
+  --out /tmp/pixelrosetta-v9-apply
+```
+
+Theme evidence takes priority over shared override wiring. v9.3 may add
+allowlisted side-effect imports in `src/main.ts`, `src/main.js`,
+`src/main.tsx`, or `src/main.jsx`; it may write
+`src/styles/pixelrosetta-theme.css` for theme CSS variables. It never installs
+packages, runs the target project, edits business Vue components, or writes
+package, lock, route, store, Vite config, or generated SFC files.
+
 ## Golden Updates
 
 Run:

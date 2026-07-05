@@ -63,6 +63,11 @@ test('public types expose v9.1 and v9.2 guarded repair loop', async () => {
   assert.match(types, /bindingReportFile/);
   assert.match(types, /integrationPackDir/);
   assert.match(types, /component-map-update/);
+  assert.match(types, /integrationPlanFile/);
+  assert.match(types, /projectContextFile/);
+  assert.match(types, /themeDeltaReportFile/);
+  assert.match(types, /style-entry-import/);
+  assert.match(types, /theme-css-write/);
 });
 
 test('generateVueUi component profile writes binding and theme reports', async () => {
@@ -335,6 +340,9 @@ test('README documents v9.1 guarded repair loop and v9.2/v9.3 repair roadmap', a
   assert.match(readme, /component-map\.generated\.json/);
   assert.match(readme, /component-map-update/);
   assert.match(readme, /v9\.3/);
+  assert.match(readme, /style-entry-import/);
+  assert.match(readme, /theme-css-write/);
+  assert.match(readme, /pixelrosetta-theme\.css/);
 });
 
 test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {

@@ -1,12 +1,35 @@
 # PixelRosetta v9.3 Project Integration Repair Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build the v9.3 guarded project integration repair flow that applies explicitly accepted style entry imports, PixelRosetta theme CSS, and component-library style imports without running or rewriting the target project.
 
 **Architecture:** Extend v9.1/v9.2 guarded repair with a project integration repair helper that creates deterministic actions from v7/v8 evidence and applies only allowlisted project wiring changes. The implementation keeps theme-first behavior ahead of shared overrides: existing project/library theme settings are read as evidence, theme CSS variables are produced when supported, and shared override wiring remains separate.
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, deterministic JSON artifacts, existing PixelRosetta artifact helpers, no runtime network access, no dependency installation, no target-project execution.
+
+## Implementation Status (2026-07-05)
+
+Status: implemented and verified.
+
+Implemented v9.3 guarded project integration repair helpers, evidence loading,
+plan creation, apply support, CLI/MCP/type public surfaces, README guidance, and
+agent smoke coverage. The final public surface exposes optional
+`integrationPlanFile`, `projectContextFile`, and `themeDeltaReportFile`
+evidence inputs and produces accepted `style-entry-import`,
+`library-style-import`, and `theme-css-write` actions without running or
+rewriting the target project.
+
+Verification completed:
+
+- `pnpm exec node --test tests/cli.test.js tests/mcp.test.js tests/vue-codegen.test.js` passed 65/65.
+- `pnpm exec node --test tests/guarded-repair-project-integration.test.js tests/guarded-repair-component-map.test.js tests/guarded-repair.test.js` passed 22/22.
+- `pnpm exec node scripts/smoke-agent.mjs` passed with non-empty v9.2 component-map and v9.3 project-integration repair ids.
+- `pnpm test` passed 320/320.
+- `git diff --check HEAD` passed.
+- Safety scans for singular `componentLibrary`, install/execution/delete text,
+  deep selectors, and v9.3 action names produced only expected hits in
+  validators, tests, docs, guarded-repair implementation, and command names.
 
 ## Global Constraints
 
@@ -63,7 +86,7 @@
   - `buildThemeCss(variables): { content, diagnostics }`
   - `buildProjectIntegrationAction({ suggestion, index, evidence }): { action, diagnostics }`
 
-- [ ] **Step 1: Write failing helper tests**
+- [x] **Step 1: Write failing helper tests**
 
 Create `tests/guarded-repair-project-integration.test.js`:
 
@@ -128,7 +151,7 @@ test('project integration helper builds safe theme css variables', () => {
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -138,7 +161,7 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js
 
 Expected: FAIL with `ERR_MODULE_NOT_FOUND` for `src/codegen/guarded-repair/project-integration.js`.
 
-- [ ] **Step 3: Implement project integration helpers**
+- [x] **Step 3: Implement project integration helpers**
 
 Create `src/codegen/guarded-repair/project-integration.js` with exact allowlists. `insertSideEffectImport` must insert after the last leading import statement and return unchanged code when the import already exists. `buildThemeCss` must sort variable names and wrap them in:
 
@@ -151,7 +174,7 @@ Create `src/codegen/guarded-repair/project-integration.js` with exact allowlists
 
 Only CSS custom property names matching `/^--[a-z0-9-]+$/i` are accepted.
 
-- [ ] **Step 4: Run helper tests**
+- [x] **Step 4: Run helper tests**
 
 Run:
 
@@ -161,7 +184,7 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js
 
 Expected: PASS with 3 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/guarded-repair/project-integration.js tests/guarded-repair-project-integration.test.js
@@ -184,7 +207,7 @@ git commit -m "feat: add project integration repair helpers"
 - Produces:
   - `loadGuardedRepairEvidence(options)` result gains `integrationPlan`, `projectContext`, `themeDeltaReport`, and source hashes `integrationPlanHash`, `projectContextHash`, `themeDeltaReportHash`.
 
-- [ ] **Step 1: Add failing evidence tests**
+- [x] **Step 1: Add failing evidence tests**
 
 Append:
 
@@ -245,7 +268,7 @@ test('guarded repair evidence loads optional project integration artifacts', asy
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -255,7 +278,7 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js
 
 Expected: FAIL because project integration artifacts are not exposed on evidence.
 
-- [ ] **Step 3: Extend evidence loading**
+- [x] **Step 3: Extend evidence loading**
 
 Add optional parameters to `loadGuardedRepairEvidence`:
 
@@ -275,7 +298,7 @@ themeDeltaReport && typeof themeDeltaReport === 'object'
 
 Invalid optional artifacts add `warn` diagnostics and do not block CSS-only or component-map-only flows.
 
-- [ ] **Step 4: Run evidence tests and regression**
+- [x] **Step 4: Run evidence tests and regression**
 
 Run:
 
@@ -285,7 +308,7 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js tests/gua
 
 Expected: PASS for v9.1, v9.2, and v9.3 evidence paths.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/guarded-repair/evidence.js tests/guarded-repair-project-integration.test.js
@@ -309,7 +332,7 @@ git commit -m "feat: load project integration repair evidence"
   - `theme-css-write` action with `targetPath = 'src/styles/pixelrosetta-theme.css'` and `contentFile`
   - `library-style-import` action with `targetPath`, `importSource`, and `contentFile`
 
-- [ ] **Step 1: Add failing plan creation test**
+- [x] **Step 1: Add failing plan creation test**
 
 Append:
 
@@ -353,7 +376,7 @@ test('guarded repair plan creates style-entry import and theme css actions', asy
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -363,11 +386,11 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js
 
 Expected: FAIL because v9.3 suggestion kinds are still unsupported.
 
-- [ ] **Step 3: Extend plan creation**
+- [x] **Step 3: Extend plan creation**
 
 In `src/codegen/guarded-repair/create.js`, handle `style-entry-import`, `library-style-import`, and `theme-token-adjustment` after v9.2 component-map handling. For import actions, write a proposed full file patch under `patches/project-integration/<safe-action-id>.txt`. For theme actions, write `patches/pixelrosetta-theme.css`. Keep unsupported action behavior for medium/high risk suggestions.
 
-- [ ] **Step 4: Run plan creation tests and regression**
+- [x] **Step 4: Run plan creation tests and regression**
 
 Run:
 
@@ -377,7 +400,7 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js tests/gua
 
 Expected: PASS with v9.3 actions and existing v9.1/v9.2 behaviors intact.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/guarded-repair/create.js tests/guarded-repair-project-integration.test.js
@@ -399,7 +422,7 @@ git commit -m "feat: create project integration repair plans"
   - Dry run reports include skipped project integration writes.
   - Real apply writes accepted changes to allowlisted files under `projectRoot`.
 
-- [ ] **Step 1: Add failing apply tests**
+- [x] **Step 1: Add failing apply tests**
 
 Append:
 
@@ -467,7 +490,7 @@ test('guarded repair apply writes accepted project integration actions', async (
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -477,7 +500,7 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js
 
 Expected: FAIL because `applyGuardedRepair` does not apply v9.3 project integration actions.
 
-- [ ] **Step 3: Extend guarded apply**
+- [x] **Step 3: Extend guarded apply**
 
 Add preflight handlers for:
 
@@ -489,7 +512,7 @@ theme-css-write
 
 Preflight all accepted actions before writing any file. For imports, recompute `insertSideEffectImport` against current target file content during preflight. For theme CSS, validate content with `validateCssPatchContent`. Reject unsupported action kinds before any write is performed.
 
-- [ ] **Step 4: Run apply tests and full guarded repair regression**
+- [x] **Step 4: Run apply tests and full guarded repair regression**
 
 Run:
 
@@ -499,7 +522,7 @@ pnpm exec node --test tests/guarded-repair-project-integration.test.js tests/gua
 
 Expected: PASS with v9.1 CSS, v9.2 component-map, and v9.3 project integration apply paths covered.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/guarded-repair/apply.js tests/guarded-repair-project-integration.test.js
@@ -530,7 +553,7 @@ git commit -m "feat: apply project integration repair plans"
   - MCP fields:
     - `integrationPlanFile`, `projectContextFile`, `themeDeltaReportFile`
 
-- [ ] **Step 1: Add failing public surface tests**
+- [x] **Step 1: Add failing public surface tests**
 
 Add CLI tests that call:
 
@@ -549,7 +572,7 @@ await runCli([
 
 Add MCP schema assertions for `integrationPlanFile`, `projectContextFile`, and `themeDeltaReportFile`.
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -559,7 +582,7 @@ pnpm exec node --test tests/cli.test.js tests/mcp.test.js tests/vue-codegen.test
 
 Expected: FAIL because the new fields are absent from CLI/MCP/docs.
 
-- [ ] **Step 3: Wire CLI, MCP, and TypeScript declarations**
+- [x] **Step 3: Wire CLI, MCP, and TypeScript declarations**
 
 Pass v9.3 optional files through CLI and MCP without changing existing v9.1/v9.2 field names. Extend guarded repair declarations with:
 
@@ -575,11 +598,11 @@ Add union action kinds:
 'style-entry-import' | 'library-style-import' | 'theme-css-write'
 ```
 
-- [ ] **Step 4: Update README and smoke**
+- [x] **Step 4: Update README and smoke**
 
 Document that v9.3 applies only allowlisted project wiring with explicit accepted ids. Update `scripts/smoke-agent.mjs` so smoke performs a dry-run style entry import and theme CSS write after v9.2 component-map dry-run.
 
-- [ ] **Step 5: Run final v9 verification**
+- [x] **Step 5: Run final v9 verification**
 
 Run:
 
@@ -594,7 +617,7 @@ rg -n "exec\\(|spawn\\(|pnpm install|npm install|yarn add|rm -rf|:deep|::v-deep|
 
 Expected: all tests pass, smoke reports v9.1 guarded CSS repair, v9.2 component-map repair, and v9.3 project integration dry-runs, diff check is clean, `componentLibrary` appears only in historical docs or rejection checks, and safety scan hits are limited to validators, tests, docs, and command names.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/cli.js src/mcp/tools.js src/types.d.ts README.md scripts/smoke-agent.mjs tests/cli.test.js tests/mcp.test.js tests/vue-codegen.test.js
