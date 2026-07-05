@@ -16,6 +16,22 @@
 
 ---
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented conservative card role and region inference, `assignNamedSlots`
+with preserved region text, binding-report `slotAssignments`, Vue named slot
+rendering for adapter-declared slots, public TypeScript assignment types,
+README documentation, and focused tests covering helper output and generated
+Vue SFC slot markup.
+
+Verification completed:
+
+- `pnpm exec node --test tests/component-binding.test.js tests/vue-codegen.test.js` passed 53/53.
+- `pnpm test` passed.
+- `git diff --check HEAD` passed.
+
 ### Task 1: Slot Decision Helper
 
 **Files:**
@@ -25,10 +41,10 @@
 **Interfaces:**
 - Produces: `assignNamedSlots({ semanticNode, component, slotContracts }): object`
 
-- [ ] Add tests for header, footer, actions, extra, and default slot assignment.
-- [ ] Implement region-hint matching with confidence and diagnostics.
-- [ ] Run `pnpm exec node --test tests/component-binding.test.js`.
-- [ ] Commit with `git commit -m "feat: assign named component slots"`.
+- [x] Add tests for header, footer, actions, extra, and default slot assignment.
+- [x] Implement region-hint matching with confidence and diagnostics.
+- [x] Run `pnpm exec node --test tests/component-binding.test.js`.
+- [x] Commit with `git commit -m "feat: assign named component slots"`.
 
 ### Task 2: Vue Slot Rendering
 
@@ -41,9 +57,8 @@
 - Extends: binding decisions with `binding.slotAssignments`
 - Extends: Vue component rendering with named slots.
 
-- [ ] Add tests for `<template #header>` and fallback default slot rendering.
-- [ ] Pass slot assignments through binding decisions.
-- [ ] Render named slot templates with escaped content.
-- [ ] Run component binding and Vue tests.
-- [ ] Commit with `git commit -m "feat: render vue named slots"`.
-
+- [x] Add tests for `<template #header>` and fallback default slot rendering.
+- [x] Pass slot assignments through binding decisions.
+- [x] Render named slot templates with escaped content.
+- [x] Run component binding and Vue tests.
+- [x] Commit with `git commit -m "feat: render vue named slots"`.

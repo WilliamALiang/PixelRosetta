@@ -444,6 +444,14 @@ export interface SelectedComponentBinding extends ProjectAwareMetadata {
   reasons?: string[];
 }
 
+export interface ComponentSlotAssignment {
+  slot: string;
+  sourceLayerIds: string[];
+  content?: { text?: string };
+  confidence: number;
+  reasons: string[];
+}
+
 export interface ComponentBindingDecision {
   sourceLayerIds?: string[];
   semanticRole?: string;
@@ -451,6 +459,7 @@ export interface ComponentBindingDecision {
   selected: null | SelectedComponentBinding;
   fallback: boolean;
   reasons: string[];
+  slotAssignments?: ComponentSlotAssignment[];
 }
 
 export interface ProjectUiLibrary extends ProjectAwareMetadata {

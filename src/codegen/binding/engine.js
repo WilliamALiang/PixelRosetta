@@ -1,6 +1,6 @@
 import { bindingFallback, libraryBinding } from './protocol.js';
 import { compareRankedCandidates, scoreComponentCandidate } from './ranking.js';
-import { assignSlots } from './slots.js';
+import { assignNamedSlots } from './slots.js';
 import { resolveStyleForComponent } from './style-policy.js';
 import { resolveStyleStrategyForDecision } from './style-strategy.js';
 import { matchBindingMemory } from '../integration/component-map.js';
@@ -135,7 +135,7 @@ export function bindSemanticNode({
     semanticNode,
     themeDelta: themeResults[best.library]?.themeDelta ?? {}
   });
-  const slotAssignments = assignSlots({ component: best.componentCatalog, semanticNode });
+  const slotAssignments = assignNamedSlots({ component: best.componentCatalog, semanticNode });
   const binding = libraryBinding({
     library: best.library,
     component: best.component,

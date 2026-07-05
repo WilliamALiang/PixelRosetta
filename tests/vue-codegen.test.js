@@ -23,6 +23,25 @@ function filePath(result, suffix) {
   return result.files.find((file) => file.path.endsWith(suffix))?.path;
 }
 
+function textNode(id, x, y, width, height, text) {
+  return {
+    id: `layout-${id}`,
+    type: 'text',
+    name: id,
+    sourceLayerIds: [id],
+    geometry: { x, y, width, height },
+    text: {
+      content: text,
+      fontFamily: 'Inter',
+      fontSize: 14,
+      fontWeight: 400,
+      lineHeight: 20
+    },
+    styles: { fills: ['#111827'] },
+    children: []
+  };
+}
+
 test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-codegen-'));
   const spec = await exportPageSpec(fixturePath.pathname, {
@@ -164,6 +183,56 @@ test('generateVueUi component profile writes binding and theme reports', async (
   assert.equal(styleStrategy.schemaVersion, 'pixelrosetta.style-strategy.v1');
   assert.ok(styleStrategy.entries.length > 0);
   assert.equal(typeof styleStrategy.summary.totalEntries, 'number');
+});
+
+test('generateVueUi renders named Vue slots for card regions', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-card-slots-'));
+  const spec = {
+    schemaVersion: 'pixelrosetta.page-spec.v1',
+    metadata: { source: { path: 'inline-card.json' } },
+    tokens: { colors: [], typography: [], spacing: [], radius: [], shadows: [], borders: [], opacity: [] },
+    diagnostics: [],
+    layoutTree: {
+      id: 'layout-root',
+      type: 'artboard',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 360, height: 240 },
+      styles: { fills: ['#ffffff'] },
+      children: [{
+        id: 'layout-summary-card',
+        type: 'group',
+        name: 'Summary Card',
+        sourceLayerIds: ['summary-card'],
+        geometry: { x: 24, y: 24, width: 300, height: 180 },
+        styles: { fills: ['#ffffff'], radius: 8 },
+        children: [
+          textNode('card-title', 40, 36, 120, 24, 'Revenue'),
+          textNode('card-action', 250, 36, 48, 24, 'More'),
+          textNode('card-body', 40, 96, 220, 48, '42% growth')
+        ]
+      }]
+    }
+  };
+
+  const result = await generateVueUi(spec, {
+    outDir,
+    profile: 'component',
+    componentBindingConfig: {
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.82
+    }
+  });
+  const app = await readFile(filePath(result, 'App.vue'), 'utf8');
+  const bindings = JSON.parse(await readFile(filePath(result, 'component-bindings-report.json'), 'utf8'));
+  const cardDecision = bindings.decisions.find((decision) => decision.selected?.component === 'ACard');
+
+  assert.ok(cardDecision);
+  assert.deepEqual(cardDecision.slotAssignments.map((assignment) => assignment.slot), ['title', 'extra', 'default']);
+  assert.match(app, /<ACard/);
+  assert.match(app, /<template #title>Revenue<\/template>/);
+  assert.match(app, /<template #extra>More<\/template>/);
+  assert.match(app, />42% growth<template #extra>/);
 });
 
 async function createProjectAwareVueProject({

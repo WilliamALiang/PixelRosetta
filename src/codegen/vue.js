@@ -135,6 +135,33 @@ function renderProps(props = {}) {
     .join(' ');
 }
 
+function safeSlotName(name) {
+  const value = String(name ?? 'default');
+  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(value) ? value : 'default';
+}
+
+function renderSlotAssignments(assignments = [], fallback = '') {
+  if (!assignments.length) {
+    return escapeHtml(fallback);
+  }
+  const grouped = new Map();
+  for (const assignment of assignments) {
+    const slot = safeSlotName(assignment.slot);
+    const current = grouped.get(slot) ?? [];
+    const text = assignment.content?.text ?? '';
+    if (text) {
+      current.push(text);
+    }
+    grouped.set(slot, current);
+  }
+  const defaultContent = (grouped.get('default') ?? []).join(' ') || fallback;
+  const named = [...grouped.entries()]
+    .filter(([slot]) => slot !== 'default')
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([slot, values]) => `<template #${slot}>${escapeHtml(values.join(' '))}</template>`);
+  return [escapeHtml(defaultContent), ...named].filter(Boolean).join('');
+}
+
 function renderBoundFallback(decision) {
   if (decision.semanticNode.layoutNode) {
     return renderVueNode(decision.semanticNode.layoutNode);
@@ -153,7 +180,7 @@ function renderBoundNode(decision) {
     .map(([key, value]) => `${key}="${escapeAttribute(value)}"`)
     .join(' ');
   const attrs = [propText, attrText].filter(Boolean).join(' ');
-  const content = escapeHtml(binding.slots?.default ?? '');
+  const content = renderSlotAssignments(decision.slotAssignments, binding.slots?.default ?? '');
   return `<${binding.component}${attrs ? ` ${attrs}` : ''}>${content}</${binding.component}>`;
 }
 

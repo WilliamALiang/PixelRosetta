@@ -15,7 +15,7 @@ import {
   compareRankedCandidates,
   scoreComponentCandidate
 } from '../src/codegen/binding/ranking.js';
-import { assignSlots } from '../src/codegen/binding/slots.js';
+import { assignNamedSlots, assignSlots } from '../src/codegen/binding/slots.js';
 import { resolveStyleForComponent } from '../src/codegen/binding/style-policy.js';
 import {
   STYLE_STRATEGY_SCHEMA_VERSION,
@@ -524,6 +524,27 @@ test('slot assignment maps card header and action regions to named slots', () =>
 
   assert.deepEqual(assignments.map((assignment) => assignment.slot), ['title', 'extra', 'default']);
   assert.ok(assignments.every((assignment) => assignment.confidence >= 0.8));
+});
+
+test('assignNamedSlots preserves region text for Vue named slot rendering', () => {
+  const card = antDesignVueAdapter.components.find((component) => component.name === 'ACard');
+  const assignments = assignNamedSlots({
+    component: card,
+    semanticNode: {
+      role: 'card',
+      regions: [
+        { role: 'header', position: 'top', sourceLayerIds: ['card-title'], content: { text: 'Revenue' } },
+        { role: 'actions', position: 'top-right', sourceLayerIds: ['more-button'], content: { text: 'More' } },
+        { role: 'body', position: 'center', sourceLayerIds: ['card-body'], content: { text: '42%' } }
+      ]
+    }
+  });
+
+  assert.deepEqual(assignments.map((assignment) => [assignment.slot, assignment.content.text]), [
+    ['title', 'Revenue'],
+    ['extra', 'More'],
+    ['default', '42%']
+  ]);
 });
 
 test('binding engine uses binding memory to break otherwise close library ties', () => {

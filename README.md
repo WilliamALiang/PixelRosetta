@@ -614,6 +614,12 @@ The report schema is `pixelrosetta.adapter-conformance.v1` and summarizes
 adapter validity, role coverage, slot contract coverage, theme surface counts,
 and unsafe style-policy diagnostics.
 
+v12.3 adds slot-aware Vue composition for component bindings. Card-like layout
+nodes can infer conservative `header`/`actions`/`body` regions from child
+geometry, map those regions only to slots declared by the adapter, record
+`slotAssignments` in the binding report, and render safe Vue named slots such
+as `<template #title>` and `<template #extra>` in generated SFC output.
+
 ### v11.2 Responsive Layout Inference
 
 v11.2 adds a read-only responsive layout analyzer for Page Spec geometry and
