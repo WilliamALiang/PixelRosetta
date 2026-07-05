@@ -101,3 +101,18 @@ test('createReviewReport degrades missing optional artifacts without failing rep
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'review.inputMissing'));
   assert.match(html, /missing/i);
 });
+
+test('public types, README, and smoke script document v11.3 review report workflow', async () => {
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const smoke = await readFile(new URL('../scripts/smoke-agent.mjs', import.meta.url), 'utf8');
+
+  assert.match(types, /interface CreateReviewReportOptions/);
+  assert.match(types, /interface CreateReviewReportResult/);
+  assert.match(types, /createReviewReport/);
+  assert.match(readme, /v11\.3 Human Review Report/);
+  assert.match(readme, /pixelrosetta\.review\.html/);
+  assert.match(readme, /JSON artifacts remain canonical/i);
+  assert.match(smoke, /createReviewReport/);
+  assert.match(smoke, /reviewReport/);
+});

@@ -59,15 +59,15 @@ Run: `git add src/codegen/review/report.js tests/review-report.test.js && git co
 - Modify: `src/types.d.ts`
 - Modify: `docs/superpowers/plans/2026-07-06-pixelrosetta-v11-3-human-review-report-ui.md`
 
-- [ ] **Step 1: Add smoke coverage**
+- [x] **Step 1: Add smoke coverage**
 
 Have `scripts/smoke-agent.mjs` create a review report from the smoke artifacts and include `reviewReport.reportFile` in the compact output.
 
-- [ ] **Step 2: Document report**
+- [x] **Step 2: Document report**
 
 Add README guidance that the HTML report is for human review and JSON artifacts remain canonical for agents.
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 Run:
 - `pnpm exec node --test tests/review-report.test.js`
@@ -77,6 +77,6 @@ Run:
 
 Expected: all pass.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 Run: `git add scripts/smoke-agent.mjs README.md src/types.d.ts docs/superpowers/plans/2026-07-06-pixelrosetta-v11-3-human-review-report-ui.md && git commit -m "docs: surface human review report workflow"`

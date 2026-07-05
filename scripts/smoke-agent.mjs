@@ -8,6 +8,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
+import { createReviewReport } from '../src/codegen/review/report.js';
+
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const serverPath = join(repoRoot, 'src/mcp/server.js');
 const fixturePath = join(repoRoot, 'fixtures/normalized/home.json');
@@ -337,6 +339,7 @@ async function main() {
   const integrationPackDir = join(outDir, 'vue-integration-pack');
   const qualityDir = join(outDir, 'quality');
   const handoffDir = join(outDir, 'handoff');
+  const reviewDir = join(outDir, 'review');
   const guardedRepairDir = join(outDir, 'guarded-repair');
   const guardedApplyDir = join(outDir, 'guarded-apply');
   const integrationProjectRoot = join(outDir, 'vue-project');
@@ -348,6 +351,7 @@ async function main() {
     integrationPackDir,
     qualityDir,
     handoffDir,
+    reviewDir,
     guardedRepairDir,
     guardedApplyDir
   ].map((dir) => mkdir(dir, { recursive: true })));
@@ -472,6 +476,17 @@ async function main() {
     if (handoffArtifact.workflowSummary?.schemaVersion !== 'pixelrosetta.workflow-summary.v1') {
       throw new Error('handoff smoke did not write a v10.4 workflow summary');
     }
+    const reviewReport = await createReviewReport({
+      outDir: reviewDir,
+      handoffFile: handoffPath,
+      qualityReportFile: qualityReportPath,
+      componentMapFile: join(integrationPackDir, 'component-map.generated.json'),
+      responsiveLayoutFile: join(integrationPackDir, 'generation-report.json')
+    });
+    const reviewHtml = await readFile(reviewReport.reportFile, 'utf8');
+    if (!reviewHtml.includes('PixelRosetta Review Report')) {
+      throw new Error('review report smoke did not write review HTML');
+    }
     const guardedHandoffPath = componentMapSuggestion
       ? join(handoffDir, 'pixelrosetta.agent-handoff.guard-ready.json')
       : handoff.structuredContent.handoffFile;
@@ -586,6 +601,11 @@ async function main() {
           safeNextSteps: handoffArtifact.workflowSummary.safeNextSteps.length,
           componentLibraries: handoffArtifact.workflowSummary.componentLibraries.examples
         }
+      },
+      reviewReport: {
+        reportFile: reviewReport.reportFile,
+        qualityStatus: reviewReport.sections.quality.qualityStatus,
+        responsiveStrategy: reviewReport.sections.responsiveLayout.strategy
       },
       guardedRepair: {
         status: guardedRepair.structuredContent.status,

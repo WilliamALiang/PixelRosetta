@@ -979,6 +979,28 @@ export interface CreateAgentHandoffResult {
   diagnostics: Diagnostic[];
 }
 
+export interface CreateReviewReportOptions {
+  outDir: string;
+  handoffFile?: string | null;
+  qualityReportFile?: string | null;
+  componentMapFile?: string | null;
+  responsiveLayoutFile?: string | null;
+}
+
+export interface ReviewReportSections {
+  handoff: Record<string, unknown>;
+  quality: Record<string, unknown>;
+  componentMap: Record<string, unknown>;
+  responsiveLayout: Record<string, unknown>;
+}
+
+export interface CreateReviewReportResult {
+  schemaVersion: 'pixelrosetta.review-report.v1';
+  reportFile: string;
+  sections: ReviewReportSections;
+  diagnostics: Diagnostic[];
+}
+
 export interface ValidateComponentAdapterOptions {
   adapterFile?: string | null;
   adapter?: Record<string, unknown> | null;
@@ -1004,6 +1026,7 @@ export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptio
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
 export function createAgentHandoff(options: CreateAgentHandoffOptions): Promise<CreateAgentHandoffResult>;
+export function createReviewReport(options: CreateReviewReportOptions): Promise<CreateReviewReportResult>;
 export function createGuardedRepairPlan(
   options: CreateGuardedRepairPlanOptions
 ): Promise<CreateGuardedRepairPlanResult>;

@@ -604,6 +604,18 @@ layouts degrade to `absolute` with diagnostics. This report is advisory only:
 it does not write to target projects, install packages, run Vite, or change the
 guarded repair write scope.
 
+### v11.3 Human Review Report
+
+v11.3 adds a deterministic local HTML review artifact,
+`pixelrosetta.review.html`, generated from existing handoff, quality,
+component-map, and responsive layout JSON artifacts. The report is intended for
+humans to scan quality status, component-library choices, responsive strategy,
+and safe next-step ids.
+
+JSON artifacts remain canonical for agents and automation. The HTML report is
+static, escapes artifact-provided text, contains no executable project commands,
+and writes only under the caller-provided `outDir`.
+
 ## Golden Updates
 
 Run:
