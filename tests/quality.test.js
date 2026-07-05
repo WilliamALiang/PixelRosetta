@@ -23,6 +23,11 @@ import {
 } from '../src/codegen/quality/project-integration.js';
 import { evaluateComponentMapping } from '../src/codegen/quality/component-mapping.js';
 import { evaluateIntegrationQuality } from '../src/codegen/quality/evaluate.js';
+import {
+  evaluateHighFidelity,
+  flattenLayoutRegions,
+  mapClusterToRegion
+} from '../src/codegen/quality/high-fidelity.js';
 import { buildQualityRepairPlan } from '../src/codegen/quality/repair-plan.js';
 import { evaluateVisualQuality } from '../src/codegen/quality/visual.js';
 import { buildVisualEvidence } from '../src/codegen/handoff/visual-evidence.js';
@@ -70,6 +75,87 @@ async function writeQualityFixture() {
 async function writeQualityArtifact(filePath, value) {
   await writeFile(filePath, JSON.stringify(value, null, 2), 'utf8');
 }
+
+function highFidelityPageSpec() {
+  return {
+    schemaVersion: '1.0.0',
+    layoutTree: {
+      id: 'root',
+      name: 'Home',
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 320, height: 240 },
+      sourceLayerIds: ['root-layer'],
+      children: [
+        {
+          id: 'button-node',
+          name: 'Primary button',
+          type: 'button',
+          role: 'button',
+          geometry: { x: 20, y: 30, width: 120, height: 40 },
+          sourceLayerIds: ['button-layer'],
+          children: []
+        }
+      ]
+    }
+  };
+}
+
+test('high fidelity quality flattens source-traceable layout regions', () => {
+  const regions = flattenLayoutRegions(highFidelityPageSpec());
+
+  assert.equal(regions.length, 2);
+  assert.deepEqual(regions[1], {
+    nodeId: 'button-node',
+    name: 'Primary button',
+    role: 'button',
+    bounds: { x: 20, y: 30, width: 120, height: 40 },
+    sourceLayerIds: ['button-layer']
+  });
+});
+
+test('high fidelity quality maps visual clusters to the best layout region', () => {
+  const regions = flattenLayoutRegions(highFidelityPageSpec());
+  const mapped = mapClusterToRegion({
+    bounds: { x: 25, y: 35, width: 20, height: 12 },
+    changedPixels: 240,
+    changedRatio: 0.003125
+  }, regions);
+
+  assert.equal(mapped.region.nodeId, 'button-node');
+  assert.equal(mapped.overlapRatio > 0, true);
+});
+
+test('high fidelity quality emits component-level visual drift findings', () => {
+  const result = evaluateHighFidelity({
+    pageSpec: highFidelityPageSpec(),
+    visualEvidence: {
+      status: 'available',
+      metrics: {
+        changedRatio: 0.05,
+        analysis: {
+          classification: 'localized',
+          clusters: [{
+            bounds: { x: 25, y: 35, width: 20, height: 12 },
+            changedPixels: 240,
+            changedRatio: 0.003125
+          }]
+        }
+      },
+      diagnostics: []
+    },
+    componentMap: {
+      entries: [{
+        signature: { role: 'button', intent: 'primary-action' },
+        binding: { library: 'vant', component: 'VanButton' }
+      }]
+    }
+  });
+
+  assert.equal(result.degraded, false);
+  assert.equal(result.components[0].library, 'vant');
+  const diagnostic = result.diagnostics.find((entry) => entry.code === 'quality.fidelity.visualRegionDrift');
+  assert.equal(diagnostic.nodeId, 'button-node');
+});
 
 test('quality schema helpers aggregate weighted dimensions and status', () => {
   const result = aggregateQualityDimensions({
