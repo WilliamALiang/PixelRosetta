@@ -39,6 +39,8 @@ test('exports the v1 MCP tool definitions', () => {
       'apply_integration_plan',
       'evaluate_integration_quality',
       'create_agent_handoff',
+      'create_guarded_repair_plan',
+      'apply_guarded_repair',
       'validate_component_adapter',
       'validate_page_spec'
     ]
@@ -223,6 +225,79 @@ test('create_agent_handoff MCP tool writes handoff artifact', async () => {
   });
 
   assert.match(result.structuredContent.handoffFile, /pixelrosetta\.agent-handoff\.json$/);
+});
+
+async function writeMcpGuardedRepairFixture(base) {
+  const projectRoot = join(base, 'project');
+  const handoffDir = join(base, 'handoff');
+  const qualityDir = join(base, 'quality');
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await mkdir(handoffDir, { recursive: true });
+  await mkdir(qualityDir, { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0' } }), 'utf8');
+  const handoffFile = join(handoffDir, 'pixelrosetta.agent-handoff.json');
+  const qualityRepairPlanFile = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
+  await writeFile(handoffFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'needs-review',
+    project: { root: projectRoot, fingerprint: 'project:fingerprint-a' },
+    readiness: { blocking: [], warnings: [], nextActions: [] },
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(qualityRepairPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    status: 'needs-review',
+    suggestions: [{
+      id: 'repair.shared-override-adjustment.1',
+      kind: 'shared-override-adjustment',
+      risk: 'low',
+      requiresAcceptance: true,
+      evidence: ['fixture'],
+      proposedChange: {
+        cssSelector: '.pixelrosetta-repair-mcp',
+        cssDeclarations: { 'margin-top': '8px' }
+      }
+    }],
+    diagnostics: []
+  }), 'utf8');
+  return { projectRoot, handoffFile, qualityRepairPlanFile };
+}
+
+test('create_guarded_repair_plan MCP tool writes v9.1 guarded repair artifact', async () => {
+  const base = await applyTempDir('pixelrosetta-mcp-guarded-repair-');
+  const fixture = await writeMcpGuardedRepairFixture(base);
+
+  const result = await callPixelRosettaTool('create_guarded_repair_plan', {
+    handoffFile: fixture.handoffFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    projectRoot: fixture.projectRoot,
+    outDir: join(base, 'v9')
+  });
+
+  assert.equal(result.structuredContent.status, 'needs-review');
+  assert.match(result.structuredContent.planFile, /pixelrosetta\.guarded-repair-plan\.json$/);
+});
+
+test('apply_guarded_repair MCP tool dry-runs accepted v9.1 repair action', async () => {
+  const base = await applyTempDir('pixelrosetta-mcp-guarded-apply-');
+  const fixture = await writeMcpGuardedRepairFixture(base);
+  const created = await callPixelRosettaTool('create_guarded_repair_plan', {
+    handoffFile: fixture.handoffFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    projectRoot: fixture.projectRoot,
+    outDir: join(base, 'v9')
+  });
+
+  const result = await callPixelRosettaTool('apply_guarded_repair', {
+    guardedRepairPlanFile: created.structuredContent.planFile,
+    projectRoot: fixture.projectRoot,
+    acceptedRepairIds: ['repair.shared-override-adjustment.1'],
+    dryRun: true,
+    outDir: join(base, 'apply-report')
+  });
+
+  assert.equal(result.structuredContent.dryRun, true);
+  assert.equal(result.structuredContent.skipped[0].reason, 'dry-run');
 });
 
 test('validate_component_adapter MCP tool writes validation report', async () => {

@@ -2,6 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { validateComponentAdapter } from '../codegen/adapters/validate.js';
+import { applyGuardedRepair } from '../codegen/guarded-repair/apply.js';
+import { createGuardedRepairPlan } from '../codegen/guarded-repair/create.js';
 import { createAgentHandoff } from '../codegen/handoff/create.js';
 import { generateHtmlUi } from '../codegen/html.js';
 import { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
@@ -281,6 +283,39 @@ export const pixelRosettaTools = [
         actualScreenshot: { type: 'string', description: 'Optional actual PNG screenshot.' },
         diffReportFile: { type: 'string', description: 'Optional visual diff report JSON artifact.' },
         diffImageFile: { type: 'string', description: 'Optional visual diff PNG artifact.' }
+      }
+    }
+  },
+  {
+    name: 'create_guarded_repair_plan',
+    description: 'Create a PixelRosetta v9.1 guarded repair plan from v8 handoff and v7 quality repair artifacts.',
+    inputSchema: {
+      type: 'object',
+      required: ['handoffFile', 'qualityRepairPlanFile', 'projectRoot', 'outDir'],
+      properties: {
+        handoffFile: { type: 'string', description: 'Path to pixelrosetta.agent-handoff.json.' },
+        qualityRepairPlanFile: { type: 'string', description: 'Path to pixelrosetta.quality-repair-plan.json.' },
+        projectRoot: { type: 'string', description: 'Target Vue project root. Must match the handoff project root.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
+    name: 'apply_guarded_repair',
+    description: 'Dry-run or apply explicitly accepted PixelRosetta v9.1 guarded repair actions.',
+    inputSchema: {
+      type: 'object',
+      required: ['guardedRepairPlanFile', 'projectRoot'],
+      properties: {
+        guardedRepairPlanFile: { type: 'string', description: 'Path to pixelrosetta.guarded-repair-plan.json.' },
+        projectRoot: { type: 'string', description: 'Target Vue project root. Must match the guarded repair plan.' },
+        acceptedRepairIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Repair action ids explicitly accepted for apply.'
+        },
+        dryRun: { type: 'boolean', description: 'When true, validate and report without writing project files.' },
+        outDir: outDirProperty
       }
     }
   },
@@ -573,6 +608,25 @@ export async function callPixelRosettaTool(name, args = {}) {
       actualScreenshot: args.actualScreenshot ?? null,
       diffReportFile: args.diffReportFile ?? null,
       diffImageFile: args.diffImageFile ?? null
+    }));
+  }
+
+  if (name === 'create_guarded_repair_plan') {
+    return toolResult(await createGuardedRepairPlan({
+      handoffFile: args.handoffFile,
+      qualityRepairPlanFile: args.qualityRepairPlanFile,
+      projectRoot: args.projectRoot,
+      outDir: args.outDir
+    }));
+  }
+
+  if (name === 'apply_guarded_repair') {
+    return toolResult(await applyGuardedRepair({
+      guardedRepairPlanFile: args.guardedRepairPlanFile,
+      projectRoot: args.projectRoot,
+      acceptedRepairIds: args.acceptedRepairIds ?? [],
+      dryRun: Boolean(args.dryRun),
+      outDir: args.outDir ?? null
     }));
   }
 
