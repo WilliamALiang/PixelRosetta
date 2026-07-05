@@ -9,6 +9,10 @@
   },
   "exports": {
     ".": "./src/core/pipeline.js",
+    "./agent-api": {
+      "types": "./src/types.d.ts",
+      "import": "./src/agent-api.js"
+    },
     "./codegen/html": "./src/codegen/html.js",
     "./codegen/react": "./src/codegen/react.js",
     "./mcp": "./src/mcp/tools.js",

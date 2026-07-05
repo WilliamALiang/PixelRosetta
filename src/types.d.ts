@@ -1123,6 +1123,18 @@ export interface ValidateComponentAdapterResult {
   reportFile?: string | null;
 }
 
+export const AGENT_API_SCHEMA_VERSION: 'pixelrosetta.agent-api.v1';
+export const BENCHMARK_CORPUS_SCHEMA_VERSION: 'pixelrosetta.benchmark-corpus.v1';
+export const BENCHMARK_REPORT_SCHEMA_VERSION: 'pixelrosetta.benchmark-report.v1';
+export const ADAPTER_SDK_V3_SCHEMA_VERSION: 'pixelrosetta.adapter.v3';
+export const ADAPTER_REGISTRY_SUMMARY_SCHEMA_VERSION: 'pixelrosetta.adapter-registry-summary.v1';
+export const ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION: 'pixelrosetta.adapter-conformance.v1';
+export const RESPONSIVE_LAYOUT_SCHEMA_VERSION: 'pixelrosetta.responsive-layout.v1';
+export const RESPONSIVE_CSS_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-css.v1';
+export const REVIEW_REPORT_SCHEMA_VERSION: 'pixelrosetta.review-report.v1';
+export const FEEDBACK_MEMORY_SCHEMA_VERSION: 'pixelrosetta.feedback-memory.v1';
+export const THEME_COMPILER_REPORT_SCHEMA_VERSION: 'pixelrosetta.theme-compiler.v1';
+
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
@@ -1151,3 +1163,55 @@ export function runHtmlRepairLoop(
   input: RunHtmlRepairLoopInput,
   dependencies?: RunHtmlRepairLoopDependencies
 ): Promise<RunHtmlRepairLoopResult>;
+
+export function loadBenchmarkCorpus(options?: { manifestFile?: string }): Promise<Record<string, unknown>>;
+export function summarizeBenchmarkResults(results?: Array<Record<string, unknown>>): Record<string, unknown>;
+export function evaluateBenchmarkGates(options?: {
+  summary?: Record<string, unknown>;
+  thresholds?: Record<string, unknown>;
+}): Record<string, unknown>;
+export function runBenchmarkCorpus(options: {
+  manifestFile?: string;
+  outDir: string;
+  runner?: (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}): Promise<Record<string, unknown>>;
+export function inferResponsiveLayout(node?: LayoutNode | Record<string, unknown>): Record<string, unknown>;
+export function inferPageResponsiveLayout(pageSpec?: AgentPageSpec | Record<string, unknown>): Record<string, unknown>;
+export function buildResponsiveCss(options?: { responsiveLayout?: Record<string, unknown> }): Record<string, unknown>;
+export function normalizeAdapterToV3(adapter?: Record<string, unknown>): Record<string, unknown>;
+export function validateAdapterV3(adapter?: Record<string, unknown>): Record<string, unknown>;
+export function adapterRegistrySummary(adapter?: Record<string, unknown>): Record<string, unknown>;
+export function runAdapterConformance(options?: {
+  adapters?: Array<Record<string, unknown>>;
+  requiredRoles?: string[];
+  requiredSlots?: Record<string, string[]>;
+}): Record<string, unknown>;
+export function normalizeFeedbackMemory(memory?: Record<string, unknown>): Record<string, unknown>;
+export function memoryForProject(memory?: Record<string, unknown>, projectFingerprint?: string | null): Record<string, unknown> | null;
+export function mergeFeedbackMemory(options?: {
+  current?: Record<string, unknown>;
+  feedback?: Record<string, unknown>;
+  projectFingerprint?: string | null;
+}): Record<string, unknown>;
+export function componentMapFromFeedback(memory?: Record<string, unknown>, projectFingerprint?: string | null): Record<string, unknown> | null;
+export function summarizeFeedbackMemory(
+  memory?: Record<string, unknown>,
+  options?: { projectFingerprint?: string | null; staleBefore?: string | null; now?: Date }
+): Record<string, unknown>;
+export function pruneFeedbackMemory(
+  memory?: Record<string, unknown>,
+  options?: {
+    projectFingerprint?: string | null;
+    keepRejected?: boolean;
+    staleBefore?: string | null;
+    now?: Date;
+  }
+): Record<string, unknown>;
+export function mergeFeedbackMemories(
+  memories?: Array<Record<string, unknown>>,
+  options?: { projectFingerprint?: string | null }
+): Record<string, unknown>;
+export function compileThemeStrategy(options?: {
+  themeResults?: Record<string, unknown>;
+  sharedOverridesPlan?: Record<string, unknown> | null;
+}): Record<string, unknown>;

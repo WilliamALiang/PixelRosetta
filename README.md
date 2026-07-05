@@ -113,6 +113,30 @@ const spec = await exportPageSpec('fixtures/normalized/home.json', {
 });
 ```
 
+### Agent API
+
+v12.7 exposes a stable agent-facing helper surface through
+`pixelrosetta/agent-api`:
+
+```js
+import {
+  AGENT_API_SCHEMA_VERSION,
+  evaluateBenchmarkGates,
+  runAdapterConformance,
+  inferPageResponsiveLayout,
+  buildResponsiveCss,
+  createReviewReport,
+  summarizeFeedbackMemory,
+  compileThemeStrategy
+} from 'pixelrosetta/agent-api';
+```
+
+The module groups schema versions and JSON-serializable helpers for benchmark
+gates, adapter conformance, responsive layout/CSS reports, review report
+packaging, feedback memory lifecycle, and theme-first strategy reports. It does
+not change the package root export or execute target project code; artifact
+writers still require explicit caller-provided output paths.
+
 ## MCP Wrappers
 
 ```js

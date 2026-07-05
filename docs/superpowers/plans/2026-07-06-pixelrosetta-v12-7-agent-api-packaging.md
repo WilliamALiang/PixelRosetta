@@ -16,6 +16,23 @@
 
 ---
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented `pixelrosetta/agent-api`, public schema/version exports, agent-safe
+helper exports for benchmark gates, adapter conformance, responsive reports,
+review report packaging, feedback memory lifecycle, and theme compiler reports,
+plus public TypeScript declarations and README documentation.
+
+Verification completed:
+
+- `pnpm exec node --test tests/agent-api.test.js` passed 3/3.
+- `pnpm test` passed 391/391.
+- `pnpm exec node scripts/smoke-agent.mjs` passed.
+- `pnpm exec node scripts/smoke-corpus.mjs` passed.
+- `git diff --check HEAD` passed.
+
 ### Task 1: Agent API Module
 
 **Files:**
@@ -28,10 +45,10 @@
 - Produces: package export `./agent-api`
 - Exports: benchmark, adapter conformance, responsive, review, feedback, and theme schema versions plus safe helper functions.
 
-- [ ] Add tests that import `pixelrosetta/agent-api` through package exports.
-- [ ] Implement export surface with pure helpers only.
-- [ ] Run `pnpm exec node --test tests/agent-api.test.js`.
-- [ ] Commit with `git commit -m "feat: expose agent api helpers"`.
+- [x] Add tests that import `pixelrosetta/agent-api` through package exports.
+- [x] Implement export surface with JSON-serializable helpers and local report writers.
+- [x] Run `pnpm exec node --test tests/agent-api.test.js`.
+- [x] Commit with `git commit -m "feat: expose agent api helpers"`.
 
 ### Task 2: Final Documentation And Gate
 
@@ -39,10 +56,9 @@
 - Modify: `README.md`
 - Modify: `docs/superpowers/plans/2026-07-06-pixelrosetta-v12-7-agent-api-packaging.md`
 
-- [ ] Document the v12 agent API import path and report flow.
-- [ ] Run `pnpm test`.
-- [ ] Run `pnpm exec node scripts/smoke-agent.mjs`.
-- [ ] Run `pnpm exec node scripts/smoke-corpus.mjs`.
-- [ ] Run `git diff --check HEAD`.
-- [ ] Commit with `git commit -m "docs: document agent api packaging"`.
-
+- [x] Document the v12 agent API import path and report flow.
+- [x] Run `pnpm test`.
+- [x] Run `pnpm exec node scripts/smoke-agent.mjs`.
+- [x] Run `pnpm exec node scripts/smoke-corpus.mjs`.
+- [x] Run `git diff --check HEAD`.
+- [x] Commit with `git commit -m "docs: document agent api packaging"`.
