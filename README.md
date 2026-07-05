@@ -493,6 +493,18 @@ allowlisted side-effect imports in `src/main.ts`, `src/main.js`,
 packages, runs the target project, edits business Vue components, or writes
 package, lock, route, store, Vite config, or generated SFC files.
 
+### v10.0 High-Fidelity Evaluation
+
+v10.0 adds a read-only `highFidelity` quality dimension to the existing quality
+gate. It maps visual evidence clusters back to source-traceable Page Spec
+regions and component-map evidence so agents can understand which component or
+layout region most likely caused drift.
+
+The dimension is advisory: it improves diagnostics and repair-plan evidence, but
+does not expand guarded project writes. It does not run the target project,
+install dependencies, edit business Vue components, or change package/build
+files.
+
 ## Golden Updates
 
 Run:

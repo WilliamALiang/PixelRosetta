@@ -555,7 +555,18 @@ async function main() {
       qualityGate: {
         status: quality.structuredContent.status,
         score: quality.structuredContent.score,
-        verifiedQualityArtifacts: [qualityReportPath, qualityRepairPlanPath]
+        verifiedQualityArtifacts: [qualityReportPath, qualityRepairPlanPath],
+        highFidelity: {
+          score: quality.structuredContent.dimensions.highFidelity?.score ?? null,
+          degraded: quality.structuredContent.dimensions.highFidelity?.degraded ?? null,
+          regions: quality.structuredContent.dimensions.highFidelity?.regions?.length ?? 0,
+          diagnostics: compactDiagnostics(
+            quality.structuredContent.dimensions.highFidelity?.diagnostics ?? []
+          ),
+          visualRegionDrift: (
+            quality.structuredContent.dimensions.highFidelity?.diagnostics ?? []
+          ).filter((diagnostic) => diagnostic.code === 'quality.fidelity.visualRegionDrift').length
+        }
       },
       agentHandoff: {
         status: handoff.structuredContent.status,

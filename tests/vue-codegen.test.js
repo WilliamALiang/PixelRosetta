@@ -343,9 +343,13 @@ test('README documents v9.1 guarded repair loop and v9.2/v9.3 repair roadmap', a
   assert.match(readme, /style-entry-import/);
   assert.match(readme, /theme-css-write/);
   assert.match(readme, /pixelrosetta-theme\.css/);
+  assert.match(readme, /v10\.0 High-Fidelity Evaluation/);
+  assert.match(readme, /highFidelity/);
+  assert.match(readme, /read-only/i);
 });
 
 test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {
+  const smoke = await readFile(new URL('../scripts/smoke-agent.mjs', import.meta.url), 'utf8');
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-smoke-helper-'));
   const files = requiredIntegrationPackArtifacts.map((artifact) => ({ path: join(outDir, artifact) }));
 
@@ -383,6 +387,8 @@ test('smoke helper verifies Vue integration-pack artifacts from MCP result and d
   assert.deepEqual(verified.componentMap.entries, []);
   assert.deepEqual(verified.adapterLock.adapters, []);
   assert.equal(verified.validationReport.status, 'pass');
+  assert.match(smoke, /highFidelity/);
+  assert.match(smoke, /visualRegionDrift/);
 });
 
 test('smoke helper rejects when MCP result lists artifacts that are missing on disk', async () => {
