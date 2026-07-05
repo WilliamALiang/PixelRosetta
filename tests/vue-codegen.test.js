@@ -92,16 +92,22 @@ test('generateVueUi component profile writes binding and theme reports', async (
   const appPath = filePath(result, 'App.vue');
   const bindingsPath = filePath(result, 'component-bindings-report.json');
   const themePath = filePath(result, 'theme-delta-report.json');
+  const styleStrategyPath = filePath(result, 'style-strategy-report.json');
 
   const app = await readFile(appPath, 'utf8');
   const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
   const theme = JSON.parse(await readFile(themePath, 'utf8'));
+  const styleStrategy = JSON.parse(await readFile(styleStrategyPath, 'utf8'));
 
+  assert.equal(styleStrategyPath, join(outDir, 'style-strategy-report.json'));
   assert.match(app, /import \{ Button as AButton \} from 'ant-design-vue';/);
   assert.match(app, /<AButton/);
   assert.match(app, /data-source-layer-ids="primary-button"/);
   assert.ok(bindings.decisions.some((decision) => decision.selected?.component === 'AButton'));
   assert.ok(theme.libraryFit.some((fit) => fit.library === 'ant-design-vue'));
+  assert.equal(styleStrategy.schemaVersion, 'pixelrosetta.style-strategy.v1');
+  assert.ok(styleStrategy.entries.length > 0);
+  assert.equal(typeof styleStrategy.summary.totalEntries, 'number');
 });
 
 async function createProjectAwareVueProject({
@@ -153,6 +159,7 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   const themePatchPath = filePath(result, 'theme-patch-plan.json');
   const overridesPath = filePath(result, 'shared-overrides-plan.json');
   const bindingsPath = filePath(result, 'component-bindings-report.json');
+  const styleStrategyPath = filePath(result, 'style-strategy-report.json');
   const reportPath = filePath(result, 'generation-report.json');
   const appPath = filePath(result, 'App.vue');
 
@@ -160,6 +167,7 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   assert.equal(adapterPath, join(outDir, 'project-component-adapter.json'));
   assert.equal(themePatchPath, join(outDir, 'theme-patch-plan.json'));
   assert.equal(overridesPath, join(outDir, 'shared-overrides-plan.json'));
+  assert.equal(styleStrategyPath, join(outDir, 'style-strategy-report.json'));
   assert.ok(
     result.files.findIndex((file) => file.path === themePatchPath) <
       result.files.findIndex((file) => file.path === overridesPath)
@@ -192,6 +200,7 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   assert.ok(metadataPatch.sourceRefs.length > 0);
   assert.ok(themePlanFileIndex >= 0);
   assert.ok(themePlanFileIndex < sharedPlanFileIndex);
+  assert.ok(report.files.some((file) => file.role === 'style-strategy-report'));
   assert.ok(sharedPlan.rejected.length > 0 || sharedPlan.patches.length > 0);
   for (const entry of [...(sharedPlan.patches ?? []), ...(sharedPlan.rejected ?? [])]) {
     assert.equal(typeof entry.confidence, 'number');

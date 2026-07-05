@@ -26,6 +26,7 @@ import { readComponentMap } from './integration/component-map.js';
 import { writeIntegrationPack } from './integration/pack.js';
 import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
+import { buildStyleStrategyReport } from './binding/style-strategy.js';
 import { analyzeThemeDelta, projectThemeForAdapter, resolveEffectiveTheme } from './binding/theme.js';
 
 const builtInAdapters = [antDesignVueAdapter, vantAdapter];
@@ -206,6 +207,7 @@ export async function generateVueUi(spec, {
   const reportPath = join(outDir, 'generation-report.json');
   const themeReportPath = join(outDir, 'theme-delta-report.json');
   const bindingsReportPath = join(outDir, 'component-bindings-report.json');
+  const styleStrategyReportPath = join(outDir, 'style-strategy-report.json');
   const projectContextPath = join(outDir, 'project-context-report.json');
   const projectAdapterPath = join(outDir, 'project-component-adapter.json');
   const themePatchPlanPath = join(outDir, 'theme-patch-plan.json');
@@ -257,6 +259,9 @@ export async function generateVueUi(spec, {
       projectFingerprint: projectContext?.projectFingerprint ?? null
     })
     : null;
+  const styleStrategyReport = profile === 'component' && bindingReport
+    ? buildStyleStrategyReport({ bindingReport, themeResults: themeReport.themeResults })
+    : null;
   const themePatchPlan = projectContext
     ? createThemePatchPlan({ themeResults: themeReport.themeResults, projectContext })
     : null;
@@ -267,6 +272,7 @@ export async function generateVueUi(spec, {
   if (profile === 'component') {
     files.push({ path: themeReportPath, role: 'theme-report' });
     files.push({ path: bindingsReportPath, role: 'binding-report' });
+    files.push({ path: styleStrategyReportPath, role: 'style-strategy-report' });
   }
   if (projectContext) {
     files.push({ path: projectContextPath, role: 'project-context-report' });
@@ -289,6 +295,7 @@ export async function generateVueUi(spec, {
   if (profile === 'component') {
     await writeGenerationReport({ reportPath: themeReportPath, report: legacyThemeReport(themeReport) });
     await writeGenerationReport({ reportPath: bindingsReportPath, report: bindingReport });
+    await writeGenerationReport({ reportPath: styleStrategyReportPath, report: styleStrategyReport });
   }
   if (projectContext) {
     await writeGenerationReport({ reportPath: projectContextPath, report: projectContext });
