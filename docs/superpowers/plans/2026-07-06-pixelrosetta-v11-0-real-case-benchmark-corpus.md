@@ -8,6 +8,21 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, deterministic JSON artifacts, existing `src/core/pipeline.js`, no network, no dependency install, no target-project execution.
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented v11.0 benchmark corpus loading, deterministic summary generation,
+default Page Spec case runner, local smoke script, fixture manifest, focused
+tests, and README workflow documentation.
+
+Verification completed:
+
+- `pnpm exec node --test tests/corpus.test.js` passed 7/7.
+- `pnpm exec node scripts/smoke-corpus.mjs` passed with `"ok": true`.
+- `pnpm test` passed 344/344.
+- `git diff --check HEAD` passed.
+
 ## Global Constraints
 
 - Do not expand target-project write scope.

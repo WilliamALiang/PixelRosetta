@@ -562,6 +562,25 @@ or `node src/cli.js validate-adapter <adapter.json> --out <dir>`. Adapter data
 must use `componentLibraries` metadata and should document props, slots,
 variants, and style policy. Singular `componentLibrary` is rejected.
 
+### v11.0 Benchmark Corpus
+
+v11.0 adds a local benchmark corpus runner for repeatable quality checks over
+checked-in design fixtures. The corpus manifest lives at
+`fixtures/evaluation/v11-corpus.json`; the runner exports Page Spec artifacts
+under a caller-provided `outDir` and writes
+`pixelrosetta.benchmark-report.json` with deterministic pass/degraded/fail
+counts.
+
+Run the local smoke check with:
+
+```bash
+pnpm exec node scripts/smoke-corpus.mjs
+```
+
+The corpus runner is local-only. It does not fetch external Sketch files, install
+dependencies, run Vite, execute target project code, or write outside the
+provided benchmark output directory.
+
 ## Golden Updates
 
 Run:
