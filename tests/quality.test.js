@@ -636,6 +636,37 @@ test('quality repair plan maps visual diagnostics to visual-layout-review', () =
   assert.equal(plan.suggestions.every((suggestion) => suggestion.dimension === 'visual'), true);
 });
 
+test('quality repair plan converts high-fidelity drift into visual layout review suggestions', () => {
+  const repairPlan = buildQualityRepairPlan({
+    status: 'warn',
+    dimensions: {
+      highFidelity: {
+        diagnostics: [{
+          code: 'quality.fidelity.visualRegionDrift',
+          severity: 'warn',
+          message: 'Visual drift overlaps a source-traceable layout region',
+          nodeId: 'button-node',
+          role: 'button',
+          bounds: { x: 20, y: 30, width: 120, height: 40 },
+          sourceLayerIds: ['button-layer'],
+          overlapRatio: 1
+        }]
+      }
+    },
+    diagnostics: []
+  });
+
+  assert.equal(repairPlan.suggestions[0].kind, 'visual-layout-review');
+  assert.equal(repairPlan.suggestions[0].dimension, 'highFidelity');
+  assert.deepEqual(repairPlan.suggestions[0].proposedChange.region.bounds, {
+    x: 20,
+    y: 30,
+    width: 120,
+    height: 40
+  });
+  assert.deepEqual(repairPlan.suggestions[0].proposedChange.sourceLayerIds, ['button-layer']);
+});
+
 test('quality repair plan deduplicates repeated diagnostics across report sections', () => {
   const duplicate = {
     code: 'quality.component.slotMissing',
