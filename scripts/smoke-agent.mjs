@@ -266,6 +266,8 @@ async function main() {
   const integrationPackDir = join(outDir, 'vue-integration-pack');
   const qualityDir = join(outDir, 'quality');
   const handoffDir = join(outDir, 'handoff');
+  const guardedRepairDir = join(outDir, 'guarded-repair');
+  const guardedApplyDir = join(outDir, 'guarded-apply');
   const integrationProjectRoot = join(outDir, 'vue-project');
   await Promise.all([
     previewDir,
@@ -274,7 +276,9 @@ async function main() {
     codegenDir,
     integrationPackDir,
     qualityDir,
-    handoffDir
+    handoffDir,
+    guardedRepairDir,
+    guardedApplyDir
   ].map((dir) => mkdir(dir, { recursive: true })));
   await createSmokeVueProject(integrationProjectRoot);
 
@@ -378,6 +382,33 @@ async function main() {
     if (handoffArtifact.schemaVersion !== 'pixelrosetta.agent-handoff.v1') {
       throw new Error('handoff smoke did not write a v8 agent handoff');
     }
+    const guardedRepair = await client.request('tools/call', {
+      name: 'create_guarded_repair_plan',
+      arguments: {
+        handoffFile: handoff.structuredContent.handoffFile,
+        qualityRepairPlanFile: qualityRepairPlanPath,
+        projectRoot: integrationProjectRoot,
+        outDir: guardedRepairDir
+      }
+    });
+    const guardedRepairPlanPath = join(guardedRepairDir, 'pixelrosetta.guarded-repair-plan.json');
+    const guardedRepairPlan = await readNonEmptyJson(guardedRepairPlanPath, 'Guarded repair smoke');
+    if (guardedRepairPlan.schemaVersion !== 'pixelrosetta.guarded-repair-plan.v1') {
+      throw new Error('guarded repair smoke did not write a v9.1 guarded repair plan');
+    }
+    const acceptedRepairIds = (guardedRepairPlan.actions ?? [])
+      .filter((action) => action.supported === true)
+      .map((action) => action.id);
+    const guardedApply = await client.request('tools/call', {
+      name: 'apply_guarded_repair',
+      arguments: {
+        guardedRepairPlanFile: guardedRepairPlanPath,
+        projectRoot: integrationProjectRoot,
+        acceptedRepairIds,
+        dryRun: true,
+        outDir: guardedApplyDir
+      }
+    });
 
     process.stdout.write(`${JSON.stringify({
       ok: true,
@@ -422,6 +453,12 @@ async function main() {
         status: handoff.structuredContent.status,
         handoffFile: handoff.structuredContent.handoffFile,
         visualEvidenceFile: handoff.structuredContent.visualEvidenceFile
+      },
+      guardedRepair: {
+        status: guardedRepair.structuredContent.status,
+        planFile: guardedRepair.structuredContent.planFile,
+        acceptedRepairIds,
+        dryRunStatus: guardedApply.structuredContent.status
       }
     }, null, 2)}\n`);
   } finally {

@@ -142,6 +142,8 @@ Available tools:
 - `apply_integration_plan`
 - `evaluate_integration_quality`
 - `create_agent_handoff`
+- `create_guarded_repair_plan`
+- `apply_guarded_repair`
 - `validate_component_adapter`
 - `validate_page_spec`
 
@@ -387,6 +389,34 @@ v8 remains read-only with respect to target projects. It does not install
 dependencies, run Vite, execute Vue or adapter code, or apply quality repair
 suggestions.
 
+### v9.1 Guarded Repair Loop
+
+v9.1 turns a v8 handoff and v7 quality repair plan into an explicitly
+reviewable guarded repair plan:
+
+```bash
+node src/cli.js guarded-repair-plan /tmp/pixelrosetta-handoff/pixelrosetta.agent-handoff.json \
+  --quality-repair-plan /tmp/pixelrosetta-quality/pixelrosetta.quality-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --out /tmp/pixelrosetta-v9-repair
+```
+
+Apply remains guarded and requires accepted repair ids:
+
+```bash
+node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.guarded-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --accept repair.shared-override-adjustment.1 \
+  --dry-run \
+  --out /tmp/pixelrosetta-v9-apply
+```
+
+v9.1 supports only low-risk CSS patch writes to PixelRosetta-managed patch files
+such as `src/styles/pixelrosetta-overrides.css`. It does not run Vite, install
+dependencies, edit business components, edit style entry files, or apply
+component mapping/project integration repairs. Those remain reserved for v9.2
+and v9.3.
+
 ## Golden Updates
 
 Run:
@@ -409,8 +439,10 @@ pnpm run smoke:agent
 ```
 
 The smoke starts `pixelrosetta-mcp`, calls `tools/list`, `render_ui_preview`,
-`render_ui_screenshot`, `compare_ui_preview`, and `generate_ui_code`, then writes
-a concise JSON report. Browserless environments are valid when they return
+`render_ui_screenshot`, `compare_ui_preview`, `generate_ui_code`, Vue
+integration-pack, quality, handoff, and guarded repair tools, then writes a
+concise JSON report with `integrationPack`, `qualityGate`, `agentHandoff`, and
+`guardedRepair`. Browserless environments are valid when they return
 `visual.playwrightMissing` or `visual.browserUnavailable` diagnostics.
 
 Example Codex MCP configuration:

@@ -317,6 +317,19 @@ test('public types and README document v7 quality gate', async () => {
   assert.match(readme, /evaluate_integration_quality/);
 });
 
+test('README documents v9.1 guarded repair loop and v9.2/v9.3 repair roadmap', async () => {
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(readme, /v9\.1 Guarded Repair Loop/);
+  assert.match(readme, /guarded-repair-plan/);
+  assert.match(readme, /apply-guarded-repair/);
+  assert.match(readme, /create_guarded_repair_plan/);
+  assert.match(readme, /apply_guarded_repair/);
+  assert.match(readme, /guardedRepair/);
+  assert.match(readme, /v9\.2/);
+  assert.match(readme, /v9\.3/);
+});
+
 test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-smoke-helper-'));
   const files = requiredIntegrationPackArtifacts.map((artifact) => ({ path: join(outDir, artifact) }));
