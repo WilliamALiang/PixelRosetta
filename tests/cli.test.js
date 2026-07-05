@@ -217,6 +217,83 @@ async function writeCliGuardedRepairFixture(base) {
   return { projectRoot, handoffFile, qualityRepairPlanFile };
 }
 
+async function writeCliComponentMapGuardedRepairFixture(base) {
+  const projectRoot = join(base, 'project');
+  const handoffDir = join(base, 'handoff');
+  const qualityDir = join(base, 'quality');
+  const integrationPackDir = join(base, 'pack');
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await mkdir(handoffDir, { recursive: true });
+  await mkdir(qualityDir, { recursive: true });
+  await mkdir(integrationPackDir, { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0', vant: '^4.9.0' } }), 'utf8');
+  const handoffFile = join(handoffDir, 'pixelrosetta.agent-handoff.json');
+  const qualityRepairPlanFile = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
+  const componentMapFile = join(integrationPackDir, 'component-map.generated.json');
+  const adapterLockFile = join(integrationPackDir, 'adapter-lock.generated.json');
+  await writeFile(handoffFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'needs-review',
+    project: { root: projectRoot, fingerprint: 'project:fingerprint-a' },
+    readiness: { blocking: [], warnings: [], nextActions: [] },
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(qualityRepairPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    status: 'needs-review',
+    suggestions: [{
+      id: 'suggestion.component.1',
+      kind: 'component-remap',
+      risk: 'low',
+      requiresAcceptance: true,
+      proposedChange: {
+        match: { role: 'button', intent: 'primary-action' },
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary' },
+          slots: { default: 'text' },
+          stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+        }
+      }
+    }],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(componentMapFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    projectFingerprint: 'project:fingerprint-a',
+    entries: [{
+      signature: {
+        role: 'button',
+        intent: 'primary-action',
+        visualBucket: { height: 'small', radius: 'medium', fillFamily: 'primary' }
+      },
+      binding: {
+        library: 'ant-design-vue',
+        component: 'AButton',
+        props: { type: 'primary' },
+        slots: { default: 'text' },
+        stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+      },
+      evidence: ['fixture'],
+      confidence: 0.7,
+      sourceRefs: []
+    }]
+  }), 'utf8');
+  await writeFile(adapterLockFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.adapter-lock.v1',
+    runtime: 'vue3',
+    adapters: [{
+      id: 'vant',
+      adapterSdkVersion: 2,
+      libraryVersionRange: '^4',
+      detectedLibraryVersion: '^4.9.0',
+      catalogHash: 'sha256:vant'
+    }]
+  }), 'utf8');
+  return { projectRoot, handoffFile, qualityRepairPlanFile, componentMapFile, adapterLockFile, integrationPackDir };
+}
+
 test('guarded-repair-plan CLI writes v9.1 guarded repair artifacts', async () => {
   const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-guarded-repair-'));
   const fixture = await writeCliGuardedRepairFixture(base);
@@ -237,6 +314,33 @@ test('guarded-repair-plan CLI writes v9.1 guarded repair artifacts', async () =>
   const output = JSON.parse(result.stdout);
   assert.match(output.planFile, /pixelrosetta\.guarded-repair-plan\.json$/);
   assert.equal(output.status, 'needs-review');
+});
+
+test('guarded-repair-plan CLI writes v9.2 component-map repair artifacts', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-component-map-repair-'));
+  const fixture = await writeCliComponentMapGuardedRepairFixture(base);
+  const outDir = join(base, 'v9');
+
+  const result = runCli([
+    'guarded-repair-plan',
+    fixture.handoffFile,
+    '--quality-repair-plan',
+    fixture.qualityRepairPlanFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--component-map',
+    fixture.componentMapFile,
+    '--adapter-lock',
+    fixture.adapterLockFile,
+    '--out',
+    outDir
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.actions[0].kind, 'component-map-update');
+  const repaired = JSON.parse(await readFile(join(outDir, 'component-map.repaired.json'), 'utf8'));
+  assert.equal(repaired.entries[0].binding.component, 'VanButton');
 });
 
 test('apply-guarded-repair CLI dry-runs accepted v9.1 repair actions', async () => {
@@ -271,4 +375,44 @@ test('apply-guarded-repair CLI dry-runs accepted v9.1 repair actions', async () 
   const output = JSON.parse(applyResult.stdout);
   assert.equal(output.dryRun, true);
   assert.equal(output.skipped[0].reason, 'dry-run');
+});
+
+test('apply-guarded-repair CLI dry-runs accepted v9.2 component-map repair actions', async () => {
+  const base = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-component-map-apply-'));
+  const fixture = await writeCliComponentMapGuardedRepairFixture(base);
+  const outDir = join(base, 'v9');
+  const createResult = runCli([
+    'guarded-repair-plan',
+    fixture.handoffFile,
+    '--quality-repair-plan',
+    fixture.qualityRepairPlanFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--component-map',
+    fixture.componentMapFile,
+    '--adapter-lock',
+    fixture.adapterLockFile,
+    '--out',
+    outDir
+  ]);
+  const created = JSON.parse(createResult.stdout);
+
+  const applyResult = runCli([
+    'apply-guarded-repair',
+    created.planFile,
+    '--project-root',
+    fixture.projectRoot,
+    '--accept',
+    created.actions[0].id,
+    '--integration-pack-dir',
+    fixture.integrationPackDir,
+    '--dry-run',
+    '--out',
+    join(base, 'apply-report')
+  ]);
+
+  assert.equal(applyResult.status, 0, applyResult.stderr);
+  const output = JSON.parse(applyResult.stdout);
+  assert.equal(output.dryRun, true);
+  assert.equal(output.skipped[0].kind, 'component-map-update');
 });

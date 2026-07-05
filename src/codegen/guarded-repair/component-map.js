@@ -88,14 +88,23 @@ function validateAdapterLock(adapterLock, diagnostics) {
   return new Set(adapterLock.adapters.map((adapter) => adapter?.id).filter(Boolean));
 }
 
-function entryMatches(entry, match = {}) {
+function entryMatches(entry, match = {}, index = null) {
   const entries = Object.entries(match ?? {});
   if (entries.length === 0) return false;
   return entries.every(([key, value]) => {
+    if (key === 'entryIndex') return index === value;
     if (key === 'role') return entry.signature?.role === value;
     if (key === 'intent') return entry.signature?.intent === value;
     if (key === 'component') return entry.binding?.component === value;
     if (key === 'library') return entry.binding?.library === value;
+    if (key === 'visualBucket') {
+      return entry.signature?.visualBucket?.height === value?.height &&
+        entry.signature?.visualBucket?.radius === value?.radius &&
+        entry.signature?.visualBucket?.fillFamily === value?.fillFamily;
+    }
+    if (key === 'heightBucket') return entry.signature?.visualBucket?.height === value;
+    if (key === 'radiusBucket') return entry.signature?.visualBucket?.radius === value;
+    if (key === 'fillFamily') return entry.signature?.visualBucket?.fillFamily === value;
     return false;
   });
 }
@@ -103,7 +112,7 @@ function entryMatches(entry, match = {}) {
 function matchingEntryIndexes(componentMap, match, diagnostics) {
   const indexes = [];
   for (const [index, entry] of (componentMap?.entries ?? []).entries()) {
-    if (entryMatches(entry, match)) {
+    if (entryMatches(entry, match, index)) {
       indexes.push(index);
     }
   }

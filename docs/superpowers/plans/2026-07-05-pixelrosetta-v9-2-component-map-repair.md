@@ -8,6 +8,17 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, deterministic JSON artifacts, existing PixelRosetta artifact helpers, no runtime network access, no dependency installation, no target-project execution.
 
+## Implementation Status (2026-07-05)
+
+Status: implemented and locally verified on branch `pixelrosetta-v6-project-integration-pack`.
+
+- Added component-map repair patch schema, deterministic `component-remap` and `slot-remap` patch helpers, adapter-lock validation, and unsafe source/command text rejection.
+- Extended guarded repair evidence loading with optional component map, adapter lock, and binding report artifacts.
+- Extended guarded repair plan creation with `component-map-update` actions plus `patches/component-map.repair-patch.json` and `component-map.repaired.json` review artifacts.
+- Extended guarded apply so accepted component-map repairs dry-run or write only `integrationPackDir/component-map.generated.json`.
+- Exposed v9.2 through CLI, MCP, TypeScript declarations, README, and agent smoke.
+- Verified with focused v9.2 tests (79 pass), `pnpm test` (312 pass), `pnpm exec node scripts/smoke-agent.mjs` with a non-empty `componentMapRepairIds` dry-run, `git diff --check HEAD`, and safety scans.
+
 ## Global Constraints
 
 - v9.2 never runs Vite, package managers, browser automation, target-project tests, or generated Vue code.

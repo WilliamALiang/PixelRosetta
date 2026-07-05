@@ -62,6 +62,17 @@ test('generate_ui_code and convert_design_to_code expose optional projectRoot sc
   }
 });
 
+test('guarded repair MCP schemas expose v9.2 component-map fields', () => {
+  const createTool = pixelRosettaTools.find((candidate) => candidate.name === 'create_guarded_repair_plan');
+  const applyTool = pixelRosettaTools.find((candidate) => candidate.name === 'apply_guarded_repair');
+  assert.ok(createTool);
+  assert.ok(applyTool);
+  assert.equal(createTool.inputSchema.properties.componentMapFile.type, 'string');
+  assert.equal(createTool.inputSchema.properties.adapterLockFile.type, 'string');
+  assert.equal(createTool.inputSchema.properties.bindingReportFile.type, 'string');
+  assert.equal(applyTool.inputSchema.properties.integrationPackDir.type, 'string');
+});
+
 test('inspect_design_file returns structured source data', async () => {
   const result = await callPixelRosettaTool('inspect_design_file', {
     designFile: fixturePath.pathname
@@ -263,6 +274,83 @@ async function writeMcpGuardedRepairFixture(base) {
   return { projectRoot, handoffFile, qualityRepairPlanFile };
 }
 
+async function writeMcpComponentMapGuardedRepairFixture(base) {
+  const projectRoot = join(base, 'project');
+  const handoffDir = join(base, 'handoff');
+  const qualityDir = join(base, 'quality');
+  const integrationPackDir = join(base, 'pack');
+  await mkdir(join(projectRoot, 'src/styles'), { recursive: true });
+  await mkdir(handoffDir, { recursive: true });
+  await mkdir(qualityDir, { recursive: true });
+  await mkdir(integrationPackDir, { recursive: true });
+  await writeFile(join(projectRoot, 'package.json'), JSON.stringify({ dependencies: { vue: '^3.5.0', vant: '^4.9.0' } }), 'utf8');
+  const handoffFile = join(handoffDir, 'pixelrosetta.agent-handoff.json');
+  const qualityRepairPlanFile = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
+  const componentMapFile = join(integrationPackDir, 'component-map.generated.json');
+  const adapterLockFile = join(integrationPackDir, 'adapter-lock.generated.json');
+  await writeFile(handoffFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'needs-review',
+    project: { root: projectRoot, fingerprint: 'project:fingerprint-a' },
+    readiness: { blocking: [], warnings: [], nextActions: [] },
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(qualityRepairPlanFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    status: 'needs-review',
+    suggestions: [{
+      id: 'suggestion.component.1',
+      kind: 'component-remap',
+      risk: 'low',
+      requiresAcceptance: true,
+      proposedChange: {
+        match: { role: 'button', intent: 'primary-action' },
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary' },
+          slots: { default: 'text' },
+          stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+        }
+      }
+    }],
+    diagnostics: []
+  }), 'utf8');
+  await writeFile(componentMapFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.component-map.v1',
+    projectFingerprint: 'project:fingerprint-a',
+    entries: [{
+      signature: {
+        role: 'button',
+        intent: 'primary-action',
+        visualBucket: { height: 'small', radius: 'medium', fillFamily: 'primary' }
+      },
+      binding: {
+        library: 'ant-design-vue',
+        component: 'AButton',
+        props: { type: 'primary' },
+        slots: { default: 'text' },
+        stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+      },
+      evidence: ['fixture'],
+      confidence: 0.7,
+      sourceRefs: []
+    }]
+  }), 'utf8');
+  await writeFile(adapterLockFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.adapter-lock.v1',
+    runtime: 'vue3',
+    adapters: [{
+      id: 'vant',
+      adapterSdkVersion: 2,
+      libraryVersionRange: '^4',
+      detectedLibraryVersion: '^4.9.0',
+      catalogHash: 'sha256:vant'
+    }]
+  }), 'utf8');
+  return { projectRoot, handoffFile, qualityRepairPlanFile, componentMapFile, adapterLockFile, integrationPackDir };
+}
+
 test('create_guarded_repair_plan MCP tool writes v9.1 guarded repair artifact', async () => {
   const base = await applyTempDir('pixelrosetta-mcp-guarded-repair-');
   const fixture = await writeMcpGuardedRepairFixture(base);
@@ -276,6 +364,25 @@ test('create_guarded_repair_plan MCP tool writes v9.1 guarded repair artifact', 
 
   assert.equal(result.structuredContent.status, 'needs-review');
   assert.match(result.structuredContent.planFile, /pixelrosetta\.guarded-repair-plan\.json$/);
+});
+
+test('create_guarded_repair_plan MCP tool writes v9.2 component-map repair artifacts', async () => {
+  const base = await applyTempDir('pixelrosetta-mcp-component-map-repair-');
+  const fixture = await writeMcpComponentMapGuardedRepairFixture(base);
+  const outDir = join(base, 'v9');
+
+  const result = await callPixelRosettaTool('create_guarded_repair_plan', {
+    handoffFile: fixture.handoffFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    projectRoot: fixture.projectRoot,
+    componentMapFile: fixture.componentMapFile,
+    adapterLockFile: fixture.adapterLockFile,
+    outDir
+  });
+
+  assert.equal(result.structuredContent.actions[0].kind, 'component-map-update');
+  const repaired = JSON.parse(await readFile(join(outDir, 'component-map.repaired.json'), 'utf8'));
+  assert.equal(repaired.entries[0].binding.component, 'VanButton');
 });
 
 test('apply_guarded_repair MCP tool dry-runs accepted v9.1 repair action', async () => {
@@ -298,6 +405,31 @@ test('apply_guarded_repair MCP tool dry-runs accepted v9.1 repair action', async
 
   assert.equal(result.structuredContent.dryRun, true);
   assert.equal(result.structuredContent.skipped[0].reason, 'dry-run');
+});
+
+test('apply_guarded_repair MCP tool dry-runs accepted v9.2 component-map repair action', async () => {
+  const base = await applyTempDir('pixelrosetta-mcp-component-map-apply-');
+  const fixture = await writeMcpComponentMapGuardedRepairFixture(base);
+  const created = await callPixelRosettaTool('create_guarded_repair_plan', {
+    handoffFile: fixture.handoffFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    projectRoot: fixture.projectRoot,
+    componentMapFile: fixture.componentMapFile,
+    adapterLockFile: fixture.adapterLockFile,
+    outDir: join(base, 'v9')
+  });
+
+  const result = await callPixelRosettaTool('apply_guarded_repair', {
+    guardedRepairPlanFile: created.structuredContent.planFile,
+    projectRoot: fixture.projectRoot,
+    acceptedRepairIds: [created.structuredContent.actions[0].id],
+    integrationPackDir: fixture.integrationPackDir,
+    dryRun: true,
+    outDir: join(base, 'apply-report')
+  });
+
+  assert.equal(result.structuredContent.dryRun, true);
+  assert.equal(result.structuredContent.skipped[0].kind, 'component-map-update');
 });
 
 test('validate_component_adapter MCP tool writes validation report', async () => {

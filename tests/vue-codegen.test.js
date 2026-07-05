@@ -51,13 +51,18 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.deepEqual(report.diagnostics, []);
 });
 
-test('public types expose v9.1 guarded repair loop', async () => {
+test('public types expose v9.1 and v9.2 guarded repair loop', async () => {
   const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
 
   assert.match(types, /CreateGuardedRepairPlanOptions/);
   assert.match(types, /ApplyGuardedRepairOptions/);
   assert.match(types, /createGuardedRepairPlan/);
   assert.match(types, /applyGuardedRepair/);
+  assert.match(types, /componentMapFile/);
+  assert.match(types, /adapterLockFile/);
+  assert.match(types, /bindingReportFile/);
+  assert.match(types, /integrationPackDir/);
+  assert.match(types, /component-map-update/);
 });
 
 test('generateVueUi component profile writes binding and theme reports', async () => {
@@ -327,6 +332,8 @@ test('README documents v9.1 guarded repair loop and v9.2/v9.3 repair roadmap', a
   assert.match(readme, /apply_guarded_repair/);
   assert.match(readme, /guardedRepair/);
   assert.match(readme, /v9\.2/);
+  assert.match(readme, /component-map\.generated\.json/);
+  assert.match(readme, /component-map-update/);
   assert.match(readme, /v9\.3/);
 });
 

@@ -192,6 +192,58 @@ test('guarded repair plan creates reviewable component-map update artifacts', as
   assert.equal(repaired.entries[0].binding.component, 'VanButton');
 });
 
+test('guarded repair plan keeps malformed component-map suggestions local', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-2-create-mixed-'));
+  const outDir = join(root, 'guarded');
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [
+      {
+        id: 'suggestion.component.bad',
+        kind: 'component-remap',
+        risk: 'low',
+        proposedChange: { action: 'component-remap' }
+      },
+      {
+        id: 'suggestion.component.good',
+        kind: 'component-remap',
+        risk: 'low',
+        proposedChange: {
+          match: { role: 'button', intent: 'primary-action' },
+          binding: {
+            library: 'vant',
+            component: 'VanButton',
+            props: { type: 'primary' },
+            slots: { default: 'text' },
+            stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+          }
+        }
+      }
+    ]
+  });
+  const componentMapFile = await writeJson(join(root, 'component-map.generated.json'), componentMap);
+  const adapterLockFile = await writeJson(join(root, 'adapter-lock.generated.json'), adapterLock);
+
+  const result = await createGuardedRepairPlan({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot: root,
+    componentMapFile,
+    adapterLockFile,
+    outDir
+  });
+
+  assert.equal(result.status, 'needs-review');
+  assert.equal(result.actions[0].kind, 'unsupported');
+  assert.equal(result.actions[1].kind, 'component-map-update');
+  assert.equal(result.diagnostics.some((diagnostic) => diagnostic.severity === 'block'), false);
+});
+
 async function createComponentMapPlanFixture(root) {
   const outDir = join(root, 'guarded');
   const integrationPackDir = join(root, 'integration');

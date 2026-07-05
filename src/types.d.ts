@@ -566,13 +566,19 @@ export interface GuardedRepairDiagnostic {
 export interface GuardedRepairAction {
   id: string;
   sourceSuggestionId?: string | null;
-  kind: 'css-patch-write' | 'unsupported' | string;
+  kind: 'css-patch-write' | 'component-map-update' | 'unsupported' | string;
+  sourceKind?: 'component-remap' | 'slot-remap' | string;
   risk?: 'low' | 'medium' | 'high';
   requiresAcceptance?: boolean;
   supported?: boolean;
   targetPath?: string | null;
+  targetArtifact?: string | null;
   contentFile?: string | null;
   contentHash?: string | null;
+  patchFile?: string | null;
+  patchHash?: string | null;
+  repairedComponentMapFile?: string | null;
+  repairedComponentMapHash?: string | null;
   evidence?: string[];
   futureVersion?: 'v9.2' | 'v9.3' | string;
   reason?: string;
@@ -592,6 +598,9 @@ export interface CreateGuardedRepairPlanOptions {
   qualityRepairPlanFile: string;
   projectRoot: string;
   outDir: string;
+  componentMapFile?: string | null;
+  adapterLockFile?: string | null;
+  bindingReportFile?: string | null;
 }
 
 export interface CreateGuardedRepairPlanResult {
@@ -608,16 +617,19 @@ export interface ApplyGuardedRepairOptions {
   acceptedRepairIds?: string[];
   dryRun?: boolean;
   outDir?: string | null;
+  integrationPackDir?: string | null;
 }
 
 export interface ApplyGuardedRepairAppliedAction {
   repairId: string;
+  kind?: string;
   path: string;
   bytes: number;
 }
 
 export interface ApplyGuardedRepairSkippedAction {
   repairId: string;
+  kind?: string;
   reason: string;
   path?: string;
   bytes?: number;

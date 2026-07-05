@@ -288,7 +288,7 @@ export const pixelRosettaTools = [
   },
   {
     name: 'create_guarded_repair_plan',
-    description: 'Create a PixelRosetta v9.1 guarded repair plan from v8 handoff and v7 quality repair artifacts.',
+    description: 'Create a PixelRosetta v9.1/v9.2 guarded repair plan from v8 handoff, v7 quality repair, and optional integration-pack artifacts.',
     inputSchema: {
       type: 'object',
       required: ['handoffFile', 'qualityRepairPlanFile', 'projectRoot', 'outDir'],
@@ -296,13 +296,16 @@ export const pixelRosettaTools = [
         handoffFile: { type: 'string', description: 'Path to pixelrosetta.agent-handoff.json.' },
         qualityRepairPlanFile: { type: 'string', description: 'Path to pixelrosetta.quality-repair-plan.json.' },
         projectRoot: { type: 'string', description: 'Target Vue project root. Must match the handoff project root.' },
+        componentMapFile: { type: 'string', description: 'Optional path to PixelRosetta component-map.generated.json for v9.2 component-map repair.' },
+        adapterLockFile: { type: 'string', description: 'Optional path to PixelRosetta adapter-lock.generated.json for v9.2 component-map validation.' },
+        bindingReportFile: { type: 'string', description: 'Optional path to PixelRosetta component-bindings-report.json evidence.' },
         outDir: outDirProperty
       }
     }
   },
   {
     name: 'apply_guarded_repair',
-    description: 'Dry-run or apply explicitly accepted PixelRosetta v9.1 guarded repair actions.',
+    description: 'Dry-run or apply explicitly accepted PixelRosetta v9.1/v9.2 guarded repair actions.',
     inputSchema: {
       type: 'object',
       required: ['guardedRepairPlanFile', 'projectRoot'],
@@ -314,6 +317,7 @@ export const pixelRosettaTools = [
           items: { type: 'string' },
           description: 'Repair action ids explicitly accepted for apply.'
         },
+        integrationPackDir: { type: 'string', description: 'Optional PixelRosetta integration pack directory for accepted v9.2 component-map updates.' },
         dryRun: { type: 'boolean', description: 'When true, validate and report without writing project files.' },
         outDir: outDirProperty
       }
@@ -616,6 +620,9 @@ export async function callPixelRosettaTool(name, args = {}) {
       handoffFile: args.handoffFile,
       qualityRepairPlanFile: args.qualityRepairPlanFile,
       projectRoot: args.projectRoot,
+      componentMapFile: args.componentMapFile ?? null,
+      adapterLockFile: args.adapterLockFile ?? null,
+      bindingReportFile: args.bindingReportFile ?? null,
       outDir: args.outDir
     }));
   }
@@ -626,7 +633,8 @@ export async function callPixelRosettaTool(name, args = {}) {
       projectRoot: args.projectRoot,
       acceptedRepairIds: args.acceptedRepairIds ?? [],
       dryRun: Boolean(args.dryRun),
-      outDir: args.outDir ?? null
+      outDir: args.outDir ?? null,
+      integrationPackDir: args.integrationPackDir ?? null
     }));
   }
 

@@ -413,9 +413,43 @@ node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.gu
 
 v9.1 supports only low-risk CSS patch writes to PixelRosetta-managed patch files
 such as `src/styles/pixelrosetta-overrides.css`. It does not run Vite, install
-dependencies, edit business components, edit style entry files, or apply
-component mapping/project integration repairs. Those remain reserved for v9.2
-and v9.3.
+dependencies, edit business components, or edit style entry files.
+
+### v9.2 Component Map Repair
+
+v9.2 extends the guarded repair plan with low-risk `component-remap` and
+`slot-remap` suggestions. These are converted into `component-map-update`
+actions and review artifacts:
+
+- `patches/component-map.repair-patch.json`
+- `component-map.repaired.json`
+
+Create a v9.2 plan by passing the integration-pack component map and adapter
+lock:
+
+```bash
+node src/cli.js guarded-repair-plan /tmp/pixelrosetta-handoff/pixelrosetta.agent-handoff.json \
+  --quality-repair-plan /tmp/pixelrosetta-quality/pixelrosetta.quality-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --component-map /tmp/pixelrosetta-vue/component-map.generated.json \
+  --adapter-lock /tmp/pixelrosetta-vue/adapter-lock.generated.json \
+  --out /tmp/pixelrosetta-v9-repair
+```
+
+Accepted component-map repairs dry-run or write only
+`component-map.generated.json` inside the PixelRosetta integration pack:
+
+```bash
+node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.guarded-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --integration-pack-dir /tmp/pixelrosetta-vue \
+  --accept repair.component-map.component-remap.1 \
+  --dry-run \
+  --out /tmp/pixelrosetta-v9-apply
+```
+
+v9.2 never edits Vue SFCs, project imports, package files, or theme
+configuration. Project integration repairs remain v9.3 scope.
 
 ## Golden Updates
 

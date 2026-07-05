@@ -143,24 +143,26 @@ export async function createGuardedRepairPlan(options = {}) {
         suggestion,
         index
       });
-      diagnostics.push(...componentMapDiagnostics);
       if (!patch || componentMapDiagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
         actions.push({
           ...unsupportedAction(suggestion, index),
-          reason: 'Component-map repair patch is unsafe or incomplete'
+          reason: 'Component-map repair patch is unsafe or incomplete',
+          diagnostics: componentMapDiagnostics
         });
         continue;
       }
+      diagnostics.push(...componentMapDiagnostics);
 
       const applied = applyComponentMapRepairPatch({ componentMap: repairedComponentMap, patch });
-      diagnostics.push(...applied.diagnostics);
       if (applied.diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
         actions.push({
           ...unsupportedAction(suggestion, index),
-          reason: 'Component-map repair patch could not be applied to the component map'
+          reason: 'Component-map repair patch could not be applied to the component map',
+          diagnostics: applied.diagnostics
         });
         continue;
       }
+      diagnostics.push(...applied.diagnostics);
 
       repairedComponentMap = applied.componentMap;
       componentMapPatches.push(patch);
