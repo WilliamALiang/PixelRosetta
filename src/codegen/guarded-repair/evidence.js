@@ -1,12 +1,53 @@
 import { resolve } from 'node:path';
 
 import { assertSafePath, hashFile, readJsonArtifact } from '../artifacts.js';
+import { COMPONENT_MAP_SCHEMA_VERSION } from '../integration/component-map.js';
 import { guardedRepairDiagnostic } from './schema.js';
+
+const ADAPTER_LOCK_SCHEMA_VERSION = 'pixelrosetta.adapter-lock.v1';
+
+async function loadOptionalArtifact(filePath, label) {
+  if (!filePath) {
+    return { file: null, hash: null, value: null };
+  }
+  return {
+    file: resolve(filePath),
+    hash: await hashFile(filePath),
+    value: await readJsonArtifact(filePath, label, { mustExist: true })
+  };
+}
+
+function validateOptionalComponentMapEvidence({ componentMap, adapterLock, bindingReport }, diagnostics) {
+  if (componentMap && (componentMap.schemaVersion !== COMPONENT_MAP_SCHEMA_VERSION || !Array.isArray(componentMap.entries))) {
+    diagnostics.push(guardedRepairDiagnostic(
+      'guardedRepair.componentMap.schemaInvalid',
+      'warn',
+      'componentMapFile schemaVersion must be pixelrosetta.component-map.v1 and contain entries'
+    ));
+  }
+  if (adapterLock && (adapterLock.schemaVersion !== ADAPTER_LOCK_SCHEMA_VERSION || !Array.isArray(adapterLock.adapters))) {
+    diagnostics.push(guardedRepairDiagnostic(
+      'guardedRepair.adapterLock.schemaInvalid',
+      'warn',
+      'adapterLockFile schemaVersion must be pixelrosetta.adapter-lock.v1 and contain adapters'
+    ));
+  }
+  if (bindingReport && typeof bindingReport !== 'object') {
+    diagnostics.push(guardedRepairDiagnostic(
+      'guardedRepair.bindingReport.invalid',
+      'warn',
+      'bindingReportFile must contain a JSON object'
+    ));
+  }
+}
 
 export async function loadGuardedRepairEvidence({
   handoffFile,
   qualityRepairPlanFile,
-  projectRoot
+  projectRoot,
+  componentMapFile = null,
+  adapterLockFile = null,
+  bindingReportFile = null
 } = {}) {
   if (!handoffFile || !qualityRepairPlanFile || !projectRoot) {
     throw new Error('loadGuardedRepairEvidence requires handoffFile, qualityRepairPlanFile, and projectRoot');
@@ -19,6 +60,14 @@ export async function loadGuardedRepairEvidence({
   });
   const handoff = await readJsonArtifact(handoffFile, 'handoffFile', { mustExist: true });
   const qualityRepairPlan = await readJsonArtifact(qualityRepairPlanFile, 'qualityRepairPlanFile', { mustExist: true });
+  const componentMapArtifact = await loadOptionalArtifact(componentMapFile, 'componentMapFile');
+  const adapterLockArtifact = await loadOptionalArtifact(adapterLockFile, 'adapterLockFile');
+  const bindingReportArtifact = await loadOptionalArtifact(bindingReportFile, 'bindingReportFile');
+  validateOptionalComponentMapEvidence({
+    componentMap: componentMapArtifact.value,
+    adapterLock: adapterLockArtifact.value,
+    bindingReport: bindingReportArtifact.value
+  }, diagnostics);
 
   if (handoff?.schemaVersion !== 'pixelrosetta.agent-handoff.v1') {
     diagnostics.push(guardedRepairDiagnostic(
@@ -72,11 +121,26 @@ export async function loadGuardedRepairEvidence({
     projectRoot: resolve(resolvedProjectRoot),
     handoff,
     qualityRepairPlan,
+    componentMap: componentMapArtifact.value,
+    adapterLock: adapterLockArtifact.value,
+    bindingReport: bindingReportArtifact.value,
     source: {
       handoffFile: resolve(handoffFile),
       qualityRepairPlanFile: resolve(qualityRepairPlanFile),
       handoffHash: await hashFile(handoffFile),
-      qualityRepairPlanHash: await hashFile(qualityRepairPlanFile)
+      qualityRepairPlanHash: await hashFile(qualityRepairPlanFile),
+      ...(componentMapArtifact.file ? {
+        componentMapFile: componentMapArtifact.file,
+        componentMapHash: componentMapArtifact.hash
+      } : {}),
+      ...(adapterLockArtifact.file ? {
+        adapterLockFile: adapterLockArtifact.file,
+        adapterLockHash: adapterLockArtifact.hash
+      } : {}),
+      ...(bindingReportArtifact.file ? {
+        bindingReportFile: bindingReportArtifact.file,
+        bindingReportHash: bindingReportArtifact.hash
+      } : {})
     },
     diagnostics
   };

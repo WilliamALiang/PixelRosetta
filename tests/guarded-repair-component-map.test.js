@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { loadGuardedRepairEvidence } from '../src/codegen/guarded-repair/evidence.js';
 import {
   GUARDED_REPAIR_COMPONENT_MAP_PATCH_FILE,
   GUARDED_REPAIR_COMPONENT_MAP_PATCH_SCHEMA_VERSION,
@@ -45,6 +49,11 @@ const adapterLock = {
     catalogHash: 'sha256:vant'
   }]
 };
+
+async function writeJson(file, value) {
+  await writeFile(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  return file;
+}
 
 test('component-map repair schema exposes v9.2 constants and action helpers', () => {
   assert.equal(GUARDED_REPAIR_COMPONENT_MAP_PATCH_SCHEMA_VERSION, 'pixelrosetta.component-map-repair-patch.v1');
@@ -99,4 +108,39 @@ test('component-map repair patch updates slots without source code payloads', ()
   assert.deepEqual(diagnostics, []);
   const result = applyComponentMapRepairPatch({ componentMap, patch });
   assert.deepEqual(result.componentMap.entries[0].binding.slots, { default: 'text', icon: 'node' });
+});
+
+test('guarded repair evidence loads optional component-map artifacts with hashes', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-2-evidence-'));
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: []
+  });
+  const componentMapFile = await writeJson(join(root, 'component-map.generated.json'), componentMap);
+  const adapterLockFile = await writeJson(join(root, 'adapter-lock.generated.json'), adapterLock);
+  const bindingReportFile = await writeJson(join(root, 'component-bindings-report.json'), {
+    schemaVersion: 'pixelrosetta.component-bindings.v1',
+    decisions: []
+  });
+
+  const evidence = await loadGuardedRepairEvidence({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot: root,
+    componentMapFile,
+    adapterLockFile,
+    bindingReportFile
+  });
+
+  assert.equal(evidence.componentMap.entries.length, 1);
+  assert.equal(evidence.adapterLock.adapters[0].id, 'vant');
+  assert.equal(evidence.bindingReport.decisions.length, 0);
+  assert.ok(evidence.source.componentMapHash.startsWith('sha256:'));
+  assert.ok(evidence.source.adapterLockHash.startsWith('sha256:'));
+  assert.ok(evidence.source.bindingReportHash.startsWith('sha256:'));
 });
