@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { createGuardedRepairPlan } from '../src/codegen/guarded-repair/create.js';
 import { loadGuardedRepairEvidence } from '../src/codegen/guarded-repair/evidence.js';
 import {
   GUARDED_REPAIR_COMPONENT_MAP_PATCH_FILE,
@@ -143,4 +144,49 @@ test('guarded repair evidence loads optional component-map artifacts with hashes
   assert.ok(evidence.source.componentMapHash.startsWith('sha256:'));
   assert.ok(evidence.source.adapterLockHash.startsWith('sha256:'));
   assert.ok(evidence.source.bindingReportHash.startsWith('sha256:'));
+});
+
+test('guarded repair plan creates reviewable component-map update artifacts', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-2-create-'));
+  const outDir = join(root, 'guarded');
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [{
+      id: 'suggestion.component.1',
+      kind: 'component-remap',
+      risk: 'low',
+      proposedChange: {
+        match: { role: 'button', intent: 'primary-action' },
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary' },
+          slots: { default: 'text' },
+          stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+        }
+      }
+    }]
+  });
+  const componentMapFile = await writeJson(join(root, 'component-map.generated.json'), componentMap);
+  const adapterLockFile = await writeJson(join(root, 'adapter-lock.generated.json'), adapterLock);
+
+  const result = await createGuardedRepairPlan({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot: root,
+    componentMapFile,
+    adapterLockFile,
+    outDir
+  });
+
+  assert.equal(result.actions[0].kind, 'component-map-update');
+  assert.equal(result.actions[0].supported, true);
+  const repaired = JSON.parse(await readFile(join(outDir, 'component-map.repaired.json'), 'utf8'));
+  assert.equal(repaired.entries[0].binding.library, 'vant');
+  assert.equal(repaired.entries[0].binding.component, 'VanButton');
 });

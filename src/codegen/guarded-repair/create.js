@@ -17,6 +17,14 @@ import {
   repairActionId,
   validateCssPatchContent
 } from './schema.js';
+import {
+  GUARDED_REPAIR_COMPONENT_MAP_PATCH_FILE,
+  GUARDED_REPAIR_COMPONENT_MAP_PATCH_SCHEMA_VERSION,
+  GUARDED_REPAIR_REPAIRED_COMPONENT_MAP_FILE,
+  applyComponentMapRepairPatch,
+  buildComponentMapRepairPatch,
+  isComponentMapSuggestionKind
+} from './component-map.js';
 
 function cssDeclarationsText(declarations = {}) {
   return Object.entries(declarations)
@@ -119,11 +127,63 @@ export async function createGuardedRepairPlan(options = {}) {
   const evidence = await loadGuardedRepairEvidence(options);
   const diagnostics = [...evidence.diagnostics];
   const patchLines = [];
+  const componentMapPatches = [];
   const actions = [];
+  let repairedComponentMap = evidence.componentMap ?? null;
 
   for (const [index, suggestion] of (evidence.qualityRepairPlan?.suggestions ?? []).entries()) {
     if (diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
       actions.push({ ...unsupportedAction(suggestion, index), reason: 'Input evidence is blocked' });
+      continue;
+    }
+    if (isComponentMapSuggestionKind(suggestion.kind) && suggestion.risk === 'low') {
+      const { patch, diagnostics: componentMapDiagnostics } = buildComponentMapRepairPatch({
+        componentMap: repairedComponentMap,
+        adapterLock: evidence.adapterLock,
+        suggestion,
+        index
+      });
+      diagnostics.push(...componentMapDiagnostics);
+      if (!patch || componentMapDiagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+        actions.push({
+          ...unsupportedAction(suggestion, index),
+          reason: 'Component-map repair patch is unsafe or incomplete'
+        });
+        continue;
+      }
+
+      const applied = applyComponentMapRepairPatch({ componentMap: repairedComponentMap, patch });
+      diagnostics.push(...applied.diagnostics);
+      if (applied.diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+        actions.push({
+          ...unsupportedAction(suggestion, index),
+          reason: 'Component-map repair patch could not be applied to the component map'
+        });
+        continue;
+      }
+
+      repairedComponentMap = applied.componentMap;
+      componentMapPatches.push(patch);
+      actions.push({
+        id: patch.actionId,
+        sourceSuggestionId: suggestion.id ?? null,
+        kind: 'component-map-update',
+        sourceKind: suggestion.kind,
+        risk: 'low',
+        requiresAcceptance: true,
+        supported: true,
+        targetArtifact: 'component-map.generated.json',
+        patchFile: GUARDED_REPAIR_COMPONENT_MAP_PATCH_FILE,
+        patchHash: null,
+        repairedComponentMapFile: GUARDED_REPAIR_REPAIRED_COMPONENT_MAP_FILE,
+        repairedComponentMapHash: null,
+        evidence: suggestion.evidence ?? [],
+        preflight: {
+          projectFingerprint: evidence.handoff?.project?.fingerprint ?? null,
+          componentMapHash: evidence.source.componentMapHash ?? null,
+          adapterLockHash: evidence.source.adapterLockHash ?? null
+        }
+      });
       continue;
     }
     if (!isSupportedSuggestionKind(suggestion.kind) || suggestion.risk !== 'low') {
@@ -146,6 +206,43 @@ export async function createGuardedRepairPlan(options = {}) {
     if (action.supported && action.contentFile === 'patches/pixelrosetta-overrides.css') {
       action.contentHash = patchHash;
       action.preflight.projectFingerprint = evidence.handoff?.project?.fingerprint ?? null;
+    }
+  }
+
+  let componentMapPatchHash = null;
+  let repairedComponentMapHash = null;
+  if (componentMapPatches.length > 0) {
+    const patchesDir = join(outDir, 'patches');
+    await mkdir(patchesDir, { recursive: true });
+    const componentMapPatch = {
+      schemaVersion: GUARDED_REPAIR_COMPONENT_MAP_PATCH_SCHEMA_VERSION,
+      actionId: 'repair.component-map.batch',
+      operations: componentMapPatches.flatMap((patch) => patch.operations),
+      patches: componentMapPatches.map((patch) => ({
+        actionId: patch.actionId,
+        sourceSuggestionId: patch.sourceSuggestionId,
+        sourceKind: patch.sourceKind,
+        risk: patch.risk,
+        operations: patch.operations,
+        evidence: patch.evidence ?? []
+      }))
+    };
+    const componentMapPatchFile = await writeJsonArtifact(
+      join(outDir, GUARDED_REPAIR_COMPONENT_MAP_PATCH_FILE),
+      componentMapPatch
+    );
+    componentMapPatchHash = await hashFile(componentMapPatchFile);
+    const repairedComponentMapFile = await writeJsonArtifact(
+      join(outDir, GUARDED_REPAIR_REPAIRED_COMPONENT_MAP_FILE),
+      repairedComponentMap
+    );
+    repairedComponentMapHash = await hashFile(repairedComponentMapFile);
+  }
+
+  for (const action of actions) {
+    if (action.supported && action.kind === 'component-map-update') {
+      action.patchHash = componentMapPatchHash;
+      action.repairedComponentMapHash = repairedComponentMapHash;
     }
   }
 
