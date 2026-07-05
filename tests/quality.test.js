@@ -192,6 +192,22 @@ test('quality schema helpers reweight degraded visual results', () => {
   assert.equal(result.status, 'warn');
 });
 
+test('aggregateQualityDimensions preserves existing weighted score with advisory high-fidelity diagnostics', () => {
+  const result = aggregateQualityDimensions({
+    visual: { score: 0.75, diagnostics: [] },
+    componentMapping: { score: 0.9, diagnostics: [] },
+    projectIntegration: { score: 0.88, diagnostics: [] },
+    highFidelity: {
+      score: 0.5,
+      diagnostics: [qualityDiagnostic('quality.fidelity.visualRegionDrift', 'warn', 'Visual drift')]
+    }
+  });
+
+  assert.equal(Number(result.score.toFixed(3)), 0.843);
+  assert.equal(result.status, 'warn');
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.fidelity.visualRegionDrift'));
+});
+
 test('quality status fails on block diagnostics regardless of score', () => {
   const status = qualityStatus(0.98, 0.85, [
     qualityDiagnostic('quality.project.validationBlocked', 'block', 'Validation failed')
@@ -921,6 +937,45 @@ test('evaluateIntegrationQuality writes report and repair plan artifacts', async
   assert.ok(['pass', 'warn', 'fail'].includes(result.status));
   await assert.rejects(() => readFile(packReportPath, 'utf8'), /ENOENT/);
   await assert.rejects(() => readFile(packRepairPlanPath, 'utf8'), /ENOENT/);
+});
+
+test('evaluateIntegrationQuality includes advisory high-fidelity dimension', async () => {
+  const fixture = await writeQualityFixture();
+  const pageSpecFile = join(fixture.outDir, 'page-spec.json');
+  const visualEvidenceFile = join(fixture.outDir, 'pixelrosetta.visual-evidence.json');
+  await writeQualityArtifact(pageSpecFile, highFidelityPageSpec());
+  await writeQualityArtifact(visualEvidenceFile, {
+    schemaVersion: 'pixelrosetta.visual-evidence.v1',
+    status: 'available',
+    metrics: {
+      changedRatio: 0.04,
+      threshold: 0.01,
+      analysis: {
+        classification: 'localized',
+        clusters: [{
+          bounds: { x: 25, y: 35, width: 20, height: 12 },
+          changedPixels: 240,
+          changedRatio: 0.003125
+        }]
+      }
+    },
+    diagnostics: []
+  });
+
+  const result = await evaluateIntegrationQuality({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    pageSpecFile,
+    visualEvidenceFile,
+    outDir: join(fixture.base, 'quality')
+  });
+
+  assert.equal(result.dimensions.highFidelity.degraded, false);
+  assert.ok(result.dimensions.highFidelity.diagnostics.some(
+    (diagnostic) => diagnostic.code === 'quality.fidelity.visualRegionDrift'
+  ));
+  const report = JSON.parse(await readFile(result.reportFile, 'utf8'));
+  assert.equal(report.dimensions.highFidelity.regions[1].nodeId, 'button-node');
 });
 
 test('evaluateIntegrationQuality consumes Visual Evidence Protocol files', async () => {

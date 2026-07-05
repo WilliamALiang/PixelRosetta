@@ -2,6 +2,7 @@ import { dirname, join } from 'node:path';
 
 import { evaluateComponentMapping } from './component-mapping.js';
 import { loadQualityEvidence } from './evidence.js';
+import { evaluateHighFidelity } from './high-fidelity.js';
 import { evaluateProjectIntegration } from './project-integration.js';
 import { buildQualityRepairPlan } from './repair-plan.js';
 import {
@@ -27,7 +28,8 @@ export async function evaluateIntegrationQuality(options = {}) {
   const dimensions = {
     visual: await evaluateVisualQuality(evidence),
     componentMapping: evaluateComponentMapping(evidence),
-    projectIntegration: await evaluateProjectIntegration(evidence)
+    projectIntegration: await evaluateProjectIntegration(evidence),
+    highFidelity: evaluateHighFidelity(evidence)
   };
   const aggregate = aggregateQualityDimensions(dimensions, { threshold });
   const report = {
