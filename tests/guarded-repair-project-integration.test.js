@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { loadGuardedRepairEvidence } from '../src/codegen/guarded-repair/evidence.js';
 import {
   GUARDED_REPAIR_LIBRARY_STYLE_IMPORTS,
   GUARDED_REPAIR_STYLE_ENTRY_IMPORTS,
@@ -11,6 +15,11 @@ import {
   insertSideEffectImport,
   isProjectIntegrationSuggestionKind
 } from '../src/codegen/guarded-repair/project-integration.js';
+
+async function writeJson(file, value) {
+  await writeFile(file, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+  return file;
+}
 
 test('project integration helper exposes v9.3 allowlists', () => {
   assert.equal(GUARDED_REPAIR_THEME_TARGET_PATH, 'src/styles/pixelrosetta-theme.css');
@@ -55,4 +64,48 @@ test('project integration helper builds safe theme css variables', () => {
 
   const unsafe = buildThemeCss({ '--x': 'url(javascript:alert(1))' });
   assert.ok(unsafe.diagnostics.some((diagnostic) => diagnostic.severity === 'block'));
+});
+
+test('guarded repair evidence loads optional project integration artifacts', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-3-evidence-'));
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: []
+  });
+  const integrationPlanFile = await writeJson(join(root, 'pixelrosetta.integration-plan.json'), {
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root },
+    policy: { allowProjectWrites: false, allowPackageInstall: false },
+    actions: []
+  });
+  const projectContextFile = await writeJson(join(root, 'project-context-report.json'), {
+    schemaVersion: 'pixelrosetta.project-context.v1',
+    projectRoot: root,
+    dependencies: { vue: '^3.5.0', vant: '^4.9.0' }
+  });
+  const themeDeltaReportFile = await writeJson(join(root, 'theme-delta-report.json'), {
+    schemaVersion: 'pixelrosetta.theme-delta.v1',
+    remainingDeltas: []
+  });
+
+  const evidence = await loadGuardedRepairEvidence({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot: root,
+    integrationPlanFile,
+    projectContextFile,
+    themeDeltaReportFile
+  });
+
+  assert.equal(evidence.integrationPlan.schemaVersion, 'pixelrosetta.integration-plan.v1');
+  assert.equal(evidence.projectContext.dependencies.vant, '^4.9.0');
+  assert.deepEqual(evidence.themeDeltaReport.remainingDeltas, []);
+  assert.ok(evidence.source.integrationPlanHash.startsWith('sha256:'));
+  assert.ok(evidence.source.projectContextHash.startsWith('sha256:'));
+  assert.ok(evidence.source.themeDeltaReportHash.startsWith('sha256:'));
 });

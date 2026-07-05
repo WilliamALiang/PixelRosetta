@@ -41,13 +41,40 @@ function validateOptionalComponentMapEvidence({ componentMap, adapterLock, bindi
   }
 }
 
+function validateOptionalProjectIntegrationEvidence({ integrationPlan, projectContext, themeDeltaReport }, diagnostics) {
+  if (integrationPlan && integrationPlan.schemaVersion !== 'pixelrosetta.integration-plan.v1') {
+    diagnostics.push(guardedRepairDiagnostic(
+      'guardedRepair.integrationPlan.schemaInvalid',
+      'warn',
+      'integrationPlanFile schemaVersion must be pixelrosetta.integration-plan.v1'
+    ));
+  }
+  if (projectContext && typeof projectContext !== 'object') {
+    diagnostics.push(guardedRepairDiagnostic(
+      'guardedRepair.projectContext.invalid',
+      'warn',
+      'projectContextFile must contain a JSON object'
+    ));
+  }
+  if (themeDeltaReport && typeof themeDeltaReport !== 'object') {
+    diagnostics.push(guardedRepairDiagnostic(
+      'guardedRepair.themeDeltaReport.invalid',
+      'warn',
+      'themeDeltaReportFile must contain a JSON object'
+    ));
+  }
+}
+
 export async function loadGuardedRepairEvidence({
   handoffFile,
   qualityRepairPlanFile,
   projectRoot,
   componentMapFile = null,
   adapterLockFile = null,
-  bindingReportFile = null
+  bindingReportFile = null,
+  integrationPlanFile = null,
+  projectContextFile = null,
+  themeDeltaReportFile = null
 } = {}) {
   if (!handoffFile || !qualityRepairPlanFile || !projectRoot) {
     throw new Error('loadGuardedRepairEvidence requires handoffFile, qualityRepairPlanFile, and projectRoot');
@@ -63,10 +90,18 @@ export async function loadGuardedRepairEvidence({
   const componentMapArtifact = await loadOptionalArtifact(componentMapFile, 'componentMapFile');
   const adapterLockArtifact = await loadOptionalArtifact(adapterLockFile, 'adapterLockFile');
   const bindingReportArtifact = await loadOptionalArtifact(bindingReportFile, 'bindingReportFile');
+  const integrationPlanArtifact = await loadOptionalArtifact(integrationPlanFile, 'integrationPlanFile');
+  const projectContextArtifact = await loadOptionalArtifact(projectContextFile, 'projectContextFile');
+  const themeDeltaReportArtifact = await loadOptionalArtifact(themeDeltaReportFile, 'themeDeltaReportFile');
   validateOptionalComponentMapEvidence({
     componentMap: componentMapArtifact.value,
     adapterLock: adapterLockArtifact.value,
     bindingReport: bindingReportArtifact.value
+  }, diagnostics);
+  validateOptionalProjectIntegrationEvidence({
+    integrationPlan: integrationPlanArtifact.value,
+    projectContext: projectContextArtifact.value,
+    themeDeltaReport: themeDeltaReportArtifact.value
   }, diagnostics);
 
   if (handoff?.schemaVersion !== 'pixelrosetta.agent-handoff.v1') {
@@ -124,6 +159,9 @@ export async function loadGuardedRepairEvidence({
     componentMap: componentMapArtifact.value,
     adapterLock: adapterLockArtifact.value,
     bindingReport: bindingReportArtifact.value,
+    integrationPlan: integrationPlanArtifact.value,
+    projectContext: projectContextArtifact.value,
+    themeDeltaReport: themeDeltaReportArtifact.value,
     source: {
       handoffFile: resolve(handoffFile),
       qualityRepairPlanFile: resolve(qualityRepairPlanFile),
@@ -140,6 +178,18 @@ export async function loadGuardedRepairEvidence({
       ...(bindingReportArtifact.file ? {
         bindingReportFile: bindingReportArtifact.file,
         bindingReportHash: bindingReportArtifact.hash
+      } : {}),
+      ...(integrationPlanArtifact.file ? {
+        integrationPlanFile: integrationPlanArtifact.file,
+        integrationPlanHash: integrationPlanArtifact.hash
+      } : {}),
+      ...(projectContextArtifact.file ? {
+        projectContextFile: projectContextArtifact.file,
+        projectContextHash: projectContextArtifact.hash
+      } : {}),
+      ...(themeDeltaReportArtifact.file ? {
+        themeDeltaReportFile: themeDeltaReportArtifact.file,
+        themeDeltaReportHash: themeDeltaReportArtifact.hash
       } : {})
     },
     diagnostics
