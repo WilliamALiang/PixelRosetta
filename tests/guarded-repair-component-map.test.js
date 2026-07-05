@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { applyGuardedRepair } from '../src/codegen/guarded-repair/apply.js';
 import { createGuardedRepairPlan } from '../src/codegen/guarded-repair/create.js';
 import { loadGuardedRepairEvidence } from '../src/codegen/guarded-repair/evidence.js';
 import {
@@ -189,4 +190,79 @@ test('guarded repair plan creates reviewable component-map update artifacts', as
   const repaired = JSON.parse(await readFile(join(outDir, 'component-map.repaired.json'), 'utf8'));
   assert.equal(repaired.entries[0].binding.library, 'vant');
   assert.equal(repaired.entries[0].binding.component, 'VanButton');
+});
+
+async function createComponentMapPlanFixture(root) {
+  const outDir = join(root, 'guarded');
+  const integrationPackDir = join(root, 'integration');
+  await mkdir(integrationPackDir, { recursive: true });
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [{
+      id: 'suggestion.component.1',
+      kind: 'component-remap',
+      risk: 'low',
+      proposedChange: {
+        match: { role: 'button', intent: 'primary-action' },
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary' },
+          slots: { default: 'text' },
+          stylePolicy: { themeFirst: true, allowSharedOverride: true, allowComponentOverride: false }
+        }
+      }
+    }]
+  });
+  const componentMapFile = await writeJson(join(integrationPackDir, 'component-map.generated.json'), componentMap);
+  const adapterLockFile = await writeJson(join(integrationPackDir, 'adapter-lock.generated.json'), adapterLock);
+  const plan = await createGuardedRepairPlan({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot: root,
+    componentMapFile,
+    adapterLockFile,
+    outDir
+  });
+  return { plan, integrationPackDir };
+}
+
+test('guarded repair apply dry-runs component-map updates without writing integration pack', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-2-apply-dry-'));
+  const { plan, integrationPackDir } = await createComponentMapPlanFixture(root);
+  const report = await applyGuardedRepair({
+    guardedRepairPlanFile: plan.planFile,
+    projectRoot: root,
+    acceptedRepairIds: [plan.actions[0].id],
+    integrationPackDir,
+    dryRun: true
+  });
+  assert.equal(report.status, 'pass');
+  assert.equal(report.skipped[0].kind, 'component-map-update');
+  assert.equal(report.skipped[0].path.endsWith('component-map.generated.json'), true);
+  const current = JSON.parse(await readFile(join(integrationPackDir, 'component-map.generated.json'), 'utf8'));
+  assert.equal(current.entries[0].binding.library, 'ant-design-vue');
+});
+
+test('guarded repair apply writes accepted component-map update to integration pack', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v9-2-apply-real-'));
+  const { plan, integrationPackDir } = await createComponentMapPlanFixture(root);
+  const report = await applyGuardedRepair({
+    guardedRepairPlanFile: plan.planFile,
+    projectRoot: root,
+    acceptedRepairIds: [plan.actions[0].id],
+    integrationPackDir,
+    dryRun: false
+  });
+  assert.equal(report.status, 'pass');
+  assert.equal(report.applied[0].kind, 'component-map-update');
+  assert.equal(report.applied[0].path.endsWith('component-map.generated.json'), true);
+  const current = JSON.parse(await readFile(join(integrationPackDir, 'component-map.generated.json'), 'utf8'));
+  assert.equal(current.entries[0].binding.library, 'vant');
+  assert.equal(current.entries[0].binding.component, 'VanButton');
 });

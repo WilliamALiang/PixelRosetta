@@ -7,13 +7,14 @@ import {
   readJsonArtifact,
   writeJsonArtifact
 } from '../artifacts.js';
+import { COMPONENT_MAP_SCHEMA_VERSION } from '../integration/component-map.js';
 import {
   GUARDED_REPAIR_APPLY_REPORT_SCHEMA_VERSION,
   assertAllowedRepairTargetPath,
   validateCssPatchContent
 } from './schema.js';
 
-async function prepareAcceptedAction({ planDir, projectRoot, action }) {
+async function prepareAcceptedCssAction({ planDir, projectRoot, action }) {
   if (action.supported !== true) {
     throw new Error(`Accepted repair action is unsupported: ${action.id}`);
   }
@@ -43,10 +44,63 @@ async function prepareAcceptedAction({ planDir, projectRoot, action }) {
   }
   return {
     repairId: action.id,
+    kind: action.kind,
     target,
     content,
     bytes: Buffer.byteLength(content)
   };
+}
+
+async function prepareAcceptedComponentMapAction({ planDir, integrationPackDir, action }) {
+  if (action.supported !== true) {
+    throw new Error(`Accepted repair action is unsupported: ${action.id}`);
+  }
+  if (!integrationPackDir) {
+    throw new Error(`integrationPackDir is required for component-map repair action: ${action.id}`);
+  }
+
+  const resolvedIntegrationPackDir = await assertSafePath(integrationPackDir, 'integrationPackDir', {
+    mustExist: true,
+    leafType: 'directory'
+  });
+  const target = resolve(resolvedIntegrationPackDir, 'component-map.generated.json');
+  if (!isContainedPath(resolvedIntegrationPackDir, target)) {
+    throw new Error('component-map target escapes integrationPackDir');
+  }
+  await assertSafePath(target, 'component-map target', {
+    mustExist: false,
+    leafType: 'file'
+  });
+
+  const repairedComponentMapFile = resolve(planDir, action.repairedComponentMapFile ?? '');
+  if (!isContainedPath(planDir, repairedComponentMapFile)) {
+    throw new Error(`repairedComponentMapFile escapes plan directory: ${action.repairedComponentMapFile}`);
+  }
+  const repairedComponentMap = await readJsonArtifact(repairedComponentMapFile, 'repairedComponentMapFile', {
+    mustExist: true
+  });
+  if (repairedComponentMap?.schemaVersion !== COMPONENT_MAP_SCHEMA_VERSION || !Array.isArray(repairedComponentMap.entries)) {
+    throw new Error('repairedComponentMapFile schemaVersion must be pixelrosetta.component-map.v1 and contain entries');
+  }
+
+  const content = `${JSON.stringify(repairedComponentMap, null, 2)}\n`;
+  return {
+    repairId: action.id,
+    kind: action.kind,
+    target,
+    content,
+    bytes: Buffer.byteLength(content)
+  };
+}
+
+async function prepareAcceptedAction({ planDir, projectRoot, integrationPackDir, action }) {
+  if (action.kind === 'css-patch-write') {
+    return prepareAcceptedCssAction({ planDir, projectRoot, action });
+  }
+  if (action.kind === 'component-map-update') {
+    return prepareAcceptedComponentMapAction({ planDir, integrationPackDir, action });
+  }
+  throw new Error(`Accepted repair action kind is unsupported for apply: ${action.kind}`);
 }
 
 export async function applyGuardedRepair({
@@ -54,7 +108,8 @@ export async function applyGuardedRepair({
   projectRoot,
   acceptedRepairIds = [],
   dryRun = false,
-  outDir = null
+  outDir = null,
+  integrationPackDir = null
 } = {}) {
   if (!guardedRepairPlanFile || !projectRoot) {
     throw new Error('applyGuardedRepair requires guardedRepairPlanFile and projectRoot');
@@ -94,19 +149,30 @@ export async function applyGuardedRepair({
   const prepared = [];
   for (const action of actions) {
     if (!accepted.has(action.id)) continue;
-    prepared.push(await prepareAcceptedAction({ planDir, projectRoot: resolvedProjectRoot, action }));
+    prepared.push(await prepareAcceptedAction({
+      planDir,
+      projectRoot: resolvedProjectRoot,
+      integrationPackDir,
+      action
+    }));
   }
 
   const applied = [];
   const skipped = [];
   for (const item of prepared) {
     if (dryRun) {
-      skipped.push({ repairId: item.repairId, reason: 'dry-run', path: item.target, bytes: item.bytes });
+      skipped.push({
+        repairId: item.repairId,
+        kind: item.kind,
+        reason: 'dry-run',
+        path: item.target,
+        bytes: item.bytes
+      });
       continue;
     }
     await mkdir(dirname(item.target), { recursive: true });
     await writeFile(item.target, item.content, 'utf8');
-    applied.push({ repairId: item.repairId, path: item.target, bytes: item.bytes });
+    applied.push({ repairId: item.repairId, kind: item.kind, path: item.target, bytes: item.bytes });
   }
 
   const report = {
