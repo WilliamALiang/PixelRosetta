@@ -16,6 +16,21 @@
 
 ---
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented `summarizeFeedbackMemory`, `pruneFeedbackMemory`, and
+`mergeFeedbackMemories` as pure deterministic lifecycle helpers. Added public
+summary types, README documentation, and focused tests for statuses, stale
+records, project mismatches, conflicts, pruning, and latest-record merging.
+
+Verification completed:
+
+- `pnpm exec node --test tests/feedback-memory.test.js` passed 8/8.
+- `pnpm test` passed.
+- `git diff --check HEAD` passed.
+
 ### Task 1: Lifecycle Summary
 
 **Files:**
@@ -25,10 +40,10 @@
 **Interfaces:**
 - Produces: `summarizeFeedbackMemory(feedback, { projectFingerprint }): object`
 
-- [ ] Add tests for approved, rejected, pending, mismatched, and stale records.
-- [ ] Implement stable counts and diagnostics.
-- [ ] Run `pnpm exec node --test tests/feedback-memory.test.js`.
-- [ ] Commit with `git commit -m "feat: summarize feedback memory lifecycle"`.
+- [x] Add tests for approved, rejected, pending, mismatched, and stale records.
+- [x] Implement stable counts and diagnostics.
+- [x] Run `pnpm exec node --test tests/feedback-memory.test.js`.
+- [x] Commit with `git commit -m "feat: summarize feedback memory lifecycle"`.
 
 ### Task 2: Prune And Merge
 
@@ -41,9 +56,8 @@
 - Produces: `pruneFeedbackMemory(feedback, options): object`
 - Produces: `mergeFeedbackMemories(memories, options): object`
 
-- [ ] Add tests for pruning stale entries and merging latest approved decisions.
-- [ ] Implement deterministic ordering by project fingerprint and source layer id.
-- [ ] Document lifecycle fields.
-- [ ] Run feedback memory tests.
-- [ ] Commit with `git commit -m "feat: manage feedback memory lifecycle"`.
-
+- [x] Add tests for pruning stale entries and merging latest approved decisions.
+- [x] Implement deterministic ordering by project fingerprint and source layer id.
+- [x] Document lifecycle fields.
+- [x] Run feedback memory tests.
+- [x] Commit with `git commit -m "feat: manage feedback memory lifecycle"`.

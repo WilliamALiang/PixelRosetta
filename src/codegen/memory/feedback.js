@@ -32,6 +32,35 @@ function sortedRecords(recordsById) {
   return [...recordsById.values()].sort((left, right) => left.id.localeCompare(right.id));
 }
 
+function stableJson(value) {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableJson).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, child]) => `${JSON.stringify(key)}:${stableJson(child)}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function recordTime(record) {
+  const value = Date.parse(record.updatedAt ?? record.createdAt ?? '');
+  return Number.isFinite(value) ? value : 0;
+}
+
+function isStaleRecord(record, { staleBefore = null, now = new Date() } = {}) {
+  if (record.expiresAt && Date.parse(record.expiresAt) < Date.parse(now)) {
+    return true;
+  }
+  if (!staleBefore) {
+    return false;
+  }
+  const updatedAt = Date.parse(record.updatedAt ?? record.createdAt ?? '');
+  return Number.isFinite(updatedAt) && updatedAt < Date.parse(staleBefore);
+}
+
 function normalizeProject(project, diagnostics) {
   const projectFingerprint = project?.projectFingerprint ?? project?.fingerprint ?? null;
   if (!projectFingerprint) {
@@ -214,6 +243,117 @@ export function componentMapFromFeedback(memory = {}, projectFingerprint = null)
     schemaVersion: COMPONENT_MAP_SCHEMA_VERSION,
     projectFingerprint,
     entries,
+    diagnostics
+  };
+}
+
+export function summarizeFeedbackMemory(memory = {}, {
+  projectFingerprint = null,
+  staleBefore = null,
+  now = new Date()
+} = {}) {
+  const normalized = normalizeFeedbackMemory(memory);
+  const projects = projectFingerprint
+    ? normalized.projects.filter((project) => project.projectFingerprint === projectFingerprint)
+    : normalized.projects;
+  const mismatchedProjectCount = projectFingerprint
+    ? normalized.projects.filter((project) => project.projectFingerprint !== projectFingerprint).length
+    : 0;
+  const records = projects.flatMap((project) => project.records.map((record) => ({
+    ...record,
+    projectFingerprint: project.projectFingerprint
+  })));
+  const conflictKeys = new Map();
+  for (const record of records) {
+    if (record.kind !== 'component-mapping' || record.status !== 'approved' || !record.signature) {
+      continue;
+    }
+    const key = stableJson(record.signature);
+    const bindings = conflictKeys.get(key) ?? new Set();
+    bindings.add(stableJson(record.binding ?? {}));
+    conflictKeys.set(key, bindings);
+  }
+  const conflictCount = [...conflictKeys.values()].filter((bindings) => bindings.size > 1).length;
+  const staleCount = records.filter((record) => isStaleRecord(record, { staleBefore, now })).length;
+
+  return {
+    schemaVersion: FEEDBACK_MEMORY_SCHEMA_VERSION,
+    projectFingerprint,
+    projectCount: projects.length,
+    recordCount: records.length,
+    approvedCount: records.filter((record) => record.status === 'approved').length,
+    rejectedCount: records.filter((record) => record.status === 'rejected').length,
+    pendingCount: records.filter((record) => record.status === 'pending').length,
+    staleCount,
+    mismatchedProjectCount,
+    conflictCount,
+    diagnostics: normalized.diagnostics
+  };
+}
+
+export function pruneFeedbackMemory(memory = {}, {
+  projectFingerprint = null,
+  keepRejected = true,
+  staleBefore = null,
+  now = new Date()
+} = {}) {
+  const normalized = normalizeFeedbackMemory(memory);
+  const projects = normalized.projects
+    .filter((project) => !projectFingerprint || project.projectFingerprint === projectFingerprint)
+    .map((project) => ({
+      projectFingerprint: project.projectFingerprint,
+      records: project.records.filter((record) => {
+        if (!keepRejected && record.status === 'rejected') return false;
+        return !isStaleRecord(record, { staleBefore, now });
+      })
+    }))
+    .filter((project) => project.records.length > 0);
+
+  return {
+    schemaVersion: FEEDBACK_MEMORY_SCHEMA_VERSION,
+    projects: sortProjects(new Map(projects.map((project) => [project.projectFingerprint, project]))),
+    diagnostics: normalized.diagnostics
+  };
+}
+
+export function mergeFeedbackMemories(memories = [], { projectFingerprint = null } = {}) {
+  const diagnostics = [];
+  const projectsByFingerprint = new Map();
+
+  for (const memory of memories) {
+    const normalized = normalizeFeedbackMemory(memory);
+    diagnostics.push(...(normalized.diagnostics ?? []));
+    for (const project of normalized.projects) {
+      if (projectFingerprint && project.projectFingerprint !== projectFingerprint) {
+        diagnostics.push(diagnostic(
+          'feedback.projectFingerprintMismatch',
+          'warning',
+          'Feedback project fingerprint does not match current project',
+          { expected: projectFingerprint, actual: project.projectFingerprint }
+        ));
+        continue;
+      }
+      const existing = projectsByFingerprint.get(project.projectFingerprint) ?? {
+        projectFingerprint: project.projectFingerprint,
+        records: []
+      };
+      const recordsById = new Map(existing.records.map((record) => [record.id, record]));
+      for (const record of project.records) {
+        const current = recordsById.get(record.id);
+        if (!current || recordTime(record) >= recordTime(current)) {
+          recordsById.set(record.id, record);
+        }
+      }
+      projectsByFingerprint.set(project.projectFingerprint, {
+        projectFingerprint: project.projectFingerprint,
+        records: sortedRecords(recordsById)
+      });
+    }
+  }
+
+  return {
+    schemaVersion: FEEDBACK_MEMORY_SCHEMA_VERSION,
+    projects: sortProjects(projectsByFingerprint),
     diagnostics
   };
 }

@@ -678,6 +678,14 @@ records produce diagnostics but are not auto-applied as repairs.
 Feedback memory writes only to explicit artifact paths chosen by the caller and
 does not modify target projects, install packages, or run target project code.
 
+v12.5 adds lifecycle helpers for feedback artifacts:
+`summarizeFeedbackMemory`, `pruneFeedbackMemory`, and
+`mergeFeedbackMemories`. These helpers count approved/rejected/pending/stale
+records, detect conflicting approved component mappings, prune mismatched or
+stale records, and merge latest records deterministically. They remain
+project-scoped and do not change the rule that only matching
+`projectFingerprint` feedback can influence component binding.
+
 ## Golden Updates
 
 Run:

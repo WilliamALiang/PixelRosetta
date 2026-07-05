@@ -304,6 +304,20 @@ export interface FeedbackMemory {
   diagnostics?: Array<Diagnostic | Record<string, unknown>>;
 }
 
+export interface FeedbackMemorySummary {
+  schemaVersion: 'pixelrosetta.feedback-memory.v1';
+  projectFingerprint: string | null;
+  projectCount: number;
+  recordCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+  pendingCount: number;
+  staleCount: number;
+  mismatchedProjectCount: number;
+  conflictCount: number;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
 export type ResponsiveLayoutStrategy =
   | 'flex-row'
   | 'flex-column'

@@ -6,8 +6,11 @@ import {
   FEEDBACK_MEMORY_SCHEMA_VERSION,
   componentMapFromFeedback,
   memoryForProject,
+  mergeFeedbackMemories,
   mergeFeedbackMemory,
-  normalizeFeedbackMemory
+  normalizeFeedbackMemory,
+  pruneFeedbackMemory,
+  summarizeFeedbackMemory
 } from '../src/codegen/memory/feedback.js';
 
 const buttonSignature = {
@@ -129,6 +132,99 @@ test('normalizeFeedbackMemory preserves slot, theme, and style feedback records'
   assert.equal(project.records.find((record) => record.kind === 'theme').token, 'colorPrimary');
   assert.equal(project.records.find((record) => record.kind === 'style').properties.height, '32px');
   assert.equal(memoryForProject(memory, 'project-b'), null);
+});
+
+test('summarizeFeedbackMemory counts statuses, stale records, mismatches, and conflicts', () => {
+  const memory = normalizeFeedbackMemory({
+    projects: [
+      {
+        projectFingerprint: 'project-a',
+        records: [
+          mappingRecord({ id: 'feedback.a1', updatedAt: '2026-01-01T00:00:00.000Z' }),
+          mappingRecord({
+            id: 'feedback.a2',
+            binding: { library: 'vant', component: 'VanButton' },
+            updatedAt: '2026-06-01T00:00:00.000Z'
+          }),
+          mappingRecord({ id: 'feedback.rejected', status: 'rejected' }),
+          { id: 'feedback.pending', kind: 'style', status: 'pending' }
+        ]
+      },
+      {
+        projectFingerprint: 'project-b',
+        records: [mappingRecord({ id: 'feedback.other' })]
+      }
+    ]
+  });
+
+  const summary = summarizeFeedbackMemory(memory, {
+    projectFingerprint: 'project-a',
+    staleBefore: '2026-02-01T00:00:00.000Z'
+  });
+
+  assert.equal(summary.recordCount, 4);
+  assert.equal(summary.approvedCount, 2);
+  assert.equal(summary.rejectedCount, 1);
+  assert.equal(summary.pendingCount, 1);
+  assert.equal(summary.staleCount, 1);
+  assert.equal(summary.mismatchedProjectCount, 1);
+  assert.equal(summary.conflictCount, 1);
+});
+
+test('pruneFeedbackMemory filters mismatched, stale, and rejected records deterministically', () => {
+  const pruned = pruneFeedbackMemory({
+    projects: [
+      {
+        projectFingerprint: 'project-a',
+        records: [
+          mappingRecord({ id: 'feedback.keep', updatedAt: '2026-06-01T00:00:00.000Z' }),
+          mappingRecord({ id: 'feedback.stale', updatedAt: '2026-01-01T00:00:00.000Z' }),
+          mappingRecord({ id: 'feedback.rejected', status: 'rejected', updatedAt: '2026-06-01T00:00:00.000Z' })
+        ]
+      },
+      {
+        projectFingerprint: 'project-b',
+        records: [mappingRecord({ id: 'feedback.other' })]
+      }
+    ]
+  }, {
+    projectFingerprint: 'project-a',
+    staleBefore: '2026-02-01T00:00:00.000Z',
+    keepRejected: false
+  });
+
+  assert.deepEqual(pruned.projects.map((project) => project.projectFingerprint), ['project-a']);
+  assert.deepEqual(pruned.projects[0].records.map((record) => record.id), ['feedback.keep']);
+});
+
+test('mergeFeedbackMemories keeps latest records and reports mismatched projects', () => {
+  const merged = mergeFeedbackMemories([
+    {
+      projects: [{
+        projectFingerprint: 'project-a',
+        records: [mappingRecord({ id: 'feedback.same', evidence: ['old'], updatedAt: '2026-01-01T00:00:00.000Z' })]
+      }]
+    },
+    {
+      projects: [
+        {
+          projectFingerprint: 'project-a',
+          records: [mappingRecord({ id: 'feedback.same', evidence: ['new'], updatedAt: '2026-06-01T00:00:00.000Z' })]
+        },
+        {
+          projectFingerprint: 'project-b',
+          records: [mappingRecord({ id: 'feedback.other' })]
+        }
+      ]
+    }
+  ], { projectFingerprint: 'project-a' });
+
+  const project = memoryForProject(merged, 'project-a');
+
+  assert.deepEqual(project.records.map((record) => record.id), ['feedback.same']);
+  assert.deepEqual(project.records[0].evidence, ['new']);
+  assert.ok(merged.diagnostics.some((entry) => entry.code === 'feedback.projectFingerprintMismatch'));
+  assert.equal(memoryForProject(merged, 'project-b'), null);
 });
 
 test('public types and README document v11.4 feedback memory loop', async () => {
