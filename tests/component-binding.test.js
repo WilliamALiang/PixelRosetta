@@ -18,6 +18,7 @@ import {
 import { assignSlots } from '../src/codegen/binding/slots.js';
 import { resolveStyleForComponent } from '../src/codegen/binding/style-policy.js';
 import { analyzeThemeDelta, builtInAdapters, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
+import { buildComponentMap } from '../src/codegen/integration/component-map.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -311,6 +312,33 @@ test('binding engine exposes explainable candidate metadata and stable ranking',
   assert.ok(decision.selected.propKeys.includes('type'));
   assert.equal(decision.selected.stylePolicy.themeFirst === true || decision.selected.stylePolicy.mode === 'theme-first', true);
   assert.ok(decision.binding.reasons.includes('visual.fill.primary'));
+});
+
+test('component map persists selected component ranking evidence', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 28, radius: 8, fill: '#1677ff' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter, vantAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [
+        { id: 'ant-design-vue', priority: 80 },
+        { id: 'vant', priority: 60 }
+      ],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+  const componentMap = buildComponentMap({ bindingReport: { decisions: [decision] } });
+
+  assert.equal(componentMap.entries[0].ranking.scoreBreakdown.role, 0.76);
+  assert.ok(componentMap.entries[0].ranking.reasons.includes('visual.fill.primary'));
 });
 
 test('binding engine falls back when confidence is below threshold', () => {
