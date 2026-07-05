@@ -27,27 +27,27 @@
 - Produces: `REVIEW_REPORT_SCHEMA_VERSION = "pixelrosetta.review-report.v1"`
 - Produces: `createReviewReport({ outDir, handoffFile, qualityReportFile, componentMapFile, responsiveLayoutFile }): Promise<object>`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Add tests asserting that the report writes HTML, escapes unsafe text, includes quality status, component libraries, responsive layout strategy, and safe next-step ids.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run: `pnpm exec node --test tests/review-report.test.js`
 
 Expected: FAIL because `review/report.js` does not exist.
 
-- [ ] **Step 3: Implement writer**
+- [x] **Step 3: Implement writer**
 
 Read optional JSON artifacts, normalize missing inputs as degraded sections, write static HTML, and return `{ schemaVersion, reportFile, sections, diagnostics }`.
 
-- [ ] **Step 4: Verify GREEN**
+- [x] **Step 4: Verify GREEN**
 
 Run: `pnpm exec node --test tests/review-report.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Run: `git add src/codegen/review/report.js tests/review-report.test.js && git commit -m "feat: generate human review report"`
 
