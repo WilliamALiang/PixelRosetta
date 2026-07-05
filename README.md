@@ -607,6 +607,13 @@ surfaces, style policies, and compatibility diagnostics.
 
 Adapter SDK v3 can describe Ant Design Vue, Vant, Element Plus, Naive UI, or internal libraries without hard-coding one selected library. Adapter payloads remain declarative JSON; executable fields such as `transform`, `render`, `setup`, `matcher`, `handler`, and `factory` are rejected, and deep selector style policies remain blocked.
 
+v12.2 adds a pure adapter conformance suite for SDK v3 registries. Agents can
+run `runAdapterConformance({ adapters, requiredRoles, requiredSlots })` to
+validate built-in or project adapters without importing component libraries.
+The report schema is `pixelrosetta.adapter-conformance.v1` and summarizes
+adapter validity, role coverage, slot contract coverage, theme surface counts,
+and unsafe style-policy diagnostics.
+
 ### v11.2 Responsive Layout Inference
 
 v11.2 adds a read-only responsive layout analyzer for Page Spec geometry and

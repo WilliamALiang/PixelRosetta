@@ -405,6 +405,31 @@ export interface AdapterRegistrySummary {
   slotContractCount: number;
 }
 
+export interface AdapterConformanceReport {
+  schemaVersion: 'pixelrosetta.adapter-conformance.v1';
+  summary: {
+    adapterCount: number;
+    validCount: number;
+    invalidCount: number;
+    diagnosticCount: number;
+    roleCoverage: string[];
+  };
+  adapters: Array<{
+    adapterId: string | null;
+    schemaVersion: string | null;
+    valid: boolean;
+    summary: {
+      componentCount: number;
+      libraryIds: string[];
+      roleCoverage: string[];
+      slotContractCount: number;
+      themeSurfaceCount: number;
+    };
+    diagnostics: Array<Diagnostic | Record<string, unknown>>;
+  }>;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
 export interface ComponentBindingCandidate extends ProjectAwareMetadata {
   library: string;
   component: string;

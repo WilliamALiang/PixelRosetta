@@ -16,6 +16,21 @@
 
 ---
 
+## Implementation Status (2026-07-06)
+
+Status: implemented and verified.
+
+Implemented `src/codegen/binding/conformance.js` with SDK v3 normalization,
+registry shape checks, required role coverage, optional required slot checks,
+style-policy safety diagnostics, public TypeScript report types, README
+documentation, and focused tests for built-in adapters and failure cases.
+
+Verification completed:
+
+- `pnpm exec node --test tests/adapter-conformance.test.js tests/adapter-sdk-v3.test.js` passed 11/11.
+- `pnpm test` passed.
+- `git diff --check HEAD` passed.
+
 ### Task 1: Conformance Runner
 
 **Files:**
@@ -26,10 +41,10 @@
 - Produces: `ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION`
 - Produces: `runAdapterConformance({ adapters, requiredRoles }): object`
 
-- [ ] Add tests covering valid built-in adapters, missing roles, missing required slots, and unsafe policies.
-- [ ] Implement deterministic report summaries and diagnostics.
-- [ ] Run `pnpm exec node --test tests/adapter-conformance.test.js`.
-- [ ] Commit with `git commit -m "feat: add adapter conformance suite"`.
+- [x] Add tests covering valid built-in adapters, missing roles, missing required slots, and unsafe policies.
+- [x] Implement deterministic report summaries and diagnostics.
+- [x] Run `pnpm exec node --test tests/adapter-conformance.test.js`.
+- [x] Commit with `git commit -m "feat: add adapter conformance suite"`.
 
 ### Task 2: Built-In Adapter Coverage
 
@@ -40,8 +55,7 @@
 **Interfaces:**
 - Consumes: `antDesignVueAdapter`, `vantAdapter`, `normalizeAdapterToV3`
 
-- [ ] Assert Ant Design Vue and Vant adapters pass the default suite.
-- [ ] Document the conformance report contract.
-- [ ] Run `pnpm exec node --test tests/adapter-sdk-v3.test.js tests/adapter-conformance.test.js`.
-- [ ] Commit with `git commit -m "docs: document adapter conformance"`.
-
+- [x] Assert Ant Design Vue and Vant adapters pass the default suite.
+- [x] Document the conformance report contract.
+- [x] Run `pnpm exec node --test tests/adapter-sdk-v3.test.js tests/adapter-conformance.test.js`.
+- [x] Commit with `git commit -m "docs: document adapter conformance"`.
