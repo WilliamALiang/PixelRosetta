@@ -157,6 +157,20 @@ test('high fidelity quality emits component-level visual drift findings', () => 
   assert.equal(diagnostic.nodeId, 'button-node');
 });
 
+test('high fidelity quality tolerates missing optional evidence', () => {
+  const result = evaluateHighFidelity({
+    pageSpec: null,
+    visualEvidence: null,
+    componentMap: null
+  });
+
+  assert.equal(result.degraded, true);
+  assert.deepEqual(result.regions, []);
+  assert.deepEqual(result.components, []);
+  assert.ok(result.diagnostics.some((entry) => entry.code === 'quality.fidelity.pageSpecMissing'));
+  assert.ok(result.diagnostics.some((entry) => entry.code === 'quality.fidelity.visualEvidenceDegraded'));
+});
+
 test('quality schema helpers aggregate weighted dimensions and status', () => {
   const result = aggregateQualityDimensions({
     visual: { score: 0.75, diagnostics: [] },

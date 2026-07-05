@@ -48,8 +48,9 @@ function walkLayout(node, regions) {
 }
 
 export function flattenLayoutRegions(pageSpec = {}) {
+  const safePageSpec = pageSpec ?? {};
   const regions = [];
-  walkLayout(pageSpec.layoutTree, regions);
+  walkLayout(safePageSpec.layoutTree, regions);
   return regions;
 }
 
@@ -69,7 +70,7 @@ export function mapClusterToRegion(cluster = {}, regions = []) {
 }
 
 function componentFindings(componentMap = {}) {
-  return (componentMap.entries ?? []).map((entry, index) => ({
+  return (componentMap?.entries ?? []).map((entry, index) => ({
     index,
     role: entry.signature?.role ?? null,
     intent: entry.signature?.intent ?? null,
