@@ -20,6 +20,7 @@ Verification completed:
 
 - `pnpm exec node --test tests/corpus.test.js` passed 7/7.
 - `pnpm exec node scripts/smoke-corpus.mjs` passed with `"ok": true`.
+- `pnpm exec node scripts/smoke-agent.mjs` passed.
 - `pnpm test` passed 344/344.
 - `git diff --check HEAD` passed.
 
