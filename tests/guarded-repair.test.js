@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { applyGuardedRepair } from '../src/codegen/guarded-repair/apply.js';
 import { createGuardedRepairPlan } from '../src/codegen/guarded-repair/create.js';
 import {
   GUARDED_REPAIR_ALLOWED_TARGET_PATH,
@@ -172,4 +173,82 @@ test('createGuardedRepairPlan blocks when handoff project root does not match su
 
   assert.equal(result.status, 'blocked');
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'guardedRepair.projectRoot.mismatch'));
+});
+
+test('applyGuardedRepair rejects supported actions without acceptance before writing', async () => {
+  const fixture = await writeGuardedRepairFixture();
+  const created = await createGuardedRepairPlan({
+    handoffFile: fixture.handoffFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    projectRoot: fixture.projectRoot,
+    outDir: join(fixture.base, 'v9-apply-unaccepted')
+  });
+
+  await assert.rejects(
+    () => applyGuardedRepair({
+      guardedRepairPlanFile: created.planFile,
+      projectRoot: fixture.projectRoot,
+      acceptedRepairIds: [],
+      outDir: join(fixture.base, 'apply-report-unaccepted')
+    }),
+    /requires explicit acceptance|not accepted|accepted/i
+  );
+  await assert.rejects(
+    () => stat(join(fixture.projectRoot, 'src/styles/pixelrosetta-overrides.css')),
+    /ENOENT/
+  );
+});
+
+test('applyGuardedRepair dry-runs accepted CSS patch without mutating project', async () => {
+  const fixture = await writeGuardedRepairFixture();
+  const created = await createGuardedRepairPlan({
+    handoffFile: fixture.handoffFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    projectRoot: fixture.projectRoot,
+    outDir: join(fixture.base, 'v9-apply-dry-run')
+  });
+
+  const result = await applyGuardedRepair({
+    guardedRepairPlanFile: created.planFile,
+    projectRoot: fixture.projectRoot,
+    acceptedRepairIds: ['repair.shared-override-adjustment.1'],
+    dryRun: true,
+    outDir: join(fixture.base, 'apply-report-dry-run')
+  });
+
+  assert.equal(result.schemaVersion, 'pixelrosetta.guarded-repair-apply-report.v1');
+  assert.equal(result.status, 'pass');
+  assert.equal(result.dryRun, true);
+  assert.equal(result.applied.length, 0);
+  assert.equal(result.skipped[0].reason, 'dry-run');
+  assert.match(result.reportPath, /pixelrosetta\.guarded-repair-apply-report\.json$/);
+  await assert.rejects(
+    () => stat(join(fixture.projectRoot, 'src/styles/pixelrosetta-overrides.css')),
+    /ENOENT/
+  );
+});
+
+test('applyGuardedRepair writes only accepted allowlisted CSS patch files', async () => {
+  const fixture = await writeGuardedRepairFixture();
+  const created = await createGuardedRepairPlan({
+    handoffFile: fixture.handoffFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    projectRoot: fixture.projectRoot,
+    outDir: join(fixture.base, 'v9-apply-real')
+  });
+
+  const result = await applyGuardedRepair({
+    guardedRepairPlanFile: created.planFile,
+    projectRoot: fixture.projectRoot,
+    acceptedRepairIds: ['repair.shared-override-adjustment.1'],
+    dryRun: false,
+    outDir: join(fixture.base, 'apply-report-real')
+  });
+
+  const target = join(fixture.projectRoot, 'src/styles/pixelrosetta-overrides.css');
+  const content = await readFile(target, 'utf8');
+  assert.equal(result.status, 'pass');
+  assert.equal(result.applied[0].path, target);
+  assert.match(content, /pixelrosetta-repair-button-primary/);
+  assert.doesNotMatch(content, /:deep|::v-deep|npm install|vite/);
 });

@@ -1,0 +1,134 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+
+import {
+  assertSafePath,
+  isContainedPath,
+  readJsonArtifact,
+  writeJsonArtifact
+} from '../artifacts.js';
+import {
+  GUARDED_REPAIR_APPLY_REPORT_SCHEMA_VERSION,
+  assertAllowedRepairTargetPath,
+  validateCssPatchContent
+} from './schema.js';
+
+async function prepareAcceptedAction({ planDir, projectRoot, action }) {
+  if (action.supported !== true) {
+    throw new Error(`Accepted repair action is unsupported: ${action.id}`);
+  }
+  const targetPath = assertAllowedRepairTargetPath(action.targetPath);
+  const target = resolve(projectRoot, targetPath);
+  if (!isContainedPath(projectRoot, target)) {
+    throw new Error(`repair target escapes projectRoot: ${action.targetPath}`);
+  }
+  await assertSafePath(dirname(target), 'target parent', {
+    mustExist: true,
+    leafType: 'directory'
+  });
+
+  const contentFile = resolve(planDir, action.contentFile);
+  if (!isContainedPath(planDir, contentFile)) {
+    throw new Error(`repair contentFile escapes plan directory: ${action.contentFile}`);
+  }
+  await assertSafePath(contentFile, 'contentFile', {
+    mustExist: true,
+    leafType: 'file'
+  });
+
+  const content = await readFile(contentFile, 'utf8');
+  const diagnostics = validateCssPatchContent(content);
+  if (diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+    throw new Error(`repair content is unsafe: ${diagnostics.map((item) => item.code).join(', ')}`);
+  }
+  return {
+    repairId: action.id,
+    target,
+    content,
+    bytes: Buffer.byteLength(content)
+  };
+}
+
+export async function applyGuardedRepair({
+  guardedRepairPlanFile,
+  projectRoot,
+  acceptedRepairIds = [],
+  dryRun = false,
+  outDir = null
+} = {}) {
+  if (!guardedRepairPlanFile || !projectRoot) {
+    throw new Error('applyGuardedRepair requires guardedRepairPlanFile and projectRoot');
+  }
+
+  const planFile = await assertSafePath(guardedRepairPlanFile, 'guardedRepairPlanFile', {
+    mustExist: true,
+    leafType: 'file'
+  });
+  const planDir = dirname(planFile);
+  const resolvedProjectRoot = await assertSafePath(projectRoot, 'projectRoot', {
+    mustExist: true,
+    leafType: 'directory'
+  });
+  const plan = await readJsonArtifact(planFile, 'guardedRepairPlanFile', { mustExist: true });
+  if (plan.schemaVersion !== 'pixelrosetta.guarded-repair-plan.v1') {
+    throw new Error('guardedRepairPlanFile schemaVersion must be pixelrosetta.guarded-repair-plan.v1');
+  }
+  if (resolve(plan.project?.root ?? '') !== resolve(resolvedProjectRoot)) {
+    throw new Error('guarded repair plan project root must match requested projectRoot');
+  }
+
+  const accepted = new Set(acceptedRepairIds);
+  const actions = plan.actions ?? [];
+  const actionIds = new Set(actions.map((action) => action.id));
+  for (const repairId of accepted) {
+    if (!actionIds.has(repairId)) {
+      throw new Error(`Accepted repair action is unknown: ${repairId}`);
+    }
+  }
+  for (const action of actions.filter((candidate) => candidate.supported === true)) {
+    if (!accepted.has(action.id)) {
+      throw new Error(`Repair action requires explicit acceptance: ${action.id}`);
+    }
+  }
+
+  const prepared = [];
+  for (const action of actions) {
+    if (!accepted.has(action.id)) continue;
+    prepared.push(await prepareAcceptedAction({ planDir, projectRoot: resolvedProjectRoot, action }));
+  }
+
+  const applied = [];
+  const skipped = [];
+  for (const item of prepared) {
+    if (dryRun) {
+      skipped.push({ repairId: item.repairId, reason: 'dry-run', path: item.target, bytes: item.bytes });
+      continue;
+    }
+    await mkdir(dirname(item.target), { recursive: true });
+    await writeFile(item.target, item.content, 'utf8');
+    applied.push({ repairId: item.repairId, path: item.target, bytes: item.bytes });
+  }
+
+  const report = {
+    schemaVersion: GUARDED_REPAIR_APPLY_REPORT_SCHEMA_VERSION,
+    status: 'pass',
+    dryRun,
+    applied,
+    skipped,
+    diagnostics: [],
+    touchedFiles: applied.map((item) => item.path)
+  };
+  if (!outDir) return report;
+
+  const reportDir = await assertSafePath(outDir, 'outDir', {
+    mustExist: false,
+    leafType: 'directory',
+    allowMissingLeaf: true
+  });
+  await mkdir(reportDir, { recursive: true });
+  const reportPath = await writeJsonArtifact(
+    join(reportDir, 'pixelrosetta.guarded-repair-apply-report.json'),
+    report
+  );
+  return { ...report, reportPath };
+}
