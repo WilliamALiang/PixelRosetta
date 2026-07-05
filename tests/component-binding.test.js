@@ -11,6 +11,10 @@ import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 import { bindSemanticNode } from '../src/codegen/binding/engine.js';
 import { semanticNodeFromLayoutNode, semanticTreeFromPageSpec } from '../src/codegen/binding/semantic.js';
+import {
+  compareRankedCandidates,
+  scoreComponentCandidate
+} from '../src/codegen/binding/ranking.js';
 import { assignSlots } from '../src/codegen/binding/slots.js';
 import { resolveStyleForComponent } from '../src/codegen/binding/style-policy.js';
 import { analyzeThemeDelta, builtInAdapters, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
@@ -68,6 +72,46 @@ test('binding protocol creates auditable library and fallback results', () => {
   assert.deepEqual(fallback.sourceLayerIds, ['primary-button']);
   assert.deepEqual(fallback.candidates, candidates);
   assert.deepEqual(bindingFallback({ node: { sourceLayerIds: ['primary-button'] } }).candidates, []);
+});
+
+test('component ranking explains role, intent, visual, priority, and memory signals', () => {
+  const semanticNode = {
+    role: 'button',
+    intent: 'primary-action',
+    visual: { height: 28, radius: 8, fill: '#1677ff' }
+  };
+  const result = scoreComponentCandidate({
+    adapter: antDesignVueAdapter,
+    component: antDesignVueAdapter.components.find((component) => component.name === 'AButton'),
+    semanticNode,
+    config: normalizeBindingConfig({
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.82
+    }),
+    memoryMatch: { evidence: ['memory.previous-choice'] }
+  });
+
+  assert.equal(result.confidence > 0.9, true);
+  assert.equal(result.scoreBreakdown.role, 0.76);
+  assert.equal(result.scoreBreakdown.intent, 0.1);
+  assert.equal(result.scoreBreakdown.visual, 0.05);
+  assert.equal(result.scoreBreakdown.priority, 0.08);
+  assert.equal(result.scoreBreakdown.memory, 0.04);
+  assert.ok(result.reasons.includes('role.button'));
+  assert.ok(result.reasons.includes('intent.primary-action'));
+  assert.ok(result.reasons.includes('visual.fill.primary'));
+  assert.ok(result.reasons.includes('library.priority.80'));
+  assert.ok(result.reasons.includes('binding-memory.match'));
+});
+
+test('component ranking comparator is deterministic for equal confidence candidates', () => {
+  const sorted = [
+    { library: 'vant', component: 'VanButton', confidence: 0.9, memoryMatched: false, priority: 60 },
+    { library: 'ant-design-vue', component: 'AButton', confidence: 0.9, memoryMatched: false, priority: 60 }
+  ].sort(compareRankedCandidates);
+
+  assert.equal(sorted[0].library, 'ant-design-vue');
+  assert.equal(sorted[0].component, 'AButton');
 });
 
 test('semantic nodes infer button semantics from real Page Spec layout facts', async () => {
