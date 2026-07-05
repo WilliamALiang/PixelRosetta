@@ -358,6 +358,9 @@ test('README documents v9.1 guarded repair loop and v9.2/v9.3 repair roadmap', a
   assert.match(readme, /v10\.1 Component Mapping Intelligence/);
   assert.match(readme, /scoreBreakdown/);
   assert.match(readme, /ranking evidence/i);
+  assert.match(readme, /v10\.2 Theme Style Strategy Resolver/);
+  assert.match(readme, /style-strategy-report\.json/);
+  assert.match(readme, /theme-first style/i);
 });
 
 test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {
@@ -402,6 +405,7 @@ test('smoke helper verifies Vue integration-pack artifacts from MCP result and d
   assert.match(smoke, /highFidelity/);
   assert.match(smoke, /visualRegionDrift/);
   assert.match(smoke, /rankingEvidence/);
+  assert.match(smoke, /styleStrategyReport/);
 });
 
 test('smoke helper rejects when MCP result lists artifacts that are missing on disk', async () => {

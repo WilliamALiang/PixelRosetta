@@ -515,6 +515,18 @@ This improves multi-library mapping for Ant Design Vue, Vant, and project-local
 components without expanding guarded repair writes or executing target project
 code.
 
+### v10.2 Theme Style Strategy Resolver
+
+v10.2 adds a theme-first style strategy report for Vue component generation.
+`style-strategy-report.json` explains whether each visual delta is handled by a
+theme token, CSS variable, shared override, or manual review.
+
+The resolver prefers project theme evidence, then adapter defaults, then shared
+overrides. It reduces per-component wrapper styles when a theme token or CSS
+variable can solve the same visual difference, and it keeps unsupported internal
+styling in review-only diagnostics. It does not add new target-project write
+classes, install packages, or run target project code.
+
 ## Golden Updates
 
 Run:

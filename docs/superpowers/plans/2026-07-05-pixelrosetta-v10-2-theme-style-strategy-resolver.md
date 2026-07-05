@@ -8,6 +8,23 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, existing PixelRosetta Vue component binding pipeline, no runtime network access, no dependency installation, no target-project execution.
 
+## Implementation Status (2026-07-05)
+
+Status: implemented and verified.
+
+Implemented v10.2 theme-first style strategy resolver with structured style
+decisions, reduced wrapper overrides when theme deltas cover visual properties,
+Vue `style-strategy-report.json`, README documentation, and smoke summary
+output.
+
+Verification completed:
+
+- `pnpm exec node --test tests/component-binding.test.js tests/project-aware-binding.test.js tests/vue-codegen.test.js` passed.
+- `pnpm exec node scripts/smoke-agent.mjs` passed with `styleStrategyReport: true`.
+- `pnpm test` passed with 333 tests.
+- `git diff --check HEAD` passed.
+- Safety scans produced only expected hits in docs, tests, validators, smoke, style strategy code, and existing guarded safety code.
+
 ## Global Constraints
 
 - v10.2 must not expand target-project write scope.
@@ -54,7 +71,7 @@
   - `resolveStyleStrategyForDecision({ decision, themeResult }): { library, component, themeFirst, decisions, summary, status }`
   - `buildStyleStrategyReport({ bindingReport, themeResults }): { schemaVersion, entries, summary }`
 
-- [ ] **Step 1: Write failing resolver tests**
+- [x] **Step 1: Write failing resolver tests**
 
 Add to `tests/component-binding.test.js` imports:
 
@@ -149,7 +166,7 @@ test('style strategy report summarizes non-fallback binding decisions', () => {
 });
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -159,7 +176,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: FAIL with `ERR_MODULE_NOT_FOUND` for `src/codegen/binding/style-strategy.js`.
 
-- [ ] **Step 3: Implement resolver**
+- [x] **Step 3: Implement resolver**
 
 Create `src/codegen/binding/style-strategy.js`:
 
@@ -290,7 +307,7 @@ export function buildStyleStrategyReport({ bindingReport = {}, themeResults = {}
 }
 ```
 
-- [ ] **Step 4: Run focused tests**
+- [x] **Step 4: Run focused tests**
 
 Run:
 
@@ -300,7 +317,7 @@ pnpm exec node --test tests/component-binding.test.js
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/binding/style-strategy.js tests/component-binding.test.js
@@ -327,7 +344,7 @@ git commit -m "feat: add style strategy resolver"
   - `decision.styleStrategy`
   - shared override/rejection reasons that include style-strategy decisions
 
-- [ ] **Step 1: Add failing theme-first style-policy test**
+- [x] **Step 1: Add failing theme-first style-policy test**
 
 In `tests/component-binding.test.js`, extend `style policy prefers theme and safe props before blocked overrides` with:
 
@@ -338,7 +355,7 @@ assert.equal(Object.hasOwn(result.wrapperStyle, 'height'), false);
 
 Expected behavior: when `themeDelta.controlHeight` already targets the design height, `resolveStyleForComponent` must not add a per-component wrapper `height`.
 
-- [ ] **Step 2: Add failing engine styleStrategy test**
+- [x] **Step 2: Add failing engine styleStrategy test**
 
 Add after `binding engine exposes explainable candidate metadata and stable ranking`:
 
@@ -374,18 +391,16 @@ test('binding engine attaches style strategy to selected component decisions', (
 });
 ```
 
-- [ ] **Step 3: Add failing shared override metadata test**
+- [x] **Step 3: Add failing shared override metadata test**
 
-In `tests/project-aware-binding.test.js`, extend `patch plans preserve project-aware metadata on patches and rejections` after `sharedPlan` is created:
+In `tests/project-aware-binding.test.js`, extend `patch plans preserve project-aware metadata on patches and rejections` by adding a synthetic `styleStrategy` to the binding decision and asserting:
 
 ```js
-sharedPlan.patches[0].reasons.push('style-strategy.shared-override');
 assert.ok(sharedPlan.patches[0].reasons.includes('style-strategy.shared-override'));
+assert.ok(sharedPlan.rejected[0].reasons.includes('style-strategy.manual-review'));
 ```
 
-Then replace the manual push with implementation-driven evidence in Step 6.
-
-- [ ] **Step 4: Run focused tests and verify failure**
+- [x] **Step 4: Run focused tests and verify failure**
 
 Run:
 
@@ -395,7 +410,7 @@ pnpm exec node --test tests/component-binding.test.js tests/project-aware-bindin
 
 Expected: FAIL because `themeCoveredProperties`, `decision.styleStrategy`, and strategy evidence are not implemented.
 
-- [ ] **Step 5: Update style policy**
+- [x] **Step 5: Update style policy**
 
 Modify `src/codegen/binding/style-policy.js`:
 
@@ -430,7 +445,7 @@ if (
 
 Return `themeCoveredProperties` with the existing style-resolution object.
 
-- [ ] **Step 6: Attach style strategy in engine**
+- [x] **Step 6: Attach style strategy in engine**
 
 Modify `src/codegen/binding/engine.js`:
 
@@ -461,7 +476,7 @@ return {
 };
 ```
 
-- [ ] **Step 7: Use style strategy in shared override plan**
+- [x] **Step 7: Use style strategy in shared override plan**
 
 Modify `src/codegen/binding/patch-plan.js` metadata for shared overrides so strategy reasons are included:
 
@@ -484,13 +499,14 @@ const metadata = metadataFrom(
 );
 ```
 
-In the project-aware test, remove the temporary `sharedPlan.patches[0].reasons.push(...)` line and keep:
+In the project-aware test, keep the implementation-driven assertions:
 
 ```js
 assert.ok(sharedPlan.patches[0].reasons.includes('style-strategy.shared-override'));
+assert.ok(sharedPlan.rejected[0].reasons.includes('style-strategy.manual-review'));
 ```
 
-- [ ] **Step 8: Run focused tests**
+- [x] **Step 8: Run focused tests**
 
 Run:
 
@@ -500,7 +516,7 @@ pnpm exec node --test tests/component-binding.test.js tests/project-aware-bindin
 
 Expected: PASS.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/codegen/binding/style-policy.js src/codegen/binding/engine.js src/codegen/binding/patch-plan.js tests/component-binding.test.js tests/project-aware-binding.test.js
@@ -522,7 +538,7 @@ git commit -m "feat: apply theme-first style strategy evidence"
   - `style-strategy-report.json`
   - returned file entry `{ path, role: 'style-strategy-report' }`
 
-- [ ] **Step 1: Add failing Vue artifact test**
+- [x] **Step 1: Add failing Vue artifact test**
 
 In `tests/vue-codegen.test.js`, inside `generateVueUi component profile writes binding and theme reports`, add:
 
@@ -544,7 +560,7 @@ assert.equal(styleStrategyPath, join(outDir, 'style-strategy-report.json'));
 assert.ok(report.files.some((file) => file.role === 'style-strategy-report'));
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -554,7 +570,7 @@ pnpm exec node --test tests/vue-codegen.test.js
 
 Expected: FAIL because `style-strategy-report.json` is not emitted.
 
-- [ ] **Step 3: Write report in Vue generation**
+- [x] **Step 3: Write report in Vue generation**
 
 Modify `src/codegen/vue.js`:
 
@@ -588,7 +604,7 @@ When writing component reports:
 await writeGenerationReport({ reportPath: styleStrategyReportPath, report: styleStrategyReport });
 ```
 
-- [ ] **Step 4: Run focused tests**
+- [x] **Step 4: Run focused tests**
 
 Run:
 
@@ -598,7 +614,7 @@ pnpm exec node --test tests/vue-codegen.test.js
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/codegen/vue.js tests/vue-codegen.test.js
@@ -621,7 +637,7 @@ git commit -m "feat: emit Vue style strategy report"
   - smoke summary field `styleStrategyReport`
   - implementation status in this plan
 
-- [ ] **Step 1: Add failing docs/smoke assertions**
+- [x] **Step 1: Add failing docs/smoke assertions**
 
 In `tests/vue-codegen.test.js`, extend the README/smoke test assertions:
 
@@ -632,7 +648,7 @@ assert.match(readme, /theme-first style/i);
 assert.match(smoke, /styleStrategyReport/);
 ```
 
-- [ ] **Step 2: Run tests and verify failure**
+- [x] **Step 2: Run tests and verify failure**
 
 Run:
 
@@ -642,7 +658,7 @@ pnpm exec node --test tests/vue-codegen.test.js
 
 Expected: FAIL because README and smoke do not mention v10.2.
 
-- [ ] **Step 3: Update smoke output**
+- [x] **Step 3: Update smoke output**
 
 In `scripts/smoke-agent.mjs`, add under `integrationPack.verificationSummary`:
 
@@ -652,7 +668,7 @@ styleStrategyReport: integrationPack.structuredContent.codegen.files.some((file)
 ))
 ```
 
-- [ ] **Step 4: Update README**
+- [x] **Step 4: Update README**
 
 Add after the v10.1 section:
 
@@ -670,7 +686,7 @@ internal styling in review-only diagnostics. It does not add new target-project
 write classes, install packages, or run target project code.
 ```
 
-- [ ] **Step 5: Run focused and full verification**
+- [x] **Step 5: Run focused and full verification**
 
 Run:
 
@@ -685,7 +701,7 @@ rg -n "exec\\(|spawn\\(|pnpm install|npm install|yarn add|rm -rf|:deep|::v-deep|
 
 Expected: tests pass; smoke includes `styleStrategyReport: true`; diff check clean; safety scans only hit validators, tests, docs, smoke field names, style strategy implementation, and existing guarded safety code.
 
-- [ ] **Step 6: Update implementation status**
+- [x] **Step 6: Update implementation status**
 
 Add near the top of this plan:
 
@@ -708,7 +724,7 @@ Verification completed:
 - Safety scans produced only expected hits in docs, tests, validators, smoke, style strategy code, and existing guarded safety code.
 ```
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add README.md scripts/smoke-agent.mjs tests/vue-codegen.test.js docs/superpowers/plans/2026-07-05-pixelrosetta-v10-2-theme-style-strategy-resolver.md

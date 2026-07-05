@@ -550,6 +550,9 @@ async function main() {
           rankingEvidence: verifiedIntegrationArtifacts.componentMap.entries.filter((entry) => (
             entry.ranking?.scoreBreakdown
           )).length,
+          styleStrategyReport: integrationPack.structuredContent.codegen.files.some((file) => (
+            file.path.endsWith('style-strategy-report.json')
+          )),
           adapterLockAdapters: verifiedIntegrationArtifacts.adapterLock.adapters.length,
           validationStatus: verifiedIntegrationArtifacts.validationReport.status,
           validationDiagnostics: verifiedIntegrationArtifacts.validationReport.diagnostics.length
