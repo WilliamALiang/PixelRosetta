@@ -8,6 +8,17 @@
 
 **Tech Stack:** Node.js 22, ESM JavaScript, Node built-in test runner, deterministic JSON artifacts, existing PixelRosetta artifact helpers, no runtime network access, no dependency installation, no target-project execution.
 
+## Implementation Status (2026-07-05)
+
+Status: implemented and locally verified on branch `pixelrosetta-v6-project-integration-pack`.
+
+- Added v9.1 guarded repair schema, safety checks, and deterministic CSS patch validation.
+- Added guarded repair evidence loading and plan creation from v8 handoff plus v7 quality repair plan.
+- Added explicit-acceptance guarded apply with dry-run support and allowlisted PixelRosetta CSS patch writes.
+- Exposed v9.1 through CLI, MCP, public exports, TypeScript declarations, README, and agent smoke.
+- Preserved v9.2 component mapping repair and v9.3 project integration repair as documented future phases.
+- Verified with focused v9.1 tests (66 pass), safety regression tests (92 pass), `pnpm test` (299 pass), `pnpm exec node scripts/smoke-agent.mjs`, `git diff --check HEAD`, and safety scans.
+
 ## Global Constraints
 
 - v9.1 never runs Vite, package managers, browser automation, target-project tests, or generated Vue code.
