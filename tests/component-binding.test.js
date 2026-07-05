@@ -17,6 +17,11 @@ import {
 } from '../src/codegen/binding/ranking.js';
 import { assignSlots } from '../src/codegen/binding/slots.js';
 import { resolveStyleForComponent } from '../src/codegen/binding/style-policy.js';
+import {
+  STYLE_STRATEGY_SCHEMA_VERSION,
+  buildStyleStrategyReport,
+  resolveStyleStrategyForDecision
+} from '../src/codegen/binding/style-strategy.js';
 import { analyzeThemeDelta, builtInAdapters, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
 import { buildComponentMap } from '../src/codegen/integration/component-map.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
@@ -383,6 +388,85 @@ test('style policy prefers theme and safe props before blocked overrides', () =>
   assert.deepEqual(result.propsApplied, { type: 'primary' });
   assert.ok(result.ignored.includes('internal-padding'));
   assert.equal(result.fallback, false);
+});
+
+test('style strategy resolver classifies theme, shared override, and manual review decisions', () => {
+  const decision = {
+    selected: {
+      library: 'vant',
+      component: 'VanButton',
+      stylePolicy: { mode: 'theme-first', allowSharedOverride: true, allowComponentOverride: false }
+    },
+    semanticNode: { sourceLayerIds: ['primary-submit'] },
+    styleResolution: {
+      themeTokensApplied: {},
+      cssVarsApplied: { '--van-primary-color': '#2563eb' },
+      wrapperStyle: { width: '168px' },
+      ignored: ['internal-padding']
+    }
+  };
+  const strategy = resolveStyleStrategyForDecision({
+    decision,
+    themeResult: {
+      themeDelta: {
+        primaryColor: {
+          current: '#1989fa',
+          target: '#2563eb',
+          strategy: 'css-var',
+          variable: '--van-primary-color'
+        }
+      }
+    }
+  });
+
+  assert.equal(strategy.themeFirst, true);
+  assert.deepEqual(strategy.decisions.map((item) => item.strategy), ['css-var', 'shared-override', 'manual-review']);
+  assert.equal(strategy.decisions[0].property, 'primaryColor');
+  assert.equal(strategy.decisions[0].target, '#2563eb');
+  assert.ok(strategy.decisions[0].reasons.includes('theme-first.css-var'));
+  assert.ok(strategy.decisions[1].reasons.includes('stylePolicy.allowSharedOverride'));
+  assert.ok(strategy.decisions[2].reasons.includes('stylePolicy.manualReview'));
+  assert.equal(strategy.summary.cssVarCount, 1);
+  assert.equal(strategy.summary.sharedOverrideCount, 1);
+  assert.equal(strategy.summary.manualReviewCount, 1);
+  assert.equal(strategy.status, 'needs-review');
+});
+
+test('style strategy report summarizes non-fallback binding decisions', () => {
+  const report = buildStyleStrategyReport({
+    bindingReport: {
+      decisions: [
+        {
+          fallback: false,
+          selected: { library: 'ant-design-vue', component: 'AButton', stylePolicy: { mode: 'theme-first' } },
+          semanticNode: { sourceLayerIds: ['primary-submit'] },
+          styleResolution: {
+            themeTokensApplied: { controlHeight: 28 },
+            cssVarsApplied: {},
+            wrapperStyle: {},
+            ignored: []
+          }
+        },
+        {
+          fallback: true,
+          selected: null,
+          styleResolution: null
+        }
+      ]
+    },
+    themeResults: {
+      'ant-design-vue': {
+        themeDelta: {
+          controlHeight: { current: 32, target: 28, strategy: 'theme-token', path: 'theme.token.controlHeight' }
+        }
+      }
+    }
+  });
+
+  assert.equal(report.schemaVersion, STYLE_STRATEGY_SCHEMA_VERSION);
+  assert.equal(report.entries.length, 1);
+  assert.equal(report.summary.themeTokenCount, 1);
+  assert.equal(report.summary.totalEntries, 1);
 });
 
 test('slot assignment maps card header and action regions to named slots', () => {
