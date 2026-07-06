@@ -60,6 +60,11 @@ export {
 } from './codegen/review/report.js';
 
 export {
+  REVIEW_ACTIONS_SCHEMA_VERSION,
+  reviewActionsToFeedbackMemory
+} from './codegen/review/actions.js';
+
+export {
   THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION,
   createThemeGuardedRepairPlan
 } from './codegen/guarded-repair/theme-suggestions.js';

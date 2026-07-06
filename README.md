@@ -727,6 +727,12 @@ and feedback memory summaries. `createReviewReport` accepts
 and renders section/severity filters without external scripts, styles, fonts,
 network resources, or target-project commands.
 
+v13.6 adds `reviewActionsToFeedbackMemory` for explicit local review decisions.
+The input action payload is identified by `pixelrosetta.review-actions.v1`, and
+the output is project-scoped `pixelrosetta.feedback-memory.v1`. PixelRosetta
+does not infer approval from viewing a report; only explicit accepted, approved,
+rejected, or pending action objects are converted.
+
 ### v11.4 Feedback Memory Loop
 
 v11.4 defines `pixelrosetta.feedback-memory.v1` for project-scoped feedback

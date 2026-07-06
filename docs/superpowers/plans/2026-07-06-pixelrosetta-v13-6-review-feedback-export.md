@@ -20,7 +20,7 @@ lets future generation reuse accepted component, slot, theme, and style choices.
 
 ## Implementation Status (2026-07-06)
 
-Status: planned.
+Status: implemented and verified.
 
 ### Task 1: Review Actions To Feedback Memory
 
@@ -35,10 +35,9 @@ Status: planned.
 - Produces: `REVIEW_ACTIONS_SCHEMA_VERSION`
 - Produces: `reviewActionsToFeedbackMemory({ projectFingerprint, actions })`
 
-- [ ] Add tests for accepted, rejected, and invalid action records.
-- [ ] Implement deterministic feedback memory conversion.
-- [ ] Export public API and types.
-- [ ] Document v13.6 feedback export.
-- [ ] Run `pnpm exec node --test tests/review-actions.test.js`.
-- [ ] Commit with `git commit -m "feat: export review actions as feedback memory"`.
-
+- [x] Add tests for accepted, rejected, and invalid action records.
+- [x] Implement deterministic feedback memory conversion.
+- [x] Export public API and types.
+- [x] Document v13.6 feedback export.
+- [x] Run `pnpm exec node --test tests/review-actions.test.js`.
+- [x] Commit with `git commit -m "feat: export review actions as feedback memory"`.
