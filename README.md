@@ -699,6 +699,11 @@ strategies while preserving absolute positioning for ambiguous nodes. The
 generation report includes `responsiveCss.enabled`, `responsiveCss.blockCount`,
 and `responsive.css.*` diagnostics so agents can review fallback risk.
 
+v13.4 adds `inferBreakpointResponsiveLayout` and an opt-in
+`responsiveBreakpoints: true` Vue generation option. The report uses schema
+`pixelrosetta.responsive-breakpoints.v1` and summarizes mobile, tablet, and
+desktop responsive risk without changing generated CSS.
+
 ### v11.3 Human Review Report
 
 v11.3 adds a deterministic local HTML review artifact,

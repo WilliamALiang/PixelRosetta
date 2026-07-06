@@ -25,6 +25,7 @@ import { buildProjectAdapter } from './binding/project-adapter.js';
 import { scanVueProject } from './binding/project-scan.js';
 import { COMPONENT_MAP_SCHEMA_VERSION, readComponentMap } from './integration/component-map.js';
 import { writeIntegrationPack } from './integration/pack.js';
+import { inferBreakpointResponsiveLayout } from './layout/breakpoints.js';
 import { inferPageResponsiveLayout } from './layout/responsive.js';
 import { buildResponsiveCss } from './layout/responsive-css.js';
 import { componentMapFromFeedback, normalizeFeedbackMemory } from './memory/feedback.js';
@@ -278,7 +279,8 @@ export async function generateVueUi(spec, {
   integrationPack = false,
   bindingMemoryFile = null,
   feedbackMemoryFile = null,
-  responsiveCss = false
+  responsiveCss = false,
+  responsiveBreakpoints = false
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const appPath = join(outDir, 'App.vue');
@@ -301,6 +303,14 @@ export async function generateVueUi(spec, {
         cssBlocks: [],
         diagnostics: []
       };
+  const responsiveBreakpointReport = responsiveBreakpoints
+    ? inferBreakpointResponsiveLayout({ pageSpec: spec })
+    : {
+        schemaVersion: 'pixelrosetta.responsive-breakpoints.v1',
+        enabled: false,
+        breakpoints: [],
+        summary: { breakpointCount: 0, lowRiskCount: 0, reviewCount: 0, absoluteCount: 0 }
+      };
   const files = [
     { path: appPath, role: 'vue-sfc' },
     { path: reportPath, role: 'report' }
@@ -317,6 +327,10 @@ export async function generateVueUi(spec, {
       enabled: Boolean(responsiveCss),
       blockCount: responsiveCssReport.cssBlocks.length,
       diagnostics: responsiveCssReport.diagnostics
+    },
+    responsiveBreakpoints: {
+      ...responsiveBreakpointReport,
+      enabled: Boolean(responsiveBreakpoints)
     }
   });
   const config = normalizeBindingConfig(componentBindingConfig ?? {

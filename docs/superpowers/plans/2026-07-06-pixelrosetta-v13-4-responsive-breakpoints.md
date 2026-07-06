@@ -18,7 +18,7 @@
 
 ## Implementation Status (2026-07-06)
 
-Status: planned.
+Status: implemented and verified.
 
 ### Task 1: Breakpoint Responsive Report
 
@@ -36,11 +36,10 @@ Status: planned.
 - Produces: `inferBreakpointResponsiveLayout({ pageSpec, breakpoints? })`
 - Vue option: `responsiveBreakpoints?: boolean`
 
-- [ ] Add tests for default mobile/tablet/desktop breakpoints.
-- [ ] Implement report summary and per-breakpoint risk counts.
-- [ ] Wire opt-in report into Vue generation.
-- [ ] Export public API and types.
-- [ ] Document v13.4 breakpoint reports.
-- [ ] Run `pnpm exec node --test tests/responsive-breakpoints.test.js tests/vue-codegen.test.js`.
-- [ ] Commit with `git commit -m "feat: add responsive breakpoint reports"`.
-
+- [x] Add tests for default mobile/tablet/desktop breakpoints.
+- [x] Implement report summary and per-breakpoint risk counts.
+- [x] Wire opt-in report into Vue generation.
+- [x] Export public API and types.
+- [x] Document v13.4 breakpoint reports.
+- [x] Run `pnpm exec node --test tests/responsive-breakpoints.test.js tests/vue-codegen.test.js`.
+- [x] Commit with `git commit -m "feat: add responsive breakpoint reports"`.

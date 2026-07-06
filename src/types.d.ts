@@ -621,6 +621,7 @@ export interface GenerateVueUiOptions {
   bindingMemoryFile?: string | null;
   feedbackMemoryFile?: string | null;
   responsiveCss?: boolean;
+  responsiveBreakpoints?: boolean;
 }
 
 export interface GenerateVueUiResult {
@@ -638,6 +639,7 @@ export interface VueGenerationReport {
   sourceLayerIds: string[];
   responsiveLayout: ResponsiveLayoutReport;
   responsiveCss: ResponsiveCssReport;
+  responsiveBreakpoints?: Record<string, unknown>;
 }
 
 export type IntegrationStatus = 'pass' | 'warn' | 'block';
@@ -1134,6 +1136,7 @@ export const ADAPTER_AUTHORING_KIT_SCHEMA_VERSION: 'pixelrosetta.adapter-authori
 export const COMPOSITION_PLAN_SCHEMA_VERSION: 'pixelrosetta.composition-plan.v1';
 export const RESPONSIVE_LAYOUT_SCHEMA_VERSION: 'pixelrosetta.responsive-layout.v1';
 export const RESPONSIVE_CSS_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-css.v1';
+export const RESPONSIVE_BREAKPOINT_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-breakpoints.v1';
 export const REVIEW_REPORT_SCHEMA_VERSION: 'pixelrosetta.review-report.v1';
 export const THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION: 'pixelrosetta.theme-guarded-suggestions.v1';
 export const FEEDBACK_MEMORY_SCHEMA_VERSION: 'pixelrosetta.feedback-memory.v1';
@@ -1195,6 +1198,11 @@ export function runVueProjectCompatibilityMatrix(options: {
 export function inferResponsiveLayout(node?: LayoutNode | Record<string, unknown>): Record<string, unknown>;
 export function inferPageResponsiveLayout(pageSpec?: AgentPageSpec | Record<string, unknown>): Record<string, unknown>;
 export function buildResponsiveCss(options?: { responsiveLayout?: Record<string, unknown> }): Record<string, unknown>;
+export const DEFAULT_RESPONSIVE_BREAKPOINTS: Array<{ id: string; width: number }>;
+export function inferBreakpointResponsiveLayout(options?: {
+  pageSpec?: AgentPageSpec | Record<string, unknown>;
+  breakpoints?: Array<{ id: string; width: number }>;
+}): Record<string, unknown>;
 export function normalizeAdapterToV3(adapter?: Record<string, unknown>): Record<string, unknown>;
 export function validateAdapterV3(adapter?: Record<string, unknown>): Record<string, unknown>;
 export function adapterRegistrySummary(adapter?: Record<string, unknown>): Record<string, unknown>;

@@ -126,6 +126,29 @@ test('generateVueUi appends responsive CSS only when requested', async () => {
   assert.ok(report.responsiveCss.diagnostics.some((entry) => entry.code === 'responsive.css.absoluteFallback'));
 });
 
+test('generateVueUi writes responsive breakpoint report only when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-breakpoints-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+  spec.layoutTree.layoutHints = {
+    autoLayout: {
+      mode: 'stack',
+      axis: 'vertical',
+      spacing: 16,
+      padding: { top: 24, right: 24, bottom: 24, left: 24 }
+    }
+  };
+
+  const result = await generateVueUi(spec, { outDir, responsiveBreakpoints: true });
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(report.responsiveBreakpoints.schemaVersion, 'pixelrosetta.responsive-breakpoints.v1');
+  assert.equal(report.responsiveBreakpoints.enabled, true);
+  assert.deepEqual(report.responsiveBreakpoints.breakpoints.map((entry) => entry.id), ['mobile', 'tablet', 'desktop']);
+});
+
 test('public types expose v9.1 and v9.2 guarded repair loop', async () => {
   const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
 

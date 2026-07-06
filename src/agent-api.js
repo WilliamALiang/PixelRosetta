@@ -49,6 +49,12 @@ export {
 } from './codegen/layout/responsive-css.js';
 
 export {
+  RESPONSIVE_BREAKPOINT_REPORT_SCHEMA_VERSION,
+  DEFAULT_RESPONSIVE_BREAKPOINTS,
+  inferBreakpointResponsiveLayout
+} from './codegen/layout/breakpoints.js';
+
+export {
   REVIEW_REPORT_SCHEMA_VERSION,
   createReviewReport
 } from './codegen/review/report.js';
