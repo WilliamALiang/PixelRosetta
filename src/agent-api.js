@@ -28,6 +28,11 @@ export {
 } from './codegen/binding/conformance.js';
 
 export {
+  ADAPTER_AUTHORING_KIT_SCHEMA_VERSION,
+  createAdapterAuthoringKit
+} from './codegen/binding/adapter-authoring.js';
+
+export {
   RESPONSIVE_LAYOUT_SCHEMA_VERSION,
   inferResponsiveLayout,
   inferPageResponsiveLayout

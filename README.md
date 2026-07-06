@@ -646,6 +646,13 @@ The report schema is `pixelrosetta.adapter-conformance.v1` and summarizes
 adapter validity, role coverage, slot contract coverage, theme surface counts,
 and unsafe style-policy diagnostics.
 
+v13.2 adds `createAdapterAuthoringKit` with schema
+`pixelrosetta.adapter-authoring-kit.v1`. It generates a JSON-only SDK v3
+adapter template, starter fixtures, required role and slot checklists, and a
+conformance command hint for third-party Vue component libraries. Generated
+templates use plural `componentLibraries` and contain no executable adapter
+fields.
+
 v12.3 adds slot-aware Vue composition for component bindings. Card-like layout
 nodes can infer conservative `header`/`actions`/`body` regions from child
 geometry, map those regions only to slots declared by the adapter, record

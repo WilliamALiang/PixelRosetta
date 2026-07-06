@@ -1130,6 +1130,7 @@ export const PROJECT_COMPATIBILITY_REPORT_SCHEMA_VERSION: 'pixelrosetta.project-
 export const ADAPTER_SDK_V3_SCHEMA_VERSION: 'pixelrosetta.adapter.v3';
 export const ADAPTER_REGISTRY_SUMMARY_SCHEMA_VERSION: 'pixelrosetta.adapter-registry-summary.v1';
 export const ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION: 'pixelrosetta.adapter-conformance.v1';
+export const ADAPTER_AUTHORING_KIT_SCHEMA_VERSION: 'pixelrosetta.adapter-authoring-kit.v1';
 export const RESPONSIVE_LAYOUT_SCHEMA_VERSION: 'pixelrosetta.responsive-layout.v1';
 export const RESPONSIVE_CSS_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-css.v1';
 export const REVIEW_REPORT_SCHEMA_VERSION: 'pixelrosetta.review-report.v1';
@@ -1200,6 +1201,14 @@ export function runAdapterConformance(options?: {
   adapters?: Array<Record<string, unknown>>;
   requiredRoles?: string[];
   requiredSlots?: Record<string, string[]>;
+}): Record<string, unknown>;
+export function createAdapterAuthoringKit(options?: {
+  adapterId: string;
+  displayName?: string | null;
+  packageName?: string | null;
+  versionRange?: string;
+  components?: Array<Record<string, unknown>> | null;
+  requiredRoles?: string[];
 }): Record<string, unknown>;
 export function createThemeGuardedRepairPlan(options?: {
   themeCompilerReport?: Record<string, unknown>;

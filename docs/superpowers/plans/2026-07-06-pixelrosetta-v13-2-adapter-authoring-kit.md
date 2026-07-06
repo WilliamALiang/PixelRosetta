@@ -18,7 +18,7 @@
 
 ## Implementation Status (2026-07-06)
 
-Status: planned.
+Status: implemented and verified.
 
 ### Task 1: Adapter Authoring Kit Helper
 
@@ -33,11 +33,10 @@ Status: planned.
 - Produces: `ADAPTER_AUTHORING_KIT_SCHEMA_VERSION`
 - Produces: `createAdapterAuthoringKit({ adapterId, displayName?, packageName?, components? })`
 
-- [ ] Add tests for safe SDK v3 template generation.
-- [ ] Implement starter fixtures and checklist generation.
-- [ ] Verify generated template passes adapter v3 validation after normalization.
-- [ ] Export public API and types.
-- [ ] Document v13.2 adapter authoring workflow.
-- [ ] Run `pnpm exec node --test tests/adapter-authoring.test.js`.
-- [ ] Commit with `git commit -m "feat: add adapter authoring kit"`.
-
+- [x] Add tests for safe SDK v3 template generation.
+- [x] Implement starter fixtures and checklist generation.
+- [x] Verify generated template passes adapter v3 validation after normalization.
+- [x] Export public API and types.
+- [x] Document v13.2 adapter authoring workflow.
+- [x] Run `pnpm exec node --test tests/adapter-authoring.test.js`.
+- [x] Commit with `git commit -m "feat: add adapter authoring kit"`.
