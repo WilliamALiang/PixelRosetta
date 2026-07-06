@@ -1133,6 +1133,7 @@ export const ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION: 'pixelrosetta.adapter-co
 export const RESPONSIVE_LAYOUT_SCHEMA_VERSION: 'pixelrosetta.responsive-layout.v1';
 export const RESPONSIVE_CSS_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-css.v1';
 export const REVIEW_REPORT_SCHEMA_VERSION: 'pixelrosetta.review-report.v1';
+export const THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION: 'pixelrosetta.theme-guarded-suggestions.v1';
 export const FEEDBACK_MEMORY_SCHEMA_VERSION: 'pixelrosetta.feedback-memory.v1';
 export const THEME_COMPILER_REPORT_SCHEMA_VERSION: 'pixelrosetta.theme-compiler.v1';
 
@@ -1199,6 +1200,10 @@ export function runAdapterConformance(options?: {
   adapters?: Array<Record<string, unknown>>;
   requiredRoles?: string[];
   requiredSlots?: Record<string, string[]>;
+}): Record<string, unknown>;
+export function createThemeGuardedRepairPlan(options?: {
+  themeCompilerReport?: Record<string, unknown>;
+  targetPath?: string;
 }): Record<string, unknown>;
 export function normalizeFeedbackMemory(memory?: Record<string, unknown>): Record<string, unknown>;
 export function memoryForProject(memory?: Record<string, unknown>, projectFingerprint?: string | null): Record<string, unknown> | null;

@@ -19,7 +19,7 @@
 
 ## Implementation Status (2026-07-06)
 
-Status: planned.
+Status: implemented and verified.
 
 ### Task 1: Theme Compiler Suggestion Converter
 
@@ -34,11 +34,10 @@ Status: planned.
 - Produces: `THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION`
 - Produces: `createThemeGuardedRepairPlan({ themeCompilerReport, targetPath? })`
 
-- [ ] Add tests for CSS variable suggestions and unsupported fallback diagnostics.
-- [ ] Implement conversion to quality repair plan suggestions.
-- [ ] Verify converted suggestions can feed `createGuardedRepairPlan` for `theme-css-write`.
-- [ ] Export public API and types.
-- [ ] Document v13.1 theme guarded workflow.
-- [ ] Run `pnpm exec node --test tests/theme-guarded-suggestions.test.js`.
-- [ ] Commit with `git commit -m "feat: convert theme compiler output to guarded suggestions"`.
-
+- [x] Add tests for CSS variable suggestions and unsupported fallback diagnostics.
+- [x] Implement conversion to quality repair plan suggestions.
+- [x] Verify converted suggestions can feed `createGuardedRepairPlan` for `theme-css-write`.
+- [x] Export public API and types.
+- [x] Document v13.1 theme guarded workflow.
+- [x] Run `pnpm exec node --test tests/theme-guarded-suggestions.test.js`.
+- [x] Commit with `git commit -m "feat: convert theme compiler output to guarded suggestions"`.

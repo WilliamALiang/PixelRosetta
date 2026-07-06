@@ -44,6 +44,11 @@ export {
 } from './codegen/review/report.js';
 
 export {
+  THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION,
+  createThemeGuardedRepairPlan
+} from './codegen/guarded-repair/theme-suggestions.js';
+
+export {
   FEEDBACK_MEMORY_SCHEMA_VERSION,
   normalizeFeedbackMemory,
   memoryForProject,

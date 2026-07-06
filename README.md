@@ -660,6 +660,11 @@ priority explicit for agents: use detected project theme first, fall back to
 library defaults when no project theme exists, and only then consider shared
 or local style overrides.
 
+v13.1 adds `createThemeGuardedRepairPlan`, which converts safe theme compiler
+CSS custom property entries into `theme-token-adjustment` suggestions inside a
+`pixelrosetta.quality-repair-plan.v1` artifact. Actual project writes still go
+through the existing guarded repair plan and accepted-id apply flow.
+
 ### v11.2 Responsive Layout Inference
 
 v11.2 adds a read-only responsive layout analyzer for Page Spec geometry and
