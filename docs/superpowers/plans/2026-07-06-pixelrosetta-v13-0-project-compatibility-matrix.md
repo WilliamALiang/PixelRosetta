@@ -19,7 +19,7 @@
 
 ## Implementation Status (2026-07-06)
 
-Status: planned.
+Status: implemented and verified.
 
 ### Task 1: Compatibility Matrix Runner
 
@@ -34,11 +34,10 @@ Status: planned.
 - Produces: `PROJECT_COMPATIBILITY_REPORT_SCHEMA_VERSION`
 - Produces: `runVueProjectCompatibilityMatrix({ pageSpec, cases, outDir, generateVueUi? })`
 
-- [ ] Add tests that create Ant Design Vue, Vant, and mixed project fixtures.
-- [ ] Implement the matrix runner with per-case output directories.
-- [ ] Summarize artifact presence and integration validation status.
-- [ ] Export public API and types.
-- [ ] Document v13.0 matrix workflow.
-- [ ] Run `pnpm exec node --test tests/project-compatibility.test.js`.
-- [ ] Commit with `git commit -m "feat: add vue project compatibility matrix"`.
-
+- [x] Add tests that create Ant Design Vue, Vant, and mixed project fixtures.
+- [x] Implement the matrix runner with per-case output directories.
+- [x] Summarize artifact presence and integration validation status.
+- [x] Export public API and types.
+- [x] Document v13.0 matrix workflow.
+- [x] Run `pnpm exec node --test tests/project-compatibility.test.js`.
+- [x] Commit with `git commit -m "feat: add vue project compatibility matrix"`.

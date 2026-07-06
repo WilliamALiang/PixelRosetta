@@ -10,6 +10,11 @@ export {
 } from './evaluation/corpus.js';
 
 export {
+  PROJECT_COMPATIBILITY_REPORT_SCHEMA_VERSION,
+  runVueProjectCompatibilityMatrix
+} from './evaluation/project-compatibility.js';
+
+export {
   ADAPTER_SDK_V3_SCHEMA_VERSION,
   ADAPTER_REGISTRY_SUMMARY_SCHEMA_VERSION,
   normalizeAdapterToV3,

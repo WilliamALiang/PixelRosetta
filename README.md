@@ -622,6 +622,14 @@ The corpus runner is local-only. It does not fetch external Sketch files, instal
 dependencies, run Vite, execute target project code, or write outside the
 provided benchmark output directory.
 
+v13.0 adds a local Vue project compatibility matrix through
+`runVueProjectCompatibilityMatrix`. Agents can pass checked-in or temporary Vue
+project fixtures for Ant Design Vue, Vant, and mixed-library projects. The
+runner calls existing Vue generation with project-aware integration-pack options,
+writes each case under the matrix `outDir`, and emits
+`pixelrosetta.project-compatibility.v1` without running target project scripts or
+mutating project files.
+
 ### v11.1 Adapter SDK v3 Registry
 
 v11.1 adds a JSON-only Adapter SDK v3 registry layer for Vue component-library

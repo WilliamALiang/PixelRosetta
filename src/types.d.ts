@@ -1126,6 +1126,7 @@ export interface ValidateComponentAdapterResult {
 export const AGENT_API_SCHEMA_VERSION: 'pixelrosetta.agent-api.v1';
 export const BENCHMARK_CORPUS_SCHEMA_VERSION: 'pixelrosetta.benchmark-corpus.v1';
 export const BENCHMARK_REPORT_SCHEMA_VERSION: 'pixelrosetta.benchmark-report.v1';
+export const PROJECT_COMPATIBILITY_REPORT_SCHEMA_VERSION: 'pixelrosetta.project-compatibility.v1';
 export const ADAPTER_SDK_V3_SCHEMA_VERSION: 'pixelrosetta.adapter.v3';
 export const ADAPTER_REGISTRY_SUMMARY_SCHEMA_VERSION: 'pixelrosetta.adapter-registry-summary.v1';
 export const ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION: 'pixelrosetta.adapter-conformance.v1';
@@ -1174,6 +1175,19 @@ export function runBenchmarkCorpus(options: {
   manifestFile?: string;
   outDir: string;
   runner?: (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}): Promise<Record<string, unknown>>;
+export function runVueProjectCompatibilityMatrix(options: {
+  pageSpec: AgentPageSpec | Record<string, unknown>;
+  cases: Array<{
+    id: string;
+    name?: string;
+    projectRoot: string;
+    componentBindingConfig?: Record<string, unknown> | null;
+    integrationPack?: boolean;
+    responsiveCss?: boolean;
+  }>;
+  outDir: string;
+  generateVueUi?: (spec: Record<string, unknown>, options: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }): Promise<Record<string, unknown>>;
 export function inferResponsiveLayout(node?: LayoutNode | Record<string, unknown>): Record<string, unknown>;
 export function inferPageResponsiveLayout(pageSpec?: AgentPageSpec | Record<string, unknown>): Record<string, unknown>;
