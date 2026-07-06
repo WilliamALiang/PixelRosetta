@@ -79,3 +79,8 @@ export {
   THEME_COMPILER_REPORT_SCHEMA_VERSION,
   compileThemeStrategy
 } from './codegen/binding/theme-compiler.js';
+
+export {
+  AGENT_WORKFLOW_REPORT_SCHEMA_VERSION,
+  runAgentWorkflow
+} from './workflow/agent-workflow.js';

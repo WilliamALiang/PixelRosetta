@@ -1141,6 +1141,7 @@ export const REVIEW_REPORT_SCHEMA_VERSION: 'pixelrosetta.review-report.v1';
 export const THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION: 'pixelrosetta.theme-guarded-suggestions.v1';
 export const FEEDBACK_MEMORY_SCHEMA_VERSION: 'pixelrosetta.feedback-memory.v1';
 export const THEME_COMPILER_REPORT_SCHEMA_VERSION: 'pixelrosetta.theme-compiler.v1';
+export const AGENT_WORKFLOW_REPORT_SCHEMA_VERSION: 'pixelrosetta.agent-workflow.v1';
 
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
@@ -1255,3 +1256,12 @@ export function compileThemeStrategy(options?: {
   themeResults?: Record<string, unknown>;
   sharedOverridesPlan?: Record<string, unknown> | null;
 }): Record<string, unknown>;
+export function runAgentWorkflow(options?: {
+  pageSpec: AgentPageSpec | Record<string, unknown>;
+  outDir: string;
+  projectRoot?: string | null;
+  componentBindingConfig?: Record<string, unknown> | null;
+  responsiveCss?: boolean;
+  responsiveBreakpoints?: boolean;
+  feedbackMemoryFile?: string | null;
+}): Promise<Record<string, unknown>>;

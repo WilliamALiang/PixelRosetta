@@ -18,7 +18,7 @@
 
 ## Implementation Status (2026-07-06)
 
-Status: planned.
+Status: implemented and verified.
 
 ### Task 1: Agent Workflow Helper
 
@@ -33,10 +33,9 @@ Status: planned.
 - Produces: `AGENT_WORKFLOW_REPORT_SCHEMA_VERSION`
 - Produces: `runAgentWorkflow({ pageSpec, outDir, projectRoot?, componentBindingConfig?, responsiveCss?, responsiveBreakpoints? })`
 
-- [ ] Add tests for local Vue generation plus review report orchestration.
-- [ ] Implement artifact summary and status calculation.
-- [ ] Export public API and types.
-- [ ] Document v13.5 workflow helper.
-- [ ] Run `pnpm exec node --test tests/agent-workflow.test.js`.
-- [ ] Commit with `git commit -m "feat: add local agent workflow api"`.
-
+- [x] Add tests for local Vue generation plus review report orchestration.
+- [x] Implement artifact summary and status calculation.
+- [x] Export public API and types.
+- [x] Document v13.5 workflow helper.
+- [x] Run `pnpm exec node --test tests/agent-workflow.test.js`.
+- [x] Commit with `git commit -m "feat: add local agent workflow api"`.

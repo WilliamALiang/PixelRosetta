@@ -137,6 +137,11 @@ packaging, feedback memory lifecycle, and theme-first strategy reports. It does
 not change the package root export or execute target project code; artifact
 writers still require explicit caller-provided output paths.
 
+v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
+It orchestrates local Vue generation and `pixelrosetta.review.html` creation
+under one caller-provided `outDir`. It does not run target project code, apply
+guarded repairs, install packages, or write outside that artifact directory.
+
 ## MCP Wrappers
 
 ```js
