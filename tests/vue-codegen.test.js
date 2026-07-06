@@ -167,13 +167,16 @@ test('generateVueUi component profile writes binding and theme reports', async (
   const appPath = filePath(result, 'App.vue');
   const bindingsPath = filePath(result, 'component-bindings-report.json');
   const themePath = filePath(result, 'theme-delta-report.json');
+  const compositionPlanPath = filePath(result, 'composition-plan-report.json');
   const styleStrategyPath = filePath(result, 'style-strategy-report.json');
 
   const app = await readFile(appPath, 'utf8');
   const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
   const theme = JSON.parse(await readFile(themePath, 'utf8'));
+  const compositionPlan = JSON.parse(await readFile(compositionPlanPath, 'utf8'));
   const styleStrategy = JSON.parse(await readFile(styleStrategyPath, 'utf8'));
 
+  assert.equal(compositionPlanPath, join(outDir, 'composition-plan-report.json'));
   assert.equal(styleStrategyPath, join(outDir, 'style-strategy-report.json'));
   assert.match(app, /import \{ Button as AButton \} from 'ant-design-vue';/);
   assert.match(app, /<AButton/);
@@ -183,6 +186,8 @@ test('generateVueUi component profile writes binding and theme reports', async (
   assert.equal(styleStrategy.schemaVersion, 'pixelrosetta.style-strategy.v1');
   assert.ok(styleStrategy.entries.length > 0);
   assert.equal(typeof styleStrategy.summary.totalEntries, 'number');
+  assert.equal(compositionPlan.schemaVersion, 'pixelrosetta.composition-plan.v1');
+  assert.ok(compositionPlan.entries.some((entry) => entry.selected?.component === 'AButton'));
 });
 
 test('generateVueUi renders named Vue slots for card regions', async () => {

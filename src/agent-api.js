@@ -33,6 +33,11 @@ export {
 } from './codegen/binding/adapter-authoring.js';
 
 export {
+  COMPOSITION_PLAN_SCHEMA_VERSION,
+  createCompositionPlan
+} from './codegen/binding/composition-planner.js';
+
+export {
   RESPONSIVE_LAYOUT_SCHEMA_VERSION,
   inferResponsiveLayout,
   inferPageResponsiveLayout

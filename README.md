@@ -659,6 +659,12 @@ geometry, map those regions only to slots declared by the adapter, record
 `slotAssignments` in the binding report, and render safe Vue named slots such
 as `<template #title>` and `<template #extra>` in generated SFC output.
 
+v13.3 adds `createCompositionPlan` and writes
+`composition-plan-report.json` during component-profile Vue generation. The
+report uses schema `pixelrosetta.composition-plan.v1` and summarizes selected
+components, props, attrs, named slots, fallback entries, candidate counts, and
+reasons without changing generated Vue output.
+
 v12.4 adds a theme-first compiler report for project-aware Vue generation.
 `theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and
 orders styling decisions as `project-theme`, `official-theme`,

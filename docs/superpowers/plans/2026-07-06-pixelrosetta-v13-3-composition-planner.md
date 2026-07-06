@@ -18,7 +18,7 @@
 
 ## Implementation Status (2026-07-06)
 
-Status: planned.
+Status: implemented and verified.
 
 ### Task 1: Composition Planner Report
 
@@ -36,11 +36,10 @@ Status: planned.
 - Produces: `createCompositionPlan({ bindingReport })`
 - Vue output: `composition-plan-report.json` with role `composition-plan-report`
 
-- [ ] Add planner tests for props, named slots, fallback reasons, and diagnostics.
-- [ ] Implement deterministic report generation.
-- [ ] Wire the report into component-profile Vue generation.
-- [ ] Export public API and types.
-- [ ] Document v13.3 composition planning.
-- [ ] Run `pnpm exec node --test tests/composition-planner.test.js tests/vue-codegen.test.js`.
-- [ ] Commit with `git commit -m "feat: add vue composition planning report"`.
-
+- [x] Add planner tests for props, named slots, fallback reasons, and diagnostics.
+- [x] Implement deterministic report generation.
+- [x] Wire the report into component-profile Vue generation.
+- [x] Export public API and types.
+- [x] Document v13.3 composition planning.
+- [x] Run `pnpm exec node --test tests/composition-planner.test.js tests/vue-codegen.test.js`.
+- [x] Commit with `git commit -m "feat: add vue composition planning report"`.

@@ -18,6 +18,7 @@ import {
 import { antDesignVueAdapter } from './binding/adapters/ant-design-vue.js';
 import { vantAdapter } from './binding/adapters/vant.js';
 import { normalizeAdapterToV2 } from './binding/adapter-sdk-v2.js';
+import { createCompositionPlan } from './binding/composition-planner.js';
 import { bindPageSpecComponents } from './binding/engine.js';
 import { createSharedOverridesPlan, createThemePatchPlan } from './binding/patch-plan.js';
 import { buildProjectAdapter } from './binding/project-adapter.js';
@@ -284,6 +285,7 @@ export async function generateVueUi(spec, {
   const reportPath = join(outDir, 'generation-report.json');
   const themeReportPath = join(outDir, 'theme-delta-report.json');
   const bindingsReportPath = join(outDir, 'component-bindings-report.json');
+  const compositionPlanPath = join(outDir, 'composition-plan-report.json');
   const styleStrategyReportPath = join(outDir, 'style-strategy-report.json');
   const projectContextPath = join(outDir, 'project-context-report.json');
   const projectAdapterPath = join(outDir, 'project-component-adapter.json');
@@ -373,6 +375,9 @@ export async function generateVueUi(spec, {
   const styleStrategyReport = profile === 'component' && bindingReport
     ? buildStyleStrategyReport({ bindingReport, themeResults: themeReport.themeResults })
     : null;
+  const compositionPlan = profile === 'component' && bindingReport
+    ? createCompositionPlan({ bindingReport })
+    : null;
   const themePatchPlan = projectContext
     ? createThemePatchPlan({ themeResults: themeReport.themeResults, projectContext })
     : null;
@@ -386,6 +391,7 @@ export async function generateVueUi(spec, {
   if (profile === 'component') {
     files.push({ path: themeReportPath, role: 'theme-report' });
     files.push({ path: bindingsReportPath, role: 'binding-report' });
+    files.push({ path: compositionPlanPath, role: 'composition-plan-report' });
     files.push({ path: styleStrategyReportPath, role: 'style-strategy-report' });
   }
   if (projectContext) {
@@ -407,6 +413,7 @@ export async function generateVueUi(spec, {
   if (profile === 'component') {
     await writeGenerationReport({ reportPath: themeReportPath, report: legacyThemeReport(themeReport) });
     await writeGenerationReport({ reportPath: bindingsReportPath, report: bindingReport });
+    await writeGenerationReport({ reportPath: compositionPlanPath, report: compositionPlan });
     await writeGenerationReport({ reportPath: styleStrategyReportPath, report: styleStrategyReport });
   }
   if (projectContext) {
