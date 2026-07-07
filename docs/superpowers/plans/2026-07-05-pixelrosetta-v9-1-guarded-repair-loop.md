@@ -1,5 +1,7 @@
 # PixelRosetta v9.1 Guarded Repair Loop Implementation Plan
 
+> Status calibrated on 2026-07-07 in `2026-07-07-pixelrosetta-plan-status-calibration.md`. Remaining unchecked boxes are stale historical execution checklist items, not current implementation gaps verified by code.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build the v9.1 guarded repair loop that converts v8 handoff plus v7 quality repair suggestions into explicit, accepted, low-risk CSS patch writes.

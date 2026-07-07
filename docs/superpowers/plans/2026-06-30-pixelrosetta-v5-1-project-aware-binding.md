@@ -1,5 +1,7 @@
 # PixelRosetta v5.1 Project-Aware Binding Implementation Plan
 
+> Status calibrated on 2026-07-07 in `2026-07-07-pixelrosetta-plan-status-calibration.md`. Remaining unchecked boxes are stale historical execution checklist items, not current implementation gaps verified by code.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add read-only Vue project scanning, project-local component adapters, and patch-plan artifacts to improve Vue component binding without modifying the target project.

@@ -1,5 +1,7 @@
 # PixelRosetta v6 Project Integration Pack Implementation Plan
 
+> Status calibrated on 2026-07-07 in `2026-07-07-pixelrosetta-plan-status-calibration.md`. Remaining unchecked boxes are stale historical execution checklist items, not current implementation gaps verified by code.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a reviewable Vue Project Integration Pack, Adapter SDK v2 metadata, binding memory, validation, and guarded apply flow on top of v5.1 project-aware binding.

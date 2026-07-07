@@ -1,5 +1,7 @@
 # PixelRosetta v11.1 Adapter SDK v3 Registry Implementation Plan
 
+> Status calibrated on 2026-07-07 in `2026-07-07-pixelrosetta-plan-status-calibration.md`. Remaining unchecked boxes are stale historical execution checklist items, not current implementation gaps verified by code.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add a JSON-only Adapter SDK v3 registry layer for multi-library Vue component adapter onboarding.
