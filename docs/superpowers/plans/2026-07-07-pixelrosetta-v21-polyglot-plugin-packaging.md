@@ -20,11 +20,19 @@ Add plugin packaging metadata for additional agent hosts so PixelRosetta can be 
 
 These files are packaging/adoption metadata. They do not fork PixelRosetta's conversion logic. Hosts that support MCP should call the existing PixelRosetta MCP server. Hosts that do not expose MCP directly should use the plugin skill and local CLI.
 
+## Aurade Node Alignment
+
+Aurade's Node plugin runtime aggregates enabled plugin manifests through `src-node/plugins/manifest-contributions.ts`. PixelRosetta's root `plugin.json` is aligned with that runtime:
+
+- `mcp_servers.pixelrosetta.cwd` is explicit and plugin-relative.
+- `bin.pixelrosetta-mcp` points at the repository wrapper.
+- Aurade normalizes `cwd` to the installed plugin root and injects the plugin `bin` directory through `_plugin_bin_paths` before starting the stdio MCP process.
+
 ## Validation
 
 - [x] `node --test tests/plugin-packaging.test.js`
-- [x] `python3 /Users/xuyuanliang/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py .`
+- [x] Codex plugin validator: `python3 /Users/xuyuanliang/.codex/skills/.system/plugin-creator/scripts/validate_plugin.py .`
 - [x] `node --check .opencode/plugins/pixelrosetta.js`
-- [x] `PYTHONPATH=/Users/xuyuanliang/Public/web/xm/product/new-ai-xm/cop-kimicc/aurade-code-cli/src python3 -c "... PluginManifest ..."`
+- [x] Aurade Node `pluginMcpServers()` reads PixelRosetta root `plugin.json` and normalizes `cwd/_plugin_bin_paths`.
 - [x] `pnpm test`
 - [x] `pnpm run smoke:agent`

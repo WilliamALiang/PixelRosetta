@@ -854,8 +854,9 @@ and local CLI.
 
 Aurade can install this repository as a local plugin. Its root `plugin.json`
 declares `mcp_servers.pixelrosetta` and a plugin `bin` wrapper so Aurade can
-start PixelRosetta from its installed plugin directory without relying on the
-current shell working directory.
+start PixelRosetta from its installed plugin directory. Aurade's Node plugin
+runtime normalizes plugin MCP `cwd` relative to the plugin root and prepends
+plugin `bin` paths before starting stdio MCP commands.
 
 Example Codex MCP configuration:
 

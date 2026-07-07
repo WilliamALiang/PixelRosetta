@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFile, stat } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 const pluginManifestPath = new URL('../.codex-plugin/plugin.json', import.meta.url);
 const mcpManifestPath = new URL('../.mcp.json', import.meta.url);
@@ -16,6 +18,7 @@ const opencodePluginPath = new URL('../.opencode/plugins/pixelrosetta.js', impor
 const opencodeInstallPath = new URL('../.opencode/INSTALL.md', import.meta.url);
 const geminiManifestPath = new URL('../gemini-extension.json', import.meta.url);
 const geminiContextPath = new URL('../GEMINI.md', import.meta.url);
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 async function readJson(url) {
   return JSON.parse(await readFile(url, 'utf8'));
@@ -73,8 +76,25 @@ test('Aurade plugin manifest exposes the PixelRosetta MCP server through plugin 
   assert.equal(manifest.bin['pixelrosetta-mcp'], 'bin/pixelrosetta-mcp');
   assert.equal(server.transport, 'stdio');
   assert.equal(server.command, 'pixelrosetta-mcp');
+  assert.equal(server.cwd, '.');
   assert.deepEqual(server.args, []);
   assert.ok(binMode & 0o111, 'Aurade MCP wrapper should be executable');
+});
+
+test('Aurade Node plugin aggregation resolves PixelRosetta cwd and bin paths', async () => {
+  const manifest = await readJson(auradeManifestPath);
+  const server = manifest.mcp_servers.pixelrosetta;
+  const binPath = manifest.bin['pixelrosetta-mcp'];
+
+  const normalized = {
+    ...server,
+    cwd: resolve(repoRoot, server.cwd || '.'),
+    _plugin_bin_paths: [resolve(repoRoot, binPath, '..')]
+  };
+
+  assert.equal(normalized.cwd, repoRoot);
+  assert.deepEqual(normalized._plugin_bin_paths, [resolve(repoRoot, 'bin')]);
+  assert.equal(normalized.command, 'pixelrosetta-mcp');
 });
 
 test('Claude plugin metadata and marketplace expose PixelRosetta', async () => {

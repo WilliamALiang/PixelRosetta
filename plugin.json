@@ -25,6 +25,7 @@
     "pixelrosetta": {
       "transport": "stdio",
       "command": "pixelrosetta-mcp",
+      "cwd": ".",
       "args": [],
       "description": "PixelRosetta Sketch-to-code and UI quality tools"
     }
