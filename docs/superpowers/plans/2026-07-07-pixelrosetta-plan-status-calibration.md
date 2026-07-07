@@ -34,9 +34,9 @@ pnpm run smoke:agent
 
 Observed results:
 
-- Current full suite after v16 readiness evidence calibration: 420 tests, 420 pass, 0 fail.
+- Current full suite after v17 quality signal calibration: 422 tests, 422 pass, 0 fail.
 - Corpus smoke: `ok: true`, `gateStatus: "pass"`, 2 cases passed.
-- Agent smoke after v16 readiness evidence calibration: `ok: true`; it produced integration-pack, quality, handoff, review, guarded-repair, and dry-run guarded-apply artifacts. Current expected smoke posture is `qualityGate.status: "warn"`, `qualityGate.highFidelity.degraded: false`, `agentHandoff.status: "needs-review"`, and guarded apply dry-run pass. A blocked handoff is no longer expected for the normal smoke path.
+- Agent smoke after v17 quality signal calibration: `ok: true`; it produced integration-pack, quality, handoff, review, guarded-repair, and dry-run guarded-apply artifacts. Current expected smoke posture is `qualityGate.status: "warn"` with score above threshold (`0.97` in the v17 run), `qualityGate.highFidelity.degraded: false`, `agentHandoff.status: "needs-review"`, and guarded apply dry-run pass. A blocked handoff is no longer expected for the normal smoke path.
 
 ## Per-Plan Calibration
 

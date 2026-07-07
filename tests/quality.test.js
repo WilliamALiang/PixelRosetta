@@ -507,6 +507,45 @@ test('project integration quality honors blocked integration validation report s
   ));
 });
 
+test('project integration quality caps repeated review-only write action penalties', async () => {
+  const fixture = await writeQualityFixture();
+  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
+  delete plan.project.projectFingerprint;
+  plan.actions.push(
+    {
+      id: 'action.theme.primary',
+      kind: 'theme-patch',
+      supported: true,
+      operation: 'write-file',
+      targetPath: 'src/theme/antd.ts',
+      contentFile: 'patches/theme-primary.ts'
+    },
+    {
+      id: 'action.theme.radius',
+      kind: 'theme-patch',
+      supported: true,
+      operation: 'write-file',
+      targetPath: 'src/theme/antd.ts',
+      contentFile: 'patches/theme-radius.ts'
+    }
+  );
+  await writeQualityArtifact(fixture.planFile, plan);
+
+  const evidence = await loadQualityEvidence({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    outDir: fixture.outDir
+  });
+
+  const result = await evaluateProjectIntegration(evidence);
+
+  assert.equal(
+    result.diagnostics.filter((diagnostic) => diagnostic.code === 'quality.project.unsupportedWriteAction').length,
+    3
+  );
+  assert.equal(result.score >= 0.85, true);
+});
+
 test('component mapping quality blocks missing required v6 pack artifacts', () => {
   const result = evaluateComponentMapping({});
 
@@ -573,6 +612,81 @@ test('component mapping quality flags low confidence, DOM fallback, missing slot
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.domFallbackUsed'));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.slotMissing'));
   assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'quality.component.themeBypassed'));
+});
+
+test('component mapping quality treats no-candidate primitive fallbacks as non-actionable', () => {
+  const evidence = {
+    componentBindingsReport: {
+      decisions: [
+        {
+          nodeId: 'layer.icon',
+          role: 'icon',
+          semanticNode: { role: 'icon', intent: 'icon' },
+          candidates: [],
+          selected: null,
+          binding: { library: 'dom', confidence: 0, fallback: true },
+          fallback: true
+        },
+        {
+          nodeId: 'layer.text',
+          role: 'text',
+          semanticNode: { role: 'text', intent: 'text' },
+          candidates: [],
+          selected: null,
+          binding: { library: 'dom', confidence: 0, fallback: true },
+          fallback: true
+        },
+        {
+          nodeId: 'layer.button',
+          role: 'button',
+          semanticNode: { role: 'button', intent: 'primary-action' },
+          candidates: [],
+          selected: null,
+          binding: { library: 'dom', confidence: 0, fallback: true },
+          fallback: true
+        }
+      ]
+    },
+    componentMap: { schemaVersion: 'pixelrosetta.component-map.v1', projectFingerprint: 'project:a', entries: [] },
+    adapterLock: {
+      schemaVersion: 'pixelrosetta.adapter-lock.v1',
+      adapters: [{
+        id: 'ant-design-vue',
+        adapterSdkVersion: 2,
+        libraryVersionRange: '^4.0.0',
+        detectedLibraryVersion: '^4.2.0',
+        catalogHash: 'sha256:adapter'
+      }]
+    },
+    themeDeltaReport: { remainingDeltas: [] }
+  };
+
+  const result = evaluateComponentMapping(evidence);
+
+  assert.equal(
+    result.diagnostics.some((diagnostic) => (
+      diagnostic.nodeId === 'layer.icon' &&
+      (
+        diagnostic.code === 'quality.component.lowConfidenceBinding' ||
+        diagnostic.code === 'quality.component.domFallbackUsed'
+      )
+    )),
+    false
+  );
+  assert.equal(
+    result.diagnostics.some((diagnostic) => (
+      diagnostic.nodeId === 'layer.text' &&
+      (
+        diagnostic.code === 'quality.component.lowConfidenceBinding' ||
+        diagnostic.code === 'quality.component.domFallbackUsed'
+      )
+    )),
+    false
+  );
+  assert.ok(result.diagnostics.some((diagnostic) => (
+    diagnostic.nodeId === 'layer.button' &&
+    diagnostic.code === 'quality.component.domFallbackUsed'
+  )));
 });
 
 test('component mapping quality emits unsupported slot diagnostic', () => {

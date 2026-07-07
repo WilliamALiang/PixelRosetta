@@ -26,12 +26,19 @@ const FORBIDDEN_TEXT_PATTERNS = [
 
 function scoreFromDiagnostics(diagnostics) {
   let score = 1;
+  let unsupportedWriteActionPenaltyApplied = false;
   for (const diagnostic of diagnostics) {
     if (diagnostic.severity === 'block') {
       score -= 0.35;
       continue;
     }
     if (diagnostic.severity === 'warn') {
+      if (diagnostic.code === 'quality.project.unsupportedWriteAction') {
+        if (unsupportedWriteActionPenaltyApplied) {
+          continue;
+        }
+        unsupportedWriteActionPenaltyApplied = true;
+      }
       score -= 0.12;
     }
   }
@@ -125,6 +132,9 @@ export async function evaluateProjectIntegration(evidence = {}) {
     acceptedActionIds: (plan.actions ?? []).map((action) => action.id),
     mode: 'apply'
   });
+  const validationUnsupportedActionIds = new Set((validation.diagnostics ?? [])
+    .filter((diagnostic) => diagnostic.code === 'integration.actionUnsupported' && diagnostic.actionId)
+    .map((diagnostic) => diagnostic.actionId));
 
   if (validation.status === 'block') {
     pushUniqueDiagnostic(
@@ -249,7 +259,12 @@ export async function evaluateProjectIntegration(evidence = {}) {
   }
 
   for (const action of plan.actions ?? []) {
-    if (action.operation === 'write-file' && action.supported === true && !isApplyableSupportedWriteAction(action)) {
+    if (
+      action.operation === 'write-file' &&
+      action.supported === true &&
+      !isApplyableSupportedWriteAction(action) &&
+      !validationUnsupportedActionIds.has(action.id)
+    ) {
       pushUniqueDiagnostic(
         diagnostics,
         seen,

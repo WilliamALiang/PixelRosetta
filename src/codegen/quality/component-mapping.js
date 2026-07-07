@@ -2,6 +2,7 @@ import { qualityDiagnostic } from './schema.js';
 
 const COMPONENT_MAP_SCHEMA_VERSION = 'pixelrosetta.component-map.v1';
 const ADAPTER_LOCK_SCHEMA_VERSION = 'pixelrosetta.adapter-lock.v1';
+const PRIMITIVE_RENDER_ROLES = new Set(['container', 'icon', 'image', 'text']);
 
 function scoreFromDiagnostics(diagnostics) {
   let score = 1;
@@ -92,6 +93,17 @@ function pushRequiredArtifactDiagnostics(evidence, diagnostics) {
   return decisions ?? [];
 }
 
+function decisionRole(decision = {}) {
+  return decision.semanticNode?.role ?? decision.role ?? decision.selected?.role ?? decision.binding?.role ?? null;
+}
+
+function isPrimitiveNoCandidateFallback(decision = {}) {
+  const candidates = decision.candidates ?? decision.binding?.candidates ?? [];
+  const selected = decision.selected ?? decision.binding ?? {};
+  const fallback = selected.fallback === true || selected.library === 'dom' || decision.fallback === true;
+  return fallback && candidates.length === 0 && PRIMITIVE_RENDER_ROLES.has(decisionRole(decision));
+}
+
 export function evaluateComponentMapping(evidence = {}) {
   const diagnostics = [];
   const decisions = pushRequiredArtifactDiagnostics(evidence, diagnostics);
@@ -101,8 +113,9 @@ export function evaluateComponentMapping(evidence = {}) {
     const confidence = selected.confidence ?? decision.confidence ?? 0;
     const nodeId = decision.nodeId ?? null;
     const label = decision.nodeId ?? decision.role ?? 'unknown node';
+    const nonActionablePrimitive = isPrimitiveNoCandidateFallback(decision);
 
-    if (confidence < 0.7) {
+    if (!nonActionablePrimitive && confidence < 0.7) {
       diagnostics.push(qualityDiagnostic(
         'quality.component.lowConfidenceBinding',
         'warn',
@@ -111,7 +124,7 @@ export function evaluateComponentMapping(evidence = {}) {
       ));
     }
 
-    if (selected.fallback === true || selected.library === 'dom' || decision.fallback === true) {
+    if (!nonActionablePrimitive && (selected.fallback === true || selected.library === 'dom' || decision.fallback === true)) {
       diagnostics.push(qualityDiagnostic(
         'quality.component.domFallbackUsed',
         'warn',
