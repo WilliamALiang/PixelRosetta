@@ -1,0 +1,33 @@
+{
+  "name": "pixelrosetta",
+  "version": "1.0.0",
+  "description": "Sketch-to-code and design-to-agent-spec tooling for high-fidelity UI implementation.",
+  "author": "PixelRosetta Team",
+  "homepage": "https://github.com/pixelrosetta/pixelrosetta",
+  "repository": "https://github.com/pixelrosetta/pixelrosetta",
+  "license": "MIT",
+  "keywords": [
+    "sketch",
+    "design-to-code",
+    "vue",
+    "ui",
+    "mcp",
+    "agent"
+  ],
+  "min_aurade_version": "0.2.0",
+  "skills": [
+    "skills/pixelrosetta/SKILL.md"
+  ],
+  "bin": {
+    "pixelrosetta-mcp": "bin/pixelrosetta-mcp"
+  },
+  "mcp_servers": {
+    "pixelrosetta": {
+      "transport": "stdio",
+      "command": "pixelrosetta-mcp",
+      "cwd": ".",
+      "args": [],
+      "description": "PixelRosetta Sketch-to-code and UI quality tools"
+    }
+  }
+}

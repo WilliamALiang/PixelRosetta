@@ -9,6 +9,7 @@ const mcpManifestPath = new URL('../.mcp.json', import.meta.url);
 const marketplacePath = new URL('../.agents/plugins/marketplace.json', import.meta.url);
 const skillPath = new URL('../skills/pixelrosetta/SKILL.md', import.meta.url);
 const auradeManifestPath = new URL('../plugin.json', import.meta.url);
+const auradeMetadataManifestPath = new URL('../.aurade-plugin/plugin.json', import.meta.url);
 const auradeBinPath = new URL('../bin/pixelrosetta-mcp', import.meta.url);
 const claudeManifestPath = new URL('../.claude-plugin/plugin.json', import.meta.url);
 const claudeMarketplacePath = new URL('../.claude-plugin/marketplace.json', import.meta.url);
@@ -79,6 +80,17 @@ test('Aurade plugin manifest exposes the PixelRosetta MCP server through plugin 
   assert.equal(server.cwd, '.');
   assert.deepEqual(server.args, []);
   assert.ok(binMode & 0o111, 'Aurade MCP wrapper should be executable');
+});
+
+test('Aurade plugin metadata directory mirrors the root manifest for new Node loaders', async () => {
+  const rootManifest = await readJson(auradeManifestPath);
+  const metadataManifest = await readJson(auradeMetadataManifestPath);
+
+  assert.equal(metadataManifest.name, rootManifest.name);
+  assert.equal(metadataManifest.version, rootManifest.version);
+  assert.deepEqual(metadataManifest.skills, rootManifest.skills);
+  assert.deepEqual(metadataManifest.bin, rootManifest.bin);
+  assert.deepEqual(metadataManifest.mcp_servers, rootManifest.mcp_servers);
 });
 
 test('Aurade Node plugin aggregation resolves PixelRosetta cwd and bin paths', async () => {

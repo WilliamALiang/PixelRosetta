@@ -844,6 +844,7 @@ PixelRosetta also ships lightweight plugin metadata for other agent hosts:
 - OpenCode install notes: `.opencode/INSTALL.md`
 - Gemini extension metadata: `gemini-extension.json`
 - Gemini context file: `GEMINI.md`
+- Aurade plugin metadata: `.aurade-plugin/plugin.json`
 - Aurade plugin manifest: `plugin.json`
 - Aurade MCP wrapper: `bin/pixelrosetta-mcp`
 
@@ -852,11 +853,13 @@ the same PixelRosetta skill, CLI, and MCP runtime. Hosts with MCP support should
 use the MCP server. Hosts without direct MCP loading should use the plugin skill
 and local CLI.
 
-Aurade can install this repository as a local plugin. Its root `plugin.json`
-declares `mcp_servers.pixelrosetta` and a plugin `bin` wrapper so Aurade can
-start PixelRosetta from its installed plugin directory. Aurade's Node plugin
-runtime normalizes plugin MCP `cwd` relative to the plugin root and prepends
-plugin `bin` paths before starting stdio MCP commands.
+Aurade can install this repository as a local plugin. The repository keeps a
+root `plugin.json` for compatibility and also ships `.aurade-plugin/plugin.json`
+for Aurade's metadata-directory loader. Both declare `mcp_servers.pixelrosetta`
+and the `bin/pixelrosetta-mcp` wrapper so Aurade can start PixelRosetta from
+its installed plugin directory. Aurade's Node plugin runtime normalizes plugin
+MCP `cwd` relative to the plugin root and prepends plugin `bin` paths before
+starting stdio MCP commands.
 
 Example Codex MCP configuration:
 
