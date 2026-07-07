@@ -211,6 +211,82 @@ test('guarded repair plan prefers existing project theme source over unified the
   assert.doesNotMatch(themeCss, /pixelrosetta-theme/);
 });
 
+test('guarded repair plan updates existing Ant Design Vue token source', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v19-antdv-theme-source-'));
+  await mkdir(join(root, 'src/theme'), { recursive: true });
+  await writeFile(join(root, 'src/main.ts'), "import { createApp } from 'vue';\nimport { theme } from './theme/antd';\ncreateApp({}).mount('#app');\n", 'utf8');
+  await writeFile(join(root, 'src/theme/antd.ts'), [
+    'export const theme = {',
+    '  token: {',
+    "    colorPrimary: '#1677ff',",
+    '    controlHeight: 32',
+    '  }',
+    '};',
+    ''
+  ].join('\n'), 'utf8');
+  const outDir = join(root, 'guarded');
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const projectContextFile = await writeJson(join(root, 'project-context-report.json'), {
+    schemaVersion: 'pixelrosetta.project-context.v1',
+    projectRoot: root,
+    projectFingerprint: 'sha256:project',
+    dependencies: { vue: '^3.5.0', 'ant-design-vue': '^4.2.0' },
+    uiLibraries: [{ id: 'ant-design-vue', installed: true, version: '^4.2.0' }],
+    themeSources: [{
+      library: 'ant-design-vue',
+      source: 'src/theme/antd.ts',
+      tokens: { colorPrimary: '#1677ff', controlHeight: 32 },
+      confidence: 0.82,
+      reasons: ['theme.token.colorPrimary'],
+      diagnostics: []
+    }],
+    localComponents: [],
+    diagnostics: []
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [{
+      id: 'suggestion.theme.antd.1',
+      kind: 'theme-token-adjustment',
+      risk: 'low',
+      proposedChange: {
+        library: 'ant-design-vue',
+        themeTokens: { colorPrimary: '#2563eb' }
+      }
+    }]
+  });
+
+  const result = await createGuardedRepairPlan({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot: root,
+    projectContextFile,
+    outDir
+  });
+
+  assert.deepEqual(result.actions.map((action) => action.kind), ['theme-css-write']);
+  assert.equal(result.actions[0].targetPath, 'src/theme/antd.ts');
+  assert.equal(result.actions[0].themeSource?.library, 'ant-design-vue');
+  const themeSource = await readFile(join(outDir, result.actions[0].contentFile), 'utf8');
+  assert.match(themeSource, /colorPrimary: '#2563eb'/);
+  assert.match(themeSource, /controlHeight: 32/);
+
+  const applyReport = await applyGuardedRepair({
+    guardedRepairPlanFile: result.planFile,
+    projectRoot: root,
+    acceptedRepairIds: [result.actions[0].id],
+    dryRun: false
+  });
+  assert.equal(applyReport.status, 'pass');
+  const appliedThemeSource = await readFile(join(root, 'src/theme/antd.ts'), 'utf8');
+  assert.match(appliedThemeSource, /colorPrimary: '#2563eb'/);
+  assert.match(appliedThemeSource, /controlHeight: 32/);
+});
+
 async function createProjectIntegrationPlanFixture(root) {
   await mkdir(join(root, 'src/styles'), { recursive: true });
   await writeFile(join(root, 'src/main.ts'), "import { createApp } from 'vue';\ncreateApp({}).mount('#app');\n", 'utf8');

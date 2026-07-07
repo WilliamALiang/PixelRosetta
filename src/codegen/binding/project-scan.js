@@ -15,7 +15,9 @@ const ENTRY_CANDIDATES = [
 ];
 const COMPONENT_ROOTS = ['src/components', 'src/shared/components', 'src/ui'];
 const STYLE_ROOTS = ['src/styles'];
+const THEME_ROOTS = ['src/theme'];
 const READ_EXTENSIONS = new Set(['.vue', '.ts', '.tsx', '.js', '.css', '.scss', '.less']);
+const ANT_DESIGN_VUE_THEME_TOKENS = ['colorPrimary', 'borderRadius', 'controlHeight', 'fontSize'];
 const defaultFs = { lstat, readdir, readFile, realpath, stat };
 
 function diagnostic(code, message, path = null, severity = 'warning') {
@@ -205,6 +207,16 @@ function parseCssVars(content) {
   return cssVars;
 }
 
+function parseAntDesignVueTokens(content) {
+  const tokens = {};
+  for (const token of ANT_DESIGN_VUE_THEME_TOKENS) {
+    const match = content.match(new RegExp(`\\b${token}\\s*:\\s*(["']([^"']+)["']|-?\\d+(?:\\.\\d+)?)`));
+    if (!match) continue;
+    tokens[token] = match[2] ?? Number(match[1]);
+  }
+  return tokens;
+}
+
 function detectThemeSources(styleFiles) {
   const themes = [];
   for (const file of styleFiles) {
@@ -217,6 +229,18 @@ function detectThemeSources(styleFiles) {
         cssVars,
         confidence: 0.78,
         reasons: Object.keys(cssVars).filter((key) => key.startsWith('--van-')).map((key) => `css-var.${key}`),
+        diagnostics: []
+      });
+    }
+    const antDesignVueTokens = parseAntDesignVueTokens(file.content);
+    if (Object.keys(antDesignVueTokens).length > 0 && /\btoken\s*:/.test(file.content)) {
+      themes.push({
+        library: 'ant-design-vue',
+        source: file.path,
+        sourceRefs: [{ path: file.path }],
+        tokens: antDesignVueTokens,
+        confidence: 0.82,
+        reasons: Object.keys(antDesignVueTokens).map((key) => `theme.token.${key}`),
         diagnostics: []
       });
     }
@@ -304,7 +328,8 @@ function fingerprintThemeSources(themeSources) {
     .map((theme) => ({
       library: theme.library,
       source: theme.source,
-      cssVars: theme.cssVars ?? {}
+      cssVars: theme.cssVars ?? {},
+      tokens: theme.tokens ?? {}
     }))
     .sort((left, right) => (
       left.library.localeCompare(right.library) ||
@@ -382,6 +407,16 @@ export async function scanVueProject({ projectRoot, maxFiles = DEFAULT_MAX_FILES
     }
   }
 
+  const themeFiles = [];
+  for (const themeRoot of THEME_ROOTS) {
+    for (const filePath of await collectFiles(root, rootReal, themeRoot, { maxFiles, diagnostics, fs })) {
+      const content = await readProjectFile({ root, rootReal, relativePath: filePath, filesRead, diagnostics, maxFileBytes, fs });
+      if (content != null) {
+        themeFiles.push({ path: filePath, content });
+      }
+    }
+  }
+
   const componentFiles = [];
   for (const componentRoot of COMPONENT_ROOTS) {
     for (const filePath of await collectFiles(root, rootReal, componentRoot, { maxFiles, diagnostics, fs })) {
@@ -391,7 +426,7 @@ export async function scanVueProject({ projectRoot, maxFiles = DEFAULT_MAX_FILES
       }
     }
   }
-  const themeSources = detectThemeSources(styleFiles);
+  const themeSources = detectThemeSources([...styleFiles, ...themeFiles]);
   const localComponents = componentFiles.map(parseLocalComponent).sort((a, b) => a.name.localeCompare(b.name));
 
   return {

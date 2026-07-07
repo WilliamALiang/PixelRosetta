@@ -34,10 +34,11 @@ pnpm run smoke:agent
 
 Observed results:
 
-- Current full suite after v18 theme source repair policy: 423 tests, 423 pass, 0 fail.
+- Current full suite after v19 Ant Design Vue theme source repair: 426 tests, 426 pass, 0 fail.
 - Corpus smoke: `ok: true`, `gateStatus: "pass"`, 2 cases passed.
 - Agent smoke after v17 quality signal calibration: `ok: true`; it produced integration-pack, quality, handoff, review, guarded-repair, and dry-run guarded-apply artifacts. Current expected smoke posture is `qualityGate.status: "warn"` with score above threshold (`0.97` in the v17 run), `qualityGate.highFidelity.degraded: false`, `agentHandoff.status: "needs-review"`, and guarded apply dry-run pass. A blocked handoff is no longer expected for the normal smoke path.
 - v18 theme source repair policy: targeted project-integration guarded repair tests pass, CLI/MCP guarded repair surfaces pass, and `pnpm run smoke:agent` writes `theme-css-write.targetPath = "src/styles/vant.css"` when the project context already contains `src/styles/vant.css`. In that case, `pixelrosetta-theme.css` style-entry import is superseded rather than accepted.
+- v19 Ant Design Vue theme source repair: project scanning detects static `src/theme/antd.ts` token sources, theme compiler guarded suggestions emit `themeTokens`, and guarded repair writes token updates back to `src/theme/antd.ts` when that source is present.
 
 ## Per-Plan Calibration
 
@@ -216,6 +217,27 @@ Test evidence:
 - `tests/cli.test.js`
 - `tests/mcp.test.js`
 - `pnpm run smoke:agent` confirmed `repair.project-integration.theme-token-adjustment.*` targets `src/styles/vant.css` and no longer accepts a `pixelrosetta-theme.css` style-entry import when that source exists.
+
+### v19 Ant Design Vue Theme Source Repair
+
+Plan: `docs/superpowers/plans/2026-07-07-pixelrosetta-v19-antdv-theme-source-repair.md`
+
+Current status: complete. This extends v18 from Vant CSS variable sources to Ant Design Vue TS/JS token sources.
+
+Code evidence:
+
+- AntD theme source scanning: `src/codegen/binding/project-scan.js`
+- Token guarded suggestion conversion: `src/codegen/guarded-repair/theme-suggestions.js`
+- Token-source repair selection and patching: `src/codegen/guarded-repair/project-integration.js`
+- Source-file patch aggregation: `src/codegen/guarded-repair/create.js`
+
+Test evidence:
+
+- `tests/project-aware-binding.test.js` detects `src/theme/antd.ts` and feeds it into effective AntD theme resolution.
+- `tests/theme-guarded-suggestions.test.js` converts `theme.token.colorPrimary` into guarded `themeTokens`.
+- `tests/guarded-repair-project-integration.test.js` writes guarded AntD token repairs to `src/theme/antd.ts`.
+- `pnpm test` reported 426 tests passing.
+- `pnpm run smoke:agent` and `node scripts/smoke-corpus.mjs` passed after the v19 change.
 
 ### v11.0 Real Case Benchmark Corpus
 

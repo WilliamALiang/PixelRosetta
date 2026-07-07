@@ -49,6 +49,31 @@ test('createThemeGuardedRepairPlan converts CSS variable theme compiler entries'
   assert.ok(plan.diagnostics.some((entry) => entry.code === 'themeGuardedSuggestions.entryUnsupported'));
 });
 
+test('createThemeGuardedRepairPlan converts project theme token entries', () => {
+  const plan = createThemeGuardedRepairPlan({
+    themeCompilerReport: {
+      schemaVersion: 'pixelrosetta.theme-compiler.v1',
+      entries: [
+        {
+          id: 'project-theme:ant-design-vue:colorPrimary',
+          strategy: 'project-theme',
+          library: 'ant-design-vue',
+          property: 'colorPrimary',
+          path: 'theme.token.colorPrimary',
+          target: '#2563eb',
+          reasons: ['theme-first.theme-token']
+        }
+      ]
+    }
+  });
+
+  assert.equal(plan.suggestions.length, 1);
+  assert.deepEqual(plan.suggestions[0].proposedChange.themeTokens, {
+    colorPrimary: '#2563eb'
+  });
+  assert.equal(plan.suggestions[0].proposedChange.library, 'ant-design-vue');
+});
+
 test('converted theme suggestions feed existing guarded repair theme action', async () => {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-theme-guarded-'));
   await mkdir(join(root, 'src/styles'), { recursive: true });

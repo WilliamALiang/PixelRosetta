@@ -2,6 +2,7 @@ export const THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION = 'pixelrosetta.theme-guar
 
 const QUALITY_REPAIR_PLAN_SCHEMA_VERSION = 'pixelrosetta.quality-repair-plan.v1';
 const cssVariablePattern = /^--[a-z0-9-]+$/i;
+const themeTokenPattern = /^theme\.token\.([a-z][a-zA-Z0-9]*)$/;
 
 function diagnostic(code, severity, message, details = {}) {
   return { code, severity, message, ...details };
@@ -13,8 +14,27 @@ function isThemeCompilerReport(report) {
 
 function supportedEntry(entry = {}) {
   return (entry.strategy === 'project-theme' || entry.strategy === 'official-theme') &&
-    cssVariablePattern.test(String(entry.path ?? '')) &&
+    (cssVariablePattern.test(String(entry.path ?? '')) || themeTokenPattern.test(String(entry.path ?? ''))) &&
     entry.target != null;
+}
+
+function proposedChangeForEntry(entry = {}) {
+  const path = String(entry.path ?? '');
+  const tokenMatch = path.match(themeTokenPattern);
+  if (tokenMatch) {
+    return {
+      library: entry.library ?? null,
+      themeTokens: {
+        [entry.property ?? tokenMatch[1]]: entry.target
+      }
+    };
+  }
+  return {
+    library: entry.library ?? null,
+    cssVariables: {
+      [path]: entry.target
+    }
+  };
 }
 
 export function createThemeGuardedRepairPlan({
@@ -55,11 +75,7 @@ export function createThemeGuardedRepairPlan({
       id: `suggestion.theme-compiler.${suggestions.length + 1}`,
       kind: 'theme-token-adjustment',
       risk: 'low',
-      proposedChange: {
-        cssVariables: {
-          [entry.path]: entry.target
-        }
-      },
+      proposedChange: proposedChangeForEntry(entry),
       evidence: [
         `theme-compiler:${entry.id ?? entry.path}`,
         `theme-strategy:${entry.strategy}`,

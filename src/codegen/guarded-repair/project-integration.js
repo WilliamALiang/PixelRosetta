@@ -23,11 +23,13 @@ const SIDE_EFFECT_IMPORTS = new Set([
 ]);
 
 const CUSTOM_PROPERTY_PATTERN = /^--[a-z0-9-]+$/i;
-const THEME_SOURCE_PATH_PATTERN = /^src\/styles\/[a-z0-9._/-]+\.(?:css|scss|less)$/i;
+const THEME_SOURCE_PATH_PATTERN = /^src\/(?:styles|theme)\/[a-z0-9._/-]+\.(?:css|scss|less|ts|js|mts|mjs)$/i;
+const THEME_TOKEN_PATTERN = /^[a-z][a-zA-Z0-9]*$/;
 const THEME_LIBRARY_VARIABLE_PREFIXES = [
   { library: 'vant', prefix: '--van-' },
   { library: 'ant-design-vue', prefix: '--ant-' }
 ];
+const ANT_DESIGN_VUE_TOKEN_NAMES = new Set(['colorPrimary', 'borderRadius', 'controlHeight', 'fontSize']);
 
 function projectIntegrationDiagnostic(code, severity, message, details = {}) {
   return guardedRepairDiagnostic(`guardedRepair.projectIntegration.${code}`, severity, message, details);
@@ -70,17 +72,27 @@ function isThemeSourcePathCandidate(targetPath) {
   return THEME_SOURCE_PATH_PATTERN.test(String(targetPath ?? ''));
 }
 
-function inferThemeLibraries(cssVariables = {}) {
+function inferThemeLibraries({ cssVariables = {}, themeTokens = {}, library = null } = {}) {
+  if (library) {
+    return new Set([library]);
+  }
   const names = Object.keys(cssVariables && typeof cssVariables === 'object' && !Array.isArray(cssVariables)
     ? cssVariables
     : {});
-  return new Set(THEME_LIBRARY_VARIABLE_PREFIXES
+  const libraries = new Set(THEME_LIBRARY_VARIABLE_PREFIXES
     .filter(({ prefix }) => names.some((name) => name.startsWith(prefix)))
     .map(({ library }) => library));
+  const tokenNames = Object.keys(themeTokens && typeof themeTokens === 'object' && !Array.isArray(themeTokens)
+    ? themeTokens
+    : {});
+  if (tokenNames.some((name) => ANT_DESIGN_VUE_TOKEN_NAMES.has(name))) {
+    libraries.add('ant-design-vue');
+  }
+  return libraries;
 }
 
-export function findProjectThemeSource({ projectContext = null, cssVariables = {} } = {}) {
-  const inferredLibraries = inferThemeLibraries(cssVariables);
+export function findProjectThemeSource({ projectContext = null, cssVariables = {}, themeTokens = {}, library = null } = {}) {
+  const inferredLibraries = inferThemeLibraries({ cssVariables, themeTokens, library });
   const sources = projectThemeSources(projectContext)
     .filter((source) => typeof source?.source === 'string' && isThemeSourcePathCandidate(source.source));
   return sources.find((source) => inferredLibraries.size === 0 || inferredLibraries.has(source.library)) ?? null;
@@ -109,11 +121,12 @@ export function assertAllowedThemeWritePath(targetPath, { projectContext = null,
 }
 
 function themeSourceContentFile(targetPath) {
+  const extension = String(targetPath).match(/\.([a-z0-9]+)$/i)?.[0] ?? '.txt';
   const safeName = String(targetPath)
     .replace(/[^a-z0-9]+/gi, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase();
-  return `patches/project-integration/theme-source-${safeName}.css`;
+  return `patches/project-integration/theme-source-${safeName}${extension}`;
 }
 
 function escapeRegExp(value) {
@@ -187,6 +200,36 @@ export function buildThemeCss(variables = {}) {
   return { content, diagnostics };
 }
 
+function validateThemeTokens(tokens = {}) {
+  const diagnostics = [];
+  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens)) {
+    diagnostics.push(projectIntegrationDiagnostic(
+      'themeTokensInvalid',
+      'block',
+      'Theme tokens must be an object'
+    ));
+    return diagnostics;
+  }
+  for (const name of Object.keys(tokens)) {
+    if (!THEME_TOKEN_PATTERN.test(name)) {
+      diagnostics.push(projectIntegrationDiagnostic(
+        'themeTokenNameRejected',
+        'block',
+        'Theme token name must be a safe identifier',
+        { name }
+      ));
+    }
+  }
+  return diagnostics;
+}
+
+function formatThemeTokenValue(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return `'${String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+}
+
 export function upsertThemeCssVariables(sourceText, variables = {}, actionId = 'theme-token-adjustment') {
   const diagnostics = [];
   const { diagnostics: variableDiagnostics } = buildThemeCss(variables);
@@ -221,6 +264,48 @@ export function upsertThemeCssVariables(sourceText, variables = {}, actionId = '
   return { content, diagnostics };
 }
 
+export function upsertThemeTokens(sourceText, tokens = {}, actionId = 'theme-token-adjustment') {
+  const diagnostics = validateThemeTokens(tokens);
+  if (diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+    return { content: String(sourceText ?? ''), diagnostics };
+  }
+
+  let content = String(sourceText ?? '');
+  const missing = {};
+  for (const [name, rawValue] of Object.entries(tokens).sort(([left], [right]) => left.localeCompare(right))) {
+    const declarationPattern = new RegExp(`(${escapeRegExp(name)}\\s*:\\s*)(["'][^"']*["']|-?\\d+(?:\\.\\d+)?)(\\s*,?)`);
+    if (declarationPattern.test(content)) {
+      content = content.replace(declarationPattern, `$1${formatThemeTokenValue(rawValue)}$3`);
+    } else {
+      missing[name] = rawValue;
+    }
+  }
+
+  if (Object.keys(missing).length > 0) {
+    const tokenBlockPattern = /(token\s*:\s*\{)([\s\S]*?)(\n\s*\})/;
+    if (!tokenBlockPattern.test(content)) {
+      diagnostics.push(projectIntegrationDiagnostic(
+        'themeTokenBlockMissing',
+        'block',
+        'Theme token source must contain a token object for guarded token insertion',
+        { actionId }
+      ));
+    } else {
+      const insertion = Object.entries(missing)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([name, value]) => `    ${name}: ${formatThemeTokenValue(value)},`)
+        .join('\n');
+      content = content.replace(tokenBlockPattern, (_, open, body, close) => `${open}${body.replace(/\s*$/, '\n')}${insertion}${close}`);
+    }
+  }
+
+  diagnostics.push(...validateCssPatchContent(content).map((diagnostic) => ({
+    ...diagnostic,
+    actionId
+  })));
+  return { content, diagnostics };
+}
+
 export function buildProjectIntegrationAction({ suggestion, index, projectContext = null } = {}) {
   const diagnostics = [];
   const id = projectIntegrationRepairActionId(suggestion?.kind ?? 'unknown', index ?? 0);
@@ -245,7 +330,13 @@ export function buildProjectIntegrationAction({ suggestion, index, projectContex
 
   if (suggestion.kind === 'theme-token-adjustment') {
     const cssVariables = suggestion.proposedChange?.cssVariables;
-    const projectThemeSource = findProjectThemeSource({ projectContext, cssVariables });
+    const themeTokens = suggestion.proposedChange?.themeTokens;
+    const projectThemeSource = findProjectThemeSource({
+      projectContext,
+      cssVariables,
+      themeTokens,
+      library: suggestion.proposedChange?.library
+    });
     let targetPath = projectThemeSource?.source ?? suggestion.proposedChange?.targetPath ?? GUARDED_REPAIR_THEME_TARGET_PATH;
     try {
       targetPath = assertAllowedThemeWritePath(targetPath, { projectContext });
@@ -258,6 +349,14 @@ export function buildProjectIntegrationAction({ suggestion, index, projectContex
       ));
     }
     const sourceTheme = targetPath !== GUARDED_REPAIR_THEME_TARGET_PATH;
+    if (!sourceTheme && themeTokens && Object.keys(themeTokens).length > 0 && (!cssVariables || Object.keys(cssVariables).length === 0)) {
+      diagnostics.push(projectIntegrationDiagnostic(
+        'themeTokenSourceMissing',
+        'block',
+        'Theme token adjustment requires an existing project theme source',
+        { suggestionId: suggestion?.id ?? null }
+      ));
+    }
     const { content, diagnostics: cssDiagnostics } = sourceTheme
       ? { content: '', diagnostics: [] }
       : buildThemeCss(cssVariables);
@@ -275,6 +374,7 @@ export function buildProjectIntegrationAction({ suggestion, index, projectContex
         contentFile: sourceTheme ? themeSourceContentFile(targetPath) : 'patches/pixelrosetta-theme.css',
         content,
         cssVariables,
+        themeTokens,
         themeSource: sourceTheme ? {
           strategy: 'project-theme-source',
           source: targetPath,

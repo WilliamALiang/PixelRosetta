@@ -29,7 +29,8 @@ import {
   buildProjectIntegrationAction,
   insertSideEffectImport,
   isProjectIntegrationSuggestionKind,
-  upsertThemeCssVariables
+  upsertThemeCssVariables,
+  upsertThemeTokens
 } from './project-integration.js';
 
 function cssDeclarationsText(declarations = {}) {
@@ -126,7 +127,7 @@ async function supportedCssAction({ suggestion, index, patchLines, diagnostics }
 }
 
 function actionWithoutContent(action) {
-  const { content, cssVariables, ...rest } = action;
+  const { content, cssVariables, themeTokens, ...rest } = action;
   return rest;
 }
 
@@ -240,7 +241,9 @@ export async function createGuardedRepairPlan(options = {}) {
               continue;
             }
           }
-          const updated = upsertThemeCssVariables(patch.content, action.cssVariables, action.id);
+          const updated = action.themeTokens && Object.keys(action.themeTokens).length > 0
+            ? upsertThemeTokens(patch.content, action.themeTokens, action.id)
+            : upsertThemeCssVariables(patch.content, action.cssVariables, action.id);
           diagnostics.push(...updated.diagnostics);
           if (updated.diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
             actions.push({

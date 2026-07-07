@@ -26,6 +26,7 @@ async function createVueProject() {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-project-'));
   await mkdir(join(root, 'src/components'), { recursive: true });
   await mkdir(join(root, 'src/styles'), { recursive: true });
+  await mkdir(join(root, 'src/theme'), { recursive: true });
   await writeFile(join(root, 'package.json'), JSON.stringify({
     dependencies: {
       vue: '^3.5.0',
@@ -38,7 +39,16 @@ async function createVueProject() {
     "import Antd, { ConfigProvider } from 'ant-design-vue';",
     "import 'vant/lib/index.css';",
     "import './styles/vant.css';",
+    "import { theme as antTheme } from './theme/antd';",
     'createApp({}).use(Antd).mount("#app");'
+  ].join('\n'), 'utf8');
+  await writeFile(join(root, 'src/theme/antd.ts'), [
+    'export const theme = {',
+    '  token: {',
+    "    colorPrimary: '#1677ff',",
+    '    controlHeight: 32',
+    '  }',
+    '};'
   ].join('\n'), 'utf8');
   await writeFile(join(root, 'src/styles/vant.css'), [
     ':root {',
@@ -69,6 +79,7 @@ test('scanVueProject reads dependencies, entries, Vant CSS vars, and local compo
   assert.ok(report.filesRead.includes('package.json'));
   assert.ok(report.uiLibraries.some((library) => library.id === 'ant-design-vue' && library.installed));
   assert.ok(report.uiLibraries.some((library) => library.id === 'vant' && library.evidence.includes('src/main.ts')));
+  assert.ok(report.themeSources.some((theme) => theme.library === 'ant-design-vue' && theme.tokens.colorPrimary === '#1677ff'));
   assert.ok(report.themeSources.some((theme) => theme.library === 'vant' && theme.cssVars['--van-primary-color'] === '#1989fa'));
   assert.ok(report.localComponents.some((component) => component.name === 'BaseButton' && component.slots.some((slot) => slot.name === 'icon')));
   for (const item of [...report.uiLibraries, ...report.themeSources, ...report.localComponents]) {
@@ -78,6 +89,23 @@ test('scanVueProject reads dependencies, entries, Vant CSS vars, and local compo
     assert.ok(Array.isArray(item.sourceRefs));
   }
   assert.deepEqual(report.diagnostics.filter((diagnostic) => diagnostic.severity === 'error'), []);
+});
+
+test('projectThemeForAdapter uses discovered Ant Design Vue theme tokens before adapter defaults', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const projectTheme = projectThemeForAdapter({ adapter: antDesignVueAdapter, projectContext: context });
+  const effective = resolveEffectiveTheme({ adapter: antDesignVueAdapter, projectTheme });
+  const themeSource = context.themeSources.find((theme) => theme.library === 'ant-design-vue');
+
+  assert.equal(projectTheme.source, 'src/theme/antd.ts');
+  assert.equal(projectTheme.confidence, themeSource.confidence);
+  assert.deepEqual(projectTheme.reasons, themeSource.reasons);
+  assert.deepEqual(projectTheme.diagnostics, themeSource.diagnostics);
+  assert.deepEqual(projectTheme.sourceRefs, themeSource.sourceRefs);
+  assert.equal(effective.themeSource.projectConfig, 'src/theme/antd.ts');
+  assert.equal(effective.effectiveTheme.colorPrimary, '#1677ff');
+  assert.equal(effective.effectiveTheme.controlHeight, 32);
 });
 
 test('scanVueProject fingerprint is path-independent for equivalent projects and changes when binding facts change', async () => {

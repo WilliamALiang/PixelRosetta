@@ -521,6 +521,7 @@ export interface ProjectThemeSource extends ProjectAwareMetadata {
   library: string;
   source: string;
   cssVars?: Record<string, string>;
+  tokens?: Record<string, string | number>;
   confidence: number;
   reasons: string[];
   diagnostics: ProjectAwareBindingDiagnostic[];
