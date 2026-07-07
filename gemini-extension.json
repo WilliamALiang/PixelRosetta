@@ -1,0 +1,6 @@
+{
+  "name": "pixelrosetta",
+  "description": "Sketch-to-code and design-to-agent-spec tooling for high-fidelity UI implementation.",
+  "version": "1.0.0",
+  "contextFileName": "GEMINI.md"
+}

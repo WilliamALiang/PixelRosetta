@@ -832,6 +832,31 @@ codex plugin add pixelrosetta@pixelrosetta-dev
 Start a fresh Codex thread after reinstalling so plugin skills and MCP tools are
 loaded from the updated plugin cache.
 
+## Multi-Agent Plugin Packaging
+
+PixelRosetta also ships lightweight plugin metadata for other agent hosts:
+
+- Claude plugin metadata: `.claude-plugin/plugin.json`
+- Claude development marketplace: `.claude-plugin/marketplace.json`
+- Kimi plugin metadata and tool guidance: `.kimi-plugin/plugin.json`
+- Cursor plugin metadata: `.cursor-plugin/plugin.json`
+- OpenCode plugin entry: `.opencode/plugins/pixelrosetta.js`
+- OpenCode install notes: `.opencode/INSTALL.md`
+- Gemini extension metadata: `gemini-extension.json`
+- Gemini context file: `GEMINI.md`
+- Aurade plugin manifest: `plugin.json`
+- Aurade MCP wrapper: `bin/pixelrosetta-mcp`
+
+These host files do not fork the conversion engine. They route agents toward
+the same PixelRosetta skill, CLI, and MCP runtime. Hosts with MCP support should
+use the MCP server. Hosts without direct MCP loading should use the plugin skill
+and local CLI.
+
+Aurade can install this repository as a local plugin. Its root `plugin.json`
+declares `mcp_servers.pixelrosetta` and a plugin `bin` wrapper so Aurade can
+start PixelRosetta from its installed plugin directory without relying on the
+current shell working directory.
+
 Example Codex MCP configuration:
 
 ```toml

@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { test } from 'node:test';
 
 const pluginManifestPath = new URL('../.codex-plugin/plugin.json', import.meta.url);
 const mcpManifestPath = new URL('../.mcp.json', import.meta.url);
 const marketplacePath = new URL('../.agents/plugins/marketplace.json', import.meta.url);
 const skillPath = new URL('../skills/pixelrosetta/SKILL.md', import.meta.url);
+const auradeManifestPath = new URL('../plugin.json', import.meta.url);
+const auradeBinPath = new URL('../bin/pixelrosetta-mcp', import.meta.url);
+const claudeManifestPath = new URL('../.claude-plugin/plugin.json', import.meta.url);
+const claudeMarketplacePath = new URL('../.claude-plugin/marketplace.json', import.meta.url);
+const kimiManifestPath = new URL('../.kimi-plugin/plugin.json', import.meta.url);
+const cursorManifestPath = new URL('../.cursor-plugin/plugin.json', import.meta.url);
+const opencodePluginPath = new URL('../.opencode/plugins/pixelrosetta.js', import.meta.url);
+const opencodeInstallPath = new URL('../.opencode/INSTALL.md', import.meta.url);
+const geminiManifestPath = new URL('../gemini-extension.json', import.meta.url);
+const geminiContextPath = new URL('../GEMINI.md', import.meta.url);
 
 async function readJson(url) {
   return JSON.parse(await readFile(url, 'utf8'));
@@ -51,4 +61,67 @@ test('PixelRosetta plugin skill has valid frontmatter and MCP guidance', async (
   assert.match(skill, /description: Use when converting Sketch/);
   assert.match(skill, /Prefer the PixelRosetta MCP tools/);
   assert.match(skill, /Vue Component Libraries/);
+});
+
+test('Aurade plugin manifest exposes the PixelRosetta MCP server through plugin bin', async () => {
+  const manifest = await readJson(auradeManifestPath);
+  const server = manifest.mcp_servers.pixelrosetta;
+  const binMode = (await stat(auradeBinPath)).mode;
+
+  assert.equal(manifest.name, 'pixelrosetta');
+  assert.deepEqual(manifest.skills, ['skills/pixelrosetta/SKILL.md']);
+  assert.equal(manifest.bin['pixelrosetta-mcp'], 'bin/pixelrosetta-mcp');
+  assert.equal(server.transport, 'stdio');
+  assert.equal(server.command, 'pixelrosetta-mcp');
+  assert.deepEqual(server.args, []);
+  assert.ok(binMode & 0o111, 'Aurade MCP wrapper should be executable');
+});
+
+test('Claude plugin metadata and marketplace expose PixelRosetta', async () => {
+  const manifest = await readJson(claudeManifestPath);
+  const marketplace = await readJson(claudeMarketplacePath);
+
+  assert.equal(manifest.name, 'pixelrosetta');
+  assert.equal(manifest.version, '1.0.0');
+  assert.ok(manifest.keywords.includes('sketch'));
+  assert.equal(marketplace.name, 'pixelrosetta-dev');
+  assert.equal(marketplace.plugins[0].source, './');
+});
+
+test('Kimi plugin metadata carries skills and host guidance', async () => {
+  const manifest = await readJson(kimiManifestPath);
+
+  assert.equal(manifest.name, 'pixelrosetta');
+  assert.equal(manifest.skills, './skills/');
+  assert.equal(manifest.interface.displayName, 'PixelRosetta');
+  assert.match(manifest.skillInstructions, /Prefer PixelRosetta MCP tools/);
+});
+
+test('Cursor plugin metadata points at PixelRosetta skills', async () => {
+  const manifest = await readJson(cursorManifestPath);
+
+  assert.equal(manifest.name, 'pixelrosetta');
+  assert.equal(manifest.displayName, 'PixelRosetta');
+  assert.equal(manifest.skills, './skills/');
+});
+
+test('OpenCode plugin registers PixelRosetta skills and local fallback guidance', async () => {
+  const plugin = await readFile(opencodePluginPath, 'utf8');
+  const install = await readFile(opencodeInstallPath, 'utf8');
+
+  assert.match(plugin, /PixelRosettaPlugin/);
+  assert.match(plugin, /pixelRosettaSkillsDir/);
+  assert.match(plugin, /node \.\/src\/cli\.js/);
+  assert.match(install, /OpenCode/);
+  assert.match(install, /node \.\/src\/cli\.js --help/);
+});
+
+test('Gemini extension points at the PixelRosetta context file', async () => {
+  const manifest = await readJson(geminiManifestPath);
+  const context = await readFile(geminiContextPath, 'utf8');
+
+  assert.equal(manifest.name, 'pixelrosetta');
+  assert.equal(manifest.contextFileName, 'GEMINI.md');
+  assert.match(context, /PixelRosetta is available/);
+  assert.match(context, /node \.\/src\/cli\.js --help/);
 });

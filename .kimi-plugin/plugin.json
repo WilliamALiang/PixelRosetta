@@ -1,0 +1,32 @@
+{
+  "name": "pixelrosetta",
+  "version": "1.0.0",
+  "description": "Sketch-to-code and design-to-agent-spec tooling for high-fidelity UI implementation.",
+  "author": {
+    "name": "PixelRosetta Team"
+  },
+  "homepage": "https://github.com/pixelrosetta/pixelrosetta",
+  "license": "MIT",
+  "keywords": [
+    "sketch",
+    "design-to-code",
+    "vue",
+    "ui",
+    "mcp",
+    "agent"
+  ],
+  "skills": "./skills/",
+  "skillInstructions": "Kimi Code tool mapping for PixelRosetta:\n\n- Prefer PixelRosetta MCP tools when they are available.\n- If MCP tools are unavailable, use Bash to run `node ./src/cli.js --help` from the PixelRosetta plugin root and then call the CLI commands directly.\n- Use Read for generated reports, Write/Edit only for explicit target files, Grep/Glob for project discovery, and Bash for local verification commands.\n- Do not manually reimplement Sketch parsing, component-library mapping, theme-first style decisions, or guarded repair logic when PixelRosetta tools can produce those artifacts.",
+  "interface": {
+    "displayName": "PixelRosetta",
+    "shortDescription": "Convert Sketch UI designs into agent-ready implementation artifacts.",
+    "longDescription": "Use PixelRosetta to inspect Sketch files, export page specs, generate Vue or HTML UI code, map designs to component libraries, evaluate fidelity, and create guarded repair plans for existing frontend projects.",
+    "developerName": "PixelRosetta Team",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/pixelrosetta/pixelrosetta"
+  }
+}
