@@ -1,0 +1,40 @@
+{
+  "name": "pixelrosetta",
+  "version": "1.0.0",
+  "description": "Sketch-to-code and design-to-agent-spec tooling for high-fidelity UI implementation.",
+  "author": {
+    "name": "PixelRosetta Team"
+  },
+  "homepage": "https://github.com/pixelrosetta/pixelrosetta",
+  "repository": "https://github.com/pixelrosetta/pixelrosetta",
+  "license": "MIT",
+  "keywords": [
+    "sketch",
+    "design-to-code",
+    "vue",
+    "ui",
+    "mcp",
+    "agent"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "PixelRosetta",
+    "shortDescription": "Convert Sketch UI designs into agent-ready implementation artifacts.",
+    "longDescription": "Use PixelRosetta to inspect Sketch files, export page specs, generate Vue or HTML UI code, map designs to component libraries, evaluate fidelity, and create guarded repair plans for existing frontend projects.",
+    "developerName": "PixelRosetta Team",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Convert this Sketch design into Vue code.",
+      "Analyze this Sketch file and create an implementation handoff.",
+      "Evaluate and repair this UI against the design."
+    ],
+    "brandColor": "#2563EB",
+    "screenshots": []
+  }
+}

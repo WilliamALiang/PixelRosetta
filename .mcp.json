@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "pixelrosetta": {
+      "cwd": ".",
+      "command": "node",
+      "args": [
+        "./src/mcp/server.js"
+      ]
+    }
+  }
+}

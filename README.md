@@ -798,6 +798,40 @@ concise JSON report with `integrationPack`, `qualityGate`, `agentHandoff`, and
 `guardedRepair`. Browserless environments are valid when they return
 `visual.playwrightMissing` or `visual.browserUnavailable` diagnostics.
 
+## Codex Plugin Packaging
+
+PixelRosetta can be installed as a Codex-style plugin source repository, similar
+to Superpowers. The plugin manifest lives at `.codex-plugin/plugin.json`, the
+plugin MCP server manifest lives at `.mcp.json`, and the agent-facing workflow
+skill lives at `skills/pixelrosetta/SKILL.md`.
+
+The plugin uses the existing PixelRosetta MCP server as its tool surface:
+
+```json
+{
+  "mcpServers": {
+    "pixelrosetta": {
+      "cwd": ".",
+      "command": "node",
+      "args": ["./src/mcp/server.js"]
+    }
+  }
+}
+```
+
+This means PixelRosetta is distributed and updated as a plugin, while MCP stays
+an internal/cross-agent runtime interface rather than the product boundary.
+
+For local Codex testing, add the repo-local marketplace and install the plugin:
+
+```bash
+codex plugin marketplace add /absolute/path/to/PixelRosetta
+codex plugin add pixelrosetta@pixelrosetta-dev
+```
+
+Start a fresh Codex thread after reinstalling so plugin skills and MCP tools are
+loaded from the updated plugin cache.
+
 Example Codex MCP configuration:
 
 ```toml
