@@ -28,7 +28,8 @@ import {
 import {
   buildProjectIntegrationAction,
   insertSideEffectImport,
-  isProjectIntegrationSuggestionKind
+  isProjectIntegrationSuggestionKind,
+  upsertThemeCssVariables
 } from './project-integration.js';
 
 function cssDeclarationsText(declarations = {}) {
@@ -125,7 +126,7 @@ async function supportedCssAction({ suggestion, index, patchLines, diagnostics }
 }
 
 function actionWithoutContent(action) {
-  const { content, ...rest } = action;
+  const { content, cssVariables, ...rest } = action;
   return rest;
 }
 
@@ -140,6 +141,7 @@ export async function createGuardedRepairPlan(options = {}) {
   const componentMapPatches = [];
   const projectIntegrationPatches = [];
   const themeCssContents = [];
+  const themeSourcePatches = new Map();
   const actions = [];
   let repairedComponentMap = evidence.componentMap ?? null;
 
@@ -203,8 +205,13 @@ export async function createGuardedRepairPlan(options = {}) {
     if (isProjectIntegrationSuggestionKind(suggestion.kind) && suggestion.risk === 'low') {
       const { action, diagnostics: projectDiagnostics } = buildProjectIntegrationAction({
         suggestion,
-        index
+        index,
+        projectContext: evidence.projectContext
       });
+      diagnostics.push(...projectDiagnostics);
+      if (!action && projectDiagnostics.some((diagnostic) => diagnostic.code === 'guardedRepair.projectIntegration.styleEntryImportSuperseded')) {
+        continue;
+      }
       if (!action || projectDiagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
         actions.push({
           ...unsupportedAction(suggestion, index),
@@ -215,7 +222,39 @@ export async function createGuardedRepairPlan(options = {}) {
       }
 
       if (action.kind === 'theme-css-write') {
-        themeCssContents.push(action.content);
+        if (action.themeSource?.strategy === 'project-theme-source') {
+          let patch = themeSourcePatches.get(action.targetPath);
+          if (!patch) {
+            const targetFile = join(evidence.projectRoot, action.targetPath);
+            try {
+              patch = {
+                contentFile: action.contentFile,
+                content: await readFile(targetFile, 'utf8')
+              };
+            } catch (error) {
+              actions.push({
+                ...unsupportedAction(suggestion, index),
+                reason: `Project theme source file cannot be read: ${error.code ?? error.message}`,
+                diagnostics: projectDiagnostics
+              });
+              continue;
+            }
+          }
+          const updated = upsertThemeCssVariables(patch.content, action.cssVariables, action.id);
+          diagnostics.push(...updated.diagnostics);
+          if (updated.diagnostics.some((diagnostic) => diagnostic.severity === 'block')) {
+            actions.push({
+              ...unsupportedAction(suggestion, index),
+              reason: 'Project theme source patch is unsafe',
+              diagnostics: updated.diagnostics
+            });
+            continue;
+          }
+          patch.content = updated.content;
+          themeSourcePatches.set(action.targetPath, patch);
+        } else {
+          themeCssContents.push(action.content);
+        }
         actions.push({
           ...actionWithoutContent(action),
           contentHash: null,
@@ -294,13 +333,26 @@ export async function createGuardedRepairPlan(options = {}) {
     themeCssHash = await hashFile(themeCssFile);
   }
 
+  const themeSourceHashes = new Map();
+  if (themeSourcePatches.size > 0) {
+    const patchesDir = join(outDir, 'patches/project-integration');
+    await mkdir(patchesDir, { recursive: true });
+    for (const [targetPath, patch] of themeSourcePatches) {
+      const patchFile = join(outDir, patch.contentFile);
+      await writeFile(patchFile, patch.content, 'utf8');
+      themeSourceHashes.set(targetPath, await hashFile(patchFile));
+    }
+  }
+
   for (const action of actions) {
     if (action.supported && action.contentFile === 'patches/pixelrosetta-overrides.css') {
       action.contentHash = patchHash;
       action.preflight.projectFingerprint = evidence.handoff?.project?.fingerprint ?? null;
     }
     if (action.supported && action.kind === 'theme-css-write') {
-      action.contentHash = themeCssHash;
+      action.contentHash = action.themeSource?.strategy === 'project-theme-source'
+        ? themeSourceHashes.get(action.targetPath) ?? null
+        : themeCssHash;
     }
     if (action.supported && (action.kind === 'style-entry-import' || action.kind === 'library-style-import')) {
       action.contentHash = await hashFile(join(outDir, action.contentFile));

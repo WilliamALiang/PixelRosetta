@@ -148,6 +148,69 @@ test('guarded repair plan creates style-entry import and theme css actions', asy
   assert.match(themeCss, /--van-primary-color: #1677ff;/);
 });
 
+test('guarded repair plan prefers existing project theme source over unified theme override', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-v18-theme-source-'));
+  await mkdir(join(root, 'src/styles'), { recursive: true });
+  await writeFile(join(root, 'src/main.ts'), "import { createApp } from 'vue';\nimport './styles/vant.css';\ncreateApp({}).mount('#app');\n", 'utf8');
+  await writeFile(join(root, 'src/styles/vant.css'), ':root { --van-primary-color: #1989fa; }\n', 'utf8');
+  const outDir = join(root, 'guarded');
+  const handoffFile = await writeJson(join(root, 'handoff.json'), {
+    schemaVersion: 'pixelrosetta.agent-handoff.v1',
+    status: 'ready',
+    project: { root, fingerprint: 'sha256:project' }
+  });
+  const projectContextFile = await writeJson(join(root, 'project-context-report.json'), {
+    schemaVersion: 'pixelrosetta.project-context.v1',
+    projectRoot: root,
+    projectFingerprint: 'sha256:project',
+    dependencies: { vue: '^3.5.0', vant: '^4.9.0' },
+    uiLibraries: [{ id: 'vant', installed: true, version: '^4.9.0' }],
+    themeSources: [{
+      library: 'vant',
+      source: 'src/styles/vant.css',
+      cssVars: { '--van-primary-color': '#1989fa' },
+      confidence: 0.78,
+      reasons: ['css-var.--van-primary-color'],
+      diagnostics: []
+    }],
+    localComponents: [],
+    diagnostics: []
+  });
+  const qualityRepairPlanFile = await writeJson(join(root, 'quality-repair.json'), {
+    schemaVersion: 'pixelrosetta.quality-repair-plan.v1',
+    suggestions: [
+      {
+        id: 'suggestion.style-entry.1',
+        kind: 'style-entry-import',
+        risk: 'low',
+        proposedChange: { targetPath: 'src/main.ts', importSource: './styles/pixelrosetta-theme.css' }
+      },
+      {
+        id: 'suggestion.theme.1',
+        kind: 'theme-token-adjustment',
+        risk: 'low',
+        proposedChange: { cssVariables: { '--van-primary-color': '#1677ff' } }
+      }
+    ]
+  });
+
+  const result = await createGuardedRepairPlan({
+    handoffFile,
+    qualityRepairPlanFile,
+    projectRoot: root,
+    projectContextFile,
+    outDir
+  });
+
+  assert.deepEqual(result.actions.map((action) => action.kind), ['theme-css-write']);
+  assert.equal(result.actions[0].targetPath, 'src/styles/vant.css');
+  assert.equal(result.actions[0].themeSource?.strategy, 'project-theme-source');
+  assert.ok(result.diagnostics.some((diagnostic) => diagnostic.code === 'guardedRepair.projectIntegration.styleEntryImportSuperseded'));
+  const themeCss = await readFile(join(outDir, result.actions[0].contentFile), 'utf8');
+  assert.match(themeCss, /--van-primary-color: #1677ff;/);
+  assert.doesNotMatch(themeCss, /pixelrosetta-theme/);
+});
+
 async function createProjectIntegrationPlanFixture(root) {
   await mkdir(join(root, 'src/styles'), { recursive: true });
   await writeFile(join(root, 'src/main.ts'), "import { createApp } from 'vue';\ncreateApp({}).mount('#app');\n", 'utf8');

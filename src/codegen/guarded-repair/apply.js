@@ -14,7 +14,7 @@ import {
   validateCssPatchContent
 } from './schema.js';
 import {
-  GUARDED_REPAIR_THEME_TARGET_PATH,
+  assertAllowedThemeWritePath,
   assertAllowedStyleEntryPath,
   insertSideEffectImport
 } from './project-integration.js';
@@ -129,17 +129,24 @@ async function prepareAcceptedThemeCssAction({ planDir, projectRoot, action }) {
   if (action.supported !== true) {
     throw new Error(`Accepted repair action is unsupported: ${action.id}`);
   }
-  if (action.targetPath !== GUARDED_REPAIR_THEME_TARGET_PATH) {
-    throw new Error(`theme-css-write target path is not allowlisted: ${action.targetPath}`);
-  }
-  const target = resolve(projectRoot, GUARDED_REPAIR_THEME_TARGET_PATH);
+  const targetPath = assertAllowedThemeWritePath(action.targetPath, {
+    allowProjectThemeSource: action.themeSource?.strategy === 'project-theme-source'
+  });
+  const target = resolve(projectRoot, targetPath);
   if (!isContainedPath(projectRoot, target)) {
     throw new Error(`theme CSS target escapes projectRoot: ${action.targetPath}`);
   }
-  await assertSafePath(dirname(target), 'theme CSS parent', {
-    mustExist: true,
-    leafType: 'directory'
-  });
+  if (action.themeSource?.strategy === 'project-theme-source') {
+    await assertSafePath(target, 'theme CSS target', {
+      mustExist: true,
+      leafType: 'file'
+    });
+  } else {
+    await assertSafePath(dirname(target), 'theme CSS parent', {
+      mustExist: true,
+      leafType: 'directory'
+    });
+  }
 
   const contentFile = resolve(planDir, action.contentFile ?? '');
   if (!isContainedPath(planDir, contentFile)) {

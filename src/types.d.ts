@@ -823,6 +823,11 @@ export interface GuardedRepairAction {
   supported?: boolean;
   targetPath?: string | null;
   importSource?: string | null;
+  themeSource?: {
+    strategy?: 'project-theme-source' | 'unified-theme-override' | string;
+    source?: string | null;
+    library?: string | null;
+  } | null;
   targetArtifact?: string | null;
   contentFile?: string | null;
   contentHash?: string | null;

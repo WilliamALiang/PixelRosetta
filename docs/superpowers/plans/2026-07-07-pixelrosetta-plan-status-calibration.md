@@ -34,9 +34,10 @@ pnpm run smoke:agent
 
 Observed results:
 
-- Current full suite after v17 quality signal calibration: 422 tests, 422 pass, 0 fail.
+- Current full suite after v18 theme source repair policy: 423 tests, 423 pass, 0 fail.
 - Corpus smoke: `ok: true`, `gateStatus: "pass"`, 2 cases passed.
 - Agent smoke after v17 quality signal calibration: `ok: true`; it produced integration-pack, quality, handoff, review, guarded-repair, and dry-run guarded-apply artifacts. Current expected smoke posture is `qualityGate.status: "warn"` with score above threshold (`0.97` in the v17 run), `qualityGate.highFidelity.degraded: false`, `agentHandoff.status: "needs-review"`, and guarded apply dry-run pass. A blocked handoff is no longer expected for the normal smoke path.
+- v18 theme source repair policy: targeted project-integration guarded repair tests pass, CLI/MCP guarded repair surfaces pass, and `pnpm run smoke:agent` writes `theme-css-write.targetPath = "src/styles/vant.css"` when the project context already contains `src/styles/vant.css`. In that case, `pixelrosetta-theme.css` style-entry import is superseded rather than accepted.
 
 ## Per-Plan Calibration
 
@@ -195,6 +196,26 @@ Test evidence:
 - `tests/guarded-repair.test.js`
 - `tests/cli.test.js`
 - `pnpm run smoke:agent` produced `repair.component-map.*` accepted ids and dry-run apply status.
+
+### v18 Theme Source Repair Policy
+
+Plan: `docs/superpowers/plans/2026-07-07-pixelrosetta-v18-theme-source-repair-policy.md`
+
+Current status: complete. This is not one of the historical unchecked plans, but it updates the current production-readiness calibration after the user's theme override clarification.
+
+Code evidence:
+
+- Theme-source-first action selection: `src/codegen/guarded-repair/project-integration.js`
+- Source-file patch aggregation: `src/codegen/guarded-repair/create.js`
+- Accepted apply allowlist for existing theme sources: `src/codegen/guarded-repair/apply.js`
+
+Test evidence:
+
+- `tests/guarded-repair-project-integration.test.js` includes the `src/styles/vant.css` source-theme supersession case.
+- `tests/theme-guarded-suggestions.test.js`
+- `tests/cli.test.js`
+- `tests/mcp.test.js`
+- `pnpm run smoke:agent` confirmed `repair.project-integration.theme-token-adjustment.*` targets `src/styles/vant.css` and no longer accepts a `pixelrosetta-theme.css` style-entry import when that source exists.
 
 ### v11.0 Real Case Benchmark Corpus
 
