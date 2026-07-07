@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import {
@@ -55,8 +55,23 @@ async function safeTextPayload(filePath, label, role) {
   }
 }
 
+async function canonicalPath(filePath) {
+  if (!filePath) {
+    return null;
+  }
+  return realpath(filePath).catch(() => resolve(filePath));
+}
+
+function expectedSchemaVersions(expectedSchemaVersion) {
+  if (Array.isArray(expectedSchemaVersion)) {
+    return expectedSchemaVersion;
+  }
+  return expectedSchemaVersion ? [expectedSchemaVersion] : [];
+}
+
 export async function describeArtifact({ role, path, required = false, expectedSchemaVersion = null }) {
   const diagnostics = [];
+  const supportedSchemaVersions = expectedSchemaVersions(expectedSchemaVersion);
   let exists = false;
   let schemaVersion = null;
   let hash = null;
@@ -70,7 +85,7 @@ export async function describeArtifact({ role, path, required = false, expectedS
       const value = await readJsonArtifact(safePath, role, { mustExist: true });
       schemaVersion = extractSchemaVersion(value);
     }
-    if (expectedSchemaVersion && schemaVersion !== expectedSchemaVersion) {
+    if (supportedSchemaVersions.length > 0 && !supportedSchemaVersions.includes(schemaVersion)) {
       status = 'unsupported-schema';
       diagnostics.push(handoffDiagnostic(
         'handoff.artifact.schemaUnsupported',
@@ -130,7 +145,7 @@ export async function loadHandoffEvidence(options = {}) {
   }
 
   const optionalArtifacts = [
-    ['page-spec', options.pageSpecFile, 'pixelrosetta.page-spec.v1'],
+    ['page-spec', options.pageSpecFile, ['pixelrosetta.page-spec.v1', '1.0.0']],
     ['quality-report', options.qualityReportFile, 'pixelrosetta.quality-report.v1'],
     ['quality-repair-plan', options.qualityRepairPlanFile, 'pixelrosetta.quality-repair-plan.v1'],
     ['visual-evidence', options.visualEvidenceFile, 'pixelrosetta.visual-evidence.v1']
@@ -160,7 +175,9 @@ export async function loadHandoffEvidence(options = {}) {
   if (!artifactPayloads.some((payload) => payload.role === 'integration-plan')) {
     artifactPayloads.push({ role: 'integration-plan', value: plan });
   }
-  if (plan?.project?.root && resolve(plan.project.root) !== resolve(projectRoot)) {
+  const canonicalPlanRoot = await canonicalPath(plan?.project?.root);
+  const canonicalProjectRoot = await canonicalPath(projectRoot);
+  if (canonicalPlanRoot && canonicalProjectRoot && canonicalPlanRoot !== canonicalProjectRoot) {
     diagnostics.push(handoffDiagnostic(
       'handoff.projectRoot.mismatch',
       'block',

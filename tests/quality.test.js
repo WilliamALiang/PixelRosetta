@@ -780,6 +780,21 @@ test('smoke script verifies v7 quality artifacts on disk', async () => {
   assert.match(smoke, /verifiedQualityArtifacts/);
 });
 
+test('smoke script threads high-fidelity evidence into quality and handoff tools', async () => {
+  const smoke = await readFile(new URL('../scripts/smoke-agent.mjs', import.meta.url), 'utf8');
+
+  assert.match(smoke, /name: 'evaluate_integration_quality'[\s\S]*?pageSpecFile: preview\.structuredContent\.pageSpecPath/);
+  assert.match(smoke, /name: 'evaluate_integration_quality'[\s\S]*?visualEvidenceFile: visualEvidence\.evidenceFile/);
+  assert.match(smoke, /name: 'evaluate_integration_quality'[\s\S]*?expectedScreenshot: comparisonInput\.expectedPath/);
+  assert.match(smoke, /name: 'evaluate_integration_quality'[\s\S]*?actualScreenshot: comparisonInput\.actualPath/);
+  assert.match(smoke, /name: 'create_agent_handoff'[\s\S]*?pageSpecFile: preview\.structuredContent\.pageSpecPath/);
+  assert.match(smoke, /name: 'create_agent_handoff'[\s\S]*?visualEvidenceFile: visualEvidence\.evidenceFile/);
+  assert.match(smoke, /name: 'create_agent_handoff'[\s\S]*?expectedScreenshot: comparisonInput\.expectedPath/);
+  assert.match(smoke, /name: 'create_agent_handoff'[\s\S]*?actualScreenshot: comparisonInput\.actualPath/);
+  assert.match(smoke, /const diffReportPath = join\(diffDir, 'pixelrosetta\.diff-report\.json'\)/);
+  assert.match(smoke, /name: 'create_agent_handoff'[\s\S]*?diffReportFile: diffReportPath/);
+});
+
 test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
   const fixture = await writeQualityFixture();
   const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));

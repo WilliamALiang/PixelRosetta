@@ -220,6 +220,52 @@ test('createAgentHandoff consumes visual evidence artifacts when supplied', asyn
   assert.ok(handoff.artifacts.some((artifact) => artifact.role === 'visual-evidence' && artifact.status === 'ready'));
 });
 
+test('createAgentHandoff treats macOS temp root aliases as the same project root', async () => {
+  const fixture = await writeHandoffFixture();
+  const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));
+  plan.project.root = fixture.projectRoot.replace(/^\/private\/var\//, '/var/');
+  await writeFile(fixture.planFile, JSON.stringify(plan, null, 2), 'utf8');
+
+  const result = await createAgentHandoff({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    qualityReportFile: fixture.qualityReportFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    outDir: join(fixture.base, 'handoff-root-alias')
+  });
+
+  const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
+  assert.equal(handoff.diagnostics.some((diagnostic) => diagnostic.code === 'handoff.projectRoot.mismatch'), false);
+});
+
+test('createAgentHandoff accepts current Page Spec schema version artifacts', async () => {
+  const fixture = await writeHandoffFixture();
+  const pageSpecFile = join(fixture.base, 'page-spec.json');
+  await writeFile(pageSpecFile, JSON.stringify({
+    schemaVersion: '1.0.0',
+    metadata: {},
+    capabilities: {},
+    tokens: {},
+    layoutTree: { id: 'root', children: [] },
+    componentTree: { id: 'root', children: [] },
+    assets: [],
+    diagnostics: []
+  }, null, 2), 'utf8');
+
+  const result = await createAgentHandoff({
+    planFile: fixture.planFile,
+    projectRoot: fixture.projectRoot,
+    qualityReportFile: fixture.qualityReportFile,
+    qualityRepairPlanFile: fixture.qualityRepairPlanFile,
+    pageSpecFile,
+    outDir: join(fixture.base, 'handoff-page-spec')
+  });
+
+  const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
+  assert.ok(handoff.artifacts.some((artifact) => artifact.role === 'page-spec' && artifact.status === 'ready'));
+  assert.equal(handoff.diagnostics.some((diagnostic) => diagnostic.code === 'handoff.artifact.schemaUnsupported'), false);
+});
+
 test('createAgentHandoff blocks when required pack artifacts are missing', async () => {
   const fixture = await writeHandoffFixture();
   await writeFile(join(fixture.packDir, 'adapter-lock.generated.json'), '', 'utf8');

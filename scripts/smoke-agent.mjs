@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
+import { buildVisualEvidence } from '../src/codegen/handoff/visual-evidence.js';
 import { createReviewReport } from '../src/codegen/review/report.js';
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -403,6 +404,15 @@ async function main() {
         threshold: 0.01
       }
     });
+    const diffReportPath = join(diffDir, 'pixelrosetta.diff-report.json');
+    await writeFile(diffReportPath, `${JSON.stringify(diff.structuredContent, null, 2)}\n`, 'utf8');
+    const visualEvidence = await buildVisualEvidence({
+      expectedScreenshot: comparisonInput.expectedPath,
+      actualScreenshot: comparisonInput.actualPath,
+      diffReportFile: diffReportPath,
+      diffImageFile: diff.structuredContent.diffImagePath,
+      outDir: handoffDir
+    });
     const codegen = await client.request('tools/call', {
       name: 'generate_ui_code',
       arguments: { designFile: fixturePath, profile: 'default', target: 'react', outDir: codegenDir }
@@ -429,6 +439,10 @@ async function main() {
       arguments: {
         planFile: join(integrationPackDir, 'pixelrosetta.integration-plan.json'),
         projectRoot: integrationProjectRoot,
+        pageSpecFile: preview.structuredContent.pageSpecPath,
+        visualEvidenceFile: visualEvidence.evidenceFile,
+        expectedScreenshot: comparisonInput.expectedPath,
+        actualScreenshot: comparisonInput.actualPath,
         outDir: qualityDir
       }
     });
@@ -465,6 +479,12 @@ async function main() {
         projectRoot: integrationProjectRoot,
         qualityReportFile: qualityReportPath,
         qualityRepairPlanFile: qualityRepairPlanPath,
+        pageSpecFile: preview.structuredContent.pageSpecPath,
+        visualEvidenceFile: visualEvidence.evidenceFile,
+        expectedScreenshot: comparisonInput.expectedPath,
+        actualScreenshot: comparisonInput.actualPath,
+        diffReportFile: diffReportPath,
+        diffImageFile: diff.structuredContent.diffImagePath,
         outDir: handoffDir
       }
     });
@@ -550,8 +570,14 @@ async function main() {
       comparisonSource: comparisonInput.source,
       diff: {
         valid: diff.structuredContent.valid,
+        diffReportPath,
         changedPixels: diff.structuredContent.changedPixels,
         analysis: diff.structuredContent.analysis
+      },
+      visualEvidence: {
+        status: visualEvidence.status,
+        evidenceFile: visualEvidence.evidenceFile,
+        degraded: visualEvidence.degraded
       },
       codegen: {
         target: codegen.structuredContent.target,

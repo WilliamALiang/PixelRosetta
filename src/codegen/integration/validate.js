@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 
 export const INTEGRATION_VALIDATION_SCHEMA_VERSION = 'pixelrosetta.integration-validation.v1';
@@ -56,6 +56,13 @@ export function isApplyableSupportedWriteAction(action) {
     action.contentFile.length > 0;
 }
 
+async function canonicalPath(filePath) {
+  if (!filePath) {
+    return null;
+  }
+  return realpath(filePath).catch(() => resolve(filePath));
+}
+
 export async function validateIntegrationPlan({
   plan,
   projectRoot = plan?.project?.root,
@@ -63,6 +70,8 @@ export async function validateIntegrationPlan({
   mode = 'apply'
 } = {}) {
   const diagnostics = [];
+  const canonicalProjectRoot = await canonicalPath(projectRoot);
+  const canonicalPlanRoot = await canonicalPath(plan?.project?.root);
   if (plan?.schemaVersion !== 'pixelrosetta.integration-plan.v1') {
     diagnostics.push(
       diagnostic(
@@ -72,7 +81,7 @@ export async function validateIntegrationPlan({
       )
     );
   }
-  if (!projectRoot || !plan?.project?.root || resolve(projectRoot) !== resolve(plan.project.root)) {
+  if (!canonicalProjectRoot || !canonicalPlanRoot || canonicalProjectRoot !== canonicalPlanRoot) {
     diagnostics.push(
       diagnostic(
         'integration.projectRootMismatch',

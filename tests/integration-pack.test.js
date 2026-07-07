@@ -600,6 +600,27 @@ test('validateIntegrationPlan blocks path escapes and unaccepted required action
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.actionNotAccepted'));
 });
 
+test('validateIntegrationPlan treats macOS temp root aliases as the same project root', async () => {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-alias-'));
+  const canonicalProjectRoot = await realpath(projectRoot);
+  const plan = {
+    schemaVersion: 'pixelrosetta.integration-plan.v1',
+    project: { root: projectRoot },
+    actions: []
+  };
+
+  const report = await validateIntegrationPlan({
+    plan,
+    projectRoot: canonicalProjectRoot,
+    acceptedActionIds: []
+  });
+
+  assert.equal(
+    report.diagnostics.some((diagnostic) => diagnostic.code === 'integration.projectRootMismatch'),
+    false
+  );
+});
+
 test('validateIntegrationPlan only requires acceptance for apply-supported write kinds', async () => {
   const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-validate-project-'));
   const plan = {
