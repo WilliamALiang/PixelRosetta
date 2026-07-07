@@ -575,6 +575,7 @@ test('preserves Sketch layout constraints and stack layout hints', async () => {
   const ast = await parseDesignFile(sketchPath);
   const stack = ast.root.children.find((child) => child.sourceId === 'layout-hints-stack');
   const title = stack.children.find((child) => child.sourceId === 'layout-hints-title');
+  const freeform = stack.children.find((child) => child.sourceId === 'freeform-layout-panel');
 
   assert.deepEqual(stack.layoutHints.constraints.fixed, {
     left: true,
@@ -592,6 +593,11 @@ test('preserves Sketch layout constraints and stack layout hints', async () => {
     alignment: 'center'
   });
   assert.equal(title.layoutHints.constraints.fixed.width, true);
+  assert.equal(freeform.layoutHints.layoutMode, 'freeform');
+  assert.equal(ast.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'importer.sketch.layoutUnsupported' &&
+    diagnostic.sourceLayerIds.includes('freeform-layout-panel')
+  )), false);
   assert.ok(ast.diagnostics.some((diagnostic) => (
     diagnostic.code === 'importer.sketch.layoutUnsupported' &&
     diagnostic.sourceLayerIds.includes('unsupported-layout-panel')

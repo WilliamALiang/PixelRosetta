@@ -43,6 +43,38 @@ function isRawVectorNoise(node) {
   return /^(vector|path|shape|shape path|路径|形状|形状结合)$/.test(name);
 }
 
+function isDecorativeLeaf(node) {
+  if ((node.children ?? []).length > 0 || node.text || node.asset) {
+    return false;
+  }
+  if (isRawVectorNoise(node)) {
+    return true;
+  }
+  return node.type === 'shape' && !isIconLike(node);
+}
+
+function hasRenderableStyles(node) {
+  const styles = node.styles ?? {};
+  return Boolean(
+    (Array.isArray(styles.fills) && styles.fills.length > 0) ||
+    (Array.isArray(styles.borders) && styles.borders.length > 0) ||
+    (Array.isArray(styles.shadows) && styles.shadows.length > 0) ||
+    (Array.isArray(styles.innerShadows) && styles.innerShadows.length > 0) ||
+    styles.radius != null
+  );
+}
+
+function isEmptyContainer(node) {
+  if ((node.children ?? []).length > 0 || node.text || node.asset || isIconLike(node)) {
+    return false;
+  }
+  return node.type === 'group' && !hasRenderableStyles(node);
+}
+
+function shouldSkipForBinding(node) {
+  return node.visible === false || isDecorativeLeaf(node) || isEmptyContainer(node);
+}
+
 function hasTextDescendant(node) {
   if (node.text?.content) {
     return true;
@@ -158,8 +190,14 @@ export function semanticNodeFromLayoutNode(node) {
 }
 
 export function semanticTreeFromPageSpec(spec, { includeRoot = false, filterNoise = false } = {}) {
-  const flatten = (node) => [node, ...(node.children ?? []).flatMap(flatten)];
+  const flatten = (node, inheritedVisible = true) => {
+    const visible = inheritedVisible && node.visible !== false;
+    if (filterNoise && !visible) {
+      return [];
+    }
+    return [node, ...(node.children ?? []).flatMap((child) => flatten(child, visible))];
+  };
   const entryNodes = includeRoot ? [spec.layoutTree].filter(Boolean) : spec.layoutTree?.children ?? [];
-  const nodes = entryNodes.flatMap(flatten);
-  return (filterNoise ? nodes.filter((node) => !isRawVectorNoise(node)) : nodes).map(semanticNodeFromLayoutNode);
+  const nodes = entryNodes.flatMap((node) => flatten(node));
+  return (filterNoise ? nodes.filter((node) => !shouldSkipForBinding(node)) : nodes).map(semanticNodeFromLayoutNode);
 }

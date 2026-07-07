@@ -268,6 +268,17 @@ function sortedCandidates(node, config) {
   ].sort((left, right) => left.priority - right.priority || right.confidence - left.confidence);
 }
 
+function isDecorativeMappingLeaf(node) {
+  if ((node.children ?? []).length > 0 || node.text || node.asset) {
+    return false;
+  }
+  const name = String(node.name ?? '').trim().toLowerCase();
+  return node.type === 'shape' ||
+    node.shape ||
+    node.path ||
+    /^(vector|path|shape|shape path|路径|形状|形状结合)$/.test(name);
+}
+
 function unmappedComponentNode(node, diagnostics, candidates, threshold) {
   if (candidates.length > 0) {
     const best = candidates[0];
@@ -278,7 +289,7 @@ function unmappedComponentNode(node, diagnostics, candidates, threshold) {
       path: `componentTree.${node.sourceId}`,
       sourceLayerIds: [node.sourceId]
     });
-  } else if (node.type !== 'frame') {
+  } else if (node.type !== 'frame' && !isDecorativeMappingLeaf(node)) {
     diagnostics.push({
       code: 'mapping.unmapped',
       severity: 'warning',

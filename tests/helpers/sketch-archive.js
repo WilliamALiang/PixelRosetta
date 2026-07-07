@@ -891,6 +891,14 @@ function layoutHintsGroupLayer() {
         frame: { x: 168, y: 8, width: 160, height: 56 },
         layout: { _class: 'MSImmutableUnknownLayout', isEnabled: true },
         layers: []
+      },
+      {
+        _class: 'group',
+        do_objectID: 'freeform-layout-panel',
+        name: 'Freeform Layout Panel',
+        frame: { x: 168, y: 68, width: 160, height: 16 },
+        layout: { _class: 'MSImmutableFreeformGroupLayout' },
+        layers: []
       }
     ]
   };

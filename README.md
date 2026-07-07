@@ -563,6 +563,11 @@ Binary `.sketch` imports can now include `layoutHints` for resizing constraints
 and simple stack layout metadata. Unsupported Sketch layout objects produce
 explicit diagnostics instead of silent confidence.
 
+v15 classifies Sketch `MSImmutableFreeformGroupLayout` as
+`layoutHints.layoutMode: "freeform"` instead of an unsupported-layout warning.
+This reduces false-positive diagnostics on designer-authored files that use
+Sketch's default freeform grouping metadata.
+
 This is parser/export-only source fidelity work. It does not apply project
 changes, install packages, or run target project code.
 
@@ -663,6 +668,13 @@ nodes can infer conservative `header`/`actions`/`body` regions from child
 geometry, map those regions only to slots declared by the adapter, record
 `slotAssignments` in the binding report, and render safe Vue named slots such
 as `<template #title>` and `<template #extra>` in generated SFC output.
+
+v15 also tightens Vue component-profile semantic filtering before component
+binding. Hidden subtrees, empty non-visual wrappers, and decorative shape/vector
+leaves are omitted from `component-bindings-report.json` decisions while the
+source-traceable layout tree and generated DOM remain available for rendering.
+Decorative shape/vector leaves are likewise kept in the Page Spec but no longer
+produce actionable `mapping.unmapped` diagnostics.
 
 v13.3 adds `createCompositionPlan` and writes
 `composition-plan-report.json` during component-profile Vue generation. The

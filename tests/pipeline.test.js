@@ -90,6 +90,50 @@ test('exportPageSpec emits a valid traceable Page Spec with deterministic compon
   assert.deepEqual(validation.diagnostics, []);
 });
 
+test('exportPageSpec keeps decorative shape leaves without mapping warnings', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-decorative-mapping-'));
+  const decorativeFixture = join(outDir, 'decorative.json');
+  await writeFile(decorativeFixture, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'decorative.sketch', digest: 'sha256:decorative' },
+    page: { id: 'page-decorative', name: 'Decorative' },
+    canvas: { width: 320, height: 240 },
+    root: {
+      sourceId: 'artboard-decorative',
+      type: 'frame',
+      name: 'Decorative',
+      geometry: { x: 0, y: 0, width: 320, height: 240 },
+      children: [
+        {
+          sourceId: 'decorative-shape',
+          type: 'shape',
+          name: '形状结合',
+          geometry: { x: 16, y: 16, width: 20, height: 20 },
+          shape: 'shape',
+          styles: { fills: ['#1677ff'] },
+          children: []
+        },
+        {
+          sourceId: 'visible-copy',
+          type: 'text',
+          name: 'Visible Copy',
+          geometry: { x: 48, y: 16, width: 120, height: 24 },
+          text: { content: 'Visible', fontSize: 14, fontWeight: 400, lineHeight: 20 },
+          children: []
+        }
+      ]
+    }
+  }), 'utf8');
+
+  const spec = await exportPageSpec(decorativeFixture);
+
+  assert.ok(findBySourceId(spec.layoutTree, 'decorative-shape'));
+  assert.equal(spec.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'mapping.unmapped' &&
+    diagnostic.sourceLayerIds.includes('decorative-shape')
+  )), false);
+});
+
 test('exportPageSpec compacts low-value layout nodes only when requested', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-compact-layout-'));
   const compactFixture = join(outDir, 'compact.json');

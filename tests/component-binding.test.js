@@ -182,6 +182,45 @@ test('semanticTreeFromPageSpec filters vector noise while preserving icon contai
           children: []
         },
         {
+          id: 'layout-hidden-panel',
+          type: 'group',
+          name: 'Hidden Panel',
+          visible: false,
+          sourceLayerIds: ['hidden-panel'],
+          geometry: { x: 0, y: 40, width: 120, height: 40 },
+          styles: { fills: ['#ffffff'] },
+          children: [
+            {
+              id: 'layout-hidden-child',
+              type: 'text',
+              name: 'Hidden Child',
+              sourceLayerIds: ['hidden-child'],
+              geometry: { x: 8, y: 48, width: 80, height: 20 },
+              text: { content: 'Hidden', fontSize: 14 },
+              children: []
+            }
+          ]
+        },
+        {
+          id: 'layout-decorative-shape',
+          type: 'shape',
+          name: 'Decorative Accent',
+          sourceLayerIds: ['decorative-shape'],
+          geometry: { x: 0, y: 88, width: 18, height: 18 },
+          styles: { fills: ['#1677ff'] },
+          shape: 'shape',
+          children: []
+        },
+        {
+          id: 'layout-empty-wrapper',
+          type: 'group',
+          name: '编组 30备份',
+          sourceLayerIds: ['empty-wrapper'],
+          geometry: { x: 32, y: 88, width: 24, height: 24 },
+          styles: {},
+          children: []
+        },
+        {
           id: 'layout-home-icon',
           type: 'group',
           name: 'vuesax/twotone/home-2',
@@ -209,6 +248,10 @@ test('semanticTreeFromPageSpec filters vector noise while preserving icon contai
   assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-vector')), false);
   assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-path')), false);
   assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-slice')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('hidden-panel')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('hidden-child')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('decorative-shape')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('empty-wrapper')), false);
   assert.equal(filtered.some((node) => node.sourceLayerIds.includes('home-icon-vector')), false);
   assert.equal(filtered.find((node) => node.sourceLayerIds.includes('home-icon'))?.role, 'icon');
 });

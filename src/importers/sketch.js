@@ -753,18 +753,31 @@ function stackLayout(layout) {
   };
 }
 
+function freeformLayout(layout) {
+  if (!layout || typeof layout !== 'object' || layout.isEnabled === false) {
+    return undefined;
+  }
+  return layout._class === 'MSImmutableFreeformGroupLayout'
+    ? { layoutMode: 'freeform' }
+    : undefined;
+}
+
 function layoutHints(layer, context = {}) {
   const hints = {};
   const constraints = fixedConstraints(layer.resizingConstraint);
   const layout = layer.layout ?? layer.groupLayout ?? layer.flow?.layout;
   const autoLayout = stackLayout(layout);
+  const freeform = freeformLayout(layout);
 
   if (constraints) {
     hints.constraints = constraints;
   }
   if (autoLayout) {
     hints.autoLayout = autoLayout;
-  } else if (layout && layout.isEnabled !== false) {
+  }
+  if (freeform) {
+    Object.assign(hints, freeform);
+  } else if (!autoLayout && layout && layout.isEnabled !== false) {
     context.diagnostics?.push({
       code: 'importer.sketch.layoutUnsupported',
       severity: 'warning',
