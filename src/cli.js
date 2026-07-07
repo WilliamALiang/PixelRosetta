@@ -13,11 +13,11 @@ import { normalizeQualityThreshold } from './codegen/quality/schema.js';
 import { applyIntegrationPlan } from './codegen/integration/apply.js';
 import { generateReactUi } from './codegen/react.js';
 import { generateVueUi } from './codegen/vue.js';
-import { exportPageSpec, inspectDesignFile, parseDesignFile } from './core/pipeline.js';
+import { exportPageSpec, exportPageSpecBatch, inspectDesignFile, parseDesignFile } from './core/pipeline.js';
 import { applyHtmlRepairPlan } from './repair/apply-html.js';
 import { runHtmlRepairLoop } from './repair/loop.js';
 import { createRepairPlan } from './repair/plan.js';
-import { writeHtmlPreview } from './render/html-preview.js';
+import { renderHtmlPreview, writeHtmlPreview } from './render/html-preview.js';
 import { validatePageSpec } from './schema/validate.js';
 import { compareScreenshots } from './visual/diff.js';
 import { capturePreviewScreenshot } from './visual/screenshot.js';
@@ -48,25 +48,105 @@ function readRepeatedFlag(args, flagName) {
   return values;
 }
 
+function optionalFlag(args, flagName, optionName = flagName.slice(2)) {
+  const value = readFlag(args, flagName);
+  return value ? { [optionName]: value } : {};
+}
+
+function optionalRepeatedFlag(args, flagName, optionName = `${flagName.slice(2)}s`) {
+  const values = readRepeatedFlag(args, flagName);
+  return values.length > 0 ? { [optionName]: values } : {};
+}
+
+function designSelectionOptions(args) {
+  return {
+    ...optionalFlag(args, '--page-id', 'pageId'),
+    ...optionalFlag(args, '--page-name', 'pageName'),
+    ...optionalFlag(args, '--artboard-selection', 'artboardSelection'),
+    ...optionalFlag(args, '--artboard-id', 'artboardId'),
+    ...optionalFlag(args, '--artboard-name', 'artboardName'),
+    ...optionalRepeatedFlag(args, '--artboard-id', 'artboardIds'),
+    ...optionalRepeatedFlag(args, '--artboard-name', 'artboardNames'),
+    ...optionalFlag(args, '--page-artboard-id', 'pageArtboardId'),
+    ...optionalFlag(args, '--page-artboard-name', 'pageArtboardName'),
+    ...optionalFlag(args, '--resource-artboard-selection', 'resourceArtboardSelection'),
+    ...optionalFlag(args, '--resource-artboard-id', 'resourceArtboardId'),
+    ...optionalFlag(args, '--resource-artboard-name', 'resourceArtboardName'),
+    ...optionalRepeatedFlag(args, '--resource-artboard-id', 'resourceArtboardIds'),
+    ...optionalRepeatedFlag(args, '--resource-artboard-name', 'resourceArtboardNames')
+  };
+}
+
+function needsBatchExport(selectionOptions) {
+  return ['all-pages', 'all-artboards'].includes(selectionOptions.artboardSelection) ||
+    (selectionOptions.artboardIds?.length ?? 0) > 1 ||
+    (selectionOptions.artboardNames?.length ?? 0) > 1;
+}
+
+function artifactSegment(value, index) {
+  return String(value ?? `item-${index + 1}`)
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || `item-${index + 1}`;
+}
+
 async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+async function writePageSpecBatchArtifacts(batch, outDir, { includePreview = false } = {}) {
+  await mkdir(outDir, { recursive: true });
+  const items = [];
+
+  for (const [index, item] of batch.items.entries()) {
+    const segment = artifactSegment(item.artboardId, index);
+    const pageSpecPath = join(outDir, `page-spec-${segment}.json`);
+    const diagnosticsPath = join(outDir, `diagnostics-${segment}.json`);
+    await writeJsonArtifact(pageSpecPath, item.spec);
+    await writeJsonArtifact(diagnosticsPath, item.spec.diagnostics);
+
+    const previewPath = includePreview ? join(outDir, `preview-${segment}.html`) : undefined;
+    if (previewPath) {
+      await writeFile(previewPath, renderHtmlPreview(item.spec), 'utf8');
+    }
+
+    items.push({
+      pageId: item.pageId,
+      pageName: item.pageName,
+      artboardId: item.artboardId,
+      artboardName: item.artboardName,
+      artboardRole: item.artboardRole,
+      pageSpecPath,
+      diagnosticsPath,
+      ...(previewPath ? { previewPath } : {})
+    });
+  }
+
+  const manifest = {
+    schemaVersion: batch.schemaVersion,
+    sourceFile: batch.sourceFile,
+    selection: batch.selection,
+    items
+  };
+  const manifestPath = join(outDir, 'page-spec.manifest.json');
+  await writeJsonArtifact(manifestPath, manifest);
+  return { manifestPath, pageCount: items.length, items };
 }
 
 function usage() {
   return {
     commands: [
       'pixelrosetta inspect <design-file>',
-      'pixelrosetta parse <design-file> --out <dir>',
-      'pixelrosetta export <design-file> --profile <profile> --out <dir>',
-      'pixelrosetta preview <design-file> --profile <profile> --out <dir>',
+      'pixelrosetta parse <design-file> --artboard-name <name> --out <dir>',
+      'pixelrosetta export <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --out <dir>',
+      'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --out <dir>',
       'pixelrosetta screenshot <preview-html> --out <dir> --width <px> --height <px>',
       'pixelrosetta diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
       'pixelrosetta analyze-diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
       'pixelrosetta repair-plan <page-spec-json> <diff-report-json> --out <dir>',
       'pixelrosetta repair-html <generated-dir> <repair-plan-json> --max-patches <n>',
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
-      'pixelrosetta generate <design-file> --target html|react|vue --profile <profile> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
-      'pixelrosetta convert <design-file> --target react|vue --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta generate <design-file> --target html|react|vue --artboard-name <name> --profile <profile> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta convert <design-file> --target react|vue --artboard-name <name> --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
       'pixelrosetta quality-check <integration-plan-json> --project-root <dir> --out <dir> [--page-spec <file>] [--expected-screenshot <png>] [--actual-screenshot <png>] [--threshold <score>]',
       'pixelrosetta handoff <integration-plan-json> --project-root <dir> --quality-report <file> --quality-repair-plan <file> --visual-evidence <file> --out <dir>',
@@ -112,7 +192,7 @@ async function parseCommand(args) {
   }
 
   await mkdir(outDir, { recursive: true });
-  const ast = await parseDesignFile(designFile);
+  const ast = await parseDesignFile(designFile, designSelectionOptions(args));
   const artifactPath = join(outDir, 'design-ast.json');
   await writeJsonArtifact(artifactPath, ast);
   printJson({ artifactPath, diagnostics: ast.diagnostics ?? [] });
@@ -122,12 +202,19 @@ async function exportCommand(args) {
   const designFile = args[0];
   const outDir = readFlag(args, '--out');
   const profile = readFlag(args, '--profile', 'default');
+  const selectionOptions = designSelectionOptions(args);
   if (!designFile || !outDir) {
     throw new Error('export requires <design-file> --out <dir>');
   }
 
   await mkdir(outDir, { recursive: true });
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
+  if (needsBatchExport(selectionOptions)) {
+    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+    printJson(await writePageSpecBatchArtifacts(batch, outDir));
+    return;
+  }
+
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
 
@@ -145,12 +232,19 @@ async function previewCommand(args) {
   const designFile = args[0];
   const outDir = readFlag(args, '--out');
   const profile = readFlag(args, '--profile', 'default');
+  const selectionOptions = designSelectionOptions(args);
   if (!designFile || !outDir) {
     throw new Error('preview requires <design-file> --out <dir>');
   }
 
   await mkdir(outDir, { recursive: true });
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
+  if (needsBatchExport(selectionOptions)) {
+    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+    printJson(await writePageSpecBatchArtifacts(batch, outDir, { includePreview: true }));
+    return;
+  }
+
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
   const preview = await writeHtmlPreview(spec, outDir);
@@ -365,11 +459,12 @@ async function generateCommand(args) {
   const vueProfile = readFlag(args, '--vue-profile', projectRoot ? 'component' : 'absolute');
   const integrationPack = hasFlag(args, '--integration-pack');
   const bindingMemoryFile = readFlag(args, '--binding-memory-file');
+  const selectionOptions = designSelectionOptions(args);
   if (!designFile || !outDir) {
     throw new Error('generate requires <design-file> --out <dir>');
   }
 
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
   // v2/v3 EN: The CLI exports Page Spec first, then dispatches target-specific generators.
   // v2/v3 中文：CLI 先导出 Page Spec，再分发到具体目标代码生成器。
   const generator = generatorForTarget(target);
@@ -389,6 +484,7 @@ async function convertCommand(args) {
   const projectRoot = readFlag(args, '--project-root');
   const integrationPack = hasFlag(args, '--integration-pack');
   const bindingMemoryFile = readFlag(args, '--binding-memory-file');
+  const selectionOptions = designSelectionOptions(args);
   if (!designFile || !outDir) {
     throw new Error('convert requires <design-file> --out <dir>');
   }
@@ -397,7 +493,7 @@ async function convertCommand(args) {
   }
 
   await mkdir(outDir, { recursive: true });
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
   await writeJsonArtifact(pageSpecPath, spec);

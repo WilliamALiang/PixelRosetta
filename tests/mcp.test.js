@@ -11,7 +11,12 @@ import {
   QUALITY_REPAIR_PLAN_SCHEMA_VERSION,
   QUALITY_REPORT_SCHEMA_VERSION
 } from '../src/codegen/quality/schema.js';
-import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
+import {
+  SKETCH_BITMAP_PNG,
+  minimalSketchArchive,
+  sketchArchiveWithBitmap,
+  sketchArchiveWithSliceSheetFirst
+} from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 
@@ -72,6 +77,16 @@ test('MCP schemas document mixed-library config and workflow summaries', () => {
   assert.match(convertTool.inputSchema.properties.componentBindingConfig.description, /Vant/i);
   assert.match(handoffTool.description, /workflowSummary/);
   assert.match(handoffTool.inputSchema.properties.qualityRepairPlanFile.description, /safe next/i);
+});
+
+test('MCP design tools expose Sketch artboard selection fields', () => {
+  for (const toolName of ['parse_design_file', 'export_page_spec', 'render_ui_preview', 'generate_ui_code', 'convert_design_to_code']) {
+    const tool = pixelRosettaTools.find((candidate) => candidate.name === toolName);
+    assert.ok(tool);
+    assert.equal(tool.inputSchema.properties.artboardName.type, 'string');
+    assert.equal(tool.inputSchema.properties.artboardSelection.type, 'string');
+    assert.equal(tool.inputSchema.properties.resourceArtboardSelection.type, 'string');
+  }
 });
 
 test('guarded repair MCP schemas expose v9.2 component-map fields', () => {
@@ -162,6 +177,30 @@ test('render_ui_preview writes HTML preview artifacts for binary .sketch archive
   assert.match(html, /Get started/);
   assert.match(html, /src="assets\/logo\.png"/);
   assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
+});
+
+test('render_ui_preview selects Sketch artboards by name and export_page_spec can batch all pages', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-preview-select-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const previewDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-preview-select-'));
+  const previewResult = await callPixelRosettaTool('render_ui_preview', {
+    designFile: sketchPath,
+    artboardName: '首页备份',
+    outDir: previewDir
+  });
+  const spec = JSON.parse(await readFile(previewResult.structuredContent.pageSpecPath, 'utf8'));
+  assert.equal(spec.metadata.page.artboardName, '首页备份');
+
+  const batchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-export-batch-'));
+  const batchResult = await callPixelRosettaTool('export_page_spec', {
+    designFile: sketchPath,
+    artboardSelection: 'all-pages',
+    outDir: batchDir
+  });
+  const manifest = JSON.parse(await readFile(batchResult.structuredContent.manifestPath, 'utf8'));
+  assert.deepEqual(manifest.items.map((item) => item.artboardName), ['登录备份切图', '首页备份']);
 });
 
 test('validate_page_spec returns validation diagnostics for artifacts', async () => {

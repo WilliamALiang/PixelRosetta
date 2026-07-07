@@ -55,6 +55,9 @@ function slotCapabilitiesFor(component = {}) {
 }
 
 function fallbackElement(semanticNode) {
+  if (semanticNode.role === 'icon') {
+    return semanticNode.layoutNode?.asset ? 'img' : 'div';
+  }
   if (semanticNode.role === 'button') {
     return 'button';
   }
@@ -62,6 +65,27 @@ function fallbackElement(semanticNode) {
     return 'img';
   }
   return 'div';
+}
+
+function iconAssetFallback(semanticNode) {
+  if (semanticNode.role !== 'icon') {
+    return null;
+  }
+
+  const asset = semanticNode.layoutNode?.asset;
+  return {
+    required: true,
+    strategy: asset?.path ? 'design-asset' : 'source-layout-render',
+    reason: 'Component-library icon was not selected with enough confidence; preserve the designer source instead.',
+    sourceLayerIds: semanticNode.sourceLayerIds ?? [],
+    ...(asset ? {
+      asset: {
+        id: asset.id,
+        path: asset.path,
+        type: asset.type ?? 'image'
+      }
+    } : {})
+  };
 }
 
 export function bindSemanticNode({
@@ -112,6 +136,7 @@ export function bindSemanticNode({
   const publicCandidateList = publicCandidates(candidates);
   const best = candidates[0];
   if (!best || best.confidence < config.threshold) {
+    const assetFallback = iconAssetFallback(semanticNode);
     return {
       semanticNode,
       candidates: publicCandidateList,
@@ -120,13 +145,14 @@ export function bindSemanticNode({
         node: semanticNode,
         element: fallbackElement(semanticNode),
         confidence: best?.confidence ?? 0,
-        reasons: ['below-threshold'],
-        candidates: publicCandidateList
+        reasons: ['below-threshold', assetFallback ? 'icon.design-asset-required' : null].filter(Boolean),
+        candidates: publicCandidateList,
+        assetFallback
       }),
       styleResolution: null,
       slotAssignments: [],
       fallback: true,
-      reasons: ['below-threshold']
+      reasons: ['below-threshold', assetFallback ? 'icon.design-asset-required' : null].filter(Boolean)
     };
   }
 

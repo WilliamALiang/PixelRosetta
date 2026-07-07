@@ -63,6 +63,21 @@ Importers translate external design formats into the canonical Design AST. v1 in
 
 Later importers can target PSD, Figma export data, image-based OCR, or other design sources without changing the Page Spec contract.
 
+### Sketch Artboard Selection And Resources
+
+Sketch files can contain both page artboards and resource/cut artboards. PixelRosetta treats these as different roles:
+
+- Page artboards are render, Page Spec, and code generation targets.
+- Resource/cut artboards provide associated assets, cut images, and icon fallback material.
+- The default selection skips leading resource/cut sheets such as `切图` and selects the first page-like artboard by document order.
+- Explicit selection is available by `pageId`, `pageName`, `artboardId`, or `artboardName`.
+- Batch selection supports `artboardSelection: "all-pages"` for all page artboards and `"all-artboards"` when a caller intentionally wants resource sheets too.
+- Resource association defaults to same-page automatic resource artboards and can be controlled through `resourceArtboardSelection`.
+
+The Page Spec metadata records the selected artboard and associated resources. Agents must not render a resource/cut artboard as the page unless the user explicitly selected it as a target.
+
+Icon handling follows a high-fidelity fallback rule: if a component-library icon cannot be selected with high confidence, the generated binding must preserve the designer source rendering or asset fallback. A near-match icon from a component library is not acceptable when it changes the visual identity.
+
 ### Mapping Layer
 
 The Mapping Layer turns factual design structure into semantic component candidates. It must preserve raw facts and record the reason for each semantic decision.

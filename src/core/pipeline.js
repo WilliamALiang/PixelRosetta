@@ -358,6 +358,7 @@ function buildMetadata(design) {
       importer: design.importer
     },
     page: design.page,
+    ...(design.resources ? { resources: design.resources } : {}),
     canvas: design.canvas,
     coordinateSystem: { origin: 'top-left', units: 'px' },
     exportedAt: new Date(0).toISOString()
@@ -410,10 +411,10 @@ async function writeAssetFiles(assets, assetOutDir) {
   }
 }
 
-async function readDesignFile(filePath) {
+async function readDesignFile(filePath, options = {}) {
   const path = filePath instanceof URL ? filePath.pathname : String(filePath);
   if (path.endsWith('.sketch') || path.endsWith('.sketch.json')) {
-    return readSketchDesign(filePath);
+    return readSketchDesign(filePath, options);
   }
 
   return readNormalizedDesign(filePath);
@@ -450,14 +451,14 @@ export async function inspectDesignFile(filePath) {
   };
 }
 
-export async function parseDesignFile(filePath) {
-  return readDesignFile(filePath);
+export async function parseDesignFile(filePath, options = {}) {
+  return readDesignFile(filePath, options);
 }
 
 export async function exportPageSpec(filePath, options = {}) {
   // v1 EN: Page Spec is the stable factual contract consumed by previews, MCP tools, and generators.
   // v1 中文：Page Spec 是预览、MCP 工具和代码生成器共同消费的稳定事实协议。
-  const design = await readDesignFile(filePath);
+  const design = await readDesignFile(filePath, options);
   if (design.unsupported) {
     throw new Error(design.diagnostics[0].message);
   }
@@ -478,5 +479,126 @@ export async function exportPageSpec(filePath, options = {}) {
     componentTree: toComponentNode(design.root, diagnostics, config, threshold, true),
     assets: design.assets.map(publicAsset),
     diagnostics
+  };
+}
+
+function selectionValue(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function selectionValues(...values) {
+  return values
+    .flatMap((value) => Array.isArray(value) ? value : [value])
+    .map(selectionValue)
+    .filter(Boolean);
+}
+
+function pageMatchesBatchSelection(page, options = {}) {
+  const pageId = selectionValue(options.pageId);
+  const pageName = selectionValue(options.pageName);
+  if (pageId && page.id !== pageId) {
+    return false;
+  }
+  if (pageName && page.name !== pageName) {
+    return false;
+  }
+  return true;
+}
+
+function artboardMatchesBatchSelection(artboard, options = {}) {
+  const ids = selectionValues(options.artboardId, options.pageArtboardId, options.artboardIds, options.pageArtboardIds);
+  const names = selectionValues(
+    options.artboardName,
+    options.pageArtboardName,
+    options.artboardNames,
+    options.pageArtboardNames
+  );
+  if (ids.length === 0 && names.length === 0) {
+    return false;
+  }
+  return ids.includes(artboard.id) || names.includes(artboard.name);
+}
+
+function selectedBatchTargets(summary, options = {}) {
+  const mode = selectionValue(options.artboardSelection) ?? 'all-pages';
+  const explicitSelection = selectionValues(
+    options.artboardId,
+    options.pageArtboardId,
+    options.artboardIds,
+    options.pageArtboardIds,
+    options.artboardName,
+    options.pageArtboardName,
+    options.artboardNames,
+    options.pageArtboardNames
+  );
+  const targets = [];
+
+  for (const page of summary.pages ?? []) {
+    if (!pageMatchesBatchSelection(page, options)) {
+      continue;
+    }
+
+    for (const artboard of page.artboards ?? []) {
+      const explicitMatch = artboardMatchesBatchSelection(artboard, options);
+      if (explicitSelection.length > 0 && !explicitMatch) {
+        continue;
+      }
+      if (explicitSelection.length === 0 && mode !== 'all-artboards' && artboard.role === 'resource') {
+        continue;
+      }
+      targets.push({
+        pageId: page.id,
+        pageName: page.name,
+        artboardId: artboard.id,
+        artboardName: artboard.name,
+        artboardRole: artboard.role ?? 'page'
+      });
+    }
+  }
+
+  return targets;
+}
+
+export async function exportPageSpecBatch(filePath, options = {}) {
+  const summary = await inspectDesignFile(filePath);
+  if (summary.importer !== 'sketch') {
+    const spec = await exportPageSpec(filePath, options);
+    return {
+      schemaVersion: 'pixelrosetta.page-spec-batch.v1',
+      sourceFile: summary.sourceFile,
+      selection: { artboardSelection: 'single' },
+      items: [{
+        pageId: spec.metadata.page?.id,
+        pageName: spec.metadata.page?.name,
+        artboardId: spec.metadata.page?.artboardId,
+        artboardName: spec.metadata.page?.artboardName,
+        artboardRole: spec.metadata.page?.artboardRole ?? 'page',
+        spec
+      }]
+    };
+  }
+
+  const targets = selectedBatchTargets(summary, options);
+  if (targets.length === 0) {
+    throw new Error('No Sketch artboards matched the batch selection');
+  }
+
+  const items = [];
+  for (const target of targets) {
+    const spec = await exportPageSpec(filePath, {
+      ...options,
+      pageId: target.pageId,
+      artboardId: target.artboardId
+    });
+    items.push({ ...target, spec });
+  }
+
+  return {
+    schemaVersion: 'pixelrosetta.page-spec-batch.v1',
+    sourceFile: summary.sourceFile,
+    selection: {
+      artboardSelection: selectionValue(options.artboardSelection) ?? 'all-pages'
+    },
+    items
   };
 }

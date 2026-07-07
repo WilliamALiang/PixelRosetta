@@ -52,7 +52,8 @@ export function bindingFallback({
   className = null,
   confidence = 0,
   reasons = [],
-  candidates = []
+  candidates = [],
+  assetFallback = null
 }) {
   return {
     protocolVersion: COMPONENT_BINDING_PROTOCOL_VERSION,
@@ -63,6 +64,7 @@ export function bindingFallback({
     confidence,
     fallback: true,
     reasons,
-    candidates
+    candidates,
+    ...(assetFallback ? { assetFallback } : {})
   };
 }

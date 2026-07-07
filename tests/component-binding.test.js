@@ -478,6 +478,38 @@ test('binding engine falls back when confidence is below threshold', () => {
   assert.ok(decision.reasons.includes('below-threshold'));
 });
 
+test('binding engine requires design asset fallback for low-confidence icons', () => {
+  const semanticNode = {
+    id: 'semantic-home-icon',
+    role: 'icon',
+    intent: 'icon',
+    content: { text: '' },
+    visual: { width: 24, height: 24 },
+    sourceLayerIds: ['home-icon'],
+    layoutNode: {
+      id: 'layout-home-icon',
+      type: 'image',
+      name: 'Home Icon',
+      asset: { id: 'asset-home-icon', path: 'assets/home-icon.png' }
+    }
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter, vantAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.99
+    }),
+    themeResults: {}
+  });
+
+  assert.equal(decision.binding.kind, 'dom-fallback');
+  assert.equal(decision.binding.assetFallback.required, true);
+  assert.equal(decision.binding.assetFallback.strategy, 'design-asset');
+  assert.equal(decision.binding.assetFallback.asset.path, 'assets/home-icon.png');
+  assert.ok(decision.binding.reasons.includes('icon.design-asset-required'));
+});
+
 test('style policy prefers theme and safe props before blocked overrides', () => {
   const button = antDesignVueAdapter.components.find((component) => component.name === 'AButton');
   const result = resolveStyleForComponent({

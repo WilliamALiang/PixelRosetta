@@ -1194,6 +1194,117 @@ export function sketchArchiveWithMultipleArtboards() {
   ], 8);
 }
 
+export function sketchArchiveWithSliceSheetFirst() {
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-company-app',
+    name: '页面 1',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-slice-sheet',
+        name: '切图',
+        frame: { x: -403, y: -690, width: 790, height: 3147 },
+        layers: [
+          {
+            _class: 'bitmap',
+            do_objectID: 'slice-logo-image',
+            name: 'Slice Logo',
+            frame: { x: 24, y: 72, width: 64, height: 64 },
+            image: { _ref: 'images/slice-logo.png' },
+            layers: []
+          },
+          {
+            _class: 'text',
+            do_objectID: 'slice-label',
+            name: 'Slice Label',
+            frame: { x: 24, y: 24, width: 160, height: 24 },
+            attributedString: {
+              string: '素材切图',
+              attributes: [
+                {
+                  location: 0,
+                  length: 4,
+                  attributes: {
+                    MSAttributedStringFontAttribute: {
+                      attributes: { name: 'Inter-Medium', size: 16 }
+                    }
+                  }
+                }
+              ]
+            },
+            layers: []
+          }
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-login-backup',
+        name: '登录备份切图',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          {
+            _class: 'text',
+            do_objectID: 'login-title',
+            name: 'Login Title',
+            frame: { x: 24, y: 96, width: 180, height: 24 },
+            attributedString: {
+              string: '欢迎登录',
+              attributes: [
+                {
+                  location: 0,
+                  length: 4,
+                  attributes: {
+                    MSAttributedStringFontAttribute: {
+                      attributes: { name: 'Inter-Medium', size: 16 }
+                    }
+                  }
+                }
+              ]
+            },
+            layers: []
+          }
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-home-backup',
+        name: '首页备份',
+        frame: { x: 415, y: 0, width: 375, height: 1308 },
+        layers: [
+          {
+            _class: 'text',
+            do_objectID: 'home-title',
+            name: 'Home Title',
+            frame: { x: 24, y: 96, width: 180, height: 24 },
+            attributedString: {
+              string: '首页',
+              attributes: [
+                {
+                  location: 0,
+                  length: 2,
+                  attributes: {
+                    MSAttributedStringFontAttribute: {
+                      attributes: { name: 'Inter-Medium', size: 16 }
+                    }
+                  }
+                }
+              ]
+            },
+            layers: []
+          }
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-company-app']))],
+    ['pages/page-company-app.json', JSON.stringify(page)],
+    ['images/slice-logo.png', SKETCH_BITMAP_PNG]
+  ], 8);
+}
+
 export function sketchArchiveWithBitmap() {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],

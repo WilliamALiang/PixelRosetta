@@ -153,12 +153,21 @@ export interface NormalizedDesign {
   sourceFile: string;
   source?: Record<string, unknown>;
   importer: { name: string; version: string };
-  page: { id: string; name: string };
+  page: {
+    id: string;
+    name: string;
+    artboardId?: string;
+    artboardName?: string;
+    artboardRole?: string;
+  };
   pages?: Array<{
     id?: string;
     name: string;
-    artboards: Array<{ id?: string; name: string; x: number; y: number; width: number; height: number }>;
+    artboards: Array<{ id?: string; name: string; role?: string; x: number; y: number; width: number; height: number }>;
   }>;
+  resources?: {
+    artboards: Array<{ id?: string; name: string; role?: string; association?: string; x: number; y: number; width: number; height: number }>;
+  };
   canvas: { width: number; height: number };
   root: NormalizedDesignNode;
   layerCount: number;
@@ -188,7 +197,25 @@ export interface MappingConfig {
   rules?: MappingRule[];
 }
 
-export interface ExportPageSpecOptions {
+export interface DesignSelectionOptions {
+  pageId?: string;
+  pageName?: string;
+  artboardSelection?: 'all-pages' | 'all-artboards' | string;
+  artboardId?: string;
+  artboardName?: string;
+  artboardIds?: string[];
+  artboardNames?: string[];
+  pageArtboardId?: string;
+  pageArtboardName?: string;
+  resourceArtboardSelection?: 'auto' | 'all' | 'none' | string;
+  resourceArtboardId?: string;
+  resourceArtboardName?: string;
+  resourceArtboardIds?: string[];
+  resourceArtboardNames?: string[];
+  includeResourceArtboards?: boolean;
+}
+
+export interface ExportPageSpecOptions extends DesignSelectionOptions {
   adapter?: 'html' | string;
   profile?: string;
   confidenceThreshold?: number;
@@ -259,6 +286,22 @@ export interface AgentPageSpec {
   componentTree: ComponentNode;
   assets: Asset[];
   diagnostics: Diagnostic[];
+}
+
+export interface PageSpecBatchItem {
+  pageId?: string;
+  pageName?: string;
+  artboardId?: string;
+  artboardName?: string;
+  artboardRole?: string;
+  spec: AgentPageSpec;
+}
+
+export interface PageSpecBatch {
+  schemaVersion: 'pixelrosetta.page-spec-batch.v1';
+  sourceFile?: string;
+  selection: Record<string, unknown>;
+  items: PageSpecBatchItem[];
 }
 
 export interface ValidationOptions {
@@ -1181,8 +1224,9 @@ export const AGENT_WORKFLOW_REPORT_SCHEMA_VERSION: 'pixelrosetta.agent-workflow.
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
-export function parseDesignFile(filePath: string | URL): Promise<NormalizedDesign>;
+export function parseDesignFile(filePath: string | URL, options?: DesignSelectionOptions): Promise<NormalizedDesign>;
 export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
+export function exportPageSpecBatch(filePath: string | URL, options?: ExportPageSpecOptions): Promise<PageSpecBatch>;
 export function renderHtmlPreview(spec: AgentPageSpec): string;
 export function writeHtmlPreview(spec: AgentPageSpec, outDir: string): Promise<{ previewPath: string }>;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;

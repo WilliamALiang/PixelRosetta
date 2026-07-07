@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdtemp, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
+import { exportPageSpec, exportPageSpecBatch, inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
 import {
+  SKETCH_BITMAP_PNG,
   minimalSketchArchive,
   sketchArchiveWithArtboardBackground,
   sketchArchiveWithBitmap,
@@ -34,6 +35,7 @@ import {
   sketchArchiveWithRichTextRuns,
   sketchArchiveWithRotatedShape,
   sketchArchiveWithScaledSymbolInstance,
+  sketchArchiveWithSliceSheetFirst,
   sketchArchiveWithSymbolInstance,
   sketchArchiveWithTextDecoration,
   sketchArchiveWithTranslucentGroup,
@@ -88,11 +90,79 @@ test('inspectDesignFile reports all Sketch pages and artboards', async () => {
   assert.deepEqual(summary.pages[0].artboards[0], {
     id: 'artboard-home',
     name: 'Home',
+    role: 'page',
     x: 0,
     y: 0,
     width: 375,
     height: 812
   });
+});
+
+test('inspectDesignFile classifies Sketch page artboards and resource artboards', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-artboard-role-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const summary = await inspectDesignFile(sketchPath);
+  const artboards = summary.pages[0].artboards;
+
+  assert.equal(artboards.find((artboard) => artboard.name === '切图').role, 'resource');
+  assert.equal(artboards.find((artboard) => artboard.name === '登录备份切图').role, 'page');
+  assert.equal(artboards.find((artboard) => artboard.name === '首页备份').role, 'page');
+});
+
+test('parseDesignFile skips a leading Sketch slice sheet when selecting a default artboard', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-slice-default-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const ast = await parseDesignFile(sketchPath);
+
+  assert.equal(ast.root.sourceId, 'artboard-login-backup');
+  assert.equal(ast.root.name, '登录备份切图');
+  assert.deepEqual(ast.canvas, { width: 375, height: 812 });
+  assert.equal(ast.page.artboardId, 'artboard-login-backup');
+});
+
+test('parseDesignFile selects a Sketch artboard by name', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-artboard-name-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const ast = await parseDesignFile(sketchPath, { artboardName: '首页备份' });
+
+  assert.equal(ast.root.sourceId, 'artboard-home-backup');
+  assert.equal(ast.root.name, '首页备份');
+  assert.deepEqual(ast.canvas, { width: 375, height: 1308 });
+  assert.equal(ast.page.artboardName, '首页备份');
+});
+
+test('exportPageSpec includes auto-associated Sketch resource artboard assets', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-resource-assets-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const spec = await exportPageSpec(sketchPath, { artboardName: '首页备份', assetOutDir: outDir });
+
+  assert.equal(spec.layoutTree.sourceLayerIds[0], 'artboard-home-backup');
+  assert.deepEqual(spec.metadata.resources.artboards.map((artboard) => artboard.id), ['artboard-slice-sheet']);
+  assert.ok(spec.assets.some((asset) => asset.path === 'assets/slice-logo.png'));
+  assert.deepEqual(await readFile(join(outDir, 'assets/slice-logo.png')), SKETCH_BITMAP_PNG);
+});
+
+test('exportPageSpecBatch exports all Sketch page artboards without rendering resource sheets as pages', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-batch-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const batch = await exportPageSpecBatch(sketchPath, { artboardSelection: 'all-pages', assetOutDir: outDir });
+
+  assert.deepEqual(batch.items.map((item) => item.artboardName), ['登录备份切图', '首页备份']);
+  assert.deepEqual(batch.items.map((item) => item.spec.layoutTree.sourceLayerIds[0]), [
+    'artboard-login-backup',
+    'artboard-home-backup'
+  ]);
+  assert.ok(batch.items.every((item) => item.spec.assets.some((asset) => asset.path === 'assets/slice-logo.png')));
 });
 
 test('parses bitmap assets from binary .sketch archives with public preview paths', async () => {

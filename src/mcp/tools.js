@@ -10,11 +10,11 @@ import { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
 import { applyIntegrationPlan } from '../codegen/integration/apply.js';
 import { generateReactUi } from '../codegen/react.js';
 import { generateVueUi } from '../codegen/vue.js';
-import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../core/pipeline.js';
+import { exportPageSpec, exportPageSpecBatch, inspectDesignFile, parseDesignFile } from '../core/pipeline.js';
 import { applyHtmlRepairPlan } from '../repair/apply-html.js';
 import { runHtmlRepairLoop } from '../repair/loop.js';
 import { createRepairPlan } from '../repair/plan.js';
-import { writeHtmlPreview } from '../render/html-preview.js';
+import { renderHtmlPreview, writeHtmlPreview } from '../render/html-preview.js';
 import { validatePageSpec } from '../schema/validate.js';
 import { compareScreenshots } from '../visual/diff.js';
 import { capturePreviewScreenshot } from '../visual/screenshot.js';
@@ -29,6 +29,33 @@ const designFileProperty = {
 const outDirProperty = {
   type: 'string',
   description: 'Directory where large artifacts should be written.'
+};
+
+const designSelectionProperties = {
+  pageId: { type: 'string', description: 'Optional Sketch page id to read.' },
+  pageName: { type: 'string', description: 'Optional Sketch page name to read.' },
+  artboardSelection: {
+    type: 'string',
+    description: 'Optional Sketch artboard selection mode. Use all-pages for all page artboards or all-artboards to include resource sheets too.'
+  },
+  artboardId: { type: 'string', description: 'Optional Sketch artboard id to render as the page.' },
+  artboardName: { type: 'string', description: 'Optional Sketch artboard name to render as the page.' },
+  artboardIds: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Optional multiple Sketch artboard ids for batch export.'
+  },
+  artboardNames: {
+    type: 'array',
+    items: { type: 'string' },
+    description: 'Optional multiple Sketch artboard names for batch export.'
+  },
+  resourceArtboardSelection: {
+    type: 'string',
+    description: 'Optional resource artboard mode: auto, all, or none. Resource artboards provide cut assets and icon fallbacks.'
+  },
+  resourceArtboardId: { type: 'string', description: 'Optional resource/cut artboard id to associate with the selected page.' },
+  resourceArtboardName: { type: 'string', description: 'Optional resource/cut artboard name to associate with the selected page.' }
 };
 
 export const pixelRosettaTools = [
@@ -47,7 +74,7 @@ export const pixelRosettaTools = [
     inputSchema: {
       type: 'object',
       required: ['designFile', 'outDir'],
-      properties: { designFile: designFileProperty, outDir: outDirProperty }
+      properties: { designFile: designFileProperty, outDir: outDirProperty, ...designSelectionProperties }
     }
   },
   {
@@ -59,7 +86,8 @@ export const pixelRosettaTools = [
       properties: {
         designFile: designFileProperty,
         outDir: outDirProperty,
-        profile: { type: 'string', description: 'Optional project profile name.' }
+        profile: { type: 'string', description: 'Optional project profile name.' },
+        ...designSelectionProperties
       }
     }
   },
@@ -72,7 +100,8 @@ export const pixelRosettaTools = [
       properties: {
         designFile: designFileProperty,
         outDir: outDirProperty,
-        profile: { type: 'string', description: 'Optional project profile name.' }
+        profile: { type: 'string', description: 'Optional project profile name.' },
+        ...designSelectionProperties
       }
     }
   },
@@ -135,6 +164,7 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         target: { type: 'string', description: 'Code generation target. Supports html, react, or vue.' },
         profile: { type: 'string', description: 'Optional project profile name.' },
+        ...designSelectionProperties,
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
         componentBindingConfig: {
@@ -208,6 +238,7 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         target: { type: 'string', description: 'Code generation target: html, react, or vue.' },
         profile: { type: 'string' },
+        ...designSelectionProperties,
         reactProfile: { type: 'string' },
         vueProfile: { type: 'string' },
         componentBindingConfig: {
@@ -230,6 +261,7 @@ export const pixelRosettaTools = [
         designFile: designFileProperty,
         outDir: outDirProperty,
         profile: { type: 'string' },
+        ...designSelectionProperties,
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' }
       }
     }
@@ -366,6 +398,76 @@ function toolResult(structuredContent) {
   return { structuredContent };
 }
 
+function designSelectionOptions(args = {}) {
+  return {
+    pageId: args.pageId,
+    pageName: args.pageName,
+    artboardSelection: args.artboardSelection,
+    artboardId: args.artboardId,
+    artboardName: args.artboardName,
+    artboardIds: args.artboardIds,
+    artboardNames: args.artboardNames,
+    pageArtboardId: args.pageArtboardId,
+    pageArtboardName: args.pageArtboardName,
+    resourceArtboardSelection: args.resourceArtboardSelection,
+    resourceArtboardId: args.resourceArtboardId,
+    resourceArtboardName: args.resourceArtboardName,
+    resourceArtboardIds: args.resourceArtboardIds,
+    resourceArtboardNames: args.resourceArtboardNames
+  };
+}
+
+function needsBatchExport(options = {}) {
+  return ['all-pages', 'all-artboards'].includes(options.artboardSelection) ||
+    (options.artboardIds?.length ?? 0) > 1 ||
+    (options.artboardNames?.length ?? 0) > 1;
+}
+
+function artifactSegment(value, index) {
+  return String(value ?? `item-${index + 1}`)
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || `item-${index + 1}`;
+}
+
+async function writePageSpecBatchArtifacts(batch, outDir, { includePreview = false } = {}) {
+  await mkdir(outDir, { recursive: true });
+  const items = [];
+
+  for (const [index, item] of batch.items.entries()) {
+    const segment = artifactSegment(item.artboardId, index);
+    const pageSpecPath = join(outDir, `page-spec-${segment}.json`);
+    const diagnosticsPath = join(outDir, `diagnostics-${segment}.json`);
+    await writeJsonArtifact(pageSpecPath, item.spec);
+    await writeJsonArtifact(diagnosticsPath, item.spec.diagnostics);
+
+    const previewPath = includePreview ? join(outDir, `preview-${segment}.html`) : undefined;
+    if (previewPath) {
+      await writeFile(previewPath, renderHtmlPreview(item.spec), 'utf8');
+    }
+
+    items.push({
+      pageId: item.pageId,
+      pageName: item.pageName,
+      artboardId: item.artboardId,
+      artboardName: item.artboardName,
+      artboardRole: item.artboardRole,
+      pageSpecPath,
+      diagnosticsPath,
+      ...(previewPath ? { previewPath } : {})
+    });
+  }
+
+  const manifest = {
+    schemaVersion: batch.schemaVersion,
+    sourceFile: batch.sourceFile,
+    selection: batch.selection,
+    items
+  };
+  const manifestPath = join(outDir, 'page-spec.manifest.json');
+  await writeJsonArtifact(manifestPath, manifest);
+  return { manifestPath, pageCount: items.length, items };
+}
+
 function generatorForTarget(target) {
   if (target === 'html') {
     return generateHtmlUi;
@@ -381,7 +483,7 @@ function generatorForTarget(target) {
 
 async function parseTool(args) {
   await mkdir(args.outDir, { recursive: true });
-  const ast = await parseDesignFile(args.designFile);
+  const ast = await parseDesignFile(args.designFile, designSelectionOptions(args));
   const artifactPath = join(args.outDir, 'design-ast.json');
   await writeJsonArtifact(artifactPath, ast);
   return toolResult({ artifactPath, diagnostics: ast.diagnostics ?? [] });
@@ -389,9 +491,20 @@ async function parseTool(args) {
 
 async function exportTool(args) {
   await mkdir(args.outDir, { recursive: true });
+  const selectionOptions = designSelectionOptions(args);
+  if (needsBatchExport(selectionOptions)) {
+    const batch = await exportPageSpecBatch(args.designFile, {
+      profile: args.profile ?? 'default',
+      assetOutDir: args.outDir,
+      ...selectionOptions
+    });
+    return toolResult(await writePageSpecBatchArtifacts(batch, args.outDir));
+  }
+
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
-    assetOutDir: args.outDir
+    assetOutDir: args.outDir,
+    ...selectionOptions
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
@@ -409,9 +522,20 @@ async function exportTool(args) {
 
 async function previewTool(args) {
   await mkdir(args.outDir, { recursive: true });
+  const selectionOptions = designSelectionOptions(args);
+  if (needsBatchExport(selectionOptions)) {
+    const batch = await exportPageSpecBatch(args.designFile, {
+      profile: args.profile ?? 'default',
+      assetOutDir: args.outDir,
+      ...selectionOptions
+    });
+    return toolResult(await writePageSpecBatchArtifacts(batch, args.outDir, { includePreview: true }));
+  }
+
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
-    assetOutDir: args.outDir
+    assetOutDir: args.outDir,
+    ...selectionOptions
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
@@ -434,7 +558,8 @@ async function generateTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
-    assetOutDir: args.outDir
+    assetOutDir: args.outDir,
+    ...designSelectionOptions(args)
   });
   // v2/v3 EN: MCP keeps generation source-traceable by routing every target through Page Spec.
   // v2/v3 中文：MCP 的代码生成统一经过 Page Spec，以保留来源追踪。
@@ -488,7 +613,8 @@ async function convertDesignToReactTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
-    assetOutDir: args.outDir
+    assetOutDir: args.outDir,
+    ...designSelectionOptions(args)
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
@@ -508,7 +634,8 @@ async function convertDesignToCodeTool(args) {
   const target = args.target ?? 'react';
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
-    assetOutDir: args.outDir
+    assetOutDir: args.outDir,
+    ...designSelectionOptions(args)
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');

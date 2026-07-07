@@ -939,6 +939,185 @@ function pageEntryName(ref) {
   return ref.endsWith('.json') ? ref : `${ref}.json`;
 }
 
+function selectionValue(value) {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+function selectionValues(...values) {
+  return values
+    .flatMap((value) => Array.isArray(value) ? value : [value])
+    .map(selectionValue)
+    .filter(Boolean);
+}
+
+function pageIdFromRef(ref) {
+  return ref?.split('/').filter(Boolean).pop();
+}
+
+function sketchArtboardRole(layer) {
+  if (layer?._class !== 'artboard') {
+    return 'page';
+  }
+
+  const name = String(layer.name ?? '').trim().toLowerCase();
+  const width = layer.frame?.width ?? 0;
+  const height = layer.frame?.height ?? 0;
+  const exactResourceName = /^(切图|资源|素材|图标|控件|asset|assets|slice|slices|icons|components)$/.test(name);
+  const resourceKeyword = /(资源|素材|图标|控件|\bassets?\b|\bslices?\b|\bicons?\b|\bcomponents?\b)/.test(name);
+  const oversizedResourceSheet = width > 600 || height > 2200;
+
+  if (exactResourceName || oversizedResourceSheet && resourceKeyword) {
+    return 'resource';
+  }
+  if (name === '切图' || name.endsWith('/切图')) {
+    return 'resource';
+  }
+
+  return 'page';
+}
+
+function artboardSelectionScore(layer, index) {
+  const width = layer.frame?.width ?? 0;
+  const height = layer.frame?.height ?? 0;
+  const role = sketchArtboardRole(layer);
+  let score = role === 'page' ? 1000 : -1000;
+
+  if (width >= 320 && width <= 430) {
+    score += 120;
+  }
+  if (height >= 560 && height <= 1600) {
+    score += 80;
+  }
+  if (height > width) {
+    score += 40;
+  }
+  if (width > 600 || height > 2200) {
+    score -= 220;
+  }
+  return score - index / 1000;
+}
+
+function pageMatchesSelection(page, pageRef, options = {}) {
+  const pageId = selectionValue(options.pageId);
+  const pageName = selectionValue(options.pageName);
+  const sourceId = page?.do_objectID ?? pageIdFromRef(pageRef);
+
+  if (pageId && pageId !== sourceId && pageId !== pageIdFromRef(pageRef)) {
+    return false;
+  }
+  if (pageName && pageName !== page?.name) {
+    return false;
+  }
+  return true;
+}
+
+function sketchPages(document, entries) {
+  return (document.pages ?? [])
+    .map((pageRef) => {
+      const ref = pageRef?._ref;
+      const entryName = ref ? pageEntryName(ref) : null;
+      const entry = entryName ? entries.get(entryName) : null;
+      if (!ref || !entryName || !entry) {
+        return null;
+      }
+      return {
+        ref,
+        entryName,
+        page: JSON.parse(entry.toString('utf8'))
+      };
+    })
+    .filter(Boolean);
+}
+
+function selectSketchPage(document, entries, options = {}) {
+  const pages = sketchPages(document, entries);
+  if (pages.length === 0) {
+    throw new Error('Sketch document.json does not reference a page');
+  }
+
+  const selected = pages.find((candidate) => pageMatchesSelection(candidate.page, candidate.ref, options));
+  if (!selected) {
+    const available = pages.map((candidate) => candidate.page.name ?? pageIdFromRef(candidate.ref)).join(', ');
+    throw new Error(`Sketch page selection did not match any page. Available pages: ${available}`);
+  }
+
+  return selected;
+}
+
+function artboardMatchesSelection(layer, options = {}) {
+  const ids = selectionValues(options.artboardId, options.pageArtboardId, options.artboardIds, options.pageArtboardIds);
+  const names = selectionValues(options.artboardName, options.pageArtboardName, options.artboardNames, options.pageArtboardNames);
+
+  if (ids.length === 0 && names.length === 0) {
+    return false;
+  }
+
+  return ids.includes(layer.do_objectID) || names.includes(layer.name);
+}
+
+function selectSketchArtboard(page, options = {}) {
+  const layers = page.layers ?? [];
+  const artboards = layers.filter((layer) => layer._class === 'artboard');
+  const selectable = artboards.length > 0 ? artboards : layers;
+  if (selectable.length === 0) {
+    throw new Error(`Sketch page ${page.name ?? page.do_objectID} does not contain an artboard`);
+  }
+
+  const explicitlySelected = selectable.find((layer) => artboardMatchesSelection(layer, options));
+  if (explicitlySelected) {
+    return explicitlySelected;
+  }
+
+  if (selectionValues(options.artboardId, options.pageArtboardId, options.artboardIds, options.pageArtboardIds,
+    options.artboardName, options.pageArtboardName, options.artboardNames, options.pageArtboardNames).length > 0) {
+    const available = selectable.map((layer) => `${layer.name ?? layer.do_objectID} (${layer.do_objectID})`).join(', ');
+    throw new Error(`Sketch artboard selection did not match any artboard. Available artboards: ${available}`);
+  }
+
+  return selectable
+    .map((layer, index) => ({ layer, score: artboardSelectionScore(layer, index) }))
+    .sort((left, right) => right.score - left.score)[0].layer;
+}
+
+function resourceArtboardMatchesSelection(layer, options = {}) {
+  const ids = selectionValues(options.resourceArtboardId, options.resourceArtboardIds);
+  const names = selectionValues(options.resourceArtboardName, options.resourceArtboardNames);
+  if (ids.length === 0 && names.length === 0) {
+    return false;
+  }
+  return ids.includes(layer.do_objectID) || names.includes(layer.name);
+}
+
+function selectResourceArtboards(page, selectedArtboard, options = {}) {
+  const mode = selectionValue(options.resourceArtboardSelection) ?? 'auto';
+  if (options.includeResourceArtboards === false || mode === 'none') {
+    return [];
+  }
+
+  const artboards = (page.layers ?? []).filter((layer) => layer._class === 'artboard' && layer !== selectedArtboard);
+  const explicitResourceSelection = selectionValues(
+    options.resourceArtboardId,
+    options.resourceArtboardIds,
+    options.resourceArtboardName,
+    options.resourceArtboardNames
+  );
+
+  if (explicitResourceSelection.length > 0) {
+    const selected = artboards.filter((layer) => resourceArtboardMatchesSelection(layer, options));
+    if (selected.length === 0) {
+      const available = artboards.map((layer) => `${layer.name ?? layer.do_objectID} (${layer.do_objectID})`).join(', ');
+      throw new Error(`Sketch resource artboard selection did not match any artboard. Available artboards: ${available}`);
+    }
+    return selected;
+  }
+
+  if (mode === 'all') {
+    return artboards.filter((layer) => sketchArtboardRole(layer) === 'resource');
+  }
+
+  return artboards.filter((layer) => sketchArtboardRole(layer) === 'resource');
+}
+
 function collectSymbolMastersFromLayers(layers = [], symbolMasters = new Map()) {
   for (const layer of layers) {
     if (layer._class === 'symbolMaster' && layer.symbolID) {
@@ -979,6 +1158,7 @@ function artboardMetadata(layer) {
   return {
     id: layer.do_objectID,
     name: layer.name ?? layer.do_objectID,
+    role: sketchArtboardRole(layer),
     x: layer.frame?.x ?? 0,
     y: layer.frame?.y ?? 0,
     width: layer.frame?.width ?? 0,
@@ -987,12 +1167,9 @@ function artboardMetadata(layer) {
 }
 
 function documentPagesMetadata(document, entries) {
-  return (document.pages ?? []).map((pageRef) => {
-    const ref = pageRef?._ref;
-    const entry = ref ? entries.get(pageEntryName(ref)) : null;
-    const page = entry ? JSON.parse(entry.toString('utf8')) : null;
+  return sketchPages(document, entries).map(({ ref, page }) => {
     return {
-      id: page?.do_objectID ?? ref?.split('/').pop(),
+      id: page?.do_objectID ?? pageIdFromRef(ref),
       name: page?.name ?? 'Sketch Page',
       artboards: (page?.layers ?? [])
         .filter((layer) => layer._class === 'artboard')
@@ -1001,24 +1178,50 @@ function documentPagesMetadata(document, entries) {
   });
 }
 
-async function readSketchArchive(absolutePath) {
-  const entries = await readZipEntries(absolutePath);
-  const document = parseJsonEntry(entries, 'document.json');
-  const pageRef = document.pages?.[0]?._ref;
-  if (!pageRef) {
-    throw new Error('Sketch document.json does not reference a page');
+function uniqueAssets(assets) {
+  const seen = new Set();
+  const unique = [];
+  for (const asset of assets) {
+    const key = `${asset.id}:${asset.path}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    unique.push(asset);
+  }
+  return unique;
+}
+
+function resourceMetadata(resourceArtboards) {
+  if (resourceArtboards.length === 0) {
+    return undefined;
   }
 
-  const pageEntry = pageEntryName(pageRef);
-  const page = parseJsonEntry(entries, pageEntry);
-  const artboard = (page.layers ?? []).find((layer) => layer._class === 'artboard') ?? page.layers?.[0];
-  if (!artboard) {
-    throw new Error(`Sketch page ${pageEntry} does not contain an artboard`);
-  }
+  return {
+    artboards: resourceArtboards.map((layer) => ({
+      ...artboardMetadata(layer),
+      association: 'same-page-auto'
+    }))
+  };
+}
+
+async function readSketchArchive(absolutePath, options = {}) {
+  const entries = await readZipEntries(absolutePath);
+  const document = parseJsonEntry(entries, 'document.json');
+  const { ref: pageRef, page } = selectSketchPage(document, entries, options);
+  const artboard = selectSketchArtboard(page, options);
+  const resourceArtboards = selectResourceArtboards(page, artboard, options);
 
   const symbolMasters = collectSymbolMasters(document, entries);
   const diagnostics = [];
   const root = convertLayer(artboard, { x: 0, y: 0 }, 0, { symbolMasters, diagnostics });
+  const resourceRoots = resourceArtboards.map((resourceArtboard, index) => (
+    convertLayer(resourceArtboard, { x: 0, y: 0 }, index, { symbolMasters, diagnostics })
+  ));
+  const assets = uniqueAssets([
+    ...collectAssets(root, entries),
+    ...resourceRoots.flatMap((resourceRoot) => collectAssets(resourceRoot, entries))
+  ]);
   return {
     schemaVersion: 'sketch-archive-1.0.0',
     sourceFile: absolutePath,
@@ -1029,16 +1232,20 @@ async function readSketchArchive(absolutePath) {
     importer: SKETCH_IMPORTER,
     page: {
       id: page.do_objectID ?? pageRef.split('/').pop(),
-      name: page.name ?? 'Sketch Page'
+      name: page.name ?? 'Sketch Page',
+      artboardId: artboard.do_objectID,
+      artboardName: artboard.name ?? artboard.do_objectID,
+      artboardRole: sketchArtboardRole(artboard)
     },
     pages: documentPagesMetadata(document, entries),
+    resources: resourceMetadata(resourceArtboards),
     canvas: {
       width: root.geometry.width,
       height: root.geometry.height
     },
     root,
     layerCount: countLayers(root),
-    assets: collectAssets(root, entries),
+    assets,
     diagnostics
   };
 }
@@ -1066,7 +1273,7 @@ export function sketchUnsupportedDesign(filePath) {
   };
 }
 
-export async function readSketchDesign(filePath) {
+export async function readSketchDesign(filePath, options = {}) {
   // v1 EN: Accept both normalized Sketch JSON fixtures and binary .sketch zip archives.
   // v1 中文：同时支持规范化 Sketch JSON 夹具和二进制 .sketch zip 归档。
   const absolutePath = toFilePath(filePath);
@@ -1082,7 +1289,7 @@ export async function readSketchDesign(filePath) {
   const bytes = await readFile(absolutePath);
   const isZipArchive = bytes[0] === 0x50 && bytes[1] === 0x4b;
   if (absolutePath.endsWith('.sketch') && isZipArchive) {
-    return readSketchArchive(absolutePath);
+    return readSketchArchive(absolutePath, options);
   }
 
   return sketchUnsupportedDesign(absolutePath);

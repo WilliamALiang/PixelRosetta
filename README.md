@@ -12,6 +12,14 @@ agent can implement.
   - `.sketch.json` exports are accepted as normalized design input.
   - binary `.sketch` archives are read as zip files when they contain
     `document.json` and `pages/*.json`.
+  - Sketch artboards are classified as page artboards or resource/cut artboards.
+    Page artboards are render/codegen targets; resource artboards are associated
+    assets for cut images and icon fallbacks.
+  - when no artboard is specified, the importer selects the first page-like
+    artboard and skips leading resource/cut sheets such as `切图`.
+  - `artboardName`, `artboardId`, repeated artboard selectors, and
+    `artboardSelection: all-pages|all-artboards` are supported by CLI, MCP, and
+    the programmatic API.
   - supported binary `.sketch` layer subset: `artboard`, `group`, `text`,
     `shapeGroup`, `bitmap`, and `symbolInstance`.
   - supported `shapeGroup` rendering includes rounded rectangles and
@@ -73,7 +81,8 @@ node src/cli.js inspect fixtures/normalized/home.json
 node src/cli.js parse fixtures/normalized/home.json --out /tmp/pixelrosetta-parse
 node src/cli.js export fixtures/normalized/home.json --profile default --out /tmp/pixelrosetta-export
 node src/cli.js export path/to/file.sketch --profile default --out /tmp/pixelrosetta-sketch-export
-node src/cli.js preview path/to/file.sketch --profile default --out /tmp/pixelrosetta-preview
+node src/cli.js preview path/to/file.sketch --profile default --artboard-name 首页备份 --out /tmp/pixelrosetta-preview
+node src/cli.js export path/to/file.sketch --artboard-selection all-pages --out /tmp/pixelrosetta-pages
 node src/cli.js screenshot /tmp/pixelrosetta-preview/preview.html --out /tmp/pixelrosetta-screenshot --width 390 --height 844
 node src/cli.js diff /tmp/pixelrosetta-screenshot/preview.png path/to/expected.png --out /tmp/pixelrosetta-diff --threshold 0.01
 node src/cli.js analyze-diff /tmp/pixelrosetta-screenshot/preview.png path/to/expected.png --out /tmp/pixelrosetta-analysis --threshold 0.01
@@ -90,7 +99,9 @@ node src/cli.js validate /tmp/pixelrosetta-export/page-spec.json
 
 The package also exposes a `pixelrosetta` binary when installed.
 `export` and `preview` write `page-spec.json`, `diagnostics.json`, and any
-extractable Sketch bitmap files under `<out>/assets/`.
+extractable Sketch bitmap files under `<out>/assets/`. When
+`--artboard-selection all-pages` or `all-artboards` is used, they write
+`page-spec.manifest.json` plus one Page Spec per selected artboard.
 
 ## Programmatic API
 
@@ -153,6 +164,14 @@ const result = await callPixelRosettaTool('export_page_spec', {
 });
 ```
 
+For Sketch files with multiple artboards, agents should first call
+`inspect_design_file`, then pass `artboardName` or `artboardId` to
+`export_page_spec`, `render_ui_preview`, `generate_ui_code`, or
+`convert_design_to_code`. Use `artboardSelection: "all-pages"` when the agent
+needs all page artboards in one manifest. Resource/cut artboards are associated
+automatically with selected page artboards unless `resourceArtboardSelection` is
+set to `"none"`.
+
 Available tools:
 
 - `inspect_design_file`
@@ -204,6 +223,11 @@ absolute-positioned `preview.html`. When the input is a supported binary
 referenced from the preview. Hidden layer and group visibility is honored when
 flattening the preview tree, parent opacity is applied to descendants, and
 Sketch tree paint order is preserved during that flattening pass.
+
+For icon mapping, component-library icons are only appropriate when an adapter
+selects them with high confidence. Low-confidence icon bindings carry an
+`assetFallback.required` marker so downstream agents preserve the design source
+rendering or asset instead of substituting a visibly different library icon.
 
 `render_ui_screenshot` and the `screenshot` CLI command render an existing
 `preview.html` into `preview.png` using a deterministic viewport. Screenshot

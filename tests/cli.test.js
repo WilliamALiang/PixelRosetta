@@ -5,7 +5,12 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
-import { SKETCH_BITMAP_PNG, minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
+import {
+  SKETCH_BITMAP_PNG,
+  minimalSketchArchive,
+  sketchArchiveWithBitmap,
+  sketchArchiveWithSliceSheetFirst
+} from './helpers/sketch-archive.js';
 
 const cliPath = new URL('../src/cli.js', import.meta.url);
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -95,6 +100,41 @@ test('preview writes HTML preview artifacts for binary .sketch archives', async 
   assert.match(html, /Get started/);
   assert.match(html, /src="assets\/logo\.png"/);
   assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
+});
+
+test('preview selects a Sketch artboard by name through CLI flags', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-preview-select-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-preview-select-'));
+  const result = runCli(['preview', sketchPath, '--artboard-name', '首页备份', '--out', outDir]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  const spec = JSON.parse(await readFile(output.pageSpecPath, 'utf8'));
+  const html = await readFile(output.previewPath, 'utf8');
+
+  assert.equal(spec.layoutTree.name, '首页备份');
+  assert.equal(spec.metadata.page.artboardId, 'artboard-home-backup');
+  assert.match(html, /首页/);
+});
+
+test('export writes a batch manifest for all Sketch page artboards', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-export-batch-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-export-batch-'));
+  const result = runCli(['export', sketchPath, '--artboard-selection', 'all-pages', '--out', outDir]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  const manifest = JSON.parse(await readFile(output.manifestPath, 'utf8'));
+
+  assert.equal(output.pageCount, 2);
+  assert.deepEqual(manifest.items.map((item) => item.artboardName), ['登录备份切图', '首页备份']);
+  assert.ok(manifest.items.every((item) => item.pageSpecPath.endsWith('.json')));
 });
 
 test('validate returns status 0 for valid specs and status 1 for invalid specs', async () => {
