@@ -148,6 +148,71 @@ test('semanticTreeFromPageSpec skips the layout root by default and can include 
   assert.equal(primaryButton.content.text, 'Get started');
 });
 
+test('semanticTreeFromPageSpec filters vector noise while preserving icon containers', () => {
+  const spec = {
+    layoutTree: {
+      id: 'layout-root',
+      type: 'frame',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 200, height: 120 },
+      children: [
+        {
+          id: 'layout-raw-vector',
+          type: 'shape',
+          name: 'Vector',
+          sourceLayerIds: ['raw-vector'],
+          geometry: { x: 8, y: 8, width: 16, height: 16 },
+          children: []
+        },
+        {
+          id: 'layout-raw-path',
+          type: 'shape',
+          name: '路径',
+          sourceLayerIds: ['raw-path'],
+          geometry: { x: 24, y: 8, width: 12, height: 12 },
+          children: []
+        },
+        {
+          id: 'layout-slice',
+          type: 'group',
+          name: 'slice',
+          sourceLayerIds: ['raw-slice'],
+          geometry: { x: 0, y: 0, width: 200, height: 120 },
+          children: []
+        },
+        {
+          id: 'layout-home-icon',
+          type: 'group',
+          name: 'vuesax/twotone/home-2',
+          sourceLayerIds: ['home-icon'],
+          geometry: { x: 48, y: 8, width: 24, height: 24 },
+          children: [
+            {
+              id: 'layout-home-icon-vector',
+              type: 'shape',
+              name: 'Vector',
+              sourceLayerIds: ['home-icon-vector'],
+              geometry: { x: 50, y: 10, width: 20, height: 20 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const unfiltered = semanticTreeFromPageSpec(spec);
+  const filtered = semanticTreeFromPageSpec(spec, { filterNoise: true });
+
+  assert.equal(unfiltered.some((node) => node.sourceLayerIds.includes('raw-vector')), true);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-vector')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-path')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-slice')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('home-icon-vector')), false);
+  assert.equal(filtered.find((node) => node.sourceLayerIds.includes('home-icon'))?.role, 'icon');
+});
+
 test('built-in adapters expose declarative Ant Design Vue and Vant catalogs', () => {
   const antButton = antDesignVueAdapter.components.find((component) => component.name === 'AButton');
   const vanButton = vantAdapter.components.find((component) => component.name === 'VanButton');

@@ -962,6 +962,32 @@ function parseJsonEntry(entries, name) {
   return JSON.parse(entry.toString('utf8'));
 }
 
+function artboardMetadata(layer) {
+  return {
+    id: layer.do_objectID,
+    name: layer.name ?? layer.do_objectID,
+    x: layer.frame?.x ?? 0,
+    y: layer.frame?.y ?? 0,
+    width: layer.frame?.width ?? 0,
+    height: layer.frame?.height ?? 0
+  };
+}
+
+function documentPagesMetadata(document, entries) {
+  return (document.pages ?? []).map((pageRef) => {
+    const ref = pageRef?._ref;
+    const entry = ref ? entries.get(pageEntryName(ref)) : null;
+    const page = entry ? JSON.parse(entry.toString('utf8')) : null;
+    return {
+      id: page?.do_objectID ?? ref?.split('/').pop(),
+      name: page?.name ?? 'Sketch Page',
+      artboards: (page?.layers ?? [])
+        .filter((layer) => layer._class === 'artboard')
+        .map(artboardMetadata)
+    };
+  });
+}
+
 async function readSketchArchive(absolutePath) {
   const entries = await readZipEntries(absolutePath);
   const document = parseJsonEntry(entries, 'document.json');
@@ -992,6 +1018,7 @@ async function readSketchArchive(absolutePath) {
       id: page.do_objectID ?? pageRef.split('/').pop(),
       name: page.name ?? 'Sketch Page'
     },
+    pages: documentPagesMetadata(document, entries),
     canvas: {
       width: root.geometry.width,
       height: root.geometry.height

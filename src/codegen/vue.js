@@ -99,6 +99,51 @@ function buildThemeReports({ adapters, designTokens, projectContext = null, conf
   return { libraryFit, themeResults };
 }
 
+function collectAssetUsages(node, assetsById, usages = []) {
+  if (node?.asset?.id) {
+    const asset = assetsById.get(node.asset.id) ?? {};
+    const displayWidth = node.geometry?.width ?? null;
+    const displayHeight = node.geometry?.height ?? null;
+    const intrinsicWidth = asset.width ?? null;
+    const intrinsicHeight = asset.height ?? null;
+    const widthRatio = displayWidth > 0 && intrinsicWidth > 0 ? intrinsicWidth / displayWidth : 1;
+    const heightRatio = displayHeight > 0 && intrinsicHeight > 0 ? intrinsicHeight / displayHeight : 1;
+    usages.push({
+      id: node.asset.id,
+      path: asset.path ?? node.asset.path ?? null,
+      type: asset.type ?? node.asset.type ?? 'image',
+      displayWidth,
+      displayHeight,
+      intrinsicWidth,
+      intrinsicHeight,
+      sourceLayerIds: node.sourceLayerIds ?? [],
+      ratio: Math.max(widthRatio, heightRatio)
+    });
+  }
+  for (const child of node?.children ?? []) {
+    collectAssetUsages(child, assetsById, usages);
+  }
+  return usages;
+}
+
+function buildAssetReport(spec) {
+  const assetsById = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
+  const assets = collectAssetUsages(spec.layoutTree, assetsById).map(({ ratio, ...asset }) => asset);
+  const oversized = collectAssetUsages(spec.layoutTree, assetsById)
+    .filter((asset) => asset.ratio >= 2)
+    .map(({ ratio, ...asset }) => ({
+      ...asset,
+      ratio,
+      reason: 'intrinsic-display-ratio'
+    }));
+
+  return {
+    schemaVersion: 'pixelrosetta.asset-report.v1',
+    assets,
+    oversized
+  };
+}
+
 function legacyThemeReport(themeReport) {
   return {
     libraryFit: themeReport.libraryFit.map(({ themeSource, ...fit }) => fit),
@@ -295,6 +340,7 @@ export async function generateVueUi(spec, {
   const sharedOverridesPlanPath = join(outDir, 'shared-overrides-plan.json');
   const themeCompilerReportPath = join(outDir, 'theme-compiler-report.json');
   const diagnostics = [...(spec.diagnostics ?? [])];
+  const assetReport = buildAssetReport(spec);
   const responsiveLayout = inferPageResponsiveLayout(spec);
   const responsiveCssReport = responsiveCss
     ? buildResponsiveCss({ pageSpec: spec, responsiveLayout })
@@ -331,7 +377,8 @@ export async function generateVueUi(spec, {
     responsiveBreakpoints: {
       ...responsiveBreakpointReport,
       enabled: Boolean(responsiveBreakpoints)
-    }
+    },
+    assetReport
   });
   const config = normalizeBindingConfig(componentBindingConfig ?? {
     componentLibraries: [
@@ -361,7 +408,7 @@ export async function generateVueUi(spec, {
     projectContext,
     config: componentBindingConfig ?? {}
   });
-  const semanticNodes = semanticTreeFromPageSpec(spec);
+  const semanticNodes = semanticTreeFromPageSpec(spec, { filterNoise: profile === 'component' });
   const bindingMemory = integrationPack && projectContext
     ? await readComponentMap(bindingMemoryFile)
     : null;

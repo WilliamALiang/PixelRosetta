@@ -1,10 +1,39 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
 import { validatePageSpec } from '../src/schema/validate.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
+
+function findBySourceId(node, sourceId) {
+  if (node.sourceLayerIds?.includes(sourceId)) {
+    return node;
+  }
+  for (const child of node.children ?? []) {
+    const match = findBySourceId(child, sourceId);
+    if (match) {
+      return match;
+    }
+  }
+  return undefined;
+}
+
+function findByNodeId(node, nodeId) {
+  if (node.id === nodeId) {
+    return node;
+  }
+  for (const child of node.children ?? []) {
+    const match = findByNodeId(child, nodeId);
+    if (match) {
+      return match;
+    }
+  }
+  return undefined;
+}
 
 test('inspectDesignFile summarizes a normalized design fixture', async () => {
   const summary = await inspectDesignFile(fixturePath);
@@ -59,4 +88,78 @@ test('exportPageSpec emits a valid traceable Page Spec with deterministic compon
   const validation = validatePageSpec(spec);
   assert.equal(validation.valid, true);
   assert.deepEqual(validation.diagnostics, []);
+});
+
+test('exportPageSpec compacts low-value layout nodes only when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-compact-layout-'));
+  const compactFixture = join(outDir, 'compact.json');
+  await writeFile(compactFixture, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'compact.sketch', digest: 'sha256:compact' },
+    page: { id: 'page-compact', name: 'Compact' },
+    canvas: { width: 320, height: 240 },
+    root: {
+      sourceId: 'artboard-compact',
+      type: 'frame',
+      name: 'Compact',
+      geometry: { x: 0, y: 0, width: 320, height: 240 },
+      children: [
+        {
+          sourceId: 'hidden-panel',
+          type: 'group',
+          name: 'Hidden Panel',
+          visible: false,
+          geometry: { x: 0, y: 0, width: 100, height: 100 },
+          children: [
+            {
+              sourceId: 'hidden-label',
+              type: 'text',
+              name: 'Hidden Label',
+              geometry: { x: 8, y: 8, width: 80, height: 20 },
+              text: { content: 'Hidden', fontSize: 12 },
+              children: []
+            }
+          ]
+        },
+        {
+          sourceId: 'empty-wrapper',
+          type: 'group',
+          name: 'Empty Wrapper',
+          geometry: { x: 4, y: 4, width: 10, height: 10 },
+          children: []
+        },
+        {
+          sourceId: 'pass-through-wrapper',
+          type: 'group',
+          name: 'Pass Through Wrapper',
+          geometry: { x: 40, y: 40, width: 100, height: 24 },
+          children: [
+            {
+              sourceId: 'visible-label',
+              type: 'text',
+              name: 'Visible Label',
+              geometry: { x: 40, y: 40, width: 100, height: 24 },
+              text: { content: 'Visible', fontSize: 14 },
+              styles: { fills: ['#111827'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+
+  const defaultSpec = await exportPageSpec(compactFixture);
+  const compactSpec = await exportPageSpec(compactFixture, { compactLayoutTree: true });
+
+  assert.ok(findBySourceId(defaultSpec.layoutTree, 'hidden-panel'));
+  assert.ok(findBySourceId(defaultSpec.layoutTree, 'empty-wrapper'));
+  assert.ok(findBySourceId(defaultSpec.layoutTree, 'pass-through-wrapper'));
+  assert.equal(findBySourceId(compactSpec.layoutTree, 'hidden-panel'), undefined);
+  assert.equal(findBySourceId(compactSpec.layoutTree, 'empty-wrapper'), undefined);
+  assert.equal(findByNodeId(compactSpec.layoutTree, 'layout-pass-through-wrapper'), undefined);
+
+  const visibleLabel = findBySourceId(compactSpec.layoutTree, 'visible-label');
+  assert.ok(visibleLabel);
+  assert.deepEqual(visibleLabel.sourceLayerIds, ['pass-through-wrapper', 'visible-label']);
 });

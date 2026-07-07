@@ -154,6 +154,11 @@ export interface NormalizedDesign {
   source?: Record<string, unknown>;
   importer: { name: string; version: string };
   page: { id: string; name: string };
+  pages?: Array<{
+    id?: string;
+    name: string;
+    artboards: Array<{ id?: string; name: string; x: number; y: number; width: number; height: number }>;
+  }>;
   canvas: { width: number; height: number };
   root: NormalizedDesignNode;
   layerCount: number;
@@ -189,6 +194,7 @@ export interface ExportPageSpecOptions {
   confidenceThreshold?: number;
   config?: MappingConfig;
   assetOutDir?: string;
+  compactLayoutTree?: boolean;
 }
 
 export interface ColorToken extends SourceTrace {
@@ -631,6 +637,27 @@ export interface GenerateVueUiResult {
   diagnostics: Diagnostic[];
 }
 
+export interface VueAssetReportEntry extends SourceTrace {
+  id: string;
+  path: string | null;
+  type: string;
+  displayWidth: number | null;
+  displayHeight: number | null;
+  intrinsicWidth: number | null;
+  intrinsicHeight: number | null;
+}
+
+export interface VueOversizedAssetReportEntry extends VueAssetReportEntry {
+  ratio: number;
+  reason: 'intrinsic-display-ratio' | string;
+}
+
+export interface VueAssetReport {
+  schemaVersion: 'pixelrosetta.asset-report.v1';
+  assets: VueAssetReportEntry[];
+  oversized: VueOversizedAssetReportEntry[];
+}
+
 export interface VueGenerationReport {
   target: 'vue';
   profile: VueGenerationProfile;
@@ -640,6 +667,7 @@ export interface VueGenerationReport {
   responsiveLayout: ResponsiveLayoutReport;
   responsiveCss: ResponsiveCssReport;
   responsiveBreakpoints?: Record<string, unknown>;
+  assetReport: VueAssetReport;
 }
 
 export type IntegrationStatus = 'pass' | 'warn' | 'block';

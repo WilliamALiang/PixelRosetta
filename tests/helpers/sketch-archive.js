@@ -1120,6 +1120,72 @@ export function minimalSketchArchive() {
   ], 8);
 }
 
+export function sketchArchiveWithMultipleArtboards() {
+  const homePage = {
+    _class: 'page',
+    do_objectID: 'page-home',
+    name: 'Home Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-home',
+        name: 'Home',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          {
+            _class: 'text',
+            do_objectID: 'home-title',
+            name: 'Home Title',
+            frame: { x: 24, y: 24, width: 160, height: 24 },
+            attributedString: {
+              string: 'Home',
+              attributes: [
+                {
+                  location: 0,
+                  length: 4,
+                  attributes: {
+                    MSAttributedStringFontAttribute: {
+                      attributes: { name: 'Inter-Medium', size: 16 }
+                    }
+                  }
+                }
+              ]
+            },
+            layers: []
+          }
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-login',
+        name: 'Login',
+        frame: { x: 415, y: 0, width: 375, height: 812 },
+        layers: []
+      }
+    ]
+  };
+  const settingsPage = {
+    _class: 'page',
+    do_objectID: 'page-settings',
+    name: 'Settings Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-settings',
+        name: 'Settings',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: []
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-home', 'pages/page-settings']))],
+    ['pages/page-home.json', JSON.stringify(homePage)],
+    ['pages/page-settings.json', JSON.stringify(settingsPage)]
+  ], 8);
+}
+
 export function sketchArchiveWithBitmap() {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],

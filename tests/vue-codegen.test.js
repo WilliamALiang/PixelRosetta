@@ -74,6 +74,70 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.equal(app.match(/flex-direction:/g), null);
 });
 
+test('generateVueUi reports oversized bitmap assets without mutating output', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-asset-report-'));
+  const spec = {
+    schemaVersion: '1.0.0',
+    metadata: {
+      source: { file: 'asset.sketch', importer: { name: 'normalized-json', version: '1.0.0' } },
+      page: { id: 'page-assets', name: 'Assets' },
+      canvas: { width: 390, height: 844 },
+      coordinateSystem: { origin: 'top-left', units: 'px' },
+      exportedAt: new Date(0).toISOString()
+    },
+    capabilities: {},
+    tokens: {},
+    assets: [
+      {
+        id: 'asset-hero',
+        type: 'image',
+        path: 'assets/hero.png',
+        width: 3000,
+        height: 2000,
+        hash: 'sha256:hero',
+        sourceLayerIds: ['hero-image']
+      }
+    ],
+    diagnostics: [],
+    layoutTree: {
+      id: 'layout-root',
+      type: 'frame',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 390, height: 844 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'layout-hero-image',
+          type: 'image',
+          name: 'Hero Image',
+          sourceLayerIds: ['hero-image'],
+          geometry: { x: 16, y: 24, width: 300, height: 200 },
+          asset: {
+            id: 'asset-hero',
+            type: 'image',
+            path: 'assets/hero.png',
+            hash: 'sha256:hero'
+          },
+          children: []
+        }
+      ]
+    },
+    componentTree: { id: 'component-root', role: 'Frame', sourceLayerIds: ['root'], children: [] }
+  };
+
+  const result = await generateVueUi(spec, { outDir });
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(report.assetReport.schemaVersion, 'pixelrosetta.asset-report.v1');
+  assert.equal(report.assetReport.assets.length, 1);
+  assert.equal(report.assetReport.assets[0].displayWidth, 300);
+  assert.equal(report.assetReport.assets[0].intrinsicWidth, 3000);
+  assert.equal(report.assetReport.oversized.length, 1);
+  assert.equal(report.assetReport.oversized[0].sourceLayerIds[0], 'hero-image');
+  assert.equal(report.assetReport.oversized[0].reason, 'intrinsic-display-ratio');
+});
+
 test('generateVueUi writes responsive layout inference into generation report', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-report-'));
   const spec = await exportPageSpec(fixturePath.pathname, {

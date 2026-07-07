@@ -27,6 +27,22 @@ function nodeSignals(node) {
     .toLowerCase();
 }
 
+function isIconLike(node) {
+  const signals = nodeSignals(node);
+  return /(^|\b|\/)(vuesax|icon|home-2|calculator|wallet|calendar|chart|book|save|shopping-bag|mirror|hospital|archive|scan|lock|element|user-edit|search-status|presention-chart)(\b|\/|$)/i.test(signals);
+}
+
+function isRawVectorNoise(node) {
+  if ((node.children ?? []).length > 0 || node.text || node.asset) {
+    return false;
+  }
+  const name = String(node.name ?? '').trim().toLowerCase();
+  if (node.type === 'slice' || name === 'slice') {
+    return true;
+  }
+  return /^(vector|path|shape|shape path|路径|形状|形状结合)$/.test(name);
+}
+
 function hasTextDescendant(node) {
   if (node.text?.content) {
     return true;
@@ -46,6 +62,9 @@ function inferRole(node) {
   }
   if (node.text || node.type === 'text') {
     return 'text';
+  }
+  if (isIconLike(node)) {
+    return 'icon';
   }
   const signals = nodeSignals(node);
   if (/\b(card|panel)\b/.test(signals)) {
@@ -138,8 +157,9 @@ export function semanticNodeFromLayoutNode(node) {
   return regions.length ? { ...semanticNode, regions } : semanticNode;
 }
 
-export function semanticTreeFromPageSpec(spec, { includeRoot = false } = {}) {
+export function semanticTreeFromPageSpec(spec, { includeRoot = false, filterNoise = false } = {}) {
   const flatten = (node) => [node, ...(node.children ?? []).flatMap(flatten)];
   const entryNodes = includeRoot ? [spec.layoutTree].filter(Boolean) : spec.layoutTree?.children ?? [];
-  return entryNodes.flatMap(flatten).map(semanticNodeFromLayoutNode);
+  const nodes = entryNodes.flatMap(flatten);
+  return (filterNoise ? nodes.filter((node) => !isRawVectorNoise(node)) : nodes).map(semanticNodeFromLayoutNode);
 }

@@ -20,6 +20,7 @@ import {
   sketchArchiveWithLayoutHints,
   sketchArchiveWithLetterSpacing,
   sketchArchiveWithMaskedBitmap,
+  sketchArchiveWithMultipleArtboards,
   sketchArchiveWithMultiplyBlend,
   sketchArchiveWithDashedBorder,
   sketchArchiveWithMultipleBorders,
@@ -70,6 +71,28 @@ test('parses binary .sketch archives into normalized Design AST', async () => {
   assert.deepEqual(ast.root.children[1].children[0].geometry, { x: 96, y: 196, width: 168, height: 48 });
   assert.equal(summary.layerCount, 5);
   assert.deepEqual(ast.diagnostics, []);
+});
+
+test('inspectDesignFile reports all Sketch pages and artboards', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-artboards-'));
+  const sketchPath = join(outDir, 'multi.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultipleArtboards());
+
+  const summary = await inspectDesignFile(sketchPath);
+  const ast = await parseDesignFile(sketchPath);
+
+  assert.equal(ast.root.sourceId, 'artboard-home');
+  assert.deepEqual(summary.pages.map((page) => page.name), ['Home Page', 'Settings Page']);
+  assert.deepEqual(summary.pages[0].artboards.map((artboard) => artboard.name), ['Home', 'Login']);
+  assert.deepEqual(summary.pages[1].artboards.map((artboard) => artboard.name), ['Settings']);
+  assert.deepEqual(summary.pages[0].artboards[0], {
+    id: 'artboard-home',
+    name: 'Home',
+    x: 0,
+    y: 0,
+    width: 375,
+    height: 812
+  });
 });
 
 test('parses bitmap assets from binary .sketch archives with public preview paths', async () => {
