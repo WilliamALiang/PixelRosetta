@@ -109,6 +109,15 @@ test('Aurade Node plugin aggregation resolves PixelRosetta cwd and bin paths', a
   assert.equal(normalized.command, 'pixelrosetta-mcp');
 });
 
+test('README documents current Aurade CLI plugin installation', async () => {
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(readme, /aurade plugins install \/absolute\/path\/to\/PixelRosetta --yes/);
+  assert.match(readme, /pnpm exec tsx src-node\/cli\/main\.ts plugins install \/absolute\/path\/to\/PixelRosetta --yes/);
+  assert.match(readme, /Aurade treats as a high-risk plugin permission/);
+  assert.match(readme, /Manual\s+copying to `~\/\.aurade\/plugins\/pixelrosetta` remains a fallback/);
+});
+
 test('Claude plugin metadata and marketplace expose PixelRosetta', async () => {
   const manifest = await readJson(claudeManifestPath);
   const marketplace = await readJson(claudeMarketplacePath);

@@ -861,6 +861,25 @@ its installed plugin directory. Aurade's Node plugin runtime normalizes plugin
 MCP `cwd` relative to the plugin root and prepends plugin `bin` paths before
 starting stdio MCP commands.
 
+Example Aurade install command:
+
+```bash
+aurade plugins install /absolute/path/to/PixelRosetta --yes
+aurade plugins list
+```
+
+When testing directly from the Aurade source checkout, use the Node CLI entry:
+
+```bash
+pnpm exec tsx src-node/cli/main.ts plugins install /absolute/path/to/PixelRosetta --yes
+pnpm exec tsx src-node/cli/main.ts plugins list
+```
+
+`--yes` is required for unattended local testing because PixelRosetta declares
+an MCP server, which Aurade treats as a high-risk plugin permission. Manual
+copying to `~/.aurade/plugins/pixelrosetta` remains a fallback for older Aurade
+builds, but the CLI install path should be preferred on current Aurade.
+
 Example Codex MCP configuration:
 
 ```toml
