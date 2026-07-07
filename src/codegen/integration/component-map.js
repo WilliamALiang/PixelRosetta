@@ -105,6 +105,10 @@ export function buildComponentMap({ bindingReport, projectContext = null } = {})
         ...(decision.reasons ?? []),
         ...(decision.selected?.evidence ?? [])
       ],
+      ranking: {
+        scoreBreakdown: decision.selected?.scoreBreakdown ?? null,
+        reasons: decision.selected?.reasons ?? decision.reasons ?? []
+      },
       confidence: decision.selected?.confidence ?? decision.binding.confidence ?? 0,
       sourceRefs: decision.selected?.sourceRefs ?? []
     });

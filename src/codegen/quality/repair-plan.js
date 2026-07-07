@@ -10,7 +10,9 @@ const KIND_BY_DIAGNOSTIC = {
   'quality.project.importSourceMissing': 'project-import-fix',
   'quality.project.styleEntryMissing': 'project-import-fix',
   'quality.visual.changedPixelsHigh': 'visual-layout-review',
-  'quality.visual.layoutBoundsDrift': 'visual-layout-review'
+  'quality.visual.layoutBoundsDrift': 'visual-layout-review',
+  'quality.fidelity.visualRegionDrift': 'visual-layout-review',
+  'quality.fidelity.unmappedVisualCluster': 'visual-layout-review'
 };
 
 function sanitizeText(value) {
@@ -41,9 +43,7 @@ function sanitizePayload(value) {
 function allDiagnostics(report) {
   return [
     ...(report?.diagnostics ?? []),
-    ...(report?.dimensions?.visual?.diagnostics ?? []),
-    ...(report?.dimensions?.componentMapping?.diagnostics ?? []),
-    ...(report?.dimensions?.projectIntegration?.diagnostics ?? [])
+    ...Object.values(report?.dimensions ?? {}).flatMap((dimension) => dimension?.diagnostics ?? [])
   ];
 }
 
@@ -74,10 +74,29 @@ function dimensionForDiagnostic(code) {
   if (code?.startsWith('quality.visual.')) {
     return 'visual';
   }
+  if (code?.startsWith('quality.fidelity.')) {
+    return 'highFidelity';
+  }
   if (code?.startsWith('quality.project.')) {
     return 'projectIntegration';
   }
   return 'componentMapping';
+}
+
+function proposedChangeForDiagnostic(kind, diagnostic) {
+  return sanitizePayload({
+    action: kind,
+    summary: sanitizeText(diagnostic.message ?? 'Manual review required'),
+    region: diagnostic.bounds
+      ? {
+          nodeId: diagnostic.nodeId ?? null,
+          role: diagnostic.role ?? null,
+          bounds: diagnostic.bounds,
+          overlapRatio: diagnostic.overlapRatio ?? null
+        }
+      : null,
+    sourceLayerIds: diagnostic.sourceLayerIds ?? []
+  });
 }
 
 function suggestionForDiagnostic(diagnostic, index) {
@@ -95,10 +114,7 @@ function suggestionForDiagnostic(diagnostic, index) {
       path: diagnostic.path ?? null
     },
     evidence: [sanitizeText(diagnostic.message ?? 'Manual review required')],
-    proposedChange: {
-      action: kind,
-      summary: sanitizeText(diagnostic.message ?? 'Manual review required')
-    },
+    proposedChange: proposedChangeForDiagnostic(kind, diagnostic),
     futureApply: {
       supported: false,
       reason: 'v7 repair plans are advisory only'

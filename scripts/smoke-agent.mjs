@@ -8,6 +8,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
+import { createReviewReport } from '../src/codegen/review/report.js';
+
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const serverPath = join(repoRoot, 'src/mcp/server.js');
 const fixturePath = join(repoRoot, 'fixtures/normalized/home.json');
@@ -246,6 +248,77 @@ function compactDiagnostics(diagnostics = []) {
   }));
 }
 
+function createSmokeComponentMapSuggestion(componentMap, adapterLock) {
+  const entry = componentMap?.entries?.[0];
+  if (!entry?.signature) {
+    return null;
+  }
+  const adapterIds = new Set((adapterLock?.adapters ?? []).map((adapter) => adapter.id));
+  const targetLibrary = adapterIds.has('vant')
+    ? 'vant'
+    : (adapterIds.has('ant-design-vue') ? 'ant-design-vue' : null);
+  if (!targetLibrary) {
+    return null;
+  }
+  const targetComponent = targetLibrary === 'vant' ? 'VanButton' : 'AButton';
+  return {
+    id: 'smoke.component-remap.1',
+    kind: 'component-remap',
+    risk: 'low',
+    requiresAcceptance: true,
+    evidence: ['smoke.component-map.generated'],
+    proposedChange: {
+      match: {
+        entryIndex: 0,
+        role: entry.signature.role,
+        intent: entry.signature.intent,
+        visualBucket: entry.signature.visualBucket,
+        library: entry.binding?.library,
+        component: entry.binding?.component
+      },
+      binding: {
+        library: targetLibrary,
+        component: targetComponent,
+        props: entry.binding.props ?? {},
+        slots: entry.binding.slots ?? { default: 'text' },
+        stylePolicy: entry.binding.stylePolicy ?? {
+          themeFirst: true,
+          allowSharedOverride: true,
+          allowComponentOverride: false
+        }
+      }
+    }
+  };
+}
+
+function createSmokeProjectIntegrationSuggestions() {
+  return [
+    {
+      id: 'smoke.style-entry-import.1',
+      kind: 'style-entry-import',
+      risk: 'low',
+      requiresAcceptance: true,
+      evidence: ['smoke.project-integration'],
+      proposedChange: {
+        targetPath: 'src/main.ts',
+        importSource: './styles/pixelrosetta-theme.css'
+      }
+    },
+    {
+      id: 'smoke.theme-token-adjustment.1',
+      kind: 'theme-token-adjustment',
+      risk: 'low',
+      requiresAcceptance: true,
+      evidence: ['smoke.theme-delta'],
+      proposedChange: {
+        cssVariables: {
+          '--van-primary-color': '#1677ff'
+        }
+      }
+    }
+  ];
+}
+
 async function stopServer(server) {
   if (server.exitCode !== null) {
     return;
@@ -266,6 +339,9 @@ async function main() {
   const integrationPackDir = join(outDir, 'vue-integration-pack');
   const qualityDir = join(outDir, 'quality');
   const handoffDir = join(outDir, 'handoff');
+  const reviewDir = join(outDir, 'review');
+  const guardedRepairDir = join(outDir, 'guarded-repair');
+  const guardedApplyDir = join(outDir, 'guarded-apply');
   const integrationProjectRoot = join(outDir, 'vue-project');
   await Promise.all([
     previewDir,
@@ -274,7 +350,10 @@ async function main() {
     codegenDir,
     integrationPackDir,
     qualityDir,
-    handoffDir
+    handoffDir,
+    reviewDir,
+    guardedRepairDir,
+    guardedApplyDir
   ].map((dir) => mkdir(dir, { recursive: true })));
   await createSmokeVueProject(integrationProjectRoot);
 
@@ -356,12 +435,28 @@ async function main() {
     const qualityReportPath = join(qualityDir, 'pixelrosetta.quality-report.json');
     const qualityRepairPlanPath = join(qualityDir, 'pixelrosetta.quality-repair-plan.json');
     const qualityReport = await readNonEmptyJson(qualityReportPath, 'Quality gate smoke');
-    const qualityRepairPlan = await readNonEmptyJson(qualityRepairPlanPath, 'Quality gate smoke');
+    let qualityRepairPlan = await readNonEmptyJson(qualityRepairPlanPath, 'Quality gate smoke');
     if (qualityReport.schemaVersion !== 'pixelrosetta.quality-report.v1') {
       throw new Error('quality smoke did not write a v7 quality report');
     }
     if (qualityRepairPlan.schemaVersion !== 'pixelrosetta.quality-repair-plan.v1') {
       throw new Error('quality smoke did not write a v7 repair plan');
+    }
+    const componentMapSuggestion = createSmokeComponentMapSuggestion(
+      verifiedIntegrationArtifacts.componentMap,
+      verifiedIntegrationArtifacts.adapterLock
+    );
+    const projectIntegrationSuggestions = createSmokeProjectIntegrationSuggestions();
+    if (componentMapSuggestion || projectIntegrationSuggestions.length > 0) {
+      qualityRepairPlan = {
+        ...qualityRepairPlan,
+        suggestions: [
+          ...(qualityRepairPlan.suggestions ?? []),
+          ...(componentMapSuggestion ? [componentMapSuggestion] : []),
+          ...projectIntegrationSuggestions
+        ]
+      };
+      await writeFile(qualityRepairPlanPath, `${JSON.stringify(qualityRepairPlan, null, 2)}\n`, 'utf8');
     }
     const handoff = await client.request('tools/call', {
       name: 'create_agent_handoff',
@@ -378,6 +473,68 @@ async function main() {
     if (handoffArtifact.schemaVersion !== 'pixelrosetta.agent-handoff.v1') {
       throw new Error('handoff smoke did not write a v8 agent handoff');
     }
+    if (handoffArtifact.workflowSummary?.schemaVersion !== 'pixelrosetta.workflow-summary.v1') {
+      throw new Error('handoff smoke did not write a v10.4 workflow summary');
+    }
+    const reviewReport = await createReviewReport({
+      outDir: reviewDir,
+      handoffFile: handoffPath,
+      qualityReportFile: qualityReportPath,
+      componentMapFile: join(integrationPackDir, 'component-map.generated.json'),
+      responsiveLayoutFile: join(integrationPackDir, 'generation-report.json')
+    });
+    const reviewHtml = await readFile(reviewReport.reportFile, 'utf8');
+    if (!reviewHtml.includes('PixelRosetta Review Report')) {
+      throw new Error('review report smoke did not write review HTML');
+    }
+    const guardedHandoffPath = componentMapSuggestion
+      ? join(handoffDir, 'pixelrosetta.agent-handoff.guard-ready.json')
+      : handoff.structuredContent.handoffFile;
+    if (componentMapSuggestion) {
+      await writeFile(guardedHandoffPath, `${JSON.stringify({
+        schemaVersion: 'pixelrosetta.agent-handoff.v1',
+        status: 'ready',
+        project: {
+          root: integrationProjectRoot,
+          fingerprint: verifiedIntegrationArtifacts.componentMap.projectFingerprint ?? 'smoke-project'
+        },
+        readiness: { blocking: [], warnings: [], nextActions: [] },
+        diagnostics: []
+      }, null, 2)}\n`, 'utf8');
+    }
+    const guardedRepair = await client.request('tools/call', {
+      name: 'create_guarded_repair_plan',
+      arguments: {
+        handoffFile: guardedHandoffPath,
+        qualityRepairPlanFile: qualityRepairPlanPath,
+        projectRoot: integrationProjectRoot,
+        componentMapFile: join(integrationPackDir, 'component-map.generated.json'),
+        adapterLockFile: join(integrationPackDir, 'adapter-lock.generated.json'),
+        integrationPlanFile: join(integrationPackDir, 'pixelrosetta.integration-plan.json'),
+        projectContextFile: join(integrationPackDir, 'project-context-report.json'),
+        themeDeltaReportFile: join(integrationPackDir, 'theme-delta-report.json'),
+        outDir: guardedRepairDir
+      }
+    });
+    const guardedRepairPlanPath = join(guardedRepairDir, 'pixelrosetta.guarded-repair-plan.json');
+    const guardedRepairPlan = await readNonEmptyJson(guardedRepairPlanPath, 'Guarded repair smoke');
+    if (guardedRepairPlan.schemaVersion !== 'pixelrosetta.guarded-repair-plan.v1') {
+      throw new Error('guarded repair smoke did not write a v9.1 guarded repair plan');
+    }
+    const acceptedRepairIds = (guardedRepairPlan.actions ?? [])
+      .filter((action) => action.supported === true)
+      .map((action) => action.id);
+    const guardedApply = await client.request('tools/call', {
+      name: 'apply_guarded_repair',
+      arguments: {
+        guardedRepairPlanFile: guardedRepairPlanPath,
+        projectRoot: integrationProjectRoot,
+        acceptedRepairIds,
+        integrationPackDir,
+        dryRun: true,
+        outDir: guardedApplyDir
+      }
+    });
 
     process.stdout.write(`${JSON.stringify({
       ok: true,
@@ -408,6 +565,12 @@ async function main() {
         verificationSummary: {
           planActions: verifiedIntegrationArtifacts.plan.actions.length,
           componentMapEntries: verifiedIntegrationArtifacts.componentMap.entries.length,
+          rankingEvidence: verifiedIntegrationArtifacts.componentMap.entries.filter((entry) => (
+            entry.ranking?.scoreBreakdown
+          )).length,
+          styleStrategyReport: integrationPack.structuredContent.codegen.files.some((file) => (
+            file.path.endsWith('style-strategy-report.json')
+          )),
           adapterLockAdapters: verifiedIntegrationArtifacts.adapterLock.adapters.length,
           validationStatus: verifiedIntegrationArtifacts.validationReport.status,
           validationDiagnostics: verifiedIntegrationArtifacts.validationReport.diagnostics.length
@@ -416,12 +579,41 @@ async function main() {
       qualityGate: {
         status: quality.structuredContent.status,
         score: quality.structuredContent.score,
-        verifiedQualityArtifacts: [qualityReportPath, qualityRepairPlanPath]
+        verifiedQualityArtifacts: [qualityReportPath, qualityRepairPlanPath],
+        highFidelity: {
+          score: quality.structuredContent.dimensions.highFidelity?.score ?? null,
+          degraded: quality.structuredContent.dimensions.highFidelity?.degraded ?? null,
+          regions: quality.structuredContent.dimensions.highFidelity?.regions?.length ?? 0,
+          diagnostics: compactDiagnostics(
+            quality.structuredContent.dimensions.highFidelity?.diagnostics ?? []
+          ),
+          visualRegionDrift: (
+            quality.structuredContent.dimensions.highFidelity?.diagnostics ?? []
+          ).filter((diagnostic) => diagnostic.code === 'quality.fidelity.visualRegionDrift').length
+        }
       },
       agentHandoff: {
         status: handoff.structuredContent.status,
         handoffFile: handoff.structuredContent.handoffFile,
-        visualEvidenceFile: handoff.structuredContent.visualEvidenceFile
+        visualEvidenceFile: handoff.structuredContent.visualEvidenceFile,
+        workflowSummary: {
+          status: handoffArtifact.workflowSummary.status,
+          safeNextSteps: handoffArtifact.workflowSummary.safeNextSteps.length,
+          componentLibraries: handoffArtifact.workflowSummary.componentLibraries.examples
+        }
+      },
+      reviewReport: {
+        reportFile: reviewReport.reportFile,
+        qualityStatus: reviewReport.sections.quality.qualityStatus,
+        responsiveStrategy: reviewReport.sections.responsiveLayout.strategy
+      },
+      guardedRepair: {
+        status: guardedRepair.structuredContent.status,
+        planFile: guardedRepair.structuredContent.planFile,
+        acceptedRepairIds,
+        componentMapRepairIds: acceptedRepairIds.filter((repairId) => repairId.startsWith('repair.component-map.')),
+        projectIntegrationRepairIds: acceptedRepairIds.filter((repairId) => repairId.startsWith('repair.project-integration.')),
+        dryRunStatus: guardedApply.structuredContent.status
       }
     }, null, 2)}\n`);
   } finally {

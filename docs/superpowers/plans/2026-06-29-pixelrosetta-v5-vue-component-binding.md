@@ -1,5 +1,7 @@
 # PixelRosetta v5 Vue Component Binding Implementation Plan
 
+> Status calibrated on 2026-07-07 in `2026-07-07-pixelrosetta-plan-status-calibration.md`. Remaining unchecked boxes are stale historical execution checklist items, not current implementation gaps verified by code.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Add Vue 3 SFC generation and a deterministic Component Binding Protocol v1 that can map Page Spec nodes to Ant Design Vue, Vant, project-local components, or DOM fallback with auditable theme, style, and slot decisions.

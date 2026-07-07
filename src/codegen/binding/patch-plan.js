@@ -68,8 +68,20 @@ export function createSharedOverridesPlan({ bindingReport } = {}) {
     }
     const selector = `.pr-bind-${kebab(component)}`;
     const wrapperStyle = decision.styleResolution.wrapperStyle ?? {};
+    const strategyReasons = (decision.styleStrategy?.decisions ?? [])
+      .filter((item) => item.strategy === 'shared-override' || item.strategy === 'manual-review')
+      .flatMap((item) => (
+        item.strategy === 'shared-override'
+          ? ['style-strategy.shared-override', ...(item.reasons ?? [])]
+          : ['style-strategy.manual-review', ...(item.reasons ?? [])]
+      ));
     const metadata = metadataFrom(
-      { confidence: 0.72, reasons: ['theme.token.unavailable', 'stylePolicy.allowSharedOverride'], diagnostics: [], sourceRefs: [] },
+      {
+        confidence: 0.72,
+        reasons: ['theme.token.unavailable', 'stylePolicy.allowSharedOverride', ...strategyReasons],
+        diagnostics: [],
+        sourceRefs: []
+      },
       decision,
       decision.selected,
       decision.styleResolution

@@ -28,6 +28,8 @@ const UNSAFE_INPUT_RULES = [
   }
 ];
 
+const WORKFLOW_SUMMARY_SCHEMA_VERSION = 'pixelrosetta.workflow-summary.v1';
+
 function stableArtifactText(value) {
   if (typeof value === 'string') return value;
   if (value == null) return '';
@@ -79,6 +81,89 @@ function nextActions({ qualityReport, qualityRepairPlan }) {
     });
   }
   return actions;
+}
+
+function artifactBuckets(artifacts = []) {
+  return {
+    ready: artifacts.filter((artifact) => artifact.status === 'ready').map((artifact) => artifact.role),
+    missing: artifacts.filter((artifact) => artifact.status === 'missing').map((artifact) => artifact.role),
+    optionalMissing: artifacts
+      .filter((artifact) => artifact.status === 'optional-missing')
+      .map((artifact) => artifact.role)
+  };
+}
+
+function safeStep(id, kind, title, extra = {}) {
+  return {
+    id,
+    kind,
+    title,
+    ...extra
+  };
+}
+
+function buildWorkflowSummary({ status, evidence, qualityGate, visualEvidence, diagnostics, handoffFile }) {
+  const blockingCount = diagnostics.filter((diagnostic) => diagnostic.severity === 'block').length;
+  const warningCount = diagnostics.filter((diagnostic) => diagnostic.severity === 'warn').length;
+  const safeNextSteps = [
+    safeStep('safe.review-handoff', 'review-artifact', 'Review the agent handoff artifact', {
+      artifactRole: 'agent-handoff',
+      arguments: { handoffFile }
+    })
+  ];
+
+  if (blockingCount > 0 || status === 'blocked') {
+    safeNextSteps.push(safeStep(
+      'safe.review-blocking-diagnostics',
+      'review-diagnostics',
+      'Resolve blocking diagnostics before creating a guarded repair plan'
+    ));
+  } else if (qualityGate.repairPlanFile) {
+    safeNextSteps.push(safeStep('safe.create-guarded-repair-plan', 'mcp-tool', 'Create a guarded repair plan for review', {
+      tool: 'create_guarded_repair_plan',
+      cli: 'guarded-repair-plan',
+      arguments: {
+        handoffFile,
+        qualityRepairPlanFile: qualityGate.repairPlanFile,
+        projectRoot: evidence.projectRoot
+      }
+    }));
+    safeNextSteps.push(safeStep(
+      'safe.apply-guarded-repair-dry-run',
+      'mcp-tool',
+      'Dry-run explicitly accepted guarded repair actions',
+      {
+        tool: 'apply_guarded_repair',
+        cli: 'apply-guarded-repair',
+        arguments: {
+          guardedRepairPlanFile: '<pixelrosetta.guarded-repair-plan.json>',
+          projectRoot: evidence.projectRoot,
+          acceptedRepairIds: [],
+          dryRun: true
+        }
+      }
+    ));
+  }
+
+  return {
+    schemaVersion: WORKFLOW_SUMMARY_SCHEMA_VERSION,
+    status,
+    summary: status === 'blocked'
+      ? 'Blocked: review diagnostics before guarded repair planning.'
+      : 'Review evidence, create a guarded repair plan, then dry-run only explicitly accepted actions.',
+    artifacts: artifactBuckets(evidence.artifacts),
+    diagnostics: {
+      blockingCount,
+      warningCount,
+      visualEvidenceDegraded: Boolean(visualEvidence.degraded)
+    },
+    componentLibraries: {
+      mode: 'multi-library',
+      configField: 'componentLibraries',
+      examples: ['ant-design-vue', 'vant']
+    },
+    safeNextSteps
+  };
 }
 
 function qualityGateSummary(evidence) {
@@ -204,11 +289,22 @@ export async function createAgentHandoff(options = {}) {
     diagnostics
   };
 
-  const handoffFile = await writeJsonArtifact(join(outDir, 'pixelrosetta.agent-handoff.json'), handoff);
+  const handoffPath = join(outDir, 'pixelrosetta.agent-handoff.json');
+  handoff.workflowSummary = buildWorkflowSummary({
+    status,
+    evidence,
+    qualityGate,
+    visualEvidence,
+    diagnostics,
+    handoffFile: handoffPath
+  });
+
+  const handoffFile = await writeJsonArtifact(handoffPath, handoff);
   return {
     status,
     handoffFile,
     visualEvidenceFile: visualEvidence.evidenceFile ?? options.visualEvidenceFile ?? null,
+    workflowSummary: handoff.workflowSummary,
     diagnostics
   };
 }

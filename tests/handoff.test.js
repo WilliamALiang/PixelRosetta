@@ -167,6 +167,7 @@ test('createAgentHandoff writes a conservative needs-review handoff', async () =
 
   assert.equal(result.status, 'needs-review');
   assert.match(result.handoffFile, /pixelrosetta\.agent-handoff\.json$/);
+  assert.equal(result.workflowSummary.schemaVersion, 'pixelrosetta.workflow-summary.v1');
 
   const handoff = JSON.parse(await readFile(result.handoffFile, 'utf8'));
   assert.equal(handoff.schemaVersion, HANDOFF_SCHEMA_VERSION);
@@ -175,6 +176,27 @@ test('createAgentHandoff writes a conservative needs-review handoff', async () =
   assert.equal(handoff.visualEvidence.status, 'degraded');
   assert.ok(handoff.artifacts.some((artifact) => artifact.role === 'integration-plan' && artifact.status === 'ready'));
   assert.ok(handoff.readiness.nextActions.some((action) => action.id === 'action.review-quality-repair-plan'));
+  assert.equal(handoff.workflowSummary.schemaVersion, 'pixelrosetta.workflow-summary.v1');
+  assert.equal(handoff.workflowSummary.status, 'needs-review');
+  assert.ok(handoff.workflowSummary.artifacts.ready.includes('integration-plan'));
+  assert.equal(handoff.workflowSummary.diagnostics.blockingCount, 0);
+  assert.equal(handoff.workflowSummary.diagnostics.visualEvidenceDegraded, true);
+  assert.equal(handoff.workflowSummary.componentLibraries.mode, 'multi-library');
+  assert.ok(handoff.workflowSummary.componentLibraries.examples.includes('ant-design-vue'));
+  assert.ok(handoff.workflowSummary.componentLibraries.examples.includes('vant'));
+  assert.ok(handoff.workflowSummary.safeNextSteps.some((step) => (
+    step.id === 'safe.create-guarded-repair-plan' &&
+    step.tool === 'create_guarded_repair_plan' &&
+    step.cli === 'guarded-repair-plan' &&
+    !Object.prototype.hasOwnProperty.call(step, 'command')
+  )));
+  assert.ok(handoff.workflowSummary.safeNextSteps.some((step) => (
+    step.id === 'safe.apply-guarded-repair-dry-run' &&
+    step.tool === 'apply_guarded_repair' &&
+    step.arguments.dryRun === true &&
+    Array.isArray(step.arguments.acceptedRepairIds) &&
+    step.arguments.acceptedRepairIds.length === 0
+  )));
 });
 
 test('createAgentHandoff consumes visual evidence artifacts when supplied', async () => {
@@ -243,6 +265,14 @@ test('createAgentHandoff blocks unsafe commands in quality and pack artifacts', 
     diagnostic.role === 'usage-notes' &&
     diagnostic.match === 'vite build'
   )));
+  assert.ok(handoff.workflowSummary.safeNextSteps.some((step) => (
+    step.id === 'safe.review-blocking-diagnostics' &&
+    step.kind === 'review-diagnostics'
+  )));
+  assert.equal(
+    handoff.workflowSummary.safeNextSteps.some((step) => step.id === 'safe.create-guarded-repair-plan'),
+    false
+  );
 });
 
 test('createAgentHandoff blocks when plan project root does not match supplied projectRoot', async () => {

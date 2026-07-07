@@ -20,6 +20,7 @@ import {
   projectThemeForAdapter,
   resolveEffectiveTheme
 } from '../src/codegen/binding/theme.js';
+import { compileThemeStrategy } from '../src/codegen/binding/theme-compiler.js';
 
 async function createVueProject() {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-project-'));
@@ -343,6 +344,12 @@ test('patch plans preserve project-aware metadata on patches and rejections', as
           sourceRefs: [{ path: 'src/components/BaseButton.vue', line: 1 }]
         },
         styleResolution: { ignored: ['internal-padding'], wrapperStyle: { width: '168px' } },
+        styleStrategy: {
+          decisions: [
+            { strategy: 'shared-override', reasons: ['stylePolicy.allowSharedOverride'] },
+            { strategy: 'manual-review', reasons: ['stylePolicy.manualReview'] }
+          ]
+        },
         candidates: []
       }]
     }
@@ -360,6 +367,8 @@ test('patch plans preserve project-aware metadata on patches and rejections', as
   assert.deepEqual(primaryColorPatch.diagnostics, themeSource.diagnostics);
   assert.deepEqual(primaryColorPatch.sourceRefs, themeSource.sourceRefs);
   assert.ok(sharedPlan.patches[0].reasons.includes('role.button'));
+  assert.ok(sharedPlan.patches[0].reasons.includes('style-strategy.shared-override'));
+  assert.ok(sharedPlan.rejected[0].reasons.includes('style-strategy.manual-review'));
   assert.deepEqual(sharedPlan.patches[0].diagnostics, sharedPlan.rejected[0].diagnostics);
   assert.deepEqual(sharedPlan.patches[0].sourceRefs, sharedPlan.rejected[0].sourceRefs);
 });
@@ -389,4 +398,49 @@ test('shared override plan is report-only data and does not require projectRoot'
   assert.ok(Array.isArray(plan.rejected[0].reasons));
   assert.deepEqual(plan.rejected[0].diagnostics, []);
   assert.deepEqual(plan.rejected[0].sourceRefs, []);
+});
+
+test('theme compiler report orders theme-first decisions before shared overrides', async () => {
+  const projectRoot = await createVueProject();
+  const context = await scanVueProject({ projectRoot });
+  const projectTheme = projectThemeForAdapter({ adapter: vantAdapter, projectContext: context });
+  const effective = resolveEffectiveTheme({ adapter: vantAdapter, projectTheme });
+  const delta = analyzeThemeDelta({
+    adapter: vantAdapter,
+    effectiveTheme: effective.effectiveTheme,
+    designTokens: {
+      primaryColor: '#2563eb',
+      unsupportedPaddingInline: 12
+    }
+  });
+  const sharedPlan = createSharedOverridesPlan({
+    bindingReport: {
+      decisions: [{
+        selected: { library: 'vant', component: 'VanButton' },
+        styleResolution: { ignored: ['internal-padding'], wrapperStyle: { width: '168px' } },
+        candidates: []
+      }]
+    }
+  });
+
+  const report = compileThemeStrategy({
+    themeResults: {
+      vant: {
+        ...delta,
+        themeSource: { projectConfig: projectTheme.source }
+      }
+    },
+    sharedOverridesPlan: sharedPlan
+  });
+
+  assert.equal(report.schemaVersion, 'pixelrosetta.theme-compiler.v1');
+  assert.deepEqual(report.entries.map((entry) => entry.strategy), [
+    'project-theme',
+    'shared-override',
+    'component-local-fallback',
+    'component-local-fallback'
+  ]);
+  assert.equal(report.summary.projectThemeCount, 1);
+  assert.equal(report.summary.sharedOverrideCount, 1);
+  assert.equal(report.summary.componentLocalFallbackCount, 2);
 });

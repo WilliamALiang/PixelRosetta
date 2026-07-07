@@ -6,7 +6,9 @@ import { dirname, join, sep } from 'node:path';
 import { test } from 'node:test';
 
 import { generateVueUi } from '../src/codegen/vue.js';
+import { RESPONSIVE_LAYOUT_SCHEMA_VERSION } from '../src/codegen/layout/responsive.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
+import { FEEDBACK_MEMORY_SCHEMA_VERSION } from '../src/codegen/memory/feedback.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { requiredIntegrationPackArtifacts, verifyIntegrationPackArtifacts } from '../scripts/smoke-agent.mjs';
 
@@ -19,6 +21,25 @@ async function applyTempDir(prefix) {
 
 function filePath(result, suffix) {
   return result.files.find((file) => file.path.endsWith(suffix))?.path;
+}
+
+function textNode(id, x, y, width, height, text) {
+  return {
+    id: `layout-${id}`,
+    type: 'text',
+    name: id,
+    sourceLayerIds: [id],
+    geometry: { x, y, width, height },
+    text: {
+      content: text,
+      fontFamily: 'Inter',
+      fontSize: 14,
+      fontWeight: 400,
+      lineHeight: 20
+    },
+    styles: { fills: ['#111827'] },
+    children: []
+  };
 }
 
 test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
@@ -49,6 +70,166 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.equal(report.target, 'vue');
   assert.equal(report.profile, 'absolute');
   assert.deepEqual(report.diagnostics, []);
+  assert.equal(report.responsiveCss.enabled, false);
+  assert.equal(app.match(/flex-direction:/g), null);
+});
+
+test('generateVueUi reports oversized bitmap assets without mutating output', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-asset-report-'));
+  const spec = {
+    schemaVersion: '1.0.0',
+    metadata: {
+      source: { file: 'asset.sketch', importer: { name: 'normalized-json', version: '1.0.0' } },
+      page: { id: 'page-assets', name: 'Assets' },
+      canvas: { width: 390, height: 844 },
+      coordinateSystem: { origin: 'top-left', units: 'px' },
+      exportedAt: new Date(0).toISOString()
+    },
+    capabilities: {},
+    tokens: {},
+    assets: [
+      {
+        id: 'asset-hero',
+        type: 'image',
+        path: 'assets/hero.png',
+        width: 3000,
+        height: 2000,
+        hash: 'sha256:hero',
+        sourceLayerIds: ['hero-image']
+      }
+    ],
+    diagnostics: [],
+    layoutTree: {
+      id: 'layout-root',
+      type: 'frame',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 390, height: 844 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'layout-hero-image',
+          type: 'image',
+          name: 'Hero Image',
+          sourceLayerIds: ['hero-image'],
+          geometry: { x: 16, y: 24, width: 300, height: 200 },
+          asset: {
+            id: 'asset-hero',
+            type: 'image',
+            path: 'assets/hero.png',
+            hash: 'sha256:hero'
+          },
+          children: []
+        }
+      ]
+    },
+    componentTree: { id: 'component-root', role: 'Frame', sourceLayerIds: ['root'], children: [] }
+  };
+
+  const result = await generateVueUi(spec, { outDir });
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(report.assetReport.schemaVersion, 'pixelrosetta.asset-report.v1');
+  assert.equal(report.assetReport.assets.length, 1);
+  assert.equal(report.assetReport.assets[0].displayWidth, 300);
+  assert.equal(report.assetReport.assets[0].intrinsicWidth, 3000);
+  assert.equal(report.assetReport.oversized.length, 1);
+  assert.equal(report.assetReport.oversized[0].sourceLayerIds[0], 'hero-image');
+  assert.equal(report.assetReport.oversized[0].reason, 'intrinsic-display-ratio');
+});
+
+test('generateVueUi writes responsive layout inference into generation report', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-report-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+  spec.layoutTree.layoutHints = {
+    autoLayout: {
+      mode: 'stack',
+      axis: 'vertical',
+      spacing: 16,
+      padding: { top: 24, right: 24, bottom: 24, left: 24 }
+    }
+  };
+
+  const result = await generateVueUi(spec, { outDir });
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(report.responsiveLayout.schemaVersion, RESPONSIVE_LAYOUT_SCHEMA_VERSION);
+  assert.equal(report.responsiveLayout.root.strategy, 'flex-column');
+  assert.equal(report.responsiveLayout.root.gap, 16);
+  assert.ok(report.responsiveLayout.summary.flexColumnCount >= 1);
+});
+
+test('generateVueUi appends responsive CSS only when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-css-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+  spec.layoutTree.layoutHints = {
+    autoLayout: {
+      mode: 'stack',
+      axis: 'vertical',
+      spacing: 16,
+      padding: { top: 24, right: 24, bottom: 24, left: 24 }
+    }
+  };
+
+  const result = await generateVueUi(spec, { outDir, responsiveCss: true });
+  const app = await readFile(filePath(result, 'App.vue'), 'utf8');
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.match(app, /\.pr-page \{\n  position: relative;\n  display: flex;/);
+  assert.match(app, /flex-direction: column;/);
+  assert.match(app, /gap: 16px;/);
+  assert.match(app, /padding: 24px 24px 24px 24px;/);
+  assert.equal(report.responsiveCss.enabled, true);
+  assert.ok(report.responsiveCss.blockCount > 0);
+  assert.ok(report.responsiveCss.diagnostics.some((entry) => entry.code === 'responsive.css.absoluteFallback'));
+});
+
+test('generateVueUi writes responsive breakpoint report only when requested', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-breakpoints-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: outDir
+  });
+  spec.layoutTree.layoutHints = {
+    autoLayout: {
+      mode: 'stack',
+      axis: 'vertical',
+      spacing: 16,
+      padding: { top: 24, right: 24, bottom: 24, left: 24 }
+    }
+  };
+
+  const result = await generateVueUi(spec, { outDir, responsiveBreakpoints: true });
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(report.responsiveBreakpoints.schemaVersion, 'pixelrosetta.responsive-breakpoints.v1');
+  assert.equal(report.responsiveBreakpoints.enabled, true);
+  assert.deepEqual(report.responsiveBreakpoints.breakpoints.map((entry) => entry.id), ['mobile', 'tablet', 'desktop']);
+});
+
+test('public types expose v9.1 and v9.2 guarded repair loop', async () => {
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+
+  assert.match(types, /CreateGuardedRepairPlanOptions/);
+  assert.match(types, /ApplyGuardedRepairOptions/);
+  assert.match(types, /createGuardedRepairPlan/);
+  assert.match(types, /applyGuardedRepair/);
+  assert.match(types, /componentMapFile/);
+  assert.match(types, /adapterLockFile/);
+  assert.match(types, /bindingReportFile/);
+  assert.match(types, /integrationPackDir/);
+  assert.match(types, /component-map-update/);
+  assert.match(types, /integrationPlanFile/);
+  assert.match(types, /projectContextFile/);
+  assert.match(types, /themeDeltaReportFile/);
+  assert.match(types, /style-entry-import/);
+  assert.match(types, /theme-css-write/);
 });
 
 test('generateVueUi component profile writes binding and theme reports', async () => {
@@ -73,16 +254,77 @@ test('generateVueUi component profile writes binding and theme reports', async (
   const appPath = filePath(result, 'App.vue');
   const bindingsPath = filePath(result, 'component-bindings-report.json');
   const themePath = filePath(result, 'theme-delta-report.json');
+  const compositionPlanPath = filePath(result, 'composition-plan-report.json');
+  const styleStrategyPath = filePath(result, 'style-strategy-report.json');
 
   const app = await readFile(appPath, 'utf8');
   const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
   const theme = JSON.parse(await readFile(themePath, 'utf8'));
+  const compositionPlan = JSON.parse(await readFile(compositionPlanPath, 'utf8'));
+  const styleStrategy = JSON.parse(await readFile(styleStrategyPath, 'utf8'));
 
+  assert.equal(compositionPlanPath, join(outDir, 'composition-plan-report.json'));
+  assert.equal(styleStrategyPath, join(outDir, 'style-strategy-report.json'));
   assert.match(app, /import \{ Button as AButton \} from 'ant-design-vue';/);
   assert.match(app, /<AButton/);
   assert.match(app, /data-source-layer-ids="primary-button"/);
   assert.ok(bindings.decisions.some((decision) => decision.selected?.component === 'AButton'));
   assert.ok(theme.libraryFit.some((fit) => fit.library === 'ant-design-vue'));
+  assert.equal(styleStrategy.schemaVersion, 'pixelrosetta.style-strategy.v1');
+  assert.ok(styleStrategy.entries.length > 0);
+  assert.equal(typeof styleStrategy.summary.totalEntries, 'number');
+  assert.equal(compositionPlan.schemaVersion, 'pixelrosetta.composition-plan.v1');
+  assert.ok(compositionPlan.entries.some((entry) => entry.selected?.component === 'AButton'));
+});
+
+test('generateVueUi renders named Vue slots for card regions', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-card-slots-'));
+  const spec = {
+    schemaVersion: 'pixelrosetta.page-spec.v1',
+    metadata: { source: { path: 'inline-card.json' } },
+    tokens: { colors: [], typography: [], spacing: [], radius: [], shadows: [], borders: [], opacity: [] },
+    diagnostics: [],
+    layoutTree: {
+      id: 'layout-root',
+      type: 'artboard',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 360, height: 240 },
+      styles: { fills: ['#ffffff'] },
+      children: [{
+        id: 'layout-summary-card',
+        type: 'group',
+        name: 'Summary Card',
+        sourceLayerIds: ['summary-card'],
+        geometry: { x: 24, y: 24, width: 300, height: 180 },
+        styles: { fills: ['#ffffff'], radius: 8 },
+        children: [
+          textNode('card-title', 40, 36, 120, 24, 'Revenue'),
+          textNode('card-action', 250, 36, 48, 24, 'More'),
+          textNode('card-body', 40, 96, 220, 48, '42% growth')
+        ]
+      }]
+    }
+  };
+
+  const result = await generateVueUi(spec, {
+    outDir,
+    profile: 'component',
+    componentBindingConfig: {
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.82
+    }
+  });
+  const app = await readFile(filePath(result, 'App.vue'), 'utf8');
+  const bindings = JSON.parse(await readFile(filePath(result, 'component-bindings-report.json'), 'utf8'));
+  const cardDecision = bindings.decisions.find((decision) => decision.selected?.component === 'ACard');
+
+  assert.ok(cardDecision);
+  assert.deepEqual(cardDecision.slotAssignments.map((assignment) => assignment.slot), ['title', 'extra', 'default']);
+  assert.match(app, /<ACard/);
+  assert.match(app, /<template #title>Revenue<\/template>/);
+  assert.match(app, /<template #extra>More<\/template>/);
+  assert.match(app, />42% growth<template #extra>/);
 });
 
 async function createProjectAwareVueProject({
@@ -133,7 +375,9 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   const adapterPath = filePath(result, 'project-component-adapter.json');
   const themePatchPath = filePath(result, 'theme-patch-plan.json');
   const overridesPath = filePath(result, 'shared-overrides-plan.json');
+  const themeCompilerPath = filePath(result, 'theme-compiler-report.json');
   const bindingsPath = filePath(result, 'component-bindings-report.json');
+  const styleStrategyPath = filePath(result, 'style-strategy-report.json');
   const reportPath = filePath(result, 'generation-report.json');
   const appPath = filePath(result, 'App.vue');
 
@@ -141,6 +385,8 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   assert.equal(adapterPath, join(outDir, 'project-component-adapter.json'));
   assert.equal(themePatchPath, join(outDir, 'theme-patch-plan.json'));
   assert.equal(overridesPath, join(outDir, 'shared-overrides-plan.json'));
+  assert.equal(themeCompilerPath, join(outDir, 'theme-compiler-report.json'));
+  assert.equal(styleStrategyPath, join(outDir, 'style-strategy-report.json'));
   assert.ok(
     result.files.findIndex((file) => file.path === themePatchPath) <
       result.files.findIndex((file) => file.path === overridesPath)
@@ -151,6 +397,7 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   const bindings = JSON.parse(await readFile(bindingsPath, 'utf8'));
   const themePlan = JSON.parse(await readFile(themePatchPath, 'utf8'));
   const sharedPlan = JSON.parse(await readFile(overridesPath, 'utf8'));
+  const themeCompiler = JSON.parse(await readFile(themeCompilerPath, 'utf8'));
   const report = JSON.parse(await readFile(reportPath, 'utf8'));
   const app = await readFile(appPath, 'utf8');
   const candidateLibraries = new Set(bindings.decisions.flatMap((decision) => (
@@ -173,6 +420,10 @@ test('generateVueUi component profile writes project-aware binding artifacts', a
   assert.ok(metadataPatch.sourceRefs.length > 0);
   assert.ok(themePlanFileIndex >= 0);
   assert.ok(themePlanFileIndex < sharedPlanFileIndex);
+  assert.ok(report.files.some((file) => file.role === 'style-strategy-report'));
+  assert.ok(report.files.some((file) => file.role === 'theme-compiler-report'));
+  assert.equal(themeCompiler.schemaVersion, 'pixelrosetta.theme-compiler.v1');
+  assert.ok(themeCompiler.summary.totalEntries > 0);
   assert.ok(sharedPlan.rejected.length > 0 || sharedPlan.patches.length > 0);
   for (const entry of [...(sharedPlan.patches ?? []), ...(sharedPlan.rejected ?? [])]) {
     assert.equal(typeof entry.confidence, 'number');
@@ -248,6 +499,7 @@ test('generateVueUi writes v6 integration pack artifacts only when requested', a
 
   assert.equal(plan.policy.defaultMode, 'dry-run');
   assert.equal(plan.policy.allowProjectWrites, false);
+  assert.equal(report.responsiveLayout.schemaVersion, RESPONSIVE_LAYOUT_SCHEMA_VERSION);
   assert.ok(report.files.some((file) => file.role === 'integration-plan'));
 });
 
@@ -308,7 +560,44 @@ test('public types and README document v7 quality gate', async () => {
   assert.match(readme, /evaluate_integration_quality/);
 });
 
+test('README documents v9.1 guarded repair loop and v9.2/v9.3 repair roadmap', async () => {
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+
+  assert.match(readme, /v9\.1 Guarded Repair Loop/);
+  assert.match(readme, /guarded-repair-plan/);
+  assert.match(readme, /apply-guarded-repair/);
+  assert.match(readme, /create_guarded_repair_plan/);
+  assert.match(readme, /apply_guarded_repair/);
+  assert.match(readme, /guardedRepair/);
+  assert.match(readme, /v9\.2/);
+  assert.match(readme, /component-map\.generated\.json/);
+  assert.match(readme, /component-map-update/);
+  assert.match(readme, /v9\.3/);
+  assert.match(readme, /style-entry-import/);
+  assert.match(readme, /theme-css-write/);
+  assert.match(readme, /pixelrosetta-theme\.css/);
+  assert.match(readme, /v10\.0 High-Fidelity Evaluation/);
+  assert.match(readme, /highFidelity/);
+  assert.match(readme, /read-only/i);
+  assert.match(readme, /v10\.1 Component Mapping Intelligence/);
+  assert.match(readme, /scoreBreakdown/);
+  assert.match(readme, /ranking evidence/i);
+  assert.match(readme, /v10\.2 Theme Style Strategy Resolver/);
+  assert.match(readme, /style-strategy-report\.json/);
+  assert.match(readme, /theme-first style/i);
+  assert.match(readme, /v10\.3 Sketch Layout Hints/);
+  assert.match(readme, /layoutHints/);
+  assert.match(readme, /parser\/export-only/i);
+  assert.match(readme, /v10\.4 Agent Workflow Packaging/);
+  assert.match(readme, /workflowSummary/);
+  assert.match(readme, /componentLibraries/);
+  assert.match(readme, /Ant Design Vue/);
+  assert.match(readme, /Vant/);
+  assert.match(readme, /validate_component_adapter/);
+});
+
 test('smoke helper verifies Vue integration-pack artifacts from MCP result and disk', async () => {
+  const smoke = await readFile(new URL('../scripts/smoke-agent.mjs', import.meta.url), 'utf8');
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-smoke-helper-'));
   const files = requiredIntegrationPackArtifacts.map((artifact) => ({ path: join(outDir, artifact) }));
 
@@ -346,6 +635,10 @@ test('smoke helper verifies Vue integration-pack artifacts from MCP result and d
   assert.deepEqual(verified.componentMap.entries, []);
   assert.deepEqual(verified.adapterLock.adapters, []);
   assert.equal(verified.validationReport.status, 'pass');
+  assert.match(smoke, /highFidelity/);
+  assert.match(smoke, /visualRegionDrift/);
+  assert.match(smoke, /rankingEvidence/);
+  assert.match(smoke, /styleStrategyReport/);
 });
 
 test('smoke helper rejects when MCP result lists artifacts that are missing on disk', async () => {
@@ -486,6 +779,101 @@ test('generateVueUi does not reuse generated binding memory across different pro
   assert.equal(memoryButtonB.selected?.component, 'AButton');
   assert.equal(memoryButtonB.selected?.memoryMatched, undefined);
   assert.equal(memoryMapB.projectFingerprint, baselineMapB.projectFingerprint);
+});
+
+test('generateVueUi uses approved feedback memory only for matching project fingerprints', async () => {
+  const specOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-spec-'));
+  const spec = await exportPageSpec(fixturePath.pathname, {
+    profile: 'default',
+    assetOutDir: specOutDir
+  });
+  const projectRoot = await createProjectAwareVueProject({ includeLocalComponent: false });
+  const baselineOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-baseline-'));
+  const baselineRun = await generateVueUi(spec, {
+    outDir: baselineOutDir,
+    profile: 'component',
+    projectRoot,
+    integrationPack: true
+  });
+  const baselineBindings = JSON.parse(await readFile(filePath(baselineRun, 'component-bindings-report.json'), 'utf8'));
+  const baselineMap = JSON.parse(await readFile(filePath(baselineRun, 'component-map.generated.json'), 'utf8'));
+  const baselineButton = baselineBindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+  const buttonEntry = baselineMap.entries.find((entry) => entry.signature?.role === 'button');
+
+  assert.equal(baselineButton.selected?.library, 'ant-design-vue');
+  assert.equal(baselineButton.selected?.component, 'AButton');
+  assert.ok(buttonEntry);
+
+  const feedbackMemoryFile = join(specOutDir, 'feedback-memory.json');
+  await writeFile(feedbackMemoryFile, JSON.stringify({
+    schemaVersion: FEEDBACK_MEMORY_SCHEMA_VERSION,
+    projects: [{
+      projectFingerprint: baselineMap.projectFingerprint,
+      records: [{
+        id: 'feedback.button.vant.approved',
+        kind: 'component-mapping',
+        status: 'approved',
+        signature: buttonEntry.signature,
+        binding: {
+          library: 'vant',
+          component: 'VanButton',
+          props: { type: 'primary' },
+          slots: { default: 'text' },
+          stylePolicy: {
+            themeFirst: true,
+            allowSharedOverride: true,
+            allowComponentOverride: false
+          }
+        },
+        evidence: ['human.accepted.vant']
+      }]
+    }]
+  }), 'utf8');
+
+  const feedbackOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-match-'));
+  const feedbackRun = await generateVueUi(spec, {
+    outDir: feedbackOutDir,
+    profile: 'component',
+    projectRoot,
+    integrationPack: true,
+    feedbackMemoryFile
+  });
+  const feedbackBindings = JSON.parse(await readFile(filePath(feedbackRun, 'component-bindings-report.json'), 'utf8'));
+  const feedbackButton = feedbackBindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(feedbackButton.selected?.library, 'vant');
+  assert.equal(feedbackButton.selected?.component, 'VanButton');
+  assert.equal(feedbackButton.selected?.memoryMatched, true);
+  assert.ok(feedbackButton.selected?.evidence?.includes('feedback-memory:feedback.button.vant.approved'));
+
+  const staleFeedbackMemoryFile = join(specOutDir, 'feedback-memory-stale.json');
+  await writeFile(staleFeedbackMemoryFile, JSON.stringify({
+    schemaVersion: FEEDBACK_MEMORY_SCHEMA_VERSION,
+    projects: [{
+      projectFingerprint: 'project-old',
+      records: [{
+        id: 'feedback.button.vant.stale',
+        kind: 'component-mapping',
+        status: 'approved',
+        signature: buttonEntry.signature,
+        binding: { library: 'vant', component: 'VanButton', props: {}, slots: { default: 'text' } }
+      }]
+    }]
+  }), 'utf8');
+  const staleOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-feedback-stale-'));
+  const staleRun = await generateVueUi(spec, {
+    outDir: staleOutDir,
+    profile: 'component',
+    projectRoot,
+    integrationPack: true,
+    feedbackMemoryFile: staleFeedbackMemoryFile
+  });
+  const staleBindings = JSON.parse(await readFile(filePath(staleRun, 'component-bindings-report.json'), 'utf8'));
+  const staleButton = staleBindings.decisions.find((decision) => decision.semanticNode?.role === 'button');
+
+  assert.equal(staleButton.selected?.library, 'ant-design-vue');
+  assert.equal(staleButton.selected?.component, 'AButton');
+  assert.equal(staleButton.selected?.memoryMatched, undefined);
 });
 
 test('CLI generate supports Vue target', async () => {

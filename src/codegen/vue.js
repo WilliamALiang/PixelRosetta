@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -18,15 +18,22 @@ import {
 import { antDesignVueAdapter } from './binding/adapters/ant-design-vue.js';
 import { vantAdapter } from './binding/adapters/vant.js';
 import { normalizeAdapterToV2 } from './binding/adapter-sdk-v2.js';
+import { createCompositionPlan } from './binding/composition-planner.js';
 import { bindPageSpecComponents } from './binding/engine.js';
 import { createSharedOverridesPlan, createThemePatchPlan } from './binding/patch-plan.js';
 import { buildProjectAdapter } from './binding/project-adapter.js';
 import { scanVueProject } from './binding/project-scan.js';
-import { readComponentMap } from './integration/component-map.js';
+import { COMPONENT_MAP_SCHEMA_VERSION, readComponentMap } from './integration/component-map.js';
 import { writeIntegrationPack } from './integration/pack.js';
+import { inferBreakpointResponsiveLayout } from './layout/breakpoints.js';
+import { inferPageResponsiveLayout } from './layout/responsive.js';
+import { buildResponsiveCss } from './layout/responsive-css.js';
+import { componentMapFromFeedback, normalizeFeedbackMemory } from './memory/feedback.js';
 import { normalizeBindingConfig } from './binding/protocol.js';
 import { semanticTreeFromPageSpec } from './binding/semantic.js';
+import { buildStyleStrategyReport } from './binding/style-strategy.js';
 import { analyzeThemeDelta, projectThemeForAdapter, resolveEffectiveTheme } from './binding/theme.js';
+import { compileThemeStrategy } from './binding/theme-compiler.js';
 
 const builtInAdapters = [antDesignVueAdapter, vantAdapter];
 
@@ -92,6 +99,51 @@ function buildThemeReports({ adapters, designTokens, projectContext = null, conf
   return { libraryFit, themeResults };
 }
 
+function collectAssetUsages(node, assetsById, usages = []) {
+  if (node?.asset?.id) {
+    const asset = assetsById.get(node.asset.id) ?? {};
+    const displayWidth = node.geometry?.width ?? null;
+    const displayHeight = node.geometry?.height ?? null;
+    const intrinsicWidth = asset.width ?? null;
+    const intrinsicHeight = asset.height ?? null;
+    const widthRatio = displayWidth > 0 && intrinsicWidth > 0 ? intrinsicWidth / displayWidth : 1;
+    const heightRatio = displayHeight > 0 && intrinsicHeight > 0 ? intrinsicHeight / displayHeight : 1;
+    usages.push({
+      id: node.asset.id,
+      path: asset.path ?? node.asset.path ?? null,
+      type: asset.type ?? node.asset.type ?? 'image',
+      displayWidth,
+      displayHeight,
+      intrinsicWidth,
+      intrinsicHeight,
+      sourceLayerIds: node.sourceLayerIds ?? [],
+      ratio: Math.max(widthRatio, heightRatio)
+    });
+  }
+  for (const child of node?.children ?? []) {
+    collectAssetUsages(child, assetsById, usages);
+  }
+  return usages;
+}
+
+function buildAssetReport(spec) {
+  const assetsById = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
+  const assets = collectAssetUsages(spec.layoutTree, assetsById).map(({ ratio, ...asset }) => asset);
+  const oversized = collectAssetUsages(spec.layoutTree, assetsById)
+    .filter((asset) => asset.ratio >= 2)
+    .map(({ ratio, ...asset }) => ({
+      ...asset,
+      ratio,
+      reason: 'intrinsic-display-ratio'
+    }));
+
+  return {
+    schemaVersion: 'pixelrosetta.asset-report.v1',
+    assets,
+    oversized
+  };
+}
+
 function legacyThemeReport(themeReport) {
   return {
     libraryFit: themeReport.libraryFit.map(({ themeSource, ...fit }) => fit),
@@ -131,6 +183,33 @@ function renderProps(props = {}) {
     .join(' ');
 }
 
+function safeSlotName(name) {
+  const value = String(name ?? 'default');
+  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(value) ? value : 'default';
+}
+
+function renderSlotAssignments(assignments = [], fallback = '') {
+  if (!assignments.length) {
+    return escapeHtml(fallback);
+  }
+  const grouped = new Map();
+  for (const assignment of assignments) {
+    const slot = safeSlotName(assignment.slot);
+    const current = grouped.get(slot) ?? [];
+    const text = assignment.content?.text ?? '';
+    if (text) {
+      current.push(text);
+    }
+    grouped.set(slot, current);
+  }
+  const defaultContent = (grouped.get('default') ?? []).join(' ') || fallback;
+  const named = [...grouped.entries()]
+    .filter(([slot]) => slot !== 'default')
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([slot, values]) => `<template #${slot}>${escapeHtml(values.join(' '))}</template>`);
+  return [escapeHtml(defaultContent), ...named].filter(Boolean).join('');
+}
+
 function renderBoundFallback(decision) {
   if (decision.semanticNode.layoutNode) {
     return renderVueNode(decision.semanticNode.layoutNode);
@@ -149,7 +228,7 @@ function renderBoundNode(decision) {
     .map(([key, value]) => `${key}="${escapeAttribute(value)}"`)
     .join(' ');
   const attrs = [propText, attrText].filter(Boolean).join(' ');
-  const content = escapeHtml(binding.slots?.default ?? '');
+  const content = renderSlotAssignments(decision.slotAssignments, binding.slots?.default ?? '');
   return `<${binding.component}${attrs ? ` ${attrs}` : ''}>${content}</${binding.component}>`;
 }
 
@@ -170,7 +249,7 @@ function renderScript(imports = '') {
   return imports ? `<script setup>\n${imports}\n</script>` : '<script setup>\n</script>';
 }
 
-function renderStyle(spec) {
+function renderStyle(spec, { responsiveCssBlocks = [] } = {}) {
   const root = spec.layoutTree;
   const rootFill = firstFill(root) ?? '#ffffff';
   const nodes = (root.children ?? []).flatMap(flattenNodes);
@@ -182,15 +261,59 @@ function renderStyle(spec) {
       `background: ${rootFill};`,
       'overflow: hidden;'
     ]),
-    ...nodes.map(nodeCss)
+    ...nodes.map(nodeCss),
+    ...responsiveCssBlocks
   ].join('\n\n');
 
   return `<style scoped>\n${css}\n</style>`;
 }
 
-function renderVueSfc(spec, { bindingReport = null } = {}) {
+function renderVueSfc(spec, { bindingReport = null, responsiveCssBlocks = [] } = {}) {
   const imports = bindingReport ? renderImports(bindingReport.decisions) : '';
-  return `${renderScript(imports)}\n\n${renderTemplate(spec, { bindingReport })}\n\n${renderStyle(spec)}\n`;
+  return `${renderScript(imports)}\n\n${renderTemplate(spec, { bindingReport })}\n\n${renderStyle(spec, { responsiveCssBlocks })}\n`;
+}
+
+async function readFeedbackComponentMap(filePath, projectFingerprint) {
+  if (!filePath || !projectFingerprint) {
+    return null;
+  }
+  try {
+    const feedback = normalizeFeedbackMemory(JSON.parse(await readFile(filePath, 'utf8')));
+    return componentMapFromFeedback(feedback, projectFingerprint);
+  } catch (error) {
+    return {
+      schemaVersion: COMPONENT_MAP_SCHEMA_VERSION,
+      projectFingerprint,
+      entries: [],
+      diagnostics: [{
+        code: 'feedback.memoryReadFailed',
+        severity: 'warning',
+        message: error.message
+      }]
+    };
+  }
+}
+
+function mergeBindingMemory({ bindingMemory, feedbackMemory, projectFingerprint }) {
+  const entries = [];
+  const diagnostics = [];
+  if (bindingMemory?.projectFingerprint === projectFingerprint) {
+    entries.push(...(bindingMemory.entries ?? []));
+    diagnostics.push(...(bindingMemory.diagnostics ?? []));
+  }
+  if (feedbackMemory?.projectFingerprint === projectFingerprint) {
+    entries.push(...(feedbackMemory.entries ?? []));
+    diagnostics.push(...(feedbackMemory.diagnostics ?? []));
+  }
+  if (entries.length === 0 && diagnostics.length === 0) {
+    return null;
+  }
+  return {
+    schemaVersion: COMPONENT_MAP_SCHEMA_VERSION,
+    projectFingerprint,
+    entries,
+    diagnostics
+  };
 }
 
 export async function generateVueUi(spec, {
@@ -199,22 +322,64 @@ export async function generateVueUi(spec, {
   componentBindingConfig = null,
   projectRoot = null,
   integrationPack = false,
-  bindingMemoryFile = null
+  bindingMemoryFile = null,
+  feedbackMemoryFile = null,
+  responsiveCss = false,
+  responsiveBreakpoints = false
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const appPath = join(outDir, 'App.vue');
   const reportPath = join(outDir, 'generation-report.json');
   const themeReportPath = join(outDir, 'theme-delta-report.json');
   const bindingsReportPath = join(outDir, 'component-bindings-report.json');
+  const compositionPlanPath = join(outDir, 'composition-plan-report.json');
+  const styleStrategyReportPath = join(outDir, 'style-strategy-report.json');
   const projectContextPath = join(outDir, 'project-context-report.json');
   const projectAdapterPath = join(outDir, 'project-component-adapter.json');
   const themePatchPlanPath = join(outDir, 'theme-patch-plan.json');
   const sharedOverridesPlanPath = join(outDir, 'shared-overrides-plan.json');
+  const themeCompilerReportPath = join(outDir, 'theme-compiler-report.json');
   const diagnostics = [...(spec.diagnostics ?? [])];
+  const assetReport = buildAssetReport(spec);
+  const responsiveLayout = inferPageResponsiveLayout(spec);
+  const responsiveCssReport = responsiveCss
+    ? buildResponsiveCss({ pageSpec: spec, responsiveLayout })
+    : {
+        schemaVersion: 'pixelrosetta.responsive-css.v1',
+        cssBlocks: [],
+        diagnostics: []
+      };
+  const responsiveBreakpointReport = responsiveBreakpoints
+    ? inferBreakpointResponsiveLayout({ pageSpec: spec })
+    : {
+        schemaVersion: 'pixelrosetta.responsive-breakpoints.v1',
+        enabled: false,
+        breakpoints: [],
+        summary: { breakpointCount: 0, lowRiskCount: 0, reviewCount: 0, absoluteCount: 0 }
+      };
   const files = [
     { path: appPath, role: 'vue-sfc' },
     { path: reportPath, role: 'report' }
   ];
+  const buildGenerationReport = () => ({
+    target: 'vue',
+    profile,
+    files,
+    diagnostics,
+    sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? [],
+    responsiveLayout,
+    responsiveCss: {
+      schemaVersion: responsiveCssReport.schemaVersion,
+      enabled: Boolean(responsiveCss),
+      blockCount: responsiveCssReport.cssBlocks.length,
+      diagnostics: responsiveCssReport.diagnostics
+    },
+    responsiveBreakpoints: {
+      ...responsiveBreakpointReport,
+      enabled: Boolean(responsiveBreakpoints)
+    },
+    assetReport
+  });
   const config = normalizeBindingConfig(componentBindingConfig ?? {
     componentLibraries: [
       { id: 'ant-design-vue', priority: 80 },
@@ -243,19 +408,36 @@ export async function generateVueUi(spec, {
     projectContext,
     config: componentBindingConfig ?? {}
   });
-  const semanticNodes = semanticTreeFromPageSpec(spec);
+  const semanticNodes = semanticTreeFromPageSpec(spec, { filterNoise: profile === 'component' });
   const bindingMemory = integrationPack && projectContext
     ? await readComponentMap(bindingMemoryFile)
     : null;
+  const feedbackMemory = integrationPack && projectContext
+    ? await readFeedbackComponentMap(feedbackMemoryFile, projectContext.projectFingerprint)
+    : null;
+  const effectiveBindingMemory = mergeBindingMemory({
+    bindingMemory,
+    feedbackMemory,
+    projectFingerprint: projectContext?.projectFingerprint ?? null
+  });
   const bindingReport = profile === 'component'
     ? bindPageSpecComponents({
       semanticNodes,
       adapters,
       config: normalizedConfig,
       themeResults: themeReport.themeResults,
-      bindingMemory,
+      bindingMemory: effectiveBindingMemory,
       projectFingerprint: projectContext?.projectFingerprint ?? null
     })
+    : null;
+  if (bindingReport && effectiveBindingMemory?.diagnostics?.length) {
+    bindingReport.diagnostics.push(...effectiveBindingMemory.diagnostics);
+  }
+  const styleStrategyReport = profile === 'component' && bindingReport
+    ? buildStyleStrategyReport({ bindingReport, themeResults: themeReport.themeResults })
+    : null;
+  const compositionPlan = profile === 'component' && bindingReport
+    ? createCompositionPlan({ bindingReport })
     : null;
   const themePatchPlan = projectContext
     ? createThemePatchPlan({ themeResults: themeReport.themeResults, projectContext })
@@ -263,38 +445,44 @@ export async function generateVueUi(spec, {
   const sharedOverridesPlan = projectContext
     ? createSharedOverridesPlan({ bindingReport })
     : null;
+  const themeCompilerReport = profile === 'component' && bindingReport
+    ? compileThemeStrategy({ themeResults: themeReport.themeResults, sharedOverridesPlan })
+    : null;
 
   if (profile === 'component') {
     files.push({ path: themeReportPath, role: 'theme-report' });
     files.push({ path: bindingsReportPath, role: 'binding-report' });
+    files.push({ path: compositionPlanPath, role: 'composition-plan-report' });
+    files.push({ path: styleStrategyReportPath, role: 'style-strategy-report' });
   }
   if (projectContext) {
     files.push({ path: projectContextPath, role: 'project-context-report' });
     files.push({ path: projectAdapterPath, role: 'project-adapter' });
     files.push({ path: themePatchPlanPath, role: 'theme-patch-plan' });
     files.push({ path: sharedOverridesPlanPath, role: 'shared-overrides-plan' });
+    files.push({ path: themeCompilerReportPath, role: 'theme-compiler-report' });
   }
 
-  await writeFile(appPath, renderVueSfc(spec, { bindingReport }), 'utf8');
+  await writeFile(appPath, renderVueSfc(spec, {
+    bindingReport,
+    responsiveCssBlocks: responsiveCss ? responsiveCssReport.cssBlocks : []
+  }), 'utf8');
   await writeGenerationReport({
     reportPath,
-    report: {
-      target: 'vue',
-      profile,
-      files,
-      diagnostics,
-      sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? []
-    }
+    report: buildGenerationReport()
   });
   if (profile === 'component') {
     await writeGenerationReport({ reportPath: themeReportPath, report: legacyThemeReport(themeReport) });
     await writeGenerationReport({ reportPath: bindingsReportPath, report: bindingReport });
+    await writeGenerationReport({ reportPath: compositionPlanPath, report: compositionPlan });
+    await writeGenerationReport({ reportPath: styleStrategyReportPath, report: styleStrategyReport });
   }
   if (projectContext) {
     await writeGenerationReport({ reportPath: projectContextPath, report: projectContext });
     await writeGenerationReport({ reportPath: projectAdapterPath, report: projectAdapter });
     await writeGenerationReport({ reportPath: themePatchPlanPath, report: themePatchPlan });
     await writeGenerationReport({ reportPath: sharedOverridesPlanPath, report: sharedOverridesPlan });
+    await writeGenerationReport({ reportPath: themeCompilerReportPath, report: themeCompilerReport });
   }
   if (integrationPack && projectContext && bindingReport) {
     const normalizedAdapters = adapters.map((adapter) => normalizeAdapterToV2(adapter));
@@ -311,13 +499,7 @@ export async function generateVueUi(spec, {
     files.push(...pack.files);
     await writeGenerationReport({
       reportPath,
-      report: {
-        target: 'vue',
-        profile,
-        files,
-        diagnostics,
-        sourceLayerIds: spec.layoutTree?.sourceLayerIds ?? []
-      }
+      report: buildGenerationReport()
     });
   }
 

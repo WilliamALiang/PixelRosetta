@@ -11,9 +11,19 @@ import { antDesignVueAdapter } from '../src/codegen/binding/adapters/ant-design-
 import { vantAdapter } from '../src/codegen/binding/adapters/vant.js';
 import { bindSemanticNode } from '../src/codegen/binding/engine.js';
 import { semanticNodeFromLayoutNode, semanticTreeFromPageSpec } from '../src/codegen/binding/semantic.js';
-import { assignSlots } from '../src/codegen/binding/slots.js';
+import {
+  compareRankedCandidates,
+  scoreComponentCandidate
+} from '../src/codegen/binding/ranking.js';
+import { assignNamedSlots, assignSlots } from '../src/codegen/binding/slots.js';
 import { resolveStyleForComponent } from '../src/codegen/binding/style-policy.js';
+import {
+  STYLE_STRATEGY_SCHEMA_VERSION,
+  buildStyleStrategyReport,
+  resolveStyleStrategyForDecision
+} from '../src/codegen/binding/style-strategy.js';
 import { analyzeThemeDelta, builtInAdapters, resolveEffectiveTheme } from '../src/codegen/binding/theme.js';
+import { buildComponentMap } from '../src/codegen/integration/component-map.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -70,6 +80,46 @@ test('binding protocol creates auditable library and fallback results', () => {
   assert.deepEqual(bindingFallback({ node: { sourceLayerIds: ['primary-button'] } }).candidates, []);
 });
 
+test('component ranking explains role, intent, visual, priority, and memory signals', () => {
+  const semanticNode = {
+    role: 'button',
+    intent: 'primary-action',
+    visual: { height: 28, radius: 8, fill: '#1677ff' }
+  };
+  const result = scoreComponentCandidate({
+    adapter: antDesignVueAdapter,
+    component: antDesignVueAdapter.components.find((component) => component.name === 'AButton'),
+    semanticNode,
+    config: normalizeBindingConfig({
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.82
+    }),
+    memoryMatch: { evidence: ['memory.previous-choice'] }
+  });
+
+  assert.equal(result.confidence > 0.9, true);
+  assert.equal(result.scoreBreakdown.role, 0.76);
+  assert.equal(result.scoreBreakdown.intent, 0.1);
+  assert.equal(result.scoreBreakdown.visual, 0.05);
+  assert.equal(result.scoreBreakdown.priority, 0.08);
+  assert.equal(result.scoreBreakdown.memory, 0.04);
+  assert.ok(result.reasons.includes('role.button'));
+  assert.ok(result.reasons.includes('intent.primary-action'));
+  assert.ok(result.reasons.includes('visual.fill.primary'));
+  assert.ok(result.reasons.includes('library.priority.80'));
+  assert.ok(result.reasons.includes('binding-memory.match'));
+});
+
+test('component ranking comparator is deterministic for equal confidence candidates', () => {
+  const sorted = [
+    { library: 'vant', component: 'VanButton', confidence: 0.9, memoryMatched: false, priority: 60 },
+    { library: 'ant-design-vue', component: 'AButton', confidence: 0.9, memoryMatched: false, priority: 60 }
+  ].sort(compareRankedCandidates);
+
+  assert.equal(sorted[0].library, 'ant-design-vue');
+  assert.equal(sorted[0].component, 'AButton');
+});
+
 test('semantic nodes infer button semantics from real Page Spec layout facts', async () => {
   const spec = await exportPageSpec(fixturePath, { adapter: 'html', profile: 'default' });
   const primaryButton = spec.layoutTree.children.find((node) => node.sourceLayerIds?.includes('primary-button'));
@@ -96,6 +146,71 @@ test('semanticTreeFromPageSpec skips the layout root by default and can include 
   assert.equal(primaryButton.role, 'button');
   assert.equal(primaryButton.intent, 'primary-action');
   assert.equal(primaryButton.content.text, 'Get started');
+});
+
+test('semanticTreeFromPageSpec filters vector noise while preserving icon containers', () => {
+  const spec = {
+    layoutTree: {
+      id: 'layout-root',
+      type: 'frame',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 200, height: 120 },
+      children: [
+        {
+          id: 'layout-raw-vector',
+          type: 'shape',
+          name: 'Vector',
+          sourceLayerIds: ['raw-vector'],
+          geometry: { x: 8, y: 8, width: 16, height: 16 },
+          children: []
+        },
+        {
+          id: 'layout-raw-path',
+          type: 'shape',
+          name: '路径',
+          sourceLayerIds: ['raw-path'],
+          geometry: { x: 24, y: 8, width: 12, height: 12 },
+          children: []
+        },
+        {
+          id: 'layout-slice',
+          type: 'group',
+          name: 'slice',
+          sourceLayerIds: ['raw-slice'],
+          geometry: { x: 0, y: 0, width: 200, height: 120 },
+          children: []
+        },
+        {
+          id: 'layout-home-icon',
+          type: 'group',
+          name: 'vuesax/twotone/home-2',
+          sourceLayerIds: ['home-icon'],
+          geometry: { x: 48, y: 8, width: 24, height: 24 },
+          children: [
+            {
+              id: 'layout-home-icon-vector',
+              type: 'shape',
+              name: 'Vector',
+              sourceLayerIds: ['home-icon-vector'],
+              geometry: { x: 50, y: 10, width: 20, height: 20 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const unfiltered = semanticTreeFromPageSpec(spec);
+  const filtered = semanticTreeFromPageSpec(spec, { filterNoise: true });
+
+  assert.equal(unfiltered.some((node) => node.sourceLayerIds.includes('raw-vector')), true);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-vector')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-path')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('raw-slice')), false);
+  assert.equal(filtered.some((node) => node.sourceLayerIds.includes('home-icon-vector')), false);
+  assert.equal(filtered.find((node) => node.sourceLayerIds.includes('home-icon'))?.role, 'icon');
 });
 
 test('built-in adapters expose declarative Ant Design Vue and Vant catalogs', () => {
@@ -239,6 +354,63 @@ test('binding engine selects per-node library candidates with confidence and fal
   assert.ok(decision.candidates[0].confidence >= 0.82);
 });
 
+test('binding engine exposes explainable candidate metadata and stable ranking', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 28, radius: 8, fill: '#1677ff' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [vantAdapter, antDesignVueAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [
+        { id: 'vant', priority: 80 },
+        { id: 'ant-design-vue', priority: 80 }
+      ],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+
+  assert.equal(decision.selected.library, 'ant-design-vue');
+  assert.equal(decision.selected.component, 'AButton');
+  assert.ok(decision.selected.scoreBreakdown.role > 0);
+  assert.ok(decision.selected.propKeys.includes('type'));
+  assert.equal(decision.selected.stylePolicy.themeFirst === true || decision.selected.stylePolicy.mode === 'theme-first', true);
+  assert.ok(decision.binding.reasons.includes('visual.fill.primary'));
+});
+
+test('component map persists selected component ranking evidence', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 28, radius: 8, fill: '#1677ff' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter, vantAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [
+        { id: 'ant-design-vue', priority: 80 },
+        { id: 'vant', priority: 60 }
+      ],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+  const componentMap = buildComponentMap({ bindingReport: { decisions: [decision] } });
+
+  assert.equal(componentMap.entries[0].ranking.scoreBreakdown.role, 0.76);
+  assert.ok(componentMap.entries[0].ranking.reasons.includes('visual.fill.primary'));
+});
+
 test('binding engine falls back when confidence is below threshold', () => {
   const semanticNode = {
     id: 'semantic-unknown',
@@ -279,8 +451,119 @@ test('style policy prefers theme and safe props before blocked overrides', () =>
 
   assert.deepEqual(result.themeTokensApplied, { controlHeight: 28 });
   assert.deepEqual(result.propsApplied, { type: 'primary' });
+  assert.deepEqual(result.themeCoveredProperties, ['height']);
+  assert.equal(Object.hasOwn(result.wrapperStyle, 'height'), false);
   assert.ok(result.ignored.includes('internal-padding'));
   assert.equal(result.fallback, false);
+});
+
+test('binding engine attaches style strategy to selected component decisions', () => {
+  const semanticNode = {
+    id: 'semantic-primary-submit',
+    role: 'button',
+    intent: 'primary-action',
+    content: { text: 'Submit' },
+    visual: { width: 168, height: 28, radius: 8, fill: '#1677ff' },
+    sourceLayerIds: ['primary-submit']
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [antDesignVueAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [{ id: 'ant-design-vue', priority: 80 }],
+      threshold: 0.82
+    }),
+    themeResults: {
+      'ant-design-vue': {
+        themeDelta: {
+          controlHeight: { current: 32, target: 28, strategy: 'theme-token', path: 'theme.token.controlHeight' }
+        }
+      }
+    }
+  });
+
+  assert.equal(decision.styleStrategy.summary.themeTokenCount, 1);
+  assert.equal(decision.styleStrategy.themeFirst, true);
+  assert.ok(decision.styleStrategy.decisions[0].reasons.includes('theme-first.theme-token'));
+});
+
+test('style strategy resolver classifies theme, shared override, and manual review decisions', () => {
+  const decision = {
+    selected: {
+      library: 'vant',
+      component: 'VanButton',
+      stylePolicy: { mode: 'theme-first', allowSharedOverride: true, allowComponentOverride: false }
+    },
+    semanticNode: { sourceLayerIds: ['primary-submit'] },
+    styleResolution: {
+      themeTokensApplied: {},
+      cssVarsApplied: { '--van-primary-color': '#2563eb' },
+      wrapperStyle: { width: '168px' },
+      ignored: ['internal-padding']
+    }
+  };
+  const strategy = resolveStyleStrategyForDecision({
+    decision,
+    themeResult: {
+      themeDelta: {
+        primaryColor: {
+          current: '#1989fa',
+          target: '#2563eb',
+          strategy: 'css-var',
+          variable: '--van-primary-color'
+        }
+      }
+    }
+  });
+
+  assert.equal(strategy.themeFirst, true);
+  assert.deepEqual(strategy.decisions.map((item) => item.strategy), ['css-var', 'shared-override', 'manual-review']);
+  assert.equal(strategy.decisions[0].property, 'primaryColor');
+  assert.equal(strategy.decisions[0].target, '#2563eb');
+  assert.ok(strategy.decisions[0].reasons.includes('theme-first.css-var'));
+  assert.ok(strategy.decisions[1].reasons.includes('stylePolicy.allowSharedOverride'));
+  assert.ok(strategy.decisions[2].reasons.includes('stylePolicy.manualReview'));
+  assert.equal(strategy.summary.cssVarCount, 1);
+  assert.equal(strategy.summary.sharedOverrideCount, 1);
+  assert.equal(strategy.summary.manualReviewCount, 1);
+  assert.equal(strategy.status, 'needs-review');
+});
+
+test('style strategy report summarizes non-fallback binding decisions', () => {
+  const report = buildStyleStrategyReport({
+    bindingReport: {
+      decisions: [
+        {
+          fallback: false,
+          selected: { library: 'ant-design-vue', component: 'AButton', stylePolicy: { mode: 'theme-first' } },
+          semanticNode: { sourceLayerIds: ['primary-submit'] },
+          styleResolution: {
+            themeTokensApplied: { controlHeight: 28 },
+            cssVarsApplied: {},
+            wrapperStyle: {},
+            ignored: []
+          }
+        },
+        {
+          fallback: true,
+          selected: null,
+          styleResolution: null
+        }
+      ]
+    },
+    themeResults: {
+      'ant-design-vue': {
+        themeDelta: {
+          controlHeight: { current: 32, target: 28, strategy: 'theme-token', path: 'theme.token.controlHeight' }
+        }
+      }
+    }
+  });
+
+  assert.equal(report.schemaVersion, STYLE_STRATEGY_SCHEMA_VERSION);
+  assert.equal(report.entries.length, 1);
+  assert.equal(report.summary.themeTokenCount, 1);
+  assert.equal(report.summary.totalEntries, 1);
 });
 
 test('slot assignment maps card header and action regions to named slots', () => {
@@ -306,6 +589,27 @@ test('slot assignment maps card header and action regions to named slots', () =>
 
   assert.deepEqual(assignments.map((assignment) => assignment.slot), ['title', 'extra', 'default']);
   assert.ok(assignments.every((assignment) => assignment.confidence >= 0.8));
+});
+
+test('assignNamedSlots preserves region text for Vue named slot rendering', () => {
+  const card = antDesignVueAdapter.components.find((component) => component.name === 'ACard');
+  const assignments = assignNamedSlots({
+    component: card,
+    semanticNode: {
+      role: 'card',
+      regions: [
+        { role: 'header', position: 'top', sourceLayerIds: ['card-title'], content: { text: 'Revenue' } },
+        { role: 'actions', position: 'top-right', sourceLayerIds: ['more-button'], content: { text: 'More' } },
+        { role: 'body', position: 'center', sourceLayerIds: ['card-body'], content: { text: '42%' } }
+      ]
+    }
+  });
+
+  assert.deepEqual(assignments.map((assignment) => [assignment.slot, assignment.content.text]), [
+    ['title', 'Revenue'],
+    ['extra', 'More'],
+    ['default', '42%']
+  ]);
 });
 
 test('binding engine uses binding memory to break otherwise close library ties', () => {

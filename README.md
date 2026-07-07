@@ -113,6 +113,35 @@ const spec = await exportPageSpec('fixtures/normalized/home.json', {
 });
 ```
 
+### Agent API
+
+v12.7 exposes a stable agent-facing helper surface through
+`pixelrosetta/agent-api`:
+
+```js
+import {
+  AGENT_API_SCHEMA_VERSION,
+  evaluateBenchmarkGates,
+  runAdapterConformance,
+  inferPageResponsiveLayout,
+  buildResponsiveCss,
+  createReviewReport,
+  summarizeFeedbackMemory,
+  compileThemeStrategy
+} from 'pixelrosetta/agent-api';
+```
+
+The module groups schema versions and JSON-serializable helpers for benchmark
+gates, adapter conformance, responsive layout/CSS reports, review report
+packaging, feedback memory lifecycle, and theme-first strategy reports. It does
+not change the package root export or execute target project code; artifact
+writers still require explicit caller-provided output paths.
+
+v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
+It orchestrates local Vue generation and `pixelrosetta.review.html` creation
+under one caller-provided `outDir`. It does not run target project code, apply
+guarded repairs, install packages, or write outside that artifact directory.
+
 ## MCP Wrappers
 
 ```js
@@ -142,6 +171,8 @@ Available tools:
 - `apply_integration_plan`
 - `evaluate_integration_quality`
 - `create_agent_handoff`
+- `create_guarded_repair_plan`
+- `apply_guarded_repair`
 - `validate_component_adapter`
 - `validate_page_spec`
 
@@ -387,6 +418,346 @@ v8 remains read-only with respect to target projects. It does not install
 dependencies, run Vite, execute Vue or adapter code, or apply quality repair
 suggestions.
 
+### v9.1 Guarded Repair Loop
+
+v9.1 turns a v8 handoff and v7 quality repair plan into an explicitly
+reviewable guarded repair plan:
+
+```bash
+node src/cli.js guarded-repair-plan /tmp/pixelrosetta-handoff/pixelrosetta.agent-handoff.json \
+  --quality-repair-plan /tmp/pixelrosetta-quality/pixelrosetta.quality-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --out /tmp/pixelrosetta-v9-repair
+```
+
+Apply remains guarded and requires accepted repair ids:
+
+```bash
+node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.guarded-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --accept repair.shared-override-adjustment.1 \
+  --dry-run \
+  --out /tmp/pixelrosetta-v9-apply
+```
+
+v9.1 supports only low-risk CSS patch writes to PixelRosetta-managed patch files
+such as `src/styles/pixelrosetta-overrides.css`. It does not run Vite, install
+dependencies, edit business components, or edit style entry files.
+
+### v9.2 Component Map Repair
+
+v9.2 extends the guarded repair plan with low-risk `component-remap` and
+`slot-remap` suggestions. These are converted into `component-map-update`
+actions and review artifacts:
+
+- `patches/component-map.repair-patch.json`
+- `component-map.repaired.json`
+
+Create a v9.2 plan by passing the integration-pack component map and adapter
+lock:
+
+```bash
+node src/cli.js guarded-repair-plan /tmp/pixelrosetta-handoff/pixelrosetta.agent-handoff.json \
+  --quality-repair-plan /tmp/pixelrosetta-quality/pixelrosetta.quality-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --component-map /tmp/pixelrosetta-vue/component-map.generated.json \
+  --adapter-lock /tmp/pixelrosetta-vue/adapter-lock.generated.json \
+  --out /tmp/pixelrosetta-v9-repair
+```
+
+Accepted component-map repairs dry-run or write only
+`component-map.generated.json` inside the PixelRosetta integration pack:
+
+```bash
+node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.guarded-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --integration-pack-dir /tmp/pixelrosetta-vue \
+  --accept repair.component-map.component-remap.1 \
+  --dry-run \
+  --out /tmp/pixelrosetta-v9-apply
+```
+
+v9.2 never edits Vue SFCs, project imports, package files, or theme
+configuration. Project integration repairs remain v9.3 scope.
+
+### v9.3 Project Integration Repair
+
+v9.3 extends guarded repair to explicitly accepted project integration wiring.
+It converts low-risk `style-entry-import`, `library-style-import`, and
+`theme-token-adjustment` suggestions into:
+
+- `style-entry-import`
+- `library-style-import`
+- `theme-css-write`
+
+Create a v9.3 plan by passing the integration plan, read-only project context,
+and theme delta evidence from the Vue integration pack:
+
+```bash
+node src/cli.js guarded-repair-plan /tmp/pixelrosetta-handoff/pixelrosetta.agent-handoff.json \
+  --quality-repair-plan /tmp/pixelrosetta-quality/pixelrosetta.quality-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --integration-plan /tmp/pixelrosetta-vue/pixelrosetta.integration-plan.json \
+  --project-context /tmp/pixelrosetta-vue/project-context-report.json \
+  --theme-delta-report /tmp/pixelrosetta-vue/theme-delta-report.json \
+  --out /tmp/pixelrosetta-v9-repair
+```
+
+Accepted project integration repairs dry-run or write only allowlisted wiring
+files and PixelRosetta-managed CSS:
+
+```bash
+node src/cli.js apply-guarded-repair /tmp/pixelrosetta-v9-repair/pixelrosetta.guarded-repair-plan.json \
+  --project-root /path/to/vue-project \
+  --accept repair.project-integration.style-entry-import.1 \
+  --accept repair.project-integration.theme-token-adjustment.2 \
+  --dry-run \
+  --out /tmp/pixelrosetta-v9-apply
+```
+
+Theme evidence takes priority over shared override wiring. v9.3 may add
+allowlisted side-effect imports in `src/main.ts`, `src/main.js`,
+`src/main.tsx`, or `src/main.jsx`; it may write
+`src/styles/pixelrosetta-theme.css` for theme CSS variables. It never installs
+packages, runs the target project, edits business Vue components, or writes
+package, lock, route, store, Vite config, or generated SFC files.
+
+### v10.0 High-Fidelity Evaluation
+
+v10.0 adds a read-only `highFidelity` quality dimension to the existing quality
+gate. It maps visual evidence clusters back to source-traceable Page Spec
+regions and component-map evidence so agents can understand which component or
+layout region most likely caused drift.
+
+The dimension is advisory: it improves diagnostics and repair-plan evidence, but
+does not expand guarded project writes. It does not run the target project,
+install dependencies, edit business Vue components, or change package/build
+files.
+
+### v10.1 Component Mapping Intelligence
+
+v10.1 makes Vue component-library selection more explainable. Binding reports
+and component-map entries include ranking evidence such as `scoreBreakdown`,
+candidate reasons, prop keys, slot capabilities, and style policy metadata.
+
+This improves multi-library mapping for Ant Design Vue, Vant, and project-local
+components without expanding guarded repair writes or executing target project
+code.
+
+### v10.2 Theme Style Strategy Resolver
+
+v10.2 adds a theme-first style strategy report for Vue component generation.
+`style-strategy-report.json` explains whether each visual delta is handled by a
+theme token, CSS variable, shared override, or manual review.
+
+The resolver prefers project theme evidence, then adapter defaults, then shared
+overrides. It reduces per-component wrapper styles when a theme token or CSS
+variable can solve the same visual difference, and it keeps unsupported internal
+styling in review-only diagnostics. It does not add new target-project write
+classes, install packages, or run target project code.
+
+### v10.3 Sketch Layout Hints
+
+v10.3 preserves optional Sketch layout facts in parser and Page Spec artifacts.
+Binary `.sketch` imports can now include `layoutHints` for resizing constraints
+and simple stack layout metadata. Unsupported Sketch layout objects produce
+explicit diagnostics instead of silent confidence.
+
+This is parser/export-only source fidelity work. It does not apply project
+changes, install packages, or run target project code.
+
+### v10.4 Agent Workflow Packaging
+
+v10.4 adds a concise `workflowSummary` to `pixelrosetta.agent-handoff.json`.
+It summarizes artifact readiness, diagnostic counts, degraded visual evidence,
+multi-library adapter guidance, and safe next-step hints for MCP tools and CLI
+subcommands. The hints are structured metadata, not shell commands, so agents
+still need explicit review and accepted ids before guarded apply.
+
+Mixed-library Vue example:
+
+```json
+{
+  "componentLibraries": [
+    { "id": "ant-design-vue", "priority": 90 },
+    { "id": "vant", "priority": 70 }
+  ],
+  "threshold": 0.82
+}
+```
+
+Adapter authors should validate new adapters with `validate_component_adapter`
+or `node src/cli.js validate-adapter <adapter.json> --out <dir>`. Adapter data
+must use `componentLibraries` metadata and should document props, slots,
+variants, and style policy. Singular `componentLibrary` is rejected.
+
+### v11.0 Benchmark Corpus
+
+v11.0 adds a local benchmark corpus runner for repeatable quality checks over
+checked-in design fixtures. The corpus manifest lives at
+`fixtures/evaluation/v11-corpus.json`; the runner exports Page Spec artifacts
+under a caller-provided `outDir` and writes
+`pixelrosetta.benchmark-report.json` with deterministic pass/degraded/fail
+counts.
+
+v12.0 adds report-level benchmark gates. A corpus manifest can declare:
+
+```json
+{
+  "thresholds": {
+    "minAverageScore": 0.95,
+    "maxFailCount": 0,
+    "maxDiagnosticCount": 0
+  }
+}
+```
+
+The generated benchmark report includes `gateStatus.status`,
+`gateStatus.passed`, the normalized thresholds, and blocking
+`benchmark.gate.*` diagnostics when the summary misses a threshold. Manifests
+without thresholds keep permissive v11 behavior.
+
+Run the local smoke check with:
+
+```bash
+pnpm exec node scripts/smoke-corpus.mjs
+```
+
+The corpus runner is local-only. It does not fetch external Sketch files, install
+dependencies, run Vite, execute target project code, or write outside the
+provided benchmark output directory.
+
+v13.0 adds a local Vue project compatibility matrix through
+`runVueProjectCompatibilityMatrix`. Agents can pass checked-in or temporary Vue
+project fixtures for Ant Design Vue, Vant, and mixed-library projects. The
+runner calls existing Vue generation with project-aware integration-pack options,
+writes each case under the matrix `outDir`, and emits
+`pixelrosetta.project-compatibility.v1` without running target project scripts or
+mutating project files.
+
+### v11.1 Adapter SDK v3 Registry
+
+v11.1 adds a JSON-only Adapter SDK v3 registry layer for Vue component-library
+onboarding. v3 keeps v2 component normalization and adds a registry with plural
+`componentLibraries`, component capability matrix, slot contracts, theme
+surfaces, style policies, and compatibility diagnostics.
+
+Adapter SDK v3 can describe Ant Design Vue, Vant, Element Plus, Naive UI, or internal libraries without hard-coding one selected library. Adapter payloads remain declarative JSON; executable fields such as `transform`, `render`, `setup`, `matcher`, `handler`, and `factory` are rejected, and deep selector style policies remain blocked.
+
+v12.2 adds a pure adapter conformance suite for SDK v3 registries. Agents can
+run `runAdapterConformance({ adapters, requiredRoles, requiredSlots })` to
+validate built-in or project adapters without importing component libraries.
+The report schema is `pixelrosetta.adapter-conformance.v1` and summarizes
+adapter validity, role coverage, slot contract coverage, theme surface counts,
+and unsafe style-policy diagnostics.
+
+v13.2 adds `createAdapterAuthoringKit` with schema
+`pixelrosetta.adapter-authoring-kit.v1`. It generates a JSON-only SDK v3
+adapter template, starter fixtures, required role and slot checklists, and a
+conformance command hint for third-party Vue component libraries. Generated
+templates use plural `componentLibraries` and contain no executable adapter
+fields.
+
+v12.3 adds slot-aware Vue composition for component bindings. Card-like layout
+nodes can infer conservative `header`/`actions`/`body` regions from child
+geometry, map those regions only to slots declared by the adapter, record
+`slotAssignments` in the binding report, and render safe Vue named slots such
+as `<template #title>` and `<template #extra>` in generated SFC output.
+
+v13.3 adds `createCompositionPlan` and writes
+`composition-plan-report.json` during component-profile Vue generation. The
+report uses schema `pixelrosetta.composition-plan.v1` and summarizes selected
+components, props, attrs, named slots, fallback entries, candidate counts, and
+reasons without changing generated Vue output.
+
+v12.4 adds a theme-first compiler report for project-aware Vue generation.
+`theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and
+orders styling decisions as `project-theme`, `official-theme`,
+`shared-override`, then `component-local-fallback`. This makes the intended
+priority explicit for agents: use detected project theme first, fall back to
+library defaults when no project theme exists, and only then consider shared
+or local style overrides.
+
+v13.1 adds `createThemeGuardedRepairPlan`, which converts safe theme compiler
+CSS custom property entries into `theme-token-adjustment` suggestions inside a
+`pixelrosetta.quality-repair-plan.v1` artifact. Actual project writes still go
+through the existing guarded repair plan and accepted-id apply flow.
+
+### v11.2 Responsive Layout Inference
+
+v11.2 adds a read-only responsive layout analyzer for Page Spec geometry and
+Sketch `layoutHints`. Vue generation now embeds
+`generation-report.json.responsiveLayout` with a deterministic
+`pixelrosetta.responsive-layout.v1` report tree.
+
+The analyzer prefers Sketch stack hints, then non-overlapping geometry, then
+pinned constraints. Strategies include `flex-row`, `flex-column`,
+`constrained-absolute`, `absolute`, and `leaf`; ambiguous or overlapping
+layouts degrade to `absolute` with diagnostics. This report is advisory only:
+it does not write to target projects, install packages, run Vite, or change the
+guarded repair write scope.
+
+v12.1 can opt into generated responsive Vue CSS by passing
+`responsiveCss: true` to `generateVueUi`. The generated SFC then appends scoped
+CSS blocks for safe `flex-row`, `flex-column`, and `constrained-absolute`
+strategies while preserving absolute positioning for ambiguous nodes. The
+generation report includes `responsiveCss.enabled`, `responsiveCss.blockCount`,
+and `responsive.css.*` diagnostics so agents can review fallback risk.
+
+v13.4 adds `inferBreakpointResponsiveLayout` and an opt-in
+`responsiveBreakpoints: true` Vue generation option. The report uses schema
+`pixelrosetta.responsive-breakpoints.v1` and summarizes mobile, tablet, and
+desktop responsive risk without changing generated CSS.
+
+### v11.3 Human Review Report
+
+v11.3 adds a deterministic local HTML review artifact,
+`pixelrosetta.review.html`, generated from existing handoff, quality,
+component-map, and responsive layout JSON artifacts. The report is intended for
+humans to scan quality status, component-library choices, responsive strategy,
+and safe next-step ids.
+
+JSON artifacts remain canonical for agents and automation. The HTML report is
+static, escapes artifact-provided text, contains no executable project commands,
+and writes only under the caller-provided `outDir`.
+
+v12.6 upgrades the report with local filtering rows and optional theme compiler
+and feedback memory summaries. `createReviewReport` accepts
+`themeCompilerFile` and `feedbackMemoryFile`, embeds escaped local review data,
+and renders section/severity filters without external scripts, styles, fonts,
+network resources, or target-project commands.
+
+v13.6 adds `reviewActionsToFeedbackMemory` for explicit local review decisions.
+The input action payload is identified by `pixelrosetta.review-actions.v1`, and
+the output is project-scoped `pixelrosetta.feedback-memory.v1`. PixelRosetta
+does not infer approval from viewing a report; only explicit accepted, approved,
+rejected, or pending action objects are converted.
+
+### v11.4 Feedback Memory Loop
+
+v11.4 defines `pixelrosetta.feedback-memory.v1` for project-scoped feedback
+records. Each project entry is keyed by `projectFingerprint`, and records can
+capture approved or rejected component mappings, slot choices, theme feedback,
+and style feedback.
+
+Vue component generation accepts `feedbackMemoryFile` alongside the existing
+`bindingMemoryFile` path when `integrationPack` and `projectRoot` are enabled.
+Approved component-mapping feedback for the current `projectFingerprint` is
+converted into existing component-map binding memory, so future runs can reuse
+confirmed choices. Feedback from another fingerprint is ignored. Rejected
+records produce diagnostics but are not auto-applied as repairs.
+
+Feedback memory writes only to explicit artifact paths chosen by the caller and
+does not modify target projects, install packages, or run target project code.
+
+v12.5 adds lifecycle helpers for feedback artifacts:
+`summarizeFeedbackMemory`, `pruneFeedbackMemory`, and
+`mergeFeedbackMemories`. These helpers count approved/rejected/pending/stale
+records, detect conflicting approved component mappings, prune mismatched or
+stale records, and merge latest records deterministically. They remain
+project-scoped and do not change the rule that only matching
+`projectFingerprint` feedback can influence component binding.
+
 ## Golden Updates
 
 Run:
@@ -409,8 +780,10 @@ pnpm run smoke:agent
 ```
 
 The smoke starts `pixelrosetta-mcp`, calls `tools/list`, `render_ui_preview`,
-`render_ui_screenshot`, `compare_ui_preview`, and `generate_ui_code`, then writes
-a concise JSON report. Browserless environments are valid when they return
+`render_ui_screenshot`, `compare_ui_preview`, `generate_ui_code`, Vue
+integration-pack, quality, handoff, and guarded repair tools, then writes a
+concise JSON report with `integrationPack`, `qualityGate`, `agentHandoff`, and
+`guardedRepair`. Browserless environments are valid when they return
 `visual.playwrightMissing` or `visual.browserUnavailable` diagnostics.
 
 Example Codex MCP configuration:

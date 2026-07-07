@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
+import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
 import {
   minimalSketchArchive,
   sketchArchiveWithArtboardBackground,
@@ -17,8 +17,10 @@ import {
   sketchArchiveWithInnerShadow,
   sketchArchiveWithImageFill,
   sketchArchiveWithItalicText,
+  sketchArchiveWithLayoutHints,
   sketchArchiveWithLetterSpacing,
   sketchArchiveWithMaskedBitmap,
+  sketchArchiveWithMultipleArtboards,
   sketchArchiveWithMultiplyBlend,
   sketchArchiveWithDashedBorder,
   sketchArchiveWithMultipleBorders,
@@ -69,6 +71,28 @@ test('parses binary .sketch archives into normalized Design AST', async () => {
   assert.deepEqual(ast.root.children[1].children[0].geometry, { x: 96, y: 196, width: 168, height: 48 });
   assert.equal(summary.layerCount, 5);
   assert.deepEqual(ast.diagnostics, []);
+});
+
+test('inspectDesignFile reports all Sketch pages and artboards', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-artboards-'));
+  const sketchPath = join(outDir, 'multi.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultipleArtboards());
+
+  const summary = await inspectDesignFile(sketchPath);
+  const ast = await parseDesignFile(sketchPath);
+
+  assert.equal(ast.root.sourceId, 'artboard-home');
+  assert.deepEqual(summary.pages.map((page) => page.name), ['Home Page', 'Settings Page']);
+  assert.deepEqual(summary.pages[0].artboards.map((artboard) => artboard.name), ['Home', 'Login']);
+  assert.deepEqual(summary.pages[1].artboards.map((artboard) => artboard.name), ['Settings']);
+  assert.deepEqual(summary.pages[0].artboards[0], {
+    id: 'artboard-home',
+    name: 'Home',
+    x: 0,
+    y: 0,
+    width: 375,
+    height: 812
+  });
 });
 
 test('parses bitmap assets from binary .sketch archives with public preview paths', async () => {
@@ -541,4 +565,48 @@ test('preserves enabled inner shadow from binary .sketch archives', async () => 
     { x: 0, y: 2, blur: 8, spread: 0, color: '#00000040' }
   ]);
   assert.equal(field.styles.radius, 12);
+});
+
+test('preserves Sketch layout constraints and stack layout hints', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-layout-hints-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLayoutHints());
+
+  const ast = await parseDesignFile(sketchPath);
+  const stack = ast.root.children.find((child) => child.sourceId === 'layout-hints-stack');
+  const title = stack.children.find((child) => child.sourceId === 'layout-hints-title');
+
+  assert.deepEqual(stack.layoutHints.constraints.fixed, {
+    left: true,
+    width: false,
+    right: true,
+    top: true,
+    height: false,
+    bottom: false
+  });
+  assert.deepEqual(stack.layoutHints.autoLayout, {
+    mode: 'stack',
+    axis: 'horizontal',
+    spacing: 12,
+    padding: { top: 8, right: 16, bottom: 8, left: 16 },
+    alignment: 'center'
+  });
+  assert.equal(title.layoutHints.constraints.fixed.width, true);
+  assert.ok(ast.diagnostics.some((diagnostic) => (
+    diagnostic.code === 'importer.sketch.layoutUnsupported' &&
+    diagnostic.sourceLayerIds.includes('unsupported-layout-panel')
+  )));
+});
+
+test('exports Sketch layout hints into Page Spec layout nodes', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-spec-layout-hints-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLayoutHints());
+
+  const spec = await exportPageSpec(sketchPath, { profile: 'default', assetOutDir: outDir });
+  const stack = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('layout-hints-stack'));
+
+  assert.equal(stack.layoutHints.autoLayout.axis, 'horizontal');
+  assert.equal(stack.layoutHints.constraints.fixed.right, true);
+  assert.ok(spec.diagnostics.some((diagnostic) => diagnostic.code === 'importer.sketch.layoutUnsupported'));
 });

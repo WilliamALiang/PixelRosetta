@@ -9,11 +9,14 @@ import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js'
 // v1 EN: Core pipeline exports design facts into Agent Page Spec without generating app code.
 // v1 中文：核心管线负责把设计事实导出为 Agent Page Spec，不直接生成应用代码。
 export { validateComponentAdapter } from '../codegen/adapters/validate.js';
+export { applyGuardedRepair } from '../codegen/guarded-repair/apply.js';
+export { createGuardedRepairPlan } from '../codegen/guarded-repair/create.js';
 export { createAgentHandoff } from '../codegen/handoff/create.js';
 export { generateHtmlUi } from '../codegen/html.js';
 export { generateReactUi } from '../codegen/react.js';
 export { generateVueUi } from '../codegen/vue.js';
 export { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
+export { createReviewReport } from '../codegen/review/report.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;
@@ -199,9 +202,53 @@ function toLayoutNode(node) {
     text: node.text,
     shape: node.shape,
     path: node.path,
+    ...(node.layoutHints ? { layoutHints: node.layoutHints } : {}),
     asset: node.asset,
     children: node.children.map(toLayoutNode)
   };
+}
+
+function hasVisualStyles(node) {
+  const styles = node.styles ?? {};
+  return Boolean(
+    node.text ||
+    node.asset ||
+    node.shape ||
+    node.path ||
+    node.mask ||
+    (Array.isArray(styles.fills) && styles.fills.length > 0) ||
+    (Array.isArray(styles.borders) && styles.borders.length > 0) ||
+    (Array.isArray(styles.shadows) && styles.shadows.length > 0) ||
+    typeof styles.radius === 'number' ||
+    typeof node.rotation === 'number' && node.rotation !== 0 ||
+    typeof node.opacity === 'number' && node.opacity !== 1
+  );
+}
+
+function compactLayoutNode(node, { keepRoot = false } = {}) {
+  if (!keepRoot && node.visible === false) {
+    return null;
+  }
+
+  const children = (node.children ?? [])
+    .map((child) => compactLayoutNode(child))
+    .filter(Boolean);
+  const compacted = { ...node, children };
+  const visual = hasVisualStyles(compacted);
+
+  if (!keepRoot && children.length === 0 && !visual) {
+    return null;
+  }
+
+  if (!keepRoot && compacted.type === 'group' && children.length === 1 && !visual && !compacted.roleHint) {
+    const child = children[0];
+    return {
+      ...child,
+      sourceLayerIds: [...new Set([...(compacted.sourceLayerIds ?? []), ...(child.sourceLayerIds ?? [])])]
+    };
+  }
+
+  return compacted;
 }
 
 function publicCandidate(candidate) {
@@ -378,7 +425,7 @@ export async function inspectDesignFile(filePath) {
   return {
     importer: design.importer.name,
     sourceFile: design.sourceFile,
-    pages: [
+    pages: design.pages ?? [
       {
         id: design.page.id,
         name: design.page.name,
@@ -403,17 +450,20 @@ export async function exportPageSpec(filePath, options = {}) {
   if (design.unsupported) {
     throw new Error(design.diagnostics[0].message);
   }
-  const diagnostics = [];
+  const diagnostics = [...(design.diagnostics ?? [])];
   const config = options.config ?? {};
   const threshold = confidenceThreshold(config, options.confidenceThreshold ?? 0.5);
   await writeAssetFiles(design.assets, options.assetOutDir);
+  const layoutTree = toLayoutNode(design.root);
 
   return {
     schemaVersion: '1.0.0',
     metadata: buildMetadata(design),
     capabilities: buildCapabilities(options),
     tokens: extractTokens(design.root),
-    layoutTree: toLayoutNode(design.root),
+    layoutTree: options.compactLayoutTree === true
+      ? compactLayoutNode(layoutTree, { keepRoot: true })
+      : layoutTree,
     componentTree: toComponentNode(design.root, diagnostics, config, threshold, true),
     assets: design.assets.map(publicAsset),
     diagnostics

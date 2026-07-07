@@ -10,8 +10,15 @@ function regionScore(slot, region) {
   return Math.min(0.95, score);
 }
 
-export function assignSlots({ component, semanticNode, threshold = 0.8 }) {
-  const slots = component.slots ?? [];
+function slotListFor(component) {
+  if (Array.isArray(component.slots)) {
+    return component.slots;
+  }
+  return Object.entries(component.slots ?? {}).map(([name, slot]) => ({ name, ...slot }));
+}
+
+export function assignNamedSlots({ component, semanticNode, threshold = 0.8 }) {
+  const slots = slotListFor(component);
   const regions = semanticNode.regions ?? [];
   const assignments = [];
 
@@ -27,10 +34,17 @@ export function assignSlots({ component, semanticNode, threshold = 0.8 }) {
     assignments.push({
       slot: best.confidence >= threshold ? best.slot.name : 'default',
       sourceLayerIds: region.sourceLayerIds ?? region.children ?? [],
+      content: {
+        text: region.content?.text ?? region.text ?? ''
+      },
       confidence: best.confidence,
       reasons: [`region.${region.role}`, `position.${region.position}`]
     });
   }
 
   return assignments;
+}
+
+export function assignSlots(options) {
+  return assignNamedSlots(options);
 }

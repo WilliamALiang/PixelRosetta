@@ -2,6 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { validateComponentAdapter } from '../codegen/adapters/validate.js';
+import { applyGuardedRepair } from '../codegen/guarded-repair/apply.js';
+import { createGuardedRepairPlan } from '../codegen/guarded-repair/create.js';
 import { createAgentHandoff } from '../codegen/handoff/create.js';
 import { generateHtmlUi } from '../codegen/html.js';
 import { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
@@ -135,7 +137,10 @@ export const pixelRosettaTools = [
         profile: { type: 'string', description: 'Optional project profile name.' },
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
-        componentBindingConfig: { type: 'object', description: 'Optional Vue Component Binding Protocol v1 config.' },
+        componentBindingConfig: {
+          type: 'object',
+          description: 'Optional Vue Component Binding Protocol v1 config. Use componentLibraries for mixed Ant Design Vue, Vant, and project-local adapters.'
+        },
         projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
         integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
         bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
@@ -205,7 +210,10 @@ export const pixelRosettaTools = [
         profile: { type: 'string' },
         reactProfile: { type: 'string' },
         vueProfile: { type: 'string' },
-        componentBindingConfig: { type: 'object' },
+        componentBindingConfig: {
+          type: 'object',
+          description: 'Optional Vue Component Binding Protocol v1 config. Use componentLibraries for mixed Ant Design Vue, Vant, and project-local adapters.'
+        },
         projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
         integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
         bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
@@ -265,7 +273,7 @@ export const pixelRosettaTools = [
   },
   {
     name: 'create_agent_handoff',
-    description: 'Write a conservative PixelRosetta v8 agent handoff artifact from validated integration-pack evidence.',
+    description: 'Write a conservative PixelRosetta agent handoff artifact with workflowSummary safe next-step hints from validated integration-pack evidence.',
     inputSchema: {
       type: 'object',
       required: ['planFile', 'projectRoot', 'outDir'],
@@ -274,13 +282,53 @@ export const pixelRosettaTools = [
         projectRoot: { type: 'string', description: 'Target Vue project root. Must match the plan project root.' },
         outDir: outDirProperty,
         qualityReportFile: { type: 'string', description: 'Optional pixelrosetta.quality-report.json artifact.' },
-        qualityRepairPlanFile: { type: 'string', description: 'Optional pixelrosetta.quality-repair-plan.json artifact.' },
+        qualityRepairPlanFile: { type: 'string', description: 'Optional pixelrosetta.quality-repair-plan.json artifact used to build safe next-step hints.' },
         visualEvidenceFile: { type: 'string', description: 'Optional PixelRosetta Visual Evidence Protocol JSON artifact.' },
         pageSpecFile: { type: 'string', description: 'Optional Agent Page Spec JSON artifact.' },
         expectedScreenshot: { type: 'string', description: 'Optional expected PNG screenshot.' },
         actualScreenshot: { type: 'string', description: 'Optional actual PNG screenshot.' },
         diffReportFile: { type: 'string', description: 'Optional visual diff report JSON artifact.' },
         diffImageFile: { type: 'string', description: 'Optional visual diff PNG artifact.' }
+      }
+    }
+  },
+  {
+    name: 'create_guarded_repair_plan',
+    description: 'Create a PixelRosetta v9.1/v9.2/v9.3 guarded repair plan from v8 handoff, v7 quality repair, and optional integration-pack artifacts.',
+    inputSchema: {
+      type: 'object',
+      required: ['handoffFile', 'qualityRepairPlanFile', 'projectRoot', 'outDir'],
+      properties: {
+        handoffFile: { type: 'string', description: 'Path to pixelrosetta.agent-handoff.json.' },
+        qualityRepairPlanFile: { type: 'string', description: 'Path to pixelrosetta.quality-repair-plan.json.' },
+        projectRoot: { type: 'string', description: 'Target Vue project root. Must match the handoff project root.' },
+        componentMapFile: { type: 'string', description: 'Optional path to PixelRosetta component-map.generated.json for v9.2 component-map repair.' },
+        adapterLockFile: { type: 'string', description: 'Optional path to PixelRosetta adapter-lock.generated.json for v9.2 component-map validation.' },
+        bindingReportFile: { type: 'string', description: 'Optional path to PixelRosetta component-bindings-report.json evidence.' },
+        integrationPlanFile: { type: 'string', description: 'Optional path to pixelrosetta.integration-plan.json for v9.3 project integration repair evidence.' },
+        projectContextFile: { type: 'string', description: 'Optional path to PixelRosetta project-context-report.json for v9.3 project integration repair evidence.' },
+        themeDeltaReportFile: { type: 'string', description: 'Optional path to PixelRosetta theme-delta-report.json for v9.3 theme repair evidence.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
+    name: 'apply_guarded_repair',
+    description: 'Dry-run or apply explicitly accepted PixelRosetta v9.1/v9.2 guarded repair actions.',
+    inputSchema: {
+      type: 'object',
+      required: ['guardedRepairPlanFile', 'projectRoot'],
+      properties: {
+        guardedRepairPlanFile: { type: 'string', description: 'Path to pixelrosetta.guarded-repair-plan.json.' },
+        projectRoot: { type: 'string', description: 'Target Vue project root. Must match the guarded repair plan.' },
+        acceptedRepairIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Repair action ids explicitly accepted for apply.'
+        },
+        integrationPackDir: { type: 'string', description: 'Optional PixelRosetta integration pack directory for accepted v9.2 component-map updates.' },
+        dryRun: { type: 'boolean', description: 'When true, validate and report without writing project files.' },
+        outDir: outDirProperty
       }
     }
   },
@@ -573,6 +621,32 @@ export async function callPixelRosettaTool(name, args = {}) {
       actualScreenshot: args.actualScreenshot ?? null,
       diffReportFile: args.diffReportFile ?? null,
       diffImageFile: args.diffImageFile ?? null
+    }));
+  }
+
+  if (name === 'create_guarded_repair_plan') {
+    return toolResult(await createGuardedRepairPlan({
+      handoffFile: args.handoffFile,
+      qualityRepairPlanFile: args.qualityRepairPlanFile,
+      projectRoot: args.projectRoot,
+      componentMapFile: args.componentMapFile ?? null,
+      adapterLockFile: args.adapterLockFile ?? null,
+      bindingReportFile: args.bindingReportFile ?? null,
+      integrationPlanFile: args.integrationPlanFile ?? null,
+      projectContextFile: args.projectContextFile ?? null,
+      themeDeltaReportFile: args.themeDeltaReportFile ?? null,
+      outDir: args.outDir
+    }));
+  }
+
+  if (name === 'apply_guarded_repair') {
+    return toolResult(await applyGuardedRepair({
+      guardedRepairPlanFile: args.guardedRepairPlanFile,
+      projectRoot: args.projectRoot,
+      acceptedRepairIds: args.acceptedRepairIds ?? [],
+      dryRun: Boolean(args.dryRun),
+      outDir: args.outDir ?? null,
+      integrationPackDir: args.integrationPackDir ?? null
     }));
   }
 

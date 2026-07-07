@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "pixelrosetta.benchmark-corpus.v1",
+  "thresholds": {
+    "minAverageScore": 0.95,
+    "maxFailCount": 0,
+    "maxDiagnosticCount": 0
+  },
+  "cases": [
+    {
+      "id": "normalized-home",
+      "name": "Normalized Home",
+      "sourceFile": "fixtures/normalized/home.json",
+      "expected": {
+        "sourceLayerIds": ["artboard-home", "hero-title", "primary-button"],
+        "minLayoutRegions": 3
+      }
+    },
+    {
+      "id": "normalized-home-assets",
+      "name": "Normalized Home Asset Coverage",
+      "sourceFile": "fixtures/normalized/home.json",
+      "expected": {
+        "sourceLayerIds": ["logo-image"],
+        "minLayoutRegions": 1
+      }
+    }
+  ]
+}

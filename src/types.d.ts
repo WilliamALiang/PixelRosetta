@@ -154,6 +154,11 @@ export interface NormalizedDesign {
   source?: Record<string, unknown>;
   importer: { name: string; version: string };
   page: { id: string; name: string };
+  pages?: Array<{
+    id?: string;
+    name: string;
+    artboards: Array<{ id?: string; name: string; x: number; y: number; width: number; height: number }>;
+  }>;
   canvas: { width: number; height: number };
   root: NormalizedDesignNode;
   layerCount: number;
@@ -189,6 +194,7 @@ export interface ExportPageSpecOptions {
   confidenceThreshold?: number;
   config?: MappingConfig;
   assetOutDir?: string;
+  compactLayoutTree?: boolean;
 }
 
 export interface ColorToken extends SourceTrace {
@@ -282,6 +288,192 @@ export interface ComponentBindingConfig {
   style?: Record<string, unknown>;
 }
 
+export interface FeedbackMemoryRecord {
+  id: string;
+  kind: 'component-mapping' | 'slot' | 'theme' | 'style' | string;
+  status: 'approved' | 'rejected' | 'pending' | string;
+  signature?: Record<string, unknown>;
+  binding?: Record<string, unknown>;
+  evidence?: string[];
+  reason?: string;
+  [key: string]: unknown;
+}
+
+export interface FeedbackMemoryProject {
+  projectFingerprint: string;
+  records: FeedbackMemoryRecord[];
+}
+
+export interface FeedbackMemory {
+  schemaVersion: 'pixelrosetta.feedback-memory.v1';
+  projects: FeedbackMemoryProject[];
+  diagnostics?: Array<Diagnostic | Record<string, unknown>>;
+}
+
+export interface FeedbackMemorySummary {
+  schemaVersion: 'pixelrosetta.feedback-memory.v1';
+  projectFingerprint: string | null;
+  projectCount: number;
+  recordCount: number;
+  approvedCount: number;
+  rejectedCount: number;
+  pendingCount: number;
+  staleCount: number;
+  mismatchedProjectCount: number;
+  conflictCount: number;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
+export type ResponsiveLayoutStrategy =
+  | 'flex-row'
+  | 'flex-column'
+  | 'constrained-absolute'
+  | 'absolute'
+  | 'leaf'
+  | string;
+
+export interface ResponsiveLayoutNode {
+  schemaVersion: 'pixelrosetta.responsive-layout.v1';
+  nodeId: string;
+  sourceLayerIds: string[];
+  strategy: ResponsiveLayoutStrategy;
+  confidence: number;
+  gap?: number;
+  padding?: { top: number; right: number; bottom: number; left: number };
+  constraints?: Record<string, unknown>;
+  reasons: string[];
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+  children: ResponsiveLayoutNode[];
+}
+
+export interface ResponsiveLayoutSummary {
+  flexRowCount: number;
+  flexColumnCount: number;
+  constrainedAbsoluteCount: number;
+  absoluteCount: number;
+  diagnosticCount: number;
+}
+
+export interface ResponsiveLayoutReport {
+  schemaVersion: 'pixelrosetta.responsive-layout.v1';
+  root: ResponsiveLayoutNode;
+  summary: ResponsiveLayoutSummary;
+}
+
+export interface ResponsiveCssReport {
+  schemaVersion: 'pixelrosetta.responsive-css.v1';
+  enabled: boolean;
+  blockCount: number;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
+export interface AdapterSdkV3LibraryRegistration {
+  id: string;
+  priority?: number;
+  versionRange?: string;
+}
+
+export interface AdapterSdkV3ComponentCapability {
+  libraryId: string;
+  roles: string[];
+  props: string[];
+  slots: string[];
+  themeCapabilities: string[];
+  stylePolicy: Record<string, unknown>;
+}
+
+export interface AdapterSdkV3SlotContract {
+  accepts: string[];
+  required: boolean;
+  regionHints?: string[];
+}
+
+export interface AdapterSdkV3ThemeSurface {
+  kind: 'token' | 'css-var' | string;
+  valueType: 'string' | 'number' | string;
+  variable?: string;
+  components: string[];
+}
+
+export interface AdapterSdkV3Registry {
+  componentLibraries: AdapterSdkV3LibraryRegistration[];
+  capabilityMatrix: Record<string, AdapterSdkV3ComponentCapability>;
+  slotContracts: Record<string, Record<string, AdapterSdkV3SlotContract>>;
+  themeSurfaces: Record<string, AdapterSdkV3ThemeSurface>;
+  stylePolicies: Record<string, Record<string, unknown>>;
+}
+
+export interface AdapterSdkV3 {
+  schemaVersion: 'pixelrosetta.adapter.v3';
+  adapterSdkVersion: 3;
+  id: string;
+  displayName?: string;
+  runtime: 'vue3' | string;
+  componentLibraries?: AdapterSdkV3LibraryRegistration[];
+  registry: AdapterSdkV3Registry;
+  components: Array<Record<string, unknown>>;
+  diagnostics?: Array<Diagnostic | Record<string, unknown>>;
+}
+
+export interface AdapterRegistrySummary {
+  schemaVersion: 'pixelrosetta.adapter-registry-summary.v1';
+  adapterId: string | null;
+  libraryIds: string[];
+  componentCount: number;
+  roleCoverage: string[];
+  themeSurfaceCount: number;
+  slotContractCount: number;
+}
+
+export interface AdapterConformanceReport {
+  schemaVersion: 'pixelrosetta.adapter-conformance.v1';
+  summary: {
+    adapterCount: number;
+    validCount: number;
+    invalidCount: number;
+    diagnosticCount: number;
+    roleCoverage: string[];
+  };
+  adapters: Array<{
+    adapterId: string | null;
+    schemaVersion: string | null;
+    valid: boolean;
+    summary: {
+      componentCount: number;
+      libraryIds: string[];
+      roleCoverage: string[];
+      slotContractCount: number;
+      themeSurfaceCount: number;
+    };
+    diagnostics: Array<Diagnostic | Record<string, unknown>>;
+  }>;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
+export interface ThemeCompilerReport {
+  schemaVersion: 'pixelrosetta.theme-compiler.v1';
+  summary: {
+    totalEntries: number;
+    projectThemeCount: number;
+    officialThemeCount: number;
+    sharedOverrideCount: number;
+    componentLocalFallbackCount: number;
+  };
+  entries: Array<{
+    id: string;
+    library?: string | null;
+    component?: string;
+    property?: string;
+    strategy: 'project-theme' | 'official-theme' | 'shared-override' | 'component-local-fallback' | string;
+    operation?: string;
+    path?: string | null;
+    current?: unknown;
+    target?: unknown;
+    reasons: string[];
+  }>;
+  diagnostics: Array<Diagnostic | Record<string, unknown>>;
+}
+
 export interface ComponentBindingCandidate extends ProjectAwareMetadata {
   library: string;
   component: string;
@@ -296,6 +488,14 @@ export interface SelectedComponentBinding extends ProjectAwareMetadata {
   reasons?: string[];
 }
 
+export interface ComponentSlotAssignment {
+  slot: string;
+  sourceLayerIds: string[];
+  content?: { text?: string };
+  confidence: number;
+  reasons: string[];
+}
+
 export interface ComponentBindingDecision {
   sourceLayerIds?: string[];
   semanticRole?: string;
@@ -303,6 +503,7 @@ export interface ComponentBindingDecision {
   selected: null | SelectedComponentBinding;
   fallback: boolean;
   reasons: string[];
+  slotAssignments?: ComponentSlotAssignment[];
 }
 
 export interface ProjectUiLibrary extends ProjectAwareMetadata {
@@ -424,6 +625,9 @@ export interface GenerateVueUiOptions {
   projectRoot?: string | null;
   integrationPack?: boolean;
   bindingMemoryFile?: string | null;
+  feedbackMemoryFile?: string | null;
+  responsiveCss?: boolean;
+  responsiveBreakpoints?: boolean;
 }
 
 export interface GenerateVueUiResult {
@@ -431,6 +635,39 @@ export interface GenerateVueUiResult {
   profile: VueGenerationProfile;
   files: GeneratedFile[];
   diagnostics: Diagnostic[];
+}
+
+export interface VueAssetReportEntry extends SourceTrace {
+  id: string;
+  path: string | null;
+  type: string;
+  displayWidth: number | null;
+  displayHeight: number | null;
+  intrinsicWidth: number | null;
+  intrinsicHeight: number | null;
+}
+
+export interface VueOversizedAssetReportEntry extends VueAssetReportEntry {
+  ratio: number;
+  reason: 'intrinsic-display-ratio' | string;
+}
+
+export interface VueAssetReport {
+  schemaVersion: 'pixelrosetta.asset-report.v1';
+  assets: VueAssetReportEntry[];
+  oversized: VueOversizedAssetReportEntry[];
+}
+
+export interface VueGenerationReport {
+  target: 'vue';
+  profile: VueGenerationProfile;
+  files: GeneratedFile[];
+  diagnostics: Diagnostic[];
+  sourceLayerIds: string[];
+  responsiveLayout: ResponsiveLayoutReport;
+  responsiveCss: ResponsiveCssReport;
+  responsiveBreakpoints?: Record<string, unknown>;
+  assetReport: VueAssetReport;
 }
 
 export type IntegrationStatus = 'pass' | 'warn' | 'block';
@@ -549,6 +786,116 @@ export interface ApplyIntegrationPlanReport {
   applied: ApplyIntegrationPlanAppliedAction[];
   skipped: ApplyIntegrationPlanSkippedAction[];
   diagnostics: IntegrationDiagnostic[];
+  touchedFiles: string[];
+  reportPath?: string;
+}
+
+export type GuardedRepairPlanStatus = 'clean' | 'needs-review' | 'blocked';
+export type GuardedRepairApplyStatus = 'pass' | 'warn' | 'fail';
+
+export interface GuardedRepairDiagnostic {
+  code: string;
+  severity: 'info' | 'warn' | 'block';
+  message: string;
+  [key: string]: unknown;
+}
+
+export interface GuardedRepairAction {
+  id: string;
+  sourceSuggestionId?: string | null;
+  kind:
+    | 'css-patch-write'
+    | 'component-map-update'
+    | 'style-entry-import'
+    | 'library-style-import'
+    | 'theme-css-write'
+    | 'unsupported'
+    | string;
+  sourceKind?:
+    | 'component-remap'
+    | 'slot-remap'
+    | 'style-entry-import'
+    | 'library-style-import'
+    | 'theme-token-adjustment'
+    | string;
+  risk?: 'low' | 'medium' | 'high';
+  requiresAcceptance?: boolean;
+  supported?: boolean;
+  targetPath?: string | null;
+  importSource?: string | null;
+  targetArtifact?: string | null;
+  contentFile?: string | null;
+  contentHash?: string | null;
+  patchFile?: string | null;
+  patchHash?: string | null;
+  repairedComponentMapFile?: string | null;
+  repairedComponentMapHash?: string | null;
+  evidence?: string[];
+  futureVersion?: 'v9.2' | 'v9.3' | string;
+  reason?: string;
+  preflight?: Record<string, unknown>;
+}
+
+export interface GuardedRepairRecommendation {
+  id: string;
+  kind: string;
+  message: string;
+  futureVersion?: 'v9.2' | 'v9.3' | string;
+  [key: string]: unknown;
+}
+
+export interface CreateGuardedRepairPlanOptions {
+  handoffFile: string;
+  qualityRepairPlanFile: string;
+  projectRoot: string;
+  outDir: string;
+  componentMapFile?: string | null;
+  adapterLockFile?: string | null;
+  bindingReportFile?: string | null;
+  integrationPlanFile?: string | null;
+  projectContextFile?: string | null;
+  themeDeltaReportFile?: string | null;
+}
+
+export interface CreateGuardedRepairPlanResult {
+  status: GuardedRepairPlanStatus;
+  planFile: string;
+  actions: GuardedRepairAction[];
+  diagnostics: GuardedRepairDiagnostic[];
+  recommendations: GuardedRepairRecommendation[];
+}
+
+export interface ApplyGuardedRepairOptions {
+  guardedRepairPlanFile: string;
+  projectRoot: string;
+  acceptedRepairIds?: string[];
+  dryRun?: boolean;
+  outDir?: string | null;
+  integrationPackDir?: string | null;
+}
+
+export interface ApplyGuardedRepairAppliedAction {
+  repairId: string;
+  kind?: string;
+  path: string;
+  bytes: number;
+}
+
+export interface ApplyGuardedRepairSkippedAction {
+  repairId: string;
+  kind?: string;
+  reason: string;
+  path?: string;
+  bytes?: number;
+}
+
+export interface ApplyGuardedRepairResult {
+  schemaVersion: 'pixelrosetta.guarded-repair-apply-report.v1';
+  status: GuardedRepairApplyStatus;
+  dryRun: boolean;
+  applied: ApplyGuardedRepairAppliedAction[];
+  skipped: ApplyGuardedRepairSkippedAction[];
+  diagnostics: GuardedRepairDiagnostic[];
   touchedFiles: string[];
   reportPath?: string;
 }
@@ -726,6 +1073,24 @@ export type AgentHandoffStatus = 'ready' | 'needs-review' | 'blocked';
 export type VisualEvidenceStatus = 'available' | 'partial' | 'degraded' | 'invalid';
 export type AdapterValidationStatus = 'pass' | 'warn' | 'fail';
 
+export interface AgentWorkflowSummary {
+  schemaVersion: 'pixelrosetta.workflow-summary.v1';
+  status: AgentHandoffStatus;
+  summary: string;
+  artifacts: Record<string, string[]>;
+  diagnostics: {
+    blockingCount: number;
+    warningCount: number;
+    visualEvidenceDegraded: boolean;
+  };
+  componentLibraries: {
+    mode: 'multi-library';
+    configField: 'componentLibraries';
+    examples: string[];
+  };
+  safeNextSteps: Array<Record<string, unknown>>;
+}
+
 export interface CreateAgentHandoffOptions {
   planFile: string;
   projectRoot: string;
@@ -744,6 +1109,33 @@ export interface CreateAgentHandoffResult {
   status: AgentHandoffStatus;
   handoffFile: string;
   visualEvidenceFile?: string | null;
+  workflowSummary: AgentWorkflowSummary;
+  diagnostics: Diagnostic[];
+}
+
+export interface CreateReviewReportOptions {
+  outDir: string;
+  handoffFile?: string | null;
+  qualityReportFile?: string | null;
+  componentMapFile?: string | null;
+  responsiveLayoutFile?: string | null;
+  themeCompilerFile?: string | null;
+  feedbackMemoryFile?: string | null;
+}
+
+export interface ReviewReportSections {
+  handoff: Record<string, unknown>;
+  quality: Record<string, unknown>;
+  componentMap: Record<string, unknown>;
+  responsiveLayout: Record<string, unknown>;
+  themeCompiler: Record<string, unknown>;
+  feedback: Record<string, unknown>;
+}
+
+export interface CreateReviewReportResult {
+  schemaVersion: 'pixelrosetta.review-report.v1';
+  reportFile: string;
+  sections: ReviewReportSections;
   diagnostics: Diagnostic[];
 }
 
@@ -761,6 +1153,25 @@ export interface ValidateComponentAdapterResult {
   reportFile?: string | null;
 }
 
+export const AGENT_API_SCHEMA_VERSION: 'pixelrosetta.agent-api.v1';
+export const BENCHMARK_CORPUS_SCHEMA_VERSION: 'pixelrosetta.benchmark-corpus.v1';
+export const BENCHMARK_REPORT_SCHEMA_VERSION: 'pixelrosetta.benchmark-report.v1';
+export const PROJECT_COMPATIBILITY_REPORT_SCHEMA_VERSION: 'pixelrosetta.project-compatibility.v1';
+export const ADAPTER_SDK_V3_SCHEMA_VERSION: 'pixelrosetta.adapter.v3';
+export const ADAPTER_REGISTRY_SUMMARY_SCHEMA_VERSION: 'pixelrosetta.adapter-registry-summary.v1';
+export const ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION: 'pixelrosetta.adapter-conformance.v1';
+export const ADAPTER_AUTHORING_KIT_SCHEMA_VERSION: 'pixelrosetta.adapter-authoring-kit.v1';
+export const COMPOSITION_PLAN_SCHEMA_VERSION: 'pixelrosetta.composition-plan.v1';
+export const RESPONSIVE_LAYOUT_SCHEMA_VERSION: 'pixelrosetta.responsive-layout.v1';
+export const RESPONSIVE_CSS_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-css.v1';
+export const RESPONSIVE_BREAKPOINT_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-breakpoints.v1';
+export const REVIEW_REPORT_SCHEMA_VERSION: 'pixelrosetta.review-report.v1';
+export const REVIEW_ACTIONS_SCHEMA_VERSION: 'pixelrosetta.review-actions.v1';
+export const THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION: 'pixelrosetta.theme-guarded-suggestions.v1';
+export const FEEDBACK_MEMORY_SCHEMA_VERSION: 'pixelrosetta.feedback-memory.v1';
+export const THEME_COMPILER_REPORT_SCHEMA_VERSION: 'pixelrosetta.theme-compiler.v1';
+export const AGENT_WORKFLOW_REPORT_SCHEMA_VERSION: 'pixelrosetta.agent-workflow.v1';
+
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
@@ -772,6 +1183,13 @@ export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptio
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
 export function createAgentHandoff(options: CreateAgentHandoffOptions): Promise<CreateAgentHandoffResult>;
+export function createReviewReport(options: CreateReviewReportOptions): Promise<CreateReviewReportResult>;
+export function createGuardedRepairPlan(
+  options: CreateGuardedRepairPlanOptions
+): Promise<CreateGuardedRepairPlanResult>;
+export function applyGuardedRepair(
+  options: ApplyGuardedRepairOptions
+): Promise<ApplyGuardedRepairResult>;
 export function evaluateIntegrationQuality(
   options: EvaluateIntegrationQualityOptions
 ): Promise<EvaluateIntegrationQualityResult>;
@@ -782,3 +1200,101 @@ export function runHtmlRepairLoop(
   input: RunHtmlRepairLoopInput,
   dependencies?: RunHtmlRepairLoopDependencies
 ): Promise<RunHtmlRepairLoopResult>;
+
+export function loadBenchmarkCorpus(options?: { manifestFile?: string }): Promise<Record<string, unknown>>;
+export function summarizeBenchmarkResults(results?: Array<Record<string, unknown>>): Record<string, unknown>;
+export function evaluateBenchmarkGates(options?: {
+  summary?: Record<string, unknown>;
+  thresholds?: Record<string, unknown>;
+}): Record<string, unknown>;
+export function runBenchmarkCorpus(options: {
+  manifestFile?: string;
+  outDir: string;
+  runner?: (input: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}): Promise<Record<string, unknown>>;
+export function runVueProjectCompatibilityMatrix(options: {
+  pageSpec: AgentPageSpec | Record<string, unknown>;
+  cases: Array<{
+    id: string;
+    name?: string;
+    projectRoot: string;
+    componentBindingConfig?: Record<string, unknown> | null;
+    integrationPack?: boolean;
+    responsiveCss?: boolean;
+  }>;
+  outDir: string;
+  generateVueUi?: (spec: Record<string, unknown>, options: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}): Promise<Record<string, unknown>>;
+export function inferResponsiveLayout(node?: LayoutNode | Record<string, unknown>): Record<string, unknown>;
+export function inferPageResponsiveLayout(pageSpec?: AgentPageSpec | Record<string, unknown>): Record<string, unknown>;
+export function buildResponsiveCss(options?: { responsiveLayout?: Record<string, unknown> }): Record<string, unknown>;
+export const DEFAULT_RESPONSIVE_BREAKPOINTS: Array<{ id: string; width: number }>;
+export function inferBreakpointResponsiveLayout(options?: {
+  pageSpec?: AgentPageSpec | Record<string, unknown>;
+  breakpoints?: Array<{ id: string; width: number }>;
+}): Record<string, unknown>;
+export function normalizeAdapterToV3(adapter?: Record<string, unknown>): Record<string, unknown>;
+export function validateAdapterV3(adapter?: Record<string, unknown>): Record<string, unknown>;
+export function adapterRegistrySummary(adapter?: Record<string, unknown>): Record<string, unknown>;
+export function runAdapterConformance(options?: {
+  adapters?: Array<Record<string, unknown>>;
+  requiredRoles?: string[];
+  requiredSlots?: Record<string, string[]>;
+}): Record<string, unknown>;
+export function createAdapterAuthoringKit(options?: {
+  adapterId: string;
+  displayName?: string | null;
+  packageName?: string | null;
+  versionRange?: string;
+  components?: Array<Record<string, unknown>> | null;
+  requiredRoles?: string[];
+}): Record<string, unknown>;
+export function createCompositionPlan(options?: {
+  bindingReport?: Record<string, unknown>;
+}): Record<string, unknown>;
+export function createThemeGuardedRepairPlan(options?: {
+  themeCompilerReport?: Record<string, unknown>;
+  targetPath?: string;
+}): Record<string, unknown>;
+export function reviewActionsToFeedbackMemory(options?: {
+  projectFingerprint?: string | null;
+  actions?: Array<Record<string, unknown>>;
+}): Record<string, unknown>;
+export function normalizeFeedbackMemory(memory?: Record<string, unknown>): Record<string, unknown>;
+export function memoryForProject(memory?: Record<string, unknown>, projectFingerprint?: string | null): Record<string, unknown> | null;
+export function mergeFeedbackMemory(options?: {
+  current?: Record<string, unknown>;
+  feedback?: Record<string, unknown>;
+  projectFingerprint?: string | null;
+}): Record<string, unknown>;
+export function componentMapFromFeedback(memory?: Record<string, unknown>, projectFingerprint?: string | null): Record<string, unknown> | null;
+export function summarizeFeedbackMemory(
+  memory?: Record<string, unknown>,
+  options?: { projectFingerprint?: string | null; staleBefore?: string | null; now?: Date }
+): Record<string, unknown>;
+export function pruneFeedbackMemory(
+  memory?: Record<string, unknown>,
+  options?: {
+    projectFingerprint?: string | null;
+    keepRejected?: boolean;
+    staleBefore?: string | null;
+    now?: Date;
+  }
+): Record<string, unknown>;
+export function mergeFeedbackMemories(
+  memories?: Array<Record<string, unknown>>,
+  options?: { projectFingerprint?: string | null }
+): Record<string, unknown>;
+export function compileThemeStrategy(options?: {
+  themeResults?: Record<string, unknown>;
+  sharedOverridesPlan?: Record<string, unknown> | null;
+}): Record<string, unknown>;
+export function runAgentWorkflow(options?: {
+  pageSpec: AgentPageSpec | Record<string, unknown>;
+  outDir: string;
+  projectRoot?: string | null;
+  componentBindingConfig?: Record<string, unknown> | null;
+  responsiveCss?: boolean;
+  responsiveBreakpoints?: boolean;
+  feedbackMemoryFile?: string | null;
+}): Promise<Record<string, unknown>>;

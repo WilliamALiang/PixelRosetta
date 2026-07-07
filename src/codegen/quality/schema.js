@@ -58,11 +58,8 @@ function effectiveWeights(dimensions, weights = QUALITY_DEFAULT_WEIGHTS) {
 export function aggregateQualityDimensions(dimensions, options = {}) {
   const threshold = options.threshold ?? QUALITY_DEFAULT_THRESHOLD;
   const weights = effectiveWeights(dimensions, options.weights ?? QUALITY_DEFAULT_WEIGHTS);
-  const diagnostics = [
-    ...(dimensions.visual?.diagnostics ?? []),
-    ...(dimensions.componentMapping?.diagnostics ?? []),
-    ...(dimensions.projectIntegration?.diagnostics ?? [])
-  ];
+  const diagnostics = Object.values(dimensions)
+    .flatMap((dimension) => dimension?.diagnostics ?? []);
   const score = clampScore(
     clampScore(dimensions.visual?.score ?? 0) * weights.visual +
     clampScore(dimensions.componentMapping?.score ?? 0) * weights.componentMapping +

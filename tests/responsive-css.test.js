@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  RESPONSIVE_CSS_REPORT_SCHEMA_VERSION,
+  buildResponsiveCss
+} from '../src/codegen/layout/responsive-css.js';
+import { inferPageResponsiveLayout } from '../src/codegen/layout/responsive.js';
+
+function node(id, geometry, overrides = {}) {
+  return {
+    id,
+    name: id,
+    type: 'group',
+    sourceLayerIds: [id],
+    geometry,
+    children: [],
+    ...overrides
+  };
+}
+
+function pageSpec(root) {
+  return { layoutTree: root };
+}
+
+test('buildResponsiveCss renders flex column CSS from layout hints', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 320, height: 240 }, {
+    layoutHints: {
+      autoLayout: {
+        mode: 'stack',
+        axis: 'vertical',
+        spacing: 12,
+        padding: { top: 8, right: 16, bottom: 8, left: 16 }
+      }
+    },
+    children: [
+      node('title', { x: 16, y: 8, width: 120, height: 24 }),
+      node('body', { x: 16, y: 44, width: 160, height: 72 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+
+  assert.equal(result.schemaVersion, RESPONSIVE_CSS_REPORT_SCHEMA_VERSION);
+  assert.match(result.cssBlocks.join('\n'), /\.pr-page \{/);
+  assert.match(result.cssBlocks.join('\n'), /flex-direction: column;/);
+  assert.match(result.cssBlocks.join('\n'), /gap: 12px;/);
+  assert.match(result.cssBlocks.join('\n'), /padding: 8px 16px 8px 16px;/);
+  assert.match(result.cssBlocks.join('\n'), /\.pr-title \{/);
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test('buildResponsiveCss renders flex row CSS from horizontal stack hints', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 320, height: 80 }, {
+    layoutHints: { autoLayout: { mode: 'stack', axis: 'horizontal', spacing: 10 } },
+    children: [
+      node('left', { x: 0, y: 0, width: 80, height: 40 }),
+      node('right', { x: 90, y: 0, width: 80, height: 40 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+
+  assert.match(result.cssBlocks.join('\n'), /flex-direction: row;/);
+  assert.match(result.cssBlocks.join('\n'), /gap: 10px;/);
+});
+
+test('buildResponsiveCss renders constrained absolute CSS', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 320, height: 80 }, {
+    children: [
+      node('pinned', { x: 10, y: 10, width: 120, height: 40 }, {
+        layoutHints: {
+          constraints: {
+            fixed: { left: true, width: false, right: true, top: true, height: true, bottom: false }
+          }
+        },
+        children: [node('inner', { x: 10, y: 10, width: 40, height: 16 })]
+      })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+
+  assert.match(result.cssBlocks.join('\n'), /\.pr-pinned \{/);
+  assert.match(result.cssBlocks.join('\n'), /width: auto;/);
+  assert.match(result.cssBlocks.join('\n'), /right: 0;/);
+});
+
+test('buildResponsiveCss reports absolute fallback diagnostics', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 320, height: 240 }, {
+    children: [
+      node('base', { x: 20, y: 20, width: 120, height: 80 }),
+      node('overlay', { x: 80, y: 40, width: 120, height: 80 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+
+  assert.equal(result.cssBlocks.length, 0);
+  assert.equal(result.diagnostics[0].code, 'responsive.css.absoluteFallback');
+});
+

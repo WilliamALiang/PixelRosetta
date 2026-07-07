@@ -7,7 +7,7 @@ import { test } from 'node:test';
 
 const scriptPath = new URL('../scripts/update-goldens.mjs', import.meta.url);
 
-test('update-goldens writes a deterministic report for browserless environments', async () => {
+test('update-goldens writes a deterministic report for screenshot updates or browser skips', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-goldens-'));
   const manifestPath = join(outDir, 'manifest.json');
   const reportPath = join(outDir, 'golden-update-report.json');
@@ -45,7 +45,15 @@ test('update-goldens writes a deterministic report for browserless environments'
     '--accept-browser-unavailable'
   ], { encoding: 'utf8' });
 
-  assert.equal(result.status, 0);
+  if (result.status !== 0) {
+    assert.fail(JSON.stringify({
+      status: result.status,
+      signal: result.signal,
+      error: result.error?.message,
+      stdout: result.stdout,
+      stderr: result.stderr
+    }, null, 2));
+  }
   const report = JSON.parse(await readFile(reportPath, 'utf8'));
   assert.equal(report.ok, true);
   assert.equal(report.updated.length, 0);
