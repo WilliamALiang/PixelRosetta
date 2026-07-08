@@ -388,9 +388,11 @@ is honored, replacement cut assets collapse vector children into image leaves
 with `object-fit:cover` and `object-position:center`, parent-relative geometry
 is preserved for nested DOM, clipping masks remain overflow-hidden containers
 without flattening their visible descendants, and Sketch tree paint order is
-preserved. The preview keeps `position:absolute` as parent-relative design
-coordinates for visual evidence; it is not the final flex/grid/component
-layout. Shape image fills render with `background-size:cover`,
+preserved. When imported Sketch stack/autolayout hints are explicit, the
+structured preview marks the container with `data-layout-strategy` and renders
+its direct children as flex items. Ambiguous or overlapping regions keep
+`position:absolute` as parent-relative design coordinates so visual evidence
+does not drift. Shape image fills render with `background-size:cover`,
 `background-position:center`, and `background-repeat:no-repeat` so imported
 texture/photo fills do not fall back to the browser's default tiling behavior.
 

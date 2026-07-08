@@ -97,6 +97,54 @@ function transformStyles(node) {
     : [];
 }
 
+function stackLayout(node) {
+  const autoLayout = node.layoutHints?.autoLayout;
+  if (autoLayout?.mode !== 'stack') {
+    return null;
+  }
+  if (autoLayout.axis !== 'horizontal' && autoLayout.axis !== 'vertical') {
+    return null;
+  }
+  return {
+    strategy: autoLayout.axis === 'horizontal' ? 'flex-row' : 'flex-column',
+    direction: autoLayout.axis === 'horizontal' ? 'row' : 'column',
+    gap: Number.isFinite(Number(autoLayout.spacing)) ? Number(autoLayout.spacing) : null,
+    padding: autoLayout.padding ?? null
+  };
+}
+
+function paddingStyle(padding) {
+  if (!padding) {
+    return '';
+  }
+  const top = Number(padding.top ?? 0);
+  const right = Number(padding.right ?? 0);
+  const bottom = Number(padding.bottom ?? 0);
+  const left = Number(padding.left ?? 0);
+  return `padding:${px(top)} ${px(right)} ${px(bottom)} ${px(left)};`;
+}
+
+function stackLayoutStyle(node) {
+  const layout = stackLayout(node);
+  if (!layout) {
+    return '';
+  }
+  return [
+    'display:flex;',
+    `flex-direction:${layout.direction};`,
+    layout.gap !== null ? `gap:${px(layout.gap)};` : '',
+    paddingStyle(layout.padding)
+  ].filter(Boolean).join('');
+}
+
+function layoutAttributes(node) {
+  const layout = stackLayout(node);
+  if (!layout) {
+    return '';
+  }
+  return ` data-layout-strategy="${escapeHtml(layout.strategy)}" data-layout-source="layoutHints.autoLayout"`;
+}
+
 function textVerticalAlignmentStyle(value) {
   if (value === 'middle') {
     return 'display:flex;align-items:center;';
@@ -122,13 +170,16 @@ function localGeometry(node, parent) {
   };
 }
 
-function geometryStyle(node, parent = null) {
+function geometryStyle(node, parent = null, options = {}) {
   const { x, y, width, height } = localGeometry(node, parent);
+  if (options.positioning === 'flex-item') {
+    return `position:relative;left:auto;top:auto;width:${px(width)};height:${px(height)};flex:0 0 auto;`;
+  }
   return `position:absolute;left:${px(x)};top:${px(y)};width:${px(width)};height:${px(height)};`;
 }
 
-function visualStyle(node, parent = null) {
-  const styles = [geometryStyle(node, parent), `opacity:${node.opacity ?? 1};`];
+function visualStyle(node, parent = null, options = {}) {
+  const styles = [geometryStyle(node, parent, options), `opacity:${node.opacity ?? 1};`];
   styles.push(backgroundStyle(node));
   if (node.shape === 'ellipse') {
     styles.push('border-radius:50%;');
@@ -137,21 +188,22 @@ function visualStyle(node, parent = null) {
   }
   styles.push(borderStyle(node), shadowStyle(node), blurStyle(node), blendModeStyle(node));
   styles.push(clipPathStyle(node));
+  styles.push(stackLayoutStyle(node));
   styles.push(...transformStyles(node));
   return styles.filter(Boolean).join('');
 }
 
-function replacementImageStyle(node, parent = null) {
-  const styles = [geometryStyle(node, parent), `opacity:${node.opacity ?? 1};`];
+function replacementImageStyle(node, parent = null, options = {}) {
+  const styles = [geometryStyle(node, parent, options), `opacity:${node.opacity ?? 1};`];
   if (node.asset?.nativeExport !== true) {
     styles.push(...transformStyles(node));
   }
   return styles.filter(Boolean).join('');
 }
 
-function svgShapeStyle(node, parent = null) {
+function svgShapeStyle(node, parent = null, options = {}) {
   return [
-    geometryStyle(node, parent),
+    geometryStyle(node, parent, options),
     `opacity:${node.opacity ?? 1};`,
     blurStyle(node),
     blendModeStyle(node),
@@ -159,13 +211,13 @@ function svgShapeStyle(node, parent = null) {
   ].filter(Boolean).join('');
 }
 
-function textStyle(node, parent = null) {
+function textStyle(node, parent = null, options = {}) {
   const text = node.text ?? {};
   const metrics = resolveTextMetrics({
     text,
     provider: optionalFidelityCapabilities().fontMetrics
   });
-  const styles = [visualStyle(node, parent)];
+  const styles = [visualStyle(node, parent, options)];
   if (metrics.fontFamily) {
     styles.push(`font-family:${metrics.fontFamily};`);
   }
@@ -299,13 +351,13 @@ function isReplacementAssetNode(node) {
   return Boolean(node.asset?.replacement);
 }
 
-function renderImageNode(node, assetMap, sourceId, parent = null, extraClass = '') {
+function renderImageNode(node, assetMap, sourceId, parent = null, extraClass = '', options = {}) {
   const asset = assetMap.get(node.asset?.id);
   const src = escapeHtml(asset?.path ?? node.asset?.path ?? '');
   const className = ['pr-node', 'pr-image', extraClass].filter(Boolean).join(' ');
   const style = node.asset?.replacement
-    ? replacementImageStyle(node, parent)
-    : visualStyle(node, parent);
+    ? replacementImageStyle(node, parent, options)
+    : visualStyle(node, parent, options);
   return `<img class="${className}" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${style}object-fit:cover;object-position:center;" />`;
 }
 
@@ -367,9 +419,9 @@ function maskRadiusStyle(mask) {
   return '';
 }
 
-function maskedGroupStyle(node, mask, parent = null) {
+function maskedGroupStyle(node, mask, parent = null, options = {}) {
   const styles = [
-    geometryStyle(mask, parent),
+    geometryStyle(mask, parent, options),
     `opacity:${node.opacity ?? 1};`,
     'overflow:hidden;',
     maskRadiusStyle(mask),
@@ -378,7 +430,7 @@ function maskedGroupStyle(node, mask, parent = null) {
   return styles.filter(Boolean).join('');
 }
 
-function renderMaskedGroup(node, assetMap, sourceId, parent = null) {
+function renderMaskedGroup(node, assetMap, sourceId, parent = null, options = {}) {
   const mask = maskChild(node);
   if (!mask) {
     return '';
@@ -386,7 +438,7 @@ function renderMaskedGroup(node, assetMap, sourceId, parent = null) {
 
   const content = renderTreeChildren(maskedContentRoot(node, mask), assetMap);
 
-  return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask, parent)}">${content}</div>`;
+  return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask, parent, options)}">${content}</div>`;
 }
 
 function renderFlatNode(node, assetMap) {
@@ -425,14 +477,19 @@ function renderFlatNode(node, assetMap) {
   return `<div class="pr-node pr-group" data-source="${sourceId}" style="${visualStyle(node)}pointer-events:none;"></div>`;
 }
 
+function childLayoutOptions(parent) {
+  return stackLayout(parent) ? { positioning: 'flex-item' } : {};
+}
+
 function renderTreeChildren(node, assetMap) {
+  const options = childLayoutOptions(node);
   return (node.children ?? [])
     .filter((child) => child.visible !== false)
-    .map((child) => renderTreeNode(child, node, assetMap))
+    .map((child) => renderTreeNode(child, node, assetMap, options))
     .join('\n');
 }
 
-function renderTreeNode(node, parent, assetMap) {
+function renderTreeNode(node, parent, assetMap, options = {}) {
   const sourceId = escapeHtml(node.sourceLayerIds?.[0] ?? node.id);
   if (node.visible === false) {
     return '';
@@ -443,29 +500,29 @@ function renderTreeNode(node, parent, assetMap) {
   }
 
   if (isReplacementAssetNode(node)) {
-    return renderImageNode(node, assetMap, sourceId, parent, 'pr-replacement');
+    return renderImageNode(node, assetMap, sourceId, parent, 'pr-replacement', options);
   }
 
   if (node.type === 'text') {
-    return `<div class="pr-node pr-text" data-source="${sourceId}" ${textMetricsAttributes(node)} style="${textStyle(node, parent)}">${renderTextContent(node)}</div>`;
+    return `<div class="pr-node pr-text" data-source="${sourceId}" ${textMetricsAttributes(node)} style="${textStyle(node, parent, options)}">${renderTextContent(node)}</div>`;
   }
 
   if (hasMask(node)) {
-    return renderMaskedGroup(node, assetMap, sourceId, parent);
+    return renderMaskedGroup(node, assetMap, sourceId, parent, options);
   }
 
   if (node.type === 'image') {
-    return renderImageNode(node, assetMap, sourceId, parent);
+    return renderImageNode(node, assetMap, sourceId, parent, '', options);
   }
 
   if (node.type === 'shape') {
     if (node.path?.type === 'path') {
-      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node, parent)}"><path d="${escapeHtml(svgPathD(node.path))}" ${svgPathAttributes(node)} /></svg>`;
+      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node, parent, options)}"><path d="${escapeHtml(svgPathD(node.path))}" ${svgPathAttributes(node)} /></svg>`;
     }
-    return `<div class="pr-node pr-shape" data-source="${sourceId}" style="${visualStyle(node, parent)}"></div>`;
+    return `<div class="pr-node pr-shape" data-source="${sourceId}" style="${visualStyle(node, parent, options)}"></div>`;
   }
 
-  return `<div class="pr-node pr-group" data-source="${sourceId}" style="${visualStyle(node, parent)}pointer-events:none;">${renderTreeChildren(node, assetMap)}</div>`;
+  return `<div class="pr-node pr-group" data-source="${sourceId}"${layoutAttributes(node)} style="${visualStyle(node, parent, options)}pointer-events:none;">${renderTreeChildren(node, assetMap)}</div>`;
 }
 
 function renderHtmlDocument(spec, rootFill, renderedNodes, previewMode) {

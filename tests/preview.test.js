@@ -131,6 +131,66 @@ test('renderHtmlPreview preserves nested layout structure in the main preview', 
   assert.equal(html.indexOf('data-source="card"') < html.indexOf('data-source="card-title"'), true);
 });
 
+test('renderHtmlPreview uses explicit Sketch stack layout hints for semantic flex children', () => {
+  const spec = {
+    metadata: { page: { name: 'Stack Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'toolbar',
+          sourceLayerIds: ['toolbar'],
+          type: 'group',
+          name: 'Toolbar',
+          geometry: { x: 24, y: 80, width: 327, height: 44 },
+          layoutHints: {
+            autoLayout: {
+              mode: 'stack',
+              axis: 'horizontal',
+              spacing: 12,
+              padding: { top: 8, right: 10, bottom: 8, left: 10 }
+            }
+          },
+          children: [
+            {
+              id: 'toolbar-icon',
+              sourceLayerIds: ['toolbar-icon'],
+              type: 'shape',
+              name: 'Icon',
+              shape: 'ellipse',
+              geometry: { x: 34, y: 88, width: 28, height: 28 },
+              styles: { fills: ['#2563eb'] },
+              children: []
+            },
+            {
+              id: 'toolbar-label',
+              sourceLayerIds: ['toolbar-label'],
+              type: 'text',
+              name: 'Label',
+              geometry: { x: 74, y: 90, width: 120, height: 24 },
+              styles: { fills: ['#111827'] },
+              text: { content: 'Account', fontSize: 16 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="toolbar"[^>]*data-layout-strategy="flex-row"/);
+  assert.match(html, /data-source="toolbar"[^>]*display:flex;flex-direction:row;gap:12px;padding:8px 10px 8px 10px/);
+  assert.match(html, /data-source="toolbar-icon"[^>]*position:relative;left:auto;top:auto;width:28px;height:28px;flex:0 0 auto/);
+  assert.match(html, /data-source="toolbar-label"[^>]*position:relative;left:auto;top:auto;width:120px;height:24px;flex:0 0 auto/);
+});
+
 test('writeHtmlPreview can emit a debug-only flat preview beside the structured preview', async () => {
   const spec = await exportPageSpec(fixturePath, { adapter: 'html' });
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-debug-flat-'));

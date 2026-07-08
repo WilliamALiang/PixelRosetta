@@ -3892,6 +3892,54 @@ the codegen traversal became structured and parent-relative.
 
 ---
 
+### Task 29 [P0]: Preview Stack-Hint Semantic Flex Rendering
+
+**Purpose:** Move `preview.html` beyond nested absolute-only evidence when the
+source Sketch data contains explicit stack/autolayout hints. The preview should
+not guess flex/grid for ambiguous designs, but it should use the source-provided
+layout contract when it exists.
+
+- [x] **Step 1: Add failing preview test**
+
+Coverage:
+
+- a group with `layoutHints.autoLayout.mode: "stack"` and horizontal axis must
+  include `data-layout-strategy="flex-row"`;
+- the stack container must render `display:flex`, matching direction, gap, and
+  padding;
+- direct children of the stack container must render as flex items instead of
+  child absolute layers.
+
+- [x] **Step 2: Implement bounded stack preview rendering**
+
+Implementation:
+
+- added preview-only stack hint detection for horizontal and vertical Sketch
+  stack layouts;
+- kept the stack container itself positioned with parent-relative geometry so
+  the page-level visual placement remains stable;
+- rendered direct children of explicit stack containers with relative flex-item
+  geometry;
+- left ambiguous, overlapping, or freeform nodes on parent-relative absolute
+  coordinates.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --test tests/preview.test.js --test-name-pattern "renderHtmlPreview uses explicit Sketch stack layout hints"
+node --test tests/cli.test.js tests/mcp.test.js tests/mcp-server.test.js
+node --check src/render/html-preview.js
+```
+
+Observed: the new test first failed because preview groups ignored
+`layoutHints.autoLayout` and rendered all children as absolute nodes. It passed
+after explicit stack containers began emitting `data-layout-strategy` and flex
+item children. CLI and MCP preview tests remained green.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:
