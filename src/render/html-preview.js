@@ -296,6 +296,24 @@ function relativeNode(node, origin) {
   };
 }
 
+function relativeTree(node, origin) {
+  return {
+    ...relativeNode(node, origin),
+    children: (node.children ?? []).map((child) => relativeTree(child, origin))
+  };
+}
+
+function maskedContentNodes(node, mask) {
+  const contentRoot = {
+    ...node,
+    opacity: 1,
+    children: (node.children ?? [])
+      .filter((child) => child.visible !== false && child.mask !== true)
+      .map((child) => relativeTree(child, mask.geometry))
+  };
+  return flattenNodes(contentRoot).sort((left, right) => (left.paintOrder ?? 0) - (right.paintOrder ?? 0));
+}
+
 function maskRadiusStyle(mask) {
   if (mask.shape === 'ellipse') {
     return 'border-radius:50%;';
@@ -323,9 +341,8 @@ function renderMaskedGroup(node, assetMap, sourceId) {
     return '';
   }
 
-  const content = (node.children ?? [])
-    .filter((child) => child.visible !== false && child.mask !== true)
-    .map((child) => renderNode(relativeNode(child, mask.geometry), assetMap))
+  const content = maskedContentNodes(node, mask)
+    .map((child) => renderNode(child, assetMap))
     .join('\n');
 
   return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask)}">${content}</div>`;

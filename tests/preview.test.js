@@ -23,6 +23,7 @@ import {
   sketchArchiveWithMultiplyBlend,
   sketchArchiveWithMultipleBorders,
   sketchArchiveWithMultipleFills,
+  sketchArchiveWithOffsetArtboard,
   sketchArchiveWithOpenLinePath,
   sketchArchiveWithOval,
   sketchArchiveWithPaintOrderOverlay,
@@ -76,6 +77,19 @@ test('renderHtmlPreview renders Sketch artboard background color on the canvas',
   assert.match(html, /\.pr-canvas\{[^}]*background:#f8fafc/);
 });
 
+test('renderHtmlPreview normalizes nonzero Sketch artboard origins into the preview canvas', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-offset-artboard-source-'));
+  const sketchPath = join(sketchDir, 'offset.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOffsetArtboard());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.deepEqual(spec.layoutTree.geometry, { x: 0, y: 0, width: 375, height: 812 });
+  assert.match(html, /data-source="offset-title"[^>]*left:24px;top:96px;width:180px;height:24px/);
+  assert.doesNotMatch(html, /data-source="offset-title"[^>]*left:-379px;top:-1445px/);
+});
+
 test('renderHtmlPreview renders Sketch oval shape groups as ellipses', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-oval-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');
@@ -101,6 +115,65 @@ test('renderHtmlPreview clips masked Sketch bitmap groups', async () => {
   assert.match(html, /data-source="masked-avatar"[^>]*left:1280px;top:320px;width:72px;height:72px;opacity:1;overflow:hidden;border-radius:50%/);
   assert.match(html, /data-source="masked-avatar-photo"[^>]*left:-12px;top:0px;width:96px;height:72px/);
   assert.doesNotMatch(html, /data-source="masked-avatar-mask"/);
+});
+
+test('renderHtmlPreview renders nested descendants inside masked Sketch groups', () => {
+  const spec = {
+    metadata: { page: { name: 'Nested Mask Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: {},
+      children: [
+        {
+          id: 'masked-shell',
+          sourceLayerIds: ['masked-shell'],
+          type: 'group',
+          geometry: { x: 0, y: 0, width: 375, height: 812 },
+          styles: {},
+          children: [
+            {
+              id: 'masked-shell-mask',
+              sourceLayerIds: ['masked-shell-mask'],
+              type: 'shape',
+              mask: true,
+              geometry: { x: 0, y: 0, width: 375, height: 812 },
+              styles: { radius: 0 },
+              children: []
+            },
+            {
+              id: 'masked-shell-content',
+              sourceLayerIds: ['masked-shell-content'],
+              type: 'group',
+              geometry: { x: 0, y: 0, width: 375, height: 812 },
+              styles: {},
+              children: [
+                {
+                  id: 'masked-title',
+                  sourceLayerIds: ['masked-title'],
+                  type: 'text',
+                  name: 'Masked Title',
+                  geometry: { x: 40, y: 397, width: 252, height: 84 },
+                  styles: { fills: ['#ffffff'] },
+                  text: { content: '连接人与人之间的世界', fontSize: 24 },
+                  children: []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /class="pr-node pr-mask-group" data-source="masked-shell"/);
+  assert.match(html, /data-source="masked-title"[^>]*left:40px;top:397px;width:252px;height:84px/);
+  assert.match(html, />连接人与人之间的世界<\/div>/);
 });
 
 test('renderHtmlPreview renders expanded Sketch symbol instances', async () => {

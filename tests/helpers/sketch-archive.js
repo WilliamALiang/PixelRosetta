@@ -1305,6 +1305,50 @@ export function sketchArchiveWithSliceSheetFirst() {
   ], 8);
 }
 
+export function sketchArchiveWithOffsetArtboard() {
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-offset',
+    name: 'Offset Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-offset',
+        name: 'Offset Login',
+        frame: { x: -403, y: -1541, width: 375, height: 812 },
+        layers: [
+          {
+            _class: 'text',
+            do_objectID: 'offset-title',
+            name: 'Offset Title',
+            frame: { x: 24, y: 96, width: 180, height: 24 },
+            attributedString: {
+              string: '欢迎登录',
+              attributes: [
+                {
+                  location: 0,
+                  length: 4,
+                  attributes: {
+                    MSAttributedStringFontAttribute: {
+                      attributes: { name: 'Inter-Medium', size: 16 }
+                    }
+                  }
+                }
+              ]
+            },
+            layers: []
+          }
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-offset']))],
+    ['pages/page-offset.json', JSON.stringify(page)]
+  ], 8);
+}
+
 export function sketchArchiveWithBitmap() {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],

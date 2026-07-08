@@ -1205,6 +1205,13 @@ function resourceMetadata(resourceArtboards) {
   };
 }
 
+function artboardLocalOffset(artboard) {
+  return {
+    x: -(artboard.frame?.x ?? 0),
+    y: -(artboard.frame?.y ?? 0)
+  };
+}
+
 async function readSketchArchive(absolutePath, options = {}) {
   const entries = await readZipEntries(absolutePath);
   const document = parseJsonEntry(entries, 'document.json');
@@ -1214,9 +1221,9 @@ async function readSketchArchive(absolutePath, options = {}) {
 
   const symbolMasters = collectSymbolMasters(document, entries);
   const diagnostics = [];
-  const root = convertLayer(artboard, { x: 0, y: 0 }, 0, { symbolMasters, diagnostics });
+  const root = convertLayer(artboard, artboardLocalOffset(artboard), 0, { symbolMasters, diagnostics });
   const resourceRoots = resourceArtboards.map((resourceArtboard, index) => (
-    convertLayer(resourceArtboard, { x: 0, y: 0 }, index, { symbolMasters, diagnostics })
+    convertLayer(resourceArtboard, artboardLocalOffset(resourceArtboard), index, { symbolMasters, diagnostics })
   ));
   const assets = uniqueAssets([
     ...collectAssets(root, entries),
