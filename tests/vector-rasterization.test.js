@@ -242,6 +242,32 @@ test('renderVectorResourceSvg converts Sketch outer shadows into SVG drop-shadow
   assert.match(svg, /<rect[^>]*filter="url\(#pr-filter-1\)"/);
 });
 
+test('renderVectorResourceSvg converts Sketch inner shadows into SVG inset-shadow filters', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Inset Field',
+    geometry: { x: 0, y: 0, width: 96, height: 48 },
+    children: [{
+      type: 'shape',
+      shape: 'rectangle',
+      name: 'Field Shape',
+      geometry: { x: 8, y: 8, width: 80, height: 32 },
+      styles: {
+        fills: ['#ffffff'],
+        radius: 8,
+        innerShadows: [{ x: 0, y: 2, blur: 8, spread: 0, color: '#00000040' }]
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<filter id="pr-filter-1" x="-50%" y="-50%" width="200%" height="200%">/);
+  assert.match(svg, /<feOffset dx="0" dy="2" result="pr-inner-shadow-offset-1"\/>/);
+  assert.match(svg, /<feGaussianBlur in="pr-inner-shadow-offset-1" stdDeviation="8" result="pr-inner-shadow-blur-1"\/>/);
+  assert.match(svg, /<feComposite in="SourceGraphic" in2="pr-inner-shadow-blur-1" operator="out" result="pr-inner-shadow-cutout-1"\/>/);
+  assert.match(svg, /<feFlood flood-color="#000000" flood-opacity="0\.251" result="pr-inner-shadow-color-1"\/>/);
+  assert.match(svg, /<rect[^>]*filter="url\(#pr-filter-1\)"/);
+});
+
 test('renderVectorResourceSvg preserves parent group opacity around vector children', () => {
   const svg = renderVectorResourceSvg({
     name: 'Dimmed Icon',

@@ -179,6 +179,23 @@ function svgDropShadowEffect(shadow = {}) {
   return `<feDropShadow dx="${number(shadow.x, 0)}" dy="${number(shadow.y, 0)}" stdDeviation="${number(shadow.blur, 0)}" flood-color="${escapeXml(paint.color)}"${opacity}/>`;
 }
 
+function svgInnerShadowEffect(shadow = {}, index = 0) {
+  if (!shadow.color) {
+    return null;
+  }
+  const suffix = index + 1;
+  const paint = normalizeStopColor(shadow.color);
+  const opacity = paint.opacity === undefined ? '' : ` flood-opacity="${escapeXml(paint.opacity)}"`;
+  return [
+    `<feOffset dx="${number(shadow.x, 0)}" dy="${number(shadow.y, 0)}" result="pr-inner-shadow-offset-${suffix}"/>`,
+    `<feGaussianBlur in="pr-inner-shadow-offset-${suffix}" stdDeviation="${number(shadow.blur, 0)}" result="pr-inner-shadow-blur-${suffix}"/>`,
+    `<feComposite in="SourceGraphic" in2="pr-inner-shadow-blur-${suffix}" operator="out" result="pr-inner-shadow-cutout-${suffix}"/>`,
+    `<feFlood flood-color="${escapeXml(paint.color)}"${opacity} result="pr-inner-shadow-color-${suffix}"/>`,
+    `<feComposite in="pr-inner-shadow-color-${suffix}" in2="pr-inner-shadow-cutout-${suffix}" operator="in" result="pr-inner-shadow-mask-${suffix}"/>`,
+    `<feComposite in="pr-inner-shadow-mask-${suffix}" in2="SourceGraphic" operator="over"/>`
+  ].join('');
+}
+
 function svgBlurEffect(blur = {}) {
   const blurType = String(blur.type ?? 'gaussian').toLowerCase();
   if (blurType === 'background' || blurType === 'none') {
@@ -197,6 +214,7 @@ function svgFilterAttribute(node, context) {
   }
   const effects = [
     ...(node.styles?.shadows ?? []).map(svgDropShadowEffect),
+    ...(node.styles?.innerShadows ?? []).map(svgInnerShadowEffect),
     svgBlurEffect(node.styles?.blur)
   ].filter(Boolean);
   if (effects.length === 0) {

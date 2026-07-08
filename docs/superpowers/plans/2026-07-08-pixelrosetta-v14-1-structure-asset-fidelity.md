@@ -245,6 +245,19 @@
   occurrences in `preview.html`, 64 generated PNG files under
   `assets/generated`, 56 rendered `<img>` nodes, 9 `pr-mask-group` nodes,
   `resourceBindings.renderVector: 0`, and `resourceBindings.unavailable: 0`.
+- Latest vector-raster inner-shadow verification: `node --test
+  tests/vector-rasterization.test.js --test-name-pattern "inner shadows"` first
+  failed because the intermediate raster SVG did not emit an inner-shadow
+  filter, then passed after translating Sketch `innerShadows` into SVG
+  offset/blur/composite/flood primitives before PNG generation. Broader
+  `node --test tests/vector-rasterization.test.js tests/preview.test.js
+  tests/sketch.test.js tests/pipeline.test.js tests/dom-fidelity.test.js` PASS
+  with 120/120 tests. Real preview command `node src/cli.js preview
+  docs/公司app.sketch --profile default --artboard-name 首页备份 --out
+  /tmp/pixelrosetta-inner-shadow-check` emitted empty diagnostics, no `<svg>`
+  occurrences in `preview.html`, 64 generated PNG files under
+  `assets/generated`, 56 rendered `<img>` nodes, 9 `pr-mask-group` nodes,
+  `resourceBindings.renderVector: 0`, and `resourceBindings.unavailable: 0`.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-mask-safe-check`, emitted empty diagnostics, and
   produced image-slice output for safe small page-local vector/shape groups
@@ -325,6 +338,10 @@
 - Completed and test-backed in this continuation: vector raster fallback now
   preserves parent group opacity with internal SVG group wrappers, preventing
   generated PNG/image slices from losing inherited opacity.
+- Completed and test-backed in this continuation: vector raster fallback now
+  translates Sketch inner shadows into internal SVG inset-shadow filter
+  primitives, preserving inner-shadow vector/image-slice output while keeping
+  the public preview free of generated SVG nodes.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -1871,6 +1888,10 @@ Observed:
 - Vector raster fallback now preserves parent group opacity with internal SVG
   group wrappers before rasterization, preventing generated PNG/image slices
   from losing inherited opacity.
+- Vector raster fallback now translates Sketch inner shadows into internal SVG
+  inset-shadow primitives before rasterization, preserving inner-shadow vector
+  slices while the public preview remains PNG/image output instead of generated
+  SVG.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.
