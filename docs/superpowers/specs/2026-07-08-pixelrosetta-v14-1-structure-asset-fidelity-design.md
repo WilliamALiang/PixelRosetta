@@ -397,9 +397,10 @@ implementation to be added without changing Page Spec semantics.
   The boundary must report `css-object-fit-sufficient` when no physical bitmap
   operation is required, even if a future `sharp` provider is available. It
   must not report non-`sharp` providers as `sharp` processing.
-- Add `@resvg/resvg-js` only when vector-only slices block real icon fidelity
-  and generated raster fallback is explicitly accepted as generated,
-  non-designer-provided output.
+- Promote `@resvg/resvg-js` only when vector-only cut slices block high-value
+  icons or logos. Generated PNGs must be marked `generated: true`, and the
+  boundary must not report non-`@resvg/resvg-js` providers as resvg output or
+  designer-provided cut assets.
 - Add `fontkit` only after text mismatch reports identify font metrics, glyph
   bounds, or line-height correction as a top source of visual error.
 - Add `pixelmatch` only after structured preview screenshot capture is stable

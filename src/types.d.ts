@@ -416,7 +416,7 @@ export type OptionalFidelityProviderName =
   | 'computerVision';
 
 export interface OptionalFidelityCapability {
-  available: false;
+  available: boolean;
   packageName: string;
 }
 
@@ -441,6 +441,14 @@ export interface BitmapProcessingDecision {
     | 'sharp-available'
     | string;
   operations?: BitmapProcessingOperation[];
+}
+
+export interface VectorRasterizationDecision {
+  resourceLayerId?: string;
+  decision: 'unavailable' | 'generate-raster-fallback' | string;
+  provider: 'none' | '@resvg/resvg-js' | string;
+  reason: 'resvg-unavailable-vector-only-slice' | 'resvg-available-vector-only-slice' | string;
+  generated?: true;
 }
 
 export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
@@ -1434,6 +1442,10 @@ export function planBitmapProcessing(options?: {
   targetGeometry?: Record<string, unknown>;
   provider?: OptionalFidelityCapability | Record<string, unknown>;
 }): BitmapProcessingDecision;
+export function planVectorRasterization(options?: {
+  resourceLayerId?: string;
+  provider?: OptionalFidelityCapability | Record<string, unknown>;
+}): VectorRasterizationDecision;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
