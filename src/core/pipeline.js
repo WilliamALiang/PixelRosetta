@@ -29,6 +29,7 @@ export {
   OPTIONAL_FIDELITY_PROVIDER_PACKAGES,
   optionalFidelityCapabilities
 } from '../visual/fidelity-providers.js';
+export { planBitmapProcessing } from '../visual/bitmap-processing.js';
 export {
   matchResourceCandidates,
   normalizeResourceName,

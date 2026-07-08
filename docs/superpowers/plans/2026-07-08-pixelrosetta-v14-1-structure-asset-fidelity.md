@@ -23,11 +23,12 @@
 
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
 - Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
-- Full verification observed for this continuation: `npm test` PASS with 472/472 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Full verification observed for this continuation: `npm test` PASS with 477/477 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
 - Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
-- Not completed: Task 9 through Task 13 optional provider follow-up boundaries.
+- Completed and test-backed in this continuation: Task 9 optional bitmap processing boundary.
+- Not completed: Task 10 through Task 13 optional provider follow-up boundaries.
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
@@ -1671,7 +1672,7 @@ Observed:
 
 - `node --test tests/resource-matching.test.js tests/pipeline.test.js tests/sketch.test.js`: PASS with 51/51 tests.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/importers/resource-matching.js src/core/pipeline.js src/types.d.ts tests/resource-matching.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
@@ -1685,16 +1686,17 @@ git commit -m "feat: add resource matching provider boundary"
 **Files:**
 - Create: `src/visual/bitmap-processing.js`
 - Test: `tests/bitmap-processing.test.js`
-- Modify: `src/render/html-preview.js`
 - Modify: `src/codegen/vue.js`
+- Modify: `src/core/pipeline.js`
 - Modify: `src/types.d.ts`
 
 **Interfaces:**
 - Consumes: design bitmap assets and target node geometry.
-- Produces: bitmap processing decisions.
+- Produces: bitmap processing decisions for asset policy reports and future renderer/codegen processing.
+- Does not claim pixel processing unless a real bitmap source and an explicit crop, resize, or composite operation are present.
 - Leaves `sharp` uninstalled by default.
 
-- [ ] **Step 1: Write the failing bitmap processing test**
+- [x] **Step 1: Write the failing bitmap processing test**
 
 Create `tests/bitmap-processing.test.js`:
 
@@ -1706,7 +1708,11 @@ import { planBitmapProcessing } from '../src/visual/bitmap-processing.js';
 
 test('planBitmapProcessing keeps original bitmap when sharp is unavailable', () => {
   const decision = planBitmapProcessing({
-    asset: { id: 'asset-hero', width: 800, height: 600 },
+    asset: {
+      id: 'asset-hero',
+      path: 'assets/hero.png',
+      sourceRect: { x: 10, y: 20, width: 400, height: 300 }
+    },
     targetGeometry: { width: 200, height: 150 },
     provider: { available: false, packageName: 'sharp' }
   });
@@ -1715,29 +1721,61 @@ test('planBitmapProcessing keeps original bitmap when sharp is unavailable', () 
     assetId: 'asset-hero',
     action: 'use-original',
     provider: 'css-object-fit',
-    reason: 'sharp-unavailable'
+    reason: 'sharp-unavailable',
+    operations: [{ type: 'crop', x: 10, y: 20, width: 400, height: 300 }]
   });
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `node --test tests/bitmap-processing.test.js`
 
 Expected: FAIL because the module does not exist.
 
-- [ ] **Step 3: Implement default bitmap processing planner**
+- [x] **Step 3: Implement default bitmap processing planner**
 
-Create `src/visual/bitmap-processing.js`:
+Create `src/visual/bitmap-processing.js`. The planner must:
+
+- normalize `cropRect`, `sourceRect`, or `sliceRect` into crop operations;
+- only add resize operations when the asset explicitly asks for physical resize;
+- only add composite operations when the asset explicitly asks for physical composite;
+- return `bitmap-source-missing` when no real bitmap source exists;
+- return `css-object-fit-sufficient` when CSS image rendering is enough;
+- return `sharp-unavailable` only when physical operations are required but `sharp` is unavailable.
+- reject non-`sharp` providers instead of reporting them as `sharp` processing.
 
 ```js
-export function planBitmapProcessing({ asset, provider }) {
-  if (!provider?.available) {
+export function planBitmapProcessing({ asset = {}, targetGeometry = {}, provider = {} } = {}) {
+  const operations = collectBitmapOperations(asset, targetGeometry);
+
+  if (!hasBitmapSource(asset)) {
     return {
       assetId: asset.id,
       action: 'use-original',
       provider: 'css-object-fit',
-      reason: 'sharp-unavailable'
+      reason: 'bitmap-source-missing',
+      operations
+    };
+  }
+
+  if (operations.length === 0) {
+    return {
+      assetId: asset.id,
+      action: 'use-original',
+      provider: 'css-object-fit',
+      reason: 'css-object-fit-sufficient',
+      operations
+    };
+  }
+
+  if (!provider.available) {
+    return {
+      assetId: asset.id,
+      action: 'use-original',
+      provider: 'css-object-fit',
+      reason: 'sharp-unavailable',
+      operations
     };
   }
 
@@ -1745,12 +1783,13 @@ export function planBitmapProcessing({ asset, provider }) {
     assetId: asset.id,
     action: 'process-bitmap',
     provider: 'sharp',
-    reason: 'sharp-available'
+    reason: 'sharp-available',
+    operations
   };
 }
 ```
 
-- [ ] **Step 4: Add sharp promotion note**
+- [x] **Step 4: Add sharp promotion note**
 
 In the dependency decision record, state:
 
@@ -1758,18 +1797,24 @@ In the dependency decision record, state:
 Promote `sharp` only after a fixture proves a design bitmap must be physically
 cropped, resized, or composited before preview and Vue output can match the
 Sketch page. CSS `object-fit` remains the default when it is visually adequate.
+The v14.1 boundary reports `css-object-fit-sufficient` when no physical bitmap
+operation is required, even if a future `sharp` provider is available.
 ```
 
-- [ ] **Step 5: Run focused tests**
+- [x] **Step 5: Run focused tests**
 
 Run: `node --test tests/bitmap-processing.test.js tests/preview.test.js tests/vue-codegen.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+Observed:
+
+- `node --test tests/bitmap-processing.test.js tests/preview.test.js tests/vue-codegen.test.js`: PASS with 73/73 tests.
+
+- [x] **Step 6: Commit**
 
 ```bash
-git add src/visual/bitmap-processing.js src/render/html-preview.js src/codegen/vue.js src/types.d.ts tests/bitmap-processing.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
+git add src/visual/bitmap-processing.js src/codegen/vue.js src/core/pipeline.js src/types.d.ts tests/bitmap-processing.test.js tests/vue-codegen.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
 git commit -m "feat: add bitmap processing provider boundary"
 ```
 

@@ -33,6 +33,8 @@ import { semanticTreeFromPageSpec } from './binding/semantic.js';
 import { buildStyleStrategyReport } from './binding/style-strategy.js';
 import { analyzeThemeDelta, projectThemeForAdapter, resolveEffectiveTheme } from './binding/theme.js';
 import { compileThemeStrategy } from './binding/theme-compiler.js';
+import { planBitmapProcessing } from '../visual/bitmap-processing.js';
+import { optionalFidelityCapabilities } from '../visual/fidelity-providers.js';
 
 const builtInAdapters = [antDesignVueAdapter, vantAdapter];
 
@@ -166,6 +168,8 @@ function buildAssetPolicyReport(spec) {
   const bindingByPageLayerId = new Map(
     (spec.resourceBindings ?? []).map((binding) => [binding.pageLayerId, binding])
   );
+  const assetsById = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
+  const bitmapProcessor = optionalFidelityCapabilities().bitmapProcessor;
   const decisions = [];
   const visit = (node) => {
     if (!node || node.visible === false) {
@@ -174,6 +178,10 @@ function buildAssetPolicyReport(spec) {
     if (node.asset?.replacement) {
       const pageLayerId = sourceId(node);
       const binding = bindingByPageLayerId.get(pageLayerId);
+      const asset = {
+        ...(assetsById.get(node.asset.id) ?? {}),
+        ...node.asset
+      };
       decisions.push({
         nodeId: node.id,
         sourceLayerIds: node.sourceLayerIds ?? [],
@@ -183,6 +191,11 @@ function buildAssetPolicyReport(spec) {
         reason: binding?.decision === 'use-asset'
           ? 'replacement-resource-binding'
           : 'replacement-design-asset',
+        bitmapProcessing: planBitmapProcessing({
+          asset,
+          targetGeometry: node.geometry,
+          provider: bitmapProcessor
+        }),
         ...(binding ? {
           resourceLayerId: binding.resourceLayerId,
           resourceArtboardId: binding.resourceArtboardId,

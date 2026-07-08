@@ -160,6 +160,8 @@ test('generateVueUi preserves replacement assets as design image leaves', async 
   assert.equal(report.assetPolicy.decisions[0].nodeId, 'layout-page-logo');
   assert.equal(report.assetPolicy.decisions[0].decision, 'use-design-asset');
   assert.equal(report.assetPolicy.decisions[0].reason, 'replacement-resource-binding');
+  assert.equal(report.assetPolicy.decisions[0].bitmapProcessing.provider, 'css-object-fit');
+  assert.equal(report.assetPolicy.decisions[0].bitmapProcessing.reason, 'css-object-fit-sufficient');
 });
 
 test('generateVueUi writes responsive layout inference into generation report', async () => {

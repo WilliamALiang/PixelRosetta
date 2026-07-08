@@ -390,9 +390,13 @@ implementation to be added without changing Page Spec semantics.
 - Promote `rbush` only when `resource-bindings-report.json` shows more than
   200 resource candidates or when geometric nearest-neighbor matching is needed
   after strict name/size matching fails on real files.
-- Add `sharp` only when at least one test fixture proves a resource bitmap must
-  be cropped, resized, or composited to match a page node and CSS
-  `object-fit`/sizing cannot reproduce it without visible loss.
+- Promote `sharp` only after a fixture proves a design bitmap must be
+  physically cropped, resized, or composited before preview and Vue output can
+  match the Sketch page. CSS `object-fit` remains the default when it is
+  visually adequate.
+  The boundary must report `css-object-fit-sufficient` when no physical bitmap
+  operation is required, even if a future `sharp` provider is available. It
+  must not report non-`sharp` providers as `sharp` processing.
 - Add `@resvg/resvg-js` only when vector-only slices block real icon fidelity
   and generated raster fallback is explicitly accepted as generated,
   non-designer-provided output.

@@ -422,6 +422,27 @@ export interface OptionalFidelityCapability {
 
 export type OptionalFidelityCapabilityMap = Record<OptionalFidelityProviderName, OptionalFidelityCapability>;
 
+export interface BitmapProcessingOperation {
+  type: 'crop' | 'resize' | 'composite' | string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+}
+
+export interface BitmapProcessingDecision {
+  assetId?: string;
+  action: 'use-original' | 'process-bitmap' | string;
+  provider: 'css-object-fit' | 'sharp' | string;
+  reason:
+    | 'bitmap-source-missing'
+    | 'css-object-fit-sufficient'
+    | 'sharp-unavailable'
+    | 'sharp-available'
+    | string;
+  operations?: BitmapProcessingOperation[];
+}
+
 export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
   names?: {
     preview?: string;
@@ -842,6 +863,7 @@ export interface VueAssetPolicyDecision extends SourceTrace {
   path?: string;
   decision: 'use-design-asset' | string;
   reason: 'replacement-resource-binding' | 'replacement-design-asset' | string;
+  bitmapProcessing?: BitmapProcessingDecision;
   resourceLayerId?: string;
   resourceArtboardId?: string;
   confidence?: number | null;
@@ -1407,6 +1429,11 @@ export function writePreviewArtifacts(
   options?: WritePreviewArtifactsOptions
 ): Promise<WritePreviewArtifactsResult>;
 export function optionalFidelityCapabilities(): OptionalFidelityCapabilityMap;
+export function planBitmapProcessing(options?: {
+  asset?: Record<string, unknown>;
+  targetGeometry?: Record<string, unknown>;
+  provider?: OptionalFidelityCapability | Record<string, unknown>;
+}): BitmapProcessingDecision;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
