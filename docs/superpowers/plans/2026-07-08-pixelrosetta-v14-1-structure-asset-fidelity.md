@@ -535,6 +535,24 @@
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
+- Latest sketchtool direct-vector priority verification: `node --test
+  tests/preview.test.js --test-name-pattern "prefers native design export for
+  standalone page vector paths"` first failed because direct page vector paths
+  still entered the vector rasterizer when a native design export provider was
+  available, then passed after allowing direct vector primitives with
+  design-export features to use native design export before the resvg fallback.
+  Broader targeted `node --test tests/preview.test.js tests/pipeline.test.js
+  tests/sketch.test.js --test-name-pattern "native design export|standalone page
+  vector|design export provider|vector paths|generated image assets"` PASS with
+  105/105 tests. Real sketchtool preview command `node src/cli.js preview
+  docs/公司app.sketch --profile default --artboard-name 首页备份
+  --design-export-provider sketchtool --sketchtool-path
+  /Applications/Sketch.app/Contents/Resources/sketchtool/bin/sketchtool --out
+  /private/tmp/pixelrosetta-native-vector-priority-check` emitted empty
+  diagnostics, `fidelitySummary.totalDiagnostics: 0`, `assetCount: 64`,
+  `nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
+  `assets/generated`, 51 replacement images, and no `<svg>` occurrences in
+  `preview.html`; `npm test` PASS with 542/542 tests.
 
 ---
 
@@ -3150,6 +3168,60 @@ Observed: PASS with `diagnostics: []`, `fidelitySummary.totalDiagnostics: 0`,
 `resourceBindingsSummary.unavailable: 0`,
 `vueGenerationSummary.appAssetImageCount: 47`, and
 `fidelitySummary.totalDiagnostics: 0`; `git diff --check` PASS.
+
+---
+
+### Task 18 [P2]: Prefer Native Export For Direct Page Vectors
+
+**Purpose:** Reduce Lanhu/Sketch preview deltas for icon glyphs and stroked
+vector primitives by using the native design renderer for direct page vector
+nodes when a provider such as `sketchtool` is available, instead of sending
+those nodes through the SVG/resvg fallback.
+
+- [x] **Step 1: Add failing preview regression test**
+
+Coverage:
+
+- standalone page vector paths with both `designExportProvider` and
+  `vectorRasterizer` available must call the native design export provider;
+- the same vector path must not call the vector rasterizer;
+- generated preview HTML must render the vector path as a native replacement
+  PNG under `assets/native`.
+
+- [x] **Step 2: Extend native-export eligibility**
+
+Implementation:
+
+- `shouldExportPageNodeWithDesignProvider()` now allows direct vector
+  primitives as well as structured composites;
+- existing safeguards remain in place: no text descendants, no mask root,
+  bounded geometry, no existing replacement asset, and at least one
+  design-export feature such as a vector path, blur, blend mode, inner shadow,
+  outer shadow, or descendant feature;
+- simple DOM-renderable shapes without those features continue to use the
+  structured DOM/CSS path.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --check src/core/pipeline.js
+node --test tests/preview.test.js --test-name-pattern "prefers native design export for standalone page vector paths"
+node --test tests/preview.test.js tests/pipeline.test.js tests/sketch.test.js --test-name-pattern "native design export|standalone page vector|design export provider|vector paths|generated image assets"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --design-export-provider sketchtool --sketchtool-path /Applications/Sketch.app/Contents/Resources/sketchtool/bin/sketchtool --out /private/tmp/pixelrosetta-native-vector-priority-check
+npm test
+```
+
+Observed: the focused test first failed with empty native-export calls for
+`open-line-path`, then passed. Targeted tests PASS with 105/105 tests. Real
+Sketch smoke emitted empty diagnostics, `fidelitySummary.totalDiagnostics: 0`,
+`resourceBindingsReport.summary.nativeExports: 21`,
+`resourceBindingsReport.summary.renderVector: 0`,
+`resourceBindingsReport.summary.unavailable: 0`, `assetCount: 64`,
+`nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
+`assets/generated`, 51 replacement images, and no `<svg>` occurrences in
+`preview.html`. Full `npm test` PASS with 542/542 tests.
 
 ---
 

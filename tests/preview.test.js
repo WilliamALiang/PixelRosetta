@@ -606,6 +606,48 @@ test('exportPageSpec rasterizes standalone page vector paths as generated image 
   assert.deepEqual(await readFile(join(sketchDir, vectorNode.asset.path)), SKETCH_BITMAP_PNG);
 });
 
+test('exportPageSpec prefers native design export for standalone page vector paths', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-page-vector-native-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOpenLinePath());
+  const nativeBytes = Buffer.from([...SKETCH_BITMAP_PNG, 2]);
+  const nativeCalls = [];
+  const vectorCalls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    assetOutDir: sketchDir,
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return { bytes: nativeBytes, contentType: 'image/png' };
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        vectorCalls.push(input);
+        return { bytes: SKETCH_BITMAP_PNG, contentType: 'image/png' };
+      }
+    }
+  });
+  const html = renderHtmlPreview(spec);
+  const vectorNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'open-line-path');
+
+  assert.ok(nativeCalls.some((call) => call.layerId === 'open-line-path'));
+  assert.ok(nativeCalls.some((call) => call.pageLayerId === 'open-line-path'));
+  assert.deepEqual(vectorCalls, []);
+  assert.equal(vectorNode.asset.nativeExport, true);
+  assert.equal(vectorNode.asset.designExportProvider, 'sketch-native-export');
+  assert.equal(vectorNode.asset.path, 'assets/native/open-line-path.png');
+  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="open-line-path"/);
+  assert.match(html, /src="assets\/native\/open-line-path\.png"/);
+  assert.deepEqual(await readFile(join(sketchDir, vectorNode.asset.path)), nativeBytes);
+});
+
 test('renderHtmlPreview falls back to SVG stroke dasharray when no raster asset exists', () => {
   const html = renderHtmlPreview({
     metadata: { page: { name: 'Dashed Vector Preview' } },

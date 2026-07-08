@@ -969,7 +969,7 @@ function shouldExportPageNodeWithDesignProvider(node, options = {}) {
     node.mask !== true &&
     !containsTextNode(node) &&
     geometryWithinDesignExportBounds(node.geometry, options) &&
-    isStructuredCompositeNode(node) &&
+    (isStructuredCompositeNode(node) || isDirectVectorPrimitive(node)) &&
     hasDesignExportFeature(node);
 }
 
