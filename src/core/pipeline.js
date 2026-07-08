@@ -29,6 +29,7 @@ export { DOM_FIDELITY_MATRIX, FIDELITY_STATUSES, createDomFidelityReport } from 
 export { renderFlatDebugPreview, renderHtmlPreview, writeHtmlPreview } from '../render/html-preview.js';
 export {
   RESOURCE_BINDINGS_REPORT_SCHEMA_VERSION,
+  createDesignExportManifest,
   createResourceBindingsReport,
   writePreviewArtifacts
 } from '../render/preview-artifacts.js';

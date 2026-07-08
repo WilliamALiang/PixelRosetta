@@ -628,6 +628,7 @@ export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
     debugFlatPreview?: string;
     domFidelityReport?: string;
     resourceBindingsReport?: string;
+    designExportManifest?: string;
     referenceArtboard?: string;
   };
   designReferenceProvider?: DesignExportProvider | null;
@@ -638,6 +639,7 @@ export interface WritePreviewArtifactsResult extends WriteHtmlPreviewResult {
   debugFlatPreviewMode?: 'debug-flat';
   domFidelityReportPath: string;
   resourceBindingsReportPath: string;
+  designExportManifestPath?: string;
   referenceArtboardPath?: string;
   fidelitySummary: PreviewFidelitySummary;
   fidelityDiagnostics: DomFidelityDiagnostic[];
@@ -1617,6 +1619,7 @@ export const DOM_FIDELITY_MATRIX: DomFidelityMatrixEntry[];
 export function createDomFidelityReport(spec: AgentPageSpec): DomFidelityReport;
 export function summarizeDomFidelityReport(report: DomFidelityReport): PreviewFidelitySummary;
 export function createResourceBindingsReport(spec: AgentPageSpec): ResourceBindingsReport;
+export function createDesignExportManifest(spec: AgentPageSpec): DesignExportManifest | null;
 export function renderHtmlPreview(spec: AgentPageSpec): string;
 export function renderFlatDebugPreview(spec: AgentPageSpec): string;
 export function writeHtmlPreview(

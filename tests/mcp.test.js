@@ -268,11 +268,15 @@ test('render_ui_preview can use sketchtool as the native design export provider'
     outDir
   });
   const spec = JSON.parse(await readFile(result.structuredContent.pageSpecPath, 'utf8'));
+  const manifest = JSON.parse(await readFile(result.structuredContent.designExportManifestPath, 'utf8'));
   const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
   const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
 
   assert.equal(binding.nativeExport, true);
   assert.equal(binding.designExportProvider, 'sketchtool');
+  assert.equal(result.structuredContent.designExportManifestPath, join(outDir, 'design-export-manifest.json'));
+  assert.equal(manifest.schemaVersion, 'pixelrosetta.design-export-manifest.v1');
+  assert.deepEqual(manifest.assets.map((asset) => asset.path), ['assets/native/resource-product-card.png']);
   assert.deepEqual(loggedArgs[0].slice(0, 3), ['export', 'layers', sketchPath]);
   assert.ok(loggedArgs[0].includes('--item=resource-product-card'));
   assert.ok(loggedArgs[0].includes('--cropped=YES'));

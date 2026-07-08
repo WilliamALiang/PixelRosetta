@@ -6,7 +6,11 @@ import { test } from 'node:test';
 
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { renderFlatDebugPreview, renderHtmlPreview, writeHtmlPreview } from '../src/render/html-preview.js';
-import { createResourceBindingsReport, writePreviewArtifacts } from '../src/render/preview-artifacts.js';
+import {
+  createDesignExportManifest,
+  createResourceBindingsReport,
+  writePreviewArtifacts
+} from '../src/render/preview-artifacts.js';
 import {
   SKETCH_BITMAP_PNG,
   sketchArchiveWithArtboardBackground,
@@ -181,6 +185,66 @@ test('createResourceBindingsReport summarizes structured DOM resource bindings',
   assert.equal(report.summary.generatedAssets, 1);
   assert.equal(report.summary.nativeExports, 1);
   assert.equal(report.summary.coveredByAncestorAsset, 1);
+});
+
+test('createDesignExportManifest writes native resource and page asset mappings', () => {
+  const manifest = createDesignExportManifest({
+    assets: [
+      {
+        id: 'asset-native-card',
+        type: 'image',
+        path: 'assets/native/resource-card.png',
+        nativeExport: true,
+        designExportProvider: 'sketchtool',
+        sourceLayerIds: ['page-card', 'resource-card'],
+        displayScale: 2
+      },
+      {
+        id: 'asset-native-icon',
+        type: 'image',
+        path: 'assets/native/page-icon.png',
+        nativeExport: true,
+        designExportProvider: 'sketchtool',
+        sourceLayerIds: ['page-icon']
+      },
+      {
+        id: 'asset-generated',
+        type: 'image',
+        path: 'assets/generated/vector.png',
+        generated: true,
+        sourceLayerIds: ['vector']
+      }
+    ],
+    resourceBindings: [
+      {
+        decision: 'use-asset',
+        assetId: 'asset-native-card',
+        nativeExport: true,
+        pageLayerId: 'page-card',
+        resourceLayerId: 'resource-card'
+      }
+    ]
+  });
+
+  assert.equal(manifest.schemaVersion, 'pixelrosetta.design-export-manifest.v1');
+  assert.equal(manifest.provider, 'sketchtool');
+  assert.deepEqual(manifest.assets, [
+    {
+      pageLayerId: 'page-card',
+      resourceLayerId: 'resource-card',
+      layerId: 'resource-card',
+      sourceLayerIds: ['page-card', 'resource-card'],
+      path: 'assets/native/resource-card.png',
+      contentType: 'image/png',
+      scale: 2
+    },
+    {
+      layerId: 'page-icon',
+      sourceLayerIds: ['page-icon'],
+      path: 'assets/native/page-icon.png',
+      contentType: 'image/png'
+    }
+  ]);
 });
 
 test('renderHtmlPreview renders Sketch artboard background color on the canvas', async () => {

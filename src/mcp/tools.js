@@ -493,6 +493,7 @@ async function writePageSpecBatchArtifacts(batch, outDir, {
           debugFlatPreview: `debug-flat-preview-${segment}.html`,
           domFidelityReport: `dom-fidelity-report-${segment}.json`,
           resourceBindingsReport: `resource-bindings-report-${segment}.json`,
+          designExportManifest: `design-export-manifest-${segment}.json`,
           referenceArtboard: `reference-artboard-${segment}.png`
         }
       })

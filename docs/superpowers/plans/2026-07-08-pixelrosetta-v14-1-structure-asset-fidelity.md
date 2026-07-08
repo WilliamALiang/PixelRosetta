@@ -590,6 +590,21 @@
   `designExport.emptyRaster` warnings, kept the native background image without
   `transform:rotate(180deg)`, and produced a browser screenshot with the top
   blue background direction restored.
+- Latest portable native-pack verification: targeted `node --test` over
+  `tests/preview.test.js`, `tests/cli.test.js`, and `tests/mcp.test.js` PASS
+  after adding `design-export-manifest.json` as a preview artifact and a
+  `native-pack` CLI wrapper for Sketch-equipped machines. Real Sketch command
+  `node src/cli.js preview docs/公司app.sketch --profile default
+  --artboard-name 首页备份 --out
+  /private/tmp/pixelrosetta-native-manifest-pack-check` wrote
+  `designExportManifestPath`, `referenceArtboardPath`, 52 native manifest
+  entries, and 52 files under `assets/native`; replaying with only
+  `--design-export-manifest
+  /private/tmp/pixelrosetta-native-manifest-pack-check/design-export-manifest.json`
+  succeeded with empty diagnostics. Real `node src/cli.js native-pack
+  docs/公司app.sketch --profile default --artboard-name 首页备份 --out
+  /private/tmp/pixelrosetta-native-pack-command-check` also returned
+  `designExportManifestPath` and `referenceArtboardPath`.
 
 ---
 
@@ -3652,6 +3667,76 @@ rotation, and the generated screenshot showed the top background direction
 restored. Remaining differences against Lanhu-style output are separate
 resource/image fidelity and structure-recognition work, not this double
 transform boundary.
+
+---
+
+### Task 26 [P1]: Portable Native Export Package For Non-Sketch Agents
+
+**Purpose:** Let a Sketch-equipped machine prepare a portable package that an
+agent can use on a machine without Sketch.app or `sketchtool`. The package must
+contain the original `.sketch` file, native PNG exports, a PixelRosetta manifest
+that maps layer ids to those PNGs, and an optional whole-artboard reference PNG.
+This is the same boundary a future Sketch plugin can call without making
+designers understand CLI internals.
+
+- [x] **Step 1: Add failing manifest artifact tests**
+
+Coverage:
+
+- preview artifacts create `design-export-manifest.json` when Page Spec contains
+  native exported assets;
+- resource/cut bindings write `pageLayerId`, `resourceLayerId`, `layerId`,
+  `sourceLayerIds`, `path`, `contentType`, and `scale` when known;
+- standalone page native assets without resource bindings still appear in the
+  manifest with `layerId` and `sourceLayerIds`;
+- CLI and MCP preview results expose `designExportManifestPath`.
+
+- [x] **Step 2: Implement portable manifest writer**
+
+Implementation:
+
+- add `createDesignExportManifest(spec)` beside the existing resource bindings
+  report helpers;
+- write `design-export-manifest.json` only when native assets exist;
+- keep paths relative to the preview output directory, so the manifest and
+  `assets/native` folder can move together;
+- add per-artboard manifest names for batch preview output to avoid collisions.
+
+- [x] **Step 3: Add a convenience CLI entry**
+
+Implementation:
+
+- add `pixelrosetta native-pack <design-file.sketch> --artboard-name <name>
+  --out <dir>`;
+- default `native-pack` to `--design-export-provider sketchtool`, making missing
+  Sketch/sketchtool a clear error instead of a silent non-native fallback;
+- document the Sketch-equipped-machine flow and the no-Sketch replay flow in
+  README.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --check src/render/preview-artifacts.js
+node --check src/cli.js
+node --check src/mcp/tools.js
+node --test tests/preview.test.js --test-name-pattern "createDesignExportManifest|exposes DOM fidelity"
+node --test tests/cli.test.js --test-name-pattern "native-pack|preview can use sketchtool"
+node --test tests/mcp.test.js --test-name-pattern "render_ui_preview can use sketchtool"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-native-manifest-pack-check
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --design-export-manifest /private/tmp/pixelrosetta-native-manifest-pack-check/design-export-manifest.json --out /private/tmp/pixelrosetta-native-manifest-replay-check
+node src/cli.js native-pack docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-native-pack-command-check
+```
+
+Observed: focused preview/CLI/MCP tests passed. Real Sketch preview wrote
+`design-export-manifest.json`, `reference-artboard.png`, 52 native manifest
+entries, and 52 native PNG files. Replaying on the same `.sketch` with only the
+generated manifest succeeded with empty diagnostics, proving the package is
+usable without invoking `sketchtool`. Real `native-pack` also produced
+`designExportManifestPath` and `referenceArtboardPath`; its diagnostics retained
+the known five `designExport.emptyRaster` warnings for transparent native layer
+exports that are rejected before replacement.
 
 ---
 

@@ -164,6 +164,27 @@ node src/cli.js preview docs/company.sketch \
   --out /tmp/pixelrosetta-preview
 ```
 
+For a portable package that another agent can use on a machine without
+Sketch.app, run `native-pack` on the Sketch-equipped machine. It writes the
+same preview artifacts plus `assets/native/*.png`,
+`design-export-manifest.json`, and `reference-artboard.png`:
+
+```bash
+pixelrosetta native-pack docs/company.sketch \
+  --artboard-name "首页备份" \
+  --out /tmp/pixelrosetta-native-pack
+```
+
+Move `/tmp/pixelrosetta-native-pack` together with the original `.sketch` file.
+On the machine without Sketch.app, pass the generated manifest:
+
+```bash
+pixelrosetta preview docs/company.sketch \
+  --artboard-name "首页备份" \
+  --design-export-manifest /tmp/pixelrosetta-native-pack/design-export-manifest.json \
+  --out /tmp/pixelrosetta-preview
+```
+
 For non-default flows, `designExportProvider: "auto"` keeps the same behavior:
 it first uses an explicit manifest when supplied; otherwise it enables
 `sketchtool` only when a safe local path is available. To make missing

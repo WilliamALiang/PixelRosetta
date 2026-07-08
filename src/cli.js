@@ -137,6 +137,7 @@ async function writePageSpecBatchArtifacts(batch, outDir, {
           debugFlatPreview: `debug-flat-preview-${segment}.html`,
           domFidelityReport: `dom-fidelity-report-${segment}.json`,
           resourceBindingsReport: `resource-bindings-report-${segment}.json`,
+          designExportManifest: `design-export-manifest-${segment}.json`,
           referenceArtboard: `reference-artboard-${segment}.png`
         }
       })
@@ -172,6 +173,7 @@ function usage() {
       'pixelrosetta parse <design-file> --artboard-name <name> --out <dir>',
       'pixelrosetta export <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --out <dir>',
       'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --debug-flat-preview --out <dir>',
+      'pixelrosetta native-pack <design-file.sketch> --artboard-name <name> --artboard-selection all-pages|all-artboards --sketchtool-path <path> --out <dir>',
       'pixelrosetta screenshot <preview-html> --out <dir> --width <px> --height <px>',
       'pixelrosetta diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
       'pixelrosetta analyze-diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
@@ -300,6 +302,15 @@ async function previewCommand(args) {
     ...preview,
     diagnostics: spec.diagnostics
   });
+}
+
+async function nativePackCommand(args) {
+  const provider = readFlag(args, '--design-export-provider');
+  const manifest = readFlag(args, '--design-export-manifest');
+  const nativeArgs = provider || manifest
+    ? args
+    : [...args, '--design-export-provider', 'sketchtool'];
+  await previewCommand(nativeArgs);
 }
 
 async function validateCommand(args) {
@@ -628,6 +639,11 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'preview') {
     await previewCommand(args);
+    return;
+  }
+
+  if (command === 'native-pack') {
+    await nativePackCommand(args);
     return;
   }
 
