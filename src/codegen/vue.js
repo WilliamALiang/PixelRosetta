@@ -7,7 +7,6 @@ import {
   escapeAttribute,
   escapeHtml,
   firstFill,
-  flattenNodes,
   nodeCss,
   px,
   renderPlainText,
@@ -44,11 +43,27 @@ function renderVueText(node) {
 function renderVueNode(node) {
   const source = escapeAttribute(sourceId(node));
   const sourceIds = escapeAttribute(sourceIdsAttr(node));
-  const classes = `pr-node ${className(node)}`;
+  const classes = node.asset?.replacement
+    ? `pr-node pr-asset ${className(node)}`
+    : `pr-node ${className(node)}`;
   if (node.asset?.path) {
     return `<img class="${classes}" data-source-id="${source}" data-source-layer-ids="${sourceIds}" src="${escapeAttribute(node.asset.path)}" alt="" />`;
   }
   return `<div class="${classes}" data-source-id="${source}" data-source-layer-ids="${sourceIds}">${renderVueText(node)}</div>`;
+}
+
+function renderableVueNodes(node, nodes = []) {
+  if (!node || node.visible === false) {
+    return nodes;
+  }
+  nodes.push(node);
+  if (node.asset?.replacement) {
+    return nodes;
+  }
+  for (const child of node.children ?? []) {
+    renderableVueNodes(child, nodes);
+  }
+  return nodes;
 }
 
 function designTokensForBinding(spec) {
@@ -120,6 +135,9 @@ function collectAssetUsages(node, assetsById, usages = []) {
       ratio: Math.max(widthRatio, heightRatio)
     });
   }
+  if (node?.asset?.replacement) {
+    return usages;
+  }
   for (const child of node?.children ?? []) {
     collectAssetUsages(child, assetsById, usages);
   }
@@ -141,6 +159,47 @@ function buildAssetReport(spec) {
     schemaVersion: 'pixelrosetta.asset-report.v1',
     assets,
     oversized
+  };
+}
+
+function buildAssetPolicyReport(spec) {
+  const bindingByPageLayerId = new Map(
+    (spec.resourceBindings ?? []).map((binding) => [binding.pageLayerId, binding])
+  );
+  const decisions = [];
+  const visit = (node) => {
+    if (!node || node.visible === false) {
+      return;
+    }
+    if (node.asset?.replacement) {
+      const pageLayerId = sourceId(node);
+      const binding = bindingByPageLayerId.get(pageLayerId);
+      decisions.push({
+        nodeId: node.id,
+        sourceLayerIds: node.sourceLayerIds ?? [],
+        assetId: node.asset.id,
+        path: node.asset.path,
+        decision: 'use-design-asset',
+        reason: binding?.decision === 'use-asset'
+          ? 'replacement-resource-binding'
+          : 'replacement-design-asset',
+        ...(binding ? {
+          resourceLayerId: binding.resourceLayerId,
+          resourceArtboardId: binding.resourceArtboardId,
+          confidence: binding.confidence ?? null
+        } : {})
+      });
+      return;
+    }
+    for (const child of node.children ?? []) {
+      visit(child);
+    }
+  };
+
+  visit(spec.layoutTree);
+  return {
+    schemaVersion: 'pixelrosetta.asset-policy.v1',
+    decisions
   };
 }
 
@@ -234,7 +293,7 @@ function renderBoundNode(decision) {
 
 function renderTemplate(spec, { bindingReport = null } = {}) {
   const root = spec.layoutTree;
-  const nodes = (root.children ?? []).flatMap(flattenNodes);
+  const nodes = (root.children ?? []).flatMap((node) => renderableVueNodes(node));
   const renderedNodes = bindingReport?.decisions?.length
     ? bindingReport.decisions.map((decision) => renderBoundNode(decision))
     : nodes.map((node) => renderVueNode(node));
@@ -252,7 +311,7 @@ function renderScript(imports = '') {
 function renderStyle(spec, { responsiveCssBlocks = [] } = {}) {
   const root = spec.layoutTree;
   const rootFill = firstFill(root) ?? '#ffffff';
-  const nodes = (root.children ?? []).flatMap(flattenNodes);
+  const nodes = (root.children ?? []).flatMap((node) => renderableVueNodes(node));
   const css = [
     cssBlock('.pr-page', [
       'position: relative;',
@@ -341,6 +400,7 @@ export async function generateVueUi(spec, {
   const themeCompilerReportPath = join(outDir, 'theme-compiler-report.json');
   const diagnostics = [...(spec.diagnostics ?? [])];
   const assetReport = buildAssetReport(spec);
+  const assetPolicy = buildAssetPolicyReport(spec);
   const responsiveLayout = inferPageResponsiveLayout(spec);
   const responsiveCssReport = responsiveCss
     ? buildResponsiveCss({ pageSpec: spec, responsiveLayout })
@@ -378,7 +438,8 @@ export async function generateVueUi(spec, {
       ...responsiveBreakpointReport,
       enabled: Boolean(responsiveBreakpoints)
     },
-    assetReport
+    assetReport,
+    assetPolicy
   });
   const config = normalizeBindingConfig(componentBindingConfig ?? {
     componentLibraries: [

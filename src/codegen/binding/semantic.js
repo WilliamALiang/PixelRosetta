@@ -195,6 +195,9 @@ export function semanticTreeFromPageSpec(spec, { includeRoot = false, filterNois
     if (filterNoise && !visible) {
       return [];
     }
+    if (node.asset?.replacement) {
+      return [node];
+    }
     return [node, ...(node.children ?? []).flatMap((child) => flatten(child, visible))];
   };
   const entryNodes = includeRoot ? [spec.layoutTree].filter(Boolean) : spec.layoutTree?.children ?? [];

@@ -27,7 +27,8 @@
     "test:codegen": "node --test tests/codegen.test.js",
     "test:evaluation": "node --test tests/evaluation.test.js",
     "golden:update": "node scripts/update-goldens.mjs --manifest fixtures/evaluation/manifest.json --out fixtures/evaluation/goldens",
-    "smoke:agent": "node scripts/smoke-agent.mjs"
+    "smoke:agent": "node scripts/smoke-agent.mjs",
+    "smoke:real-sketch": "node scripts/smoke-real-sketch.mjs"
   },
   "engines": {
     "node": ">=22"

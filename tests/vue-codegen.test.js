@@ -11,6 +11,7 @@ import { signatureForSemanticNode } from '../src/codegen/integration/component-m
 import { FEEDBACK_MEMORY_SCHEMA_VERSION } from '../src/codegen/memory/feedback.js';
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { requiredIntegrationPackArtifacts, verifyIntegrationPackArtifacts } from '../scripts/smoke-agent.mjs';
+import { sketchArchiveWithPageAndCutResource } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 const cliPath = new URL('../src/cli.js', import.meta.url);
@@ -136,6 +137,29 @@ test('generateVueUi reports oversized bitmap assets without mutating output', as
   assert.equal(report.assetReport.oversized.length, 1);
   assert.equal(report.assetReport.oversized[0].sourceLayerIds[0], 'hero-image');
   assert.equal(report.assetReport.oversized[0].reason, 'intrinsic-display-ratio');
+});
+
+test('generateVueUi preserves replacement assets as design image leaves', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-replacement-asset-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPageAndCutResource());
+  const spec = await exportPageSpec(sketchPath, {
+    profile: 'default',
+    artboardName: 'Login',
+    assetOutDir: outDir
+  });
+
+  const result = await generateVueUi(spec, { outDir });
+  const appVue = await readFile(filePath(result, 'App.vue'), 'utf8');
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.match(appVue, /<img class="pr-node pr-asset pr-page-logo"/);
+  assert.match(appVue, /src="assets\/logo-cut\.png"/);
+  assert.doesNotMatch(appVue, /page-logo-vector/);
+  assert.equal(report.assetPolicy.schemaVersion, 'pixelrosetta.asset-policy.v1');
+  assert.equal(report.assetPolicy.decisions[0].nodeId, 'layout-page-logo');
+  assert.equal(report.assetPolicy.decisions[0].decision, 'use-design-asset');
+  assert.equal(report.assetPolicy.decisions[0].reason, 'replacement-resource-binding');
 });
 
 test('generateVueUi writes responsive layout inference into generation report', async () => {

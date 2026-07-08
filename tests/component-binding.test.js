@@ -510,6 +510,49 @@ test('binding engine requires design asset fallback for low-confidence icons', (
   assert.ok(decision.binding.reasons.includes('icon.design-asset-required'));
 });
 
+test('binding engine prefers replacement design assets over sub-threshold library icons', () => {
+  const iconAdapter = {
+    id: 'icon-library',
+    imports: { LibraryIcon: { source: 'icon-library', name: 'Icon', as: 'LibraryIcon' } },
+    components: [{ name: 'LibraryIcon', roles: ['icon'], props: {} }]
+  };
+  const semanticNode = {
+    id: 'semantic-home-icon',
+    role: 'icon',
+    intent: 'icon',
+    content: { text: '' },
+    visual: { width: 24, height: 24 },
+    sourceLayerIds: ['home-icon'],
+    layoutNode: {
+      id: 'layout-home-icon',
+      type: 'group',
+      name: 'Home Icon',
+      asset: {
+        id: 'asset-home-icon',
+        path: 'assets/home-icon.png',
+        replacement: true
+      }
+    }
+  };
+  const decision = bindSemanticNode({
+    semanticNode,
+    adapters: [iconAdapter],
+    config: normalizeBindingConfig({
+      componentLibraries: [{ id: 'icon-library', priority: 0 }],
+      threshold: 0.82
+    }),
+    themeResults: {}
+  });
+
+  assert.equal(decision.candidates[0].confidence < 0.92, true);
+  assert.equal(decision.binding.kind, 'dom-fallback');
+  assert.equal(decision.binding.element, 'img');
+  assert.equal(decision.binding.assetFallback.required, true);
+  assert.equal(decision.binding.assetFallback.strategy, 'design-asset');
+  assert.ok(decision.binding.reasons.includes('icon.design-asset-required'));
+  assert.ok(decision.binding.reasons.includes('icon.design-asset-confidence-threshold'));
+});
+
 test('style policy prefers theme and safe props before blocked overrides', () => {
   const button = antDesignVueAdapter.components.find((component) => component.name === 'AButton');
   const result = resolveStyleForComponent({

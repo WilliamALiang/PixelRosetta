@@ -1,8 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// v2 EN: Static preview renders Page Spec layout facts into inspectable HTML evidence.
-// v2 中文：静态预览把 Page Spec 布局事实渲染成可检查的 HTML 证据。
+export { createDomFidelityReport } from './dom-fidelity.js';
+
+// Static preview renders Page Spec layout facts into inspectable HTML evidence.
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -99,13 +100,25 @@ function textVerticalAlignmentStyle(value) {
   return '';
 }
 
-function geometryStyle(node) {
-  const { x, y, width, height } = node.geometry;
+function localGeometry(node, parent) {
+  if (!parent) {
+    return node.geometry;
+  }
+  return {
+    x: node.geometry.x - parent.geometry.x,
+    y: node.geometry.y - parent.geometry.y,
+    width: node.geometry.width,
+    height: node.geometry.height
+  };
+}
+
+function geometryStyle(node, parent = null) {
+  const { x, y, width, height } = localGeometry(node, parent);
   return `position:absolute;left:${px(x)};top:${px(y)};width:${px(width)};height:${px(height)};`;
 }
 
-function visualStyle(node) {
-  const styles = [geometryStyle(node), `opacity:${node.opacity ?? 1};`];
+function visualStyle(node, parent = null) {
+  const styles = [geometryStyle(node, parent), `opacity:${node.opacity ?? 1};`];
   styles.push(backgroundStyle(node));
   if (node.shape === 'ellipse') {
     styles.push('border-radius:50%;');
@@ -118,9 +131,9 @@ function visualStyle(node) {
   return styles.filter(Boolean).join('');
 }
 
-function svgShapeStyle(node) {
+function svgShapeStyle(node, parent = null) {
   return [
-    geometryStyle(node),
+    geometryStyle(node, parent),
     `opacity:${node.opacity ?? 1};`,
     blurStyle(node),
     blendModeStyle(node),
@@ -128,9 +141,9 @@ function svgShapeStyle(node) {
   ].filter(Boolean).join('');
 }
 
-function textStyle(node) {
+function textStyle(node, parent = null) {
   const text = node.text ?? {};
-  const styles = [visualStyle(node)];
+  const styles = [visualStyle(node, parent)];
   if (text.fontFamily) {
     styles.push(`font-family:${text.fontFamily};`);
   }
@@ -248,6 +261,17 @@ function svgPathAttributes(node) {
   return attributes.join(' ');
 }
 
+function isReplacementAssetNode(node) {
+  return Boolean(node.asset?.replacement);
+}
+
+function renderImageNode(node, assetMap, sourceId, parent = null, extraClass = '') {
+  const asset = assetMap.get(node.asset?.id);
+  const src = escapeHtml(asset?.path ?? node.asset?.path ?? '');
+  const className = ['pr-node', 'pr-image', extraClass].filter(Boolean).join(' ');
+  return `<img class="${className}" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${visualStyle(node, parent)}object-fit:cover;" />`;
+}
+
 function maskChild(node) {
   return (node.children ?? []).find((child) => child.mask === true);
 }
@@ -257,8 +281,7 @@ function hasMask(node) {
 }
 
 function flattenNodes(node, nodes = [], inheritedOpacity = 1, state = { order: 0 }) {
-  // v2 EN: Flatten visible layers while carrying parent opacity and Sketch paint order.
-  // v2 中文：扁平化可见图层，同时继承父级透明度并保留 Sketch 绘制顺序。
+  // Debug preview flattens visible layers while carrying parent opacity and Sketch paint order.
   if (node.visible === false) {
     return nodes;
   }
@@ -276,6 +299,9 @@ function flattenNodes(node, nodes = [], inheritedOpacity = 1, state = { order: 0
     };
     state.order += 1;
     nodes.push(flattenedChild);
+    if (isReplacementAssetNode(child)) {
+      continue;
+    }
     if (hasMask(child)) {
       continue;
     }
@@ -324,9 +350,9 @@ function maskRadiusStyle(mask) {
   return '';
 }
 
-function maskedGroupStyle(node, mask) {
+function maskedGroupStyle(node, mask, parent = null) {
   const styles = [
-    geometryStyle(mask),
+    geometryStyle(mask, parent),
     `opacity:${node.opacity ?? 1};`,
     'overflow:hidden;',
     maskRadiusStyle(mask),
@@ -335,23 +361,31 @@ function maskedGroupStyle(node, mask) {
   return styles.filter(Boolean).join('');
 }
 
-function renderMaskedGroup(node, assetMap, sourceId) {
+function renderMaskedGroup(node, assetMap, sourceId, parent = null) {
   const mask = maskChild(node);
   if (!mask) {
     return '';
   }
 
   const content = maskedContentNodes(node, mask)
-    .map((child) => renderNode(child, assetMap))
+    .map((child) => renderFlatNode(child, assetMap))
     .join('\n');
 
-  return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask)}">${content}</div>`;
+  return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask, parent)}">${content}</div>`;
 }
 
-function renderNode(node, assetMap) {
+function renderFlatNode(node, assetMap) {
   const sourceId = escapeHtml(node.sourceLayerIds?.[0] ?? node.id);
   if (node.visible === false) {
     return '';
+  }
+
+  if (node.type === 'slice') {
+    return '';
+  }
+
+  if (isReplacementAssetNode(node)) {
+    return renderImageNode(node, assetMap, sourceId, null, 'pr-replacement');
   }
 
   if (node.type === 'text') {
@@ -363,9 +397,7 @@ function renderNode(node, assetMap) {
   }
 
   if (node.type === 'image') {
-    const asset = assetMap.get(node.asset?.id);
-    const src = escapeHtml(asset?.path ?? node.asset?.path ?? '');
-    return `<img class="pr-node pr-image" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${visualStyle(node)}object-fit:cover;" />`;
+    return renderImageNode(node, assetMap, sourceId);
   }
 
   if (node.type === 'shape') {
@@ -378,14 +410,51 @@ function renderNode(node, assetMap) {
   return `<div class="pr-node pr-group" data-source="${sourceId}" style="${visualStyle(node)}pointer-events:none;"></div>`;
 }
 
-export function renderHtmlPreview(spec) {
-  // v2 EN: Preview HTML is deterministic and source-traceable, not an editable runtime.
-  // v2 中文：预览 HTML 是确定性、可追踪来源的证据，不是可编辑运行时。
+function renderTreeChildren(node, assetMap) {
+  return (node.children ?? [])
+    .filter((child) => child.visible !== false)
+    .map((child) => renderTreeNode(child, node, assetMap))
+    .join('\n');
+}
+
+function renderTreeNode(node, parent, assetMap) {
+  const sourceId = escapeHtml(node.sourceLayerIds?.[0] ?? node.id);
+  if (node.visible === false) {
+    return '';
+  }
+
+  if (node.type === 'slice') {
+    return '';
+  }
+
+  if (isReplacementAssetNode(node)) {
+    return renderImageNode(node, assetMap, sourceId, parent, 'pr-replacement');
+  }
+
+  if (node.type === 'text') {
+    return `<div class="pr-node pr-text" data-source="${sourceId}" style="${textStyle(node, parent)}">${renderTextContent(node)}</div>`;
+  }
+
+  if (hasMask(node)) {
+    return renderMaskedGroup(node, assetMap, sourceId, parent);
+  }
+
+  if (node.type === 'image') {
+    return renderImageNode(node, assetMap, sourceId, parent);
+  }
+
+  if (node.type === 'shape') {
+    if (node.path?.type === 'path') {
+      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node, parent)}"><path d="${escapeHtml(svgPathD(node.path))}" ${svgPathAttributes(node)} /></svg>`;
+    }
+    return `<div class="pr-node pr-shape" data-source="${sourceId}" style="${visualStyle(node, parent)}"></div>`;
+  }
+
+  return `<div class="pr-node pr-group" data-source="${sourceId}" style="${visualStyle(node, parent)}pointer-events:none;">${renderTreeChildren(node, assetMap)}</div>`;
+}
+
+function renderHtmlDocument(spec, rootFill, renderedNodes, previewMode) {
   const root = spec.layoutTree;
-  const rootFill = firstFill(root) ?? '#ffffff';
-  const assetMap = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
-  const nodes = flattenNodes(root).sort((left, right) => (left.paintOrder ?? 0) - (right.paintOrder ?? 0));
-  const renderedNodes = nodes.map((node) => renderNode(node, assetMap)).join('\n');
 
   return `<!doctype html>
 <html>
@@ -401,7 +470,7 @@ body{font-family:Inter,Arial,sans-serif;}
 </style>
 </head>
 <body>
-<main class="pr-canvas" data-source="${escapeHtml(root.sourceLayerIds?.[0] ?? root.id)}">
+<main class="pr-canvas" data-preview-mode="${escapeHtml(previewMode)}" data-source="${escapeHtml(root.sourceLayerIds?.[0] ?? root.id)}">
 ${renderedNodes}
 </main>
 </body>
@@ -409,9 +478,33 @@ ${renderedNodes}
 `;
 }
 
-export async function writeHtmlPreview(spec, outDir) {
+export function renderFlatDebugPreview(spec) {
+  const root = spec.layoutTree;
+  const rootFill = firstFill(root) ?? '#ffffff';
+  const assetMap = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
+  const nodes = flattenNodes(root).sort((left, right) => (left.paintOrder ?? 0) - (right.paintOrder ?? 0));
+  const renderedNodes = nodes.map((node) => renderFlatNode(node, assetMap)).join('\n');
+  return renderHtmlDocument(spec, rootFill, renderedNodes, 'debug-flat');
+}
+
+export function renderHtmlPreview(spec) {
+  // Preview HTML is deterministic and source-traceable, not an editable runtime.
+  const root = spec.layoutTree;
+  const rootFill = firstFill(root) ?? '#ffffff';
+  const assetMap = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
+  const renderedNodes = renderTreeChildren(root, assetMap);
+
+  return renderHtmlDocument(spec, rootFill, renderedNodes, 'structured');
+}
+
+export async function writeHtmlPreview(spec, outDir, options = {}) {
   await mkdir(outDir, { recursive: true });
   const previewPath = join(outDir, 'preview.html');
   await writeFile(previewPath, renderHtmlPreview(spec), 'utf8');
+  if (options.includeDebugFlatPreview) {
+    const debugFlatPreviewPath = join(outDir, 'debug-flat-preview.html');
+    await writeFile(debugFlatPreviewPath, renderFlatDebugPreview(spec), 'utf8');
+    return { previewPath, debugFlatPreviewPath };
+  }
   return { previewPath };
 }

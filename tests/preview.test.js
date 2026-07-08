@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { exportPageSpec } from '../src/core/pipeline.js';
-import { renderHtmlPreview, writeHtmlPreview } from '../src/render/html-preview.js';
+import { renderFlatDebugPreview, renderHtmlPreview, writeHtmlPreview } from '../src/render/html-preview.js';
 import {
   SKETCH_BITMAP_PNG,
   sketchArchiveWithArtboardBackground,
@@ -13,6 +13,7 @@ import {
   sketchArchiveWithCenteredText,
   sketchArchiveWithCurvedPathShape,
   sketchArchiveWithDashedBorder,
+  sketchArchiveWithDirectPrimitiveLayers,
   sketchArchiveWithGradientFill,
   sketchArchiveWithHiddenGroup,
   sketchArchiveWithInnerShadow,
@@ -26,6 +27,7 @@ import {
   sketchArchiveWithOffsetArtboard,
   sketchArchiveWithOpenLinePath,
   sketchArchiveWithOval,
+  sketchArchiveWithPageAndCutResource,
   sketchArchiveWithPaintOrderOverlay,
   sketchArchiveWithPolygonShape,
   sketchArchiveWithRadialGradient,
@@ -66,6 +68,63 @@ test('writeHtmlPreview writes preview.html and returns its artifact path', async
   assert.match(html, /PixelRosetta/);
 });
 
+test('renderHtmlPreview preserves nested layout structure in the main preview', () => {
+  const spec = {
+    metadata: { page: { name: 'Structured Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'card',
+          sourceLayerIds: ['card'],
+          type: 'group',
+          name: 'Card',
+          geometry: { x: 24, y: 80, width: 327, height: 120 },
+          styles: { fills: ['#ffffff'], radius: 12 },
+          children: [
+            {
+              id: 'card-title',
+              sourceLayerIds: ['card-title'],
+              type: 'text',
+              name: 'Card Title',
+              geometry: { x: 40, y: 104, width: 160, height: 24 },
+              styles: { fills: ['#111827'] },
+              text: { content: 'Account', fontSize: 16 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /class="pr-node pr-group" data-source="card"/);
+  assert.match(html, /data-source="card"[^>]*left:24px;top:80px;width:327px;height:120px/);
+  assert.match(html, /data-source="card-title"[^>]*left:16px;top:24px;width:160px;height:24px/);
+  assert.equal(html.indexOf('data-source="card"') < html.indexOf('data-source="card-title"'), true);
+});
+
+test('writeHtmlPreview can emit a debug-only flat preview beside the structured preview', async () => {
+  const spec = await exportPageSpec(fixturePath, { adapter: 'html' });
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-debug-flat-'));
+
+  const result = await writeHtmlPreview(spec, outDir, { includeDebugFlatPreview: true });
+
+  assert.equal(result.previewPath, join(outDir, 'preview.html'));
+  assert.equal(result.debugFlatPreviewPath, join(outDir, 'debug-flat-preview.html'));
+
+  const debugHtml = await readFile(result.debugFlatPreviewPath, 'utf8');
+  assert.match(debugHtml, /data-preview-mode="debug-flat"/);
+  assert.equal(debugHtml, renderFlatDebugPreview(spec));
+});
+
 test('renderHtmlPreview renders Sketch artboard background color on the canvas', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-artboard-background-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');
@@ -101,6 +160,38 @@ test('renderHtmlPreview renders Sketch oval shape groups as ellipses', async () 
   assert.match(html, /data-source="avatar-oval"/);
   assert.match(html, /border-radius:50%/);
   assert.match(html, /background:#0ea5e9/);
+});
+
+test('renderHtmlPreview renders direct primitives and omits slice resource nodes', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-direct-primitives-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithDirectPrimitiveLayers());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="plain-rect"[^>]*left:24px;top:48px;width:80px;height:40px/);
+  assert.match(html, /data-source="direct-oval"[^>]*border-radius:50%/);
+  assert.match(html, /<svg class="pr-node pr-shape" data-source="direct-path"/);
+  assert.doesNotMatch(html, /data-source="logo-slice"/);
+});
+
+test('renderHtmlPreview collapses replacement asset nodes into image leaves', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-replacement-asset-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPageAndCutResource());
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: sketchDir
+  });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="page-logo"/);
+  assert.match(html, /src="assets\/logo-cut\.png"/);
+  assert.doesNotMatch(html, /data-source="page-logo-vector"/);
+  assert.doesNotMatch(html, /data-source="page-logo-vector-oval"/);
 });
 
 test('renderHtmlPreview clips masked Sketch bitmap groups', async () => {
@@ -200,9 +291,10 @@ test('renderHtmlPreview renders scaled Sketch symbol instance geometry', async (
   const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
   const html = renderHtmlPreview(spec);
 
-  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-bg"[^>]*left:1280px;top:584px;width:320px;height:88px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance"[^>]*left:1280px;top:584px;width:320px;height:88px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-bg"[^>]*left:0px;top:0px;width:320px;height:88px/);
   assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-bg"[^>]*border-radius:44px/);
-  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-label"[^>]*left:1312px;top:608px;width:256px;height:40px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-label"[^>]*left:32px;top:24px;width:256px;height:40px/);
   assert.match(html, />Scaled<\/div>/);
 });
 
@@ -419,7 +511,7 @@ test('renderHtmlPreview suppresses descendants of hidden Sketch groups', async (
   assert.doesNotMatch(html, /Hidden Copy/);
 });
 
-test('renderHtmlPreview applies inherited opacity to flattened descendants', async () => {
+test('renderHtmlPreview preserves inherited opacity through structured descendants', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-opacity-group-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');
   await writeFile(sketchPath, sketchArchiveWithTranslucentGroup());
@@ -427,8 +519,9 @@ test('renderHtmlPreview applies inherited opacity to flattened descendants', asy
   const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
   const html = renderHtmlPreview(spec);
 
+  assert.match(html, /data-source="translucent-panel"[^>]*opacity:0\.5/);
   assert.match(html, /data-source="translucent-panel-bg"/);
-  assert.match(html, /data-source="translucent-panel-bg"[^>]*opacity:0\.4/);
+  assert.match(html, /data-source="translucent-panel-bg"[^>]*opacity:0\.8/);
 });
 
 test('renderHtmlPreview preserves tree paint order across flattened subtrees', async () => {

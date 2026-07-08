@@ -94,6 +94,9 @@ test('stdio MCP server lists tools and calls render_ui_preview', async () => {
     });
 
     assert.equal(callResult.structuredContent.previewPath, join(outDir, 'preview.html'));
+    assert.equal(callResult.structuredContent.previewMode, 'structured');
+    assert.equal(callResult.structuredContent.domFidelityReportPath, join(outDir, 'dom-fidelity-report.json'));
+    assert.equal(callResult.structuredContent.resourceBindingsReportPath, join(outDir, 'resource-bindings-report.json'));
   } finally {
     server.kill();
   }

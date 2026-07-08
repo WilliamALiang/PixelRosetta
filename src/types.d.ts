@@ -43,6 +43,7 @@ export interface LayoutNode extends SourceTrace {
   name: string;
   geometry: Geometry;
   zIndex?: number;
+  sketchClass?: string;
   visible?: boolean;
   opacity?: number;
   rotation?: number;
@@ -52,6 +53,10 @@ export interface LayoutNode extends SourceTrace {
   shape?: 'shape' | 'rounded-rect' | 'ellipse' | string;
   path?: NormalizedVectorPath;
   asset?: NormalizedAssetRef;
+  slice?: {
+    exportFormats?: Array<{ format: string; scale: number; suffix: string }>;
+    hasExportOptions?: boolean;
+  };
   layoutHints?: Record<string, unknown>;
   children: LayoutNode[];
 }
@@ -82,6 +87,9 @@ export interface Asset extends SourceTrace {
   width: number;
   height: number;
   hash: string;
+  displayScale?: number;
+  intrinsicSize?: { width: number; height: number };
+  exportOptions?: Record<string, unknown>;
 }
 
 export interface NormalizedTextStyle {
@@ -112,9 +120,15 @@ export interface NormalizedTextRun {
 
 export interface NormalizedAssetRef {
   id: string;
-  type: Asset['type'];
+  type?: Asset['type'] | string;
   path: string;
-  hash: string;
+  hash?: string;
+  width?: number;
+  height?: number;
+  replacement?: boolean;
+  sourceLayerIds?: string[];
+  displayScale?: number;
+  exportOptions?: Record<string, unknown>;
 }
 
 export type NormalizedPathCommand =
@@ -134,12 +148,17 @@ export interface NormalizedDesignNode {
   type: string;
   name: string;
   geometry: Geometry;
+  sketchClass?: string;
   text?: NormalizedTextStyle;
   shape?: 'shape' | 'rounded-rect' | 'ellipse' | string;
   path?: NormalizedVectorPath;
   roleHint?: string;
   styles: { fills?: CssPaint[] } & Record<string, unknown>;
   asset?: NormalizedAssetRef;
+  slice?: {
+    exportFormats?: Array<{ format: string; scale: number; suffix: string }>;
+    hasExportOptions?: boolean;
+  };
   zIndex: number;
   visible: boolean;
   opacity: number;
@@ -168,11 +187,66 @@ export interface NormalizedDesign {
   resources?: {
     artboards: Array<{ id?: string; name: string; role?: string; association?: string; x: number; y: number; width: number; height: number }>;
   };
+  resourceRoots?: NormalizedDesignNode[];
   canvas: { width: number; height: number };
   root: NormalizedDesignNode;
   layerCount: number;
   assets: Asset[];
   diagnostics: Diagnostic[];
+}
+
+export type DomFidelityStatus =
+  | 'exact'
+  | 'asset-exact'
+  | 'semantic-equivalent'
+  | 'approximate'
+  | 'unsupported';
+
+export interface DomFidelityTarget {
+  domTag?: string | null;
+  cssProperties?: string[];
+  metadata?: boolean;
+}
+
+export interface DomFidelityMatrixEntry {
+  category: string;
+  sketchFacts: string[];
+  target: DomFidelityTarget;
+  defaultStatus: DomFidelityStatus;
+}
+
+export interface DomFidelityCoverageEntry extends DomFidelityMatrixEntry {
+  status: DomFidelityStatus;
+}
+
+export interface DomFidelityDiagnostic extends Partial<SourceTrace> {
+  category: string;
+  severity: DiagnosticSeverity;
+  status: DomFidelityStatus;
+  reason?: string;
+}
+
+export interface DomFidelityReport {
+  schemaVersion: 'pixelrosetta.dom-fidelity.v1';
+  coverage: DomFidelityCoverageEntry[];
+  diagnostics: DomFidelityDiagnostic[];
+}
+
+export interface ResourceBinding {
+  pageLayerId?: string;
+  resourceLayerId?: string;
+  resourceArtboardId?: string;
+  matchKind?: string;
+  confidence?: number;
+  assetId?: string;
+  decision: 'use-asset' | 'render-vector' | 'component-library' | 'unavailable' | string;
+  reason?: string;
+  exportOptions?: Record<string, unknown>;
+}
+
+export interface UnsupportedSketchFact extends Partial<SourceTrace> {
+  category?: string;
+  reason?: string;
 }
 
 export interface MappingRule {
@@ -286,6 +360,8 @@ export interface AgentPageSpec {
   componentTree: ComponentNode;
   assets: Asset[];
   diagnostics: Diagnostic[];
+  resourceBindings?: ResourceBinding[];
+  unsupportedSketchFacts?: UnsupportedSketchFact[];
 }
 
 export interface PageSpecBatchItem {
@@ -302,6 +378,43 @@ export interface PageSpecBatch {
   sourceFile?: string;
   selection: Record<string, unknown>;
   items: PageSpecBatchItem[];
+}
+
+export interface WriteHtmlPreviewOptions {
+  includeDebugFlatPreview?: boolean;
+}
+
+export interface WriteHtmlPreviewResult {
+  previewPath: string;
+  debugFlatPreviewPath?: string;
+}
+
+export interface ResourceBindingsReport {
+  schemaVersion: 'pixelrosetta.resource-bindings-report.v1';
+  summary: {
+    total: number;
+    useAsset: number;
+    unavailable: number;
+    renderVector: number;
+    componentLibraryMatches: number;
+  };
+  bindings: ResourceBinding[];
+}
+
+export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
+  names?: {
+    preview?: string;
+    debugFlatPreview?: string;
+    domFidelityReport?: string;
+    resourceBindingsReport?: string;
+  };
+}
+
+export interface WritePreviewArtifactsResult extends WriteHtmlPreviewResult {
+  previewMode: 'structured';
+  debugFlatPreviewMode?: 'debug-flat';
+  domFidelityReportPath: string;
+  resourceBindingsReportPath: string;
 }
 
 export interface ValidationOptions {
@@ -702,6 +815,22 @@ export interface VueAssetReport {
   oversized: VueOversizedAssetReportEntry[];
 }
 
+export interface VueAssetPolicyDecision extends SourceTrace {
+  nodeId: string;
+  assetId: string;
+  path?: string;
+  decision: 'use-design-asset' | string;
+  reason: 'replacement-resource-binding' | 'replacement-design-asset' | string;
+  resourceLayerId?: string;
+  resourceArtboardId?: string;
+  confidence?: number | null;
+}
+
+export interface VueAssetPolicyReport {
+  schemaVersion: 'pixelrosetta.asset-policy.v1';
+  decisions: VueAssetPolicyDecision[];
+}
+
 export interface VueGenerationReport {
   target: 'vue';
   profile: VueGenerationProfile;
@@ -712,6 +841,7 @@ export interface VueGenerationReport {
   responsiveCss: ResponsiveCssReport;
   responsiveBreakpoints?: Record<string, unknown>;
   assetReport: VueAssetReport;
+  assetPolicy: VueAssetPolicyReport;
 }
 
 export type IntegrationStatus = 'pass' | 'warn' | 'block';
@@ -1220,6 +1350,7 @@ export const THEME_GUARDED_SUGGESTIONS_SCHEMA_VERSION: 'pixelrosetta.theme-guard
 export const FEEDBACK_MEMORY_SCHEMA_VERSION: 'pixelrosetta.feedback-memory.v1';
 export const THEME_COMPILER_REPORT_SCHEMA_VERSION: 'pixelrosetta.theme-compiler.v1';
 export const AGENT_WORKFLOW_REPORT_SCHEMA_VERSION: 'pixelrosetta.agent-workflow.v1';
+export const RESOURCE_BINDINGS_REPORT_SCHEMA_VERSION: 'pixelrosetta.resource-bindings-report.v1';
 
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
@@ -1227,8 +1358,22 @@ export function inspectDesignFile(filePath: string | URL): Promise<Record<string
 export function parseDesignFile(filePath: string | URL, options?: DesignSelectionOptions): Promise<NormalizedDesign>;
 export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
 export function exportPageSpecBatch(filePath: string | URL, options?: ExportPageSpecOptions): Promise<PageSpecBatch>;
+export const FIDELITY_STATUSES: DomFidelityStatus[];
+export const DOM_FIDELITY_MATRIX: DomFidelityMatrixEntry[];
+export function createDomFidelityReport(spec: AgentPageSpec): DomFidelityReport;
+export function createResourceBindingsReport(spec: AgentPageSpec): ResourceBindingsReport;
 export function renderHtmlPreview(spec: AgentPageSpec): string;
-export function writeHtmlPreview(spec: AgentPageSpec, outDir: string): Promise<{ previewPath: string }>;
+export function renderFlatDebugPreview(spec: AgentPageSpec): string;
+export function writeHtmlPreview(
+  spec: AgentPageSpec,
+  outDir: string,
+  options?: WriteHtmlPreviewOptions
+): Promise<WriteHtmlPreviewResult>;
+export function writePreviewArtifacts(
+  spec: AgentPageSpec,
+  outDir: string,
+  options?: WritePreviewArtifactsOptions
+): Promise<WritePreviewArtifactsResult>;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;

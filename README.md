@@ -217,12 +217,18 @@ artifacts by file path. It currently supports design inspection, AST export,
 Agent Page Spec export, static preview rendering, screenshot capture, visual
 diff analysis, source-traceable code generation, and bounded HTML repair.
 
-`render_ui_preview` writes `page-spec.json`, `diagnostics.json`, and a static
-absolute-positioned `preview.html`. When the input is a supported binary
-`.sketch` archive, extractable bitmap images are written to `assets/` and
-referenced from the preview. Hidden layer and group visibility is honored when
-flattening the preview tree, parent opacity is applied to descendants, and
-Sketch tree paint order is preserved during that flattening pass.
+`render_ui_preview` writes `page-spec.json`, `diagnostics.json`, structured
+`preview.html`, `dom-fidelity-report.json`, and
+`resource-bindings-report.json`. Pass `includeDebugFlatPreview: true` through
+MCP or `--debug-flat-preview` through the CLI to also write
+`debug-flat-preview.html`. The main `preview.html` is structured DOM evidence
+and is marked with `data-preview-mode="structured"`; the flat preview is
+debug-only and is marked with `data-preview-mode="debug-flat"`. When the input
+is a supported binary `.sketch` archive, extractable bitmap images are written
+to `assets/` and referenced from the preview. Hidden layer and group visibility
+is honored, replacement cut assets collapse vector children into image leaves,
+parent-relative geometry is preserved for nested DOM, and Sketch tree paint
+order is preserved.
 
 For icon mapping, component-library icons are only appropriate when an adapter
 selects them with high confidence. Low-confidence icon bindings carry an
@@ -821,6 +827,20 @@ integration-pack, quality, handoff, and guarded repair tools, then writes a
 concise JSON report with `integrationPack`, `qualityGate`, `agentHandoff`, and
 `guardedRepair`. Browserless environments are valid when they return
 `visual.playwrightMissing` or `visual.browserUnavailable` diagnostics.
+
+For the optional local real-Sketch fixture, run:
+
+```bash
+pnpm run smoke:real-sketch
+```
+
+This reads `docs/公司app.sketch` when it exists locally and writes artifacts
+under `/tmp/pixelrosetta-real-sketch-smoke-*`: `page-spec.json`,
+`diagnostics.json`, structured `preview.html`, debug-only
+`debug-flat-preview.html`, `dom-fidelity-report.json`, and
+`resource-bindings-report.json`. If the file is absent, the command prints a
+SKIP message. The fixture remains untracked unless a human explicitly decides
+to commit it.
 
 ## Codex Plugin Packaging
 

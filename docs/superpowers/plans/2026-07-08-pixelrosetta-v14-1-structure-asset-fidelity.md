@@ -1,0 +1,2115 @@
+# PixelRosetta v14.1 Structure And Asset Fidelity Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Make PixelRosetta convert Sketch into high-fidelity nested DOM from one structure tree, with design-provided assets preferred over unsafe vector reconstruction.
+
+**Architecture:** P0 makes `layoutTree` the single source of truth for structured DOM preview: Sketch absolute geometry is preserved in Page Spec and converted to parent-relative DOM geometry only at output boundaries. Resource/cut artboards attach assets to the same nodes, while the flat renderer remains debug-only. P1/P2 component and provider work can only consume those P0 artifacts.
+
+**Tech Stack:** Node.js ESM, `node:test`, existing Sketch zip fixture helpers, Page Spec JSON, HTML preview renderer, Vue codegen reports, no new runtime dependency in the first pass.
+
+## Global Constraints
+
+- Do not mutate target Vue projects in v14.1.
+- Do not install component libraries.
+- Do not require Sketch.app, `sketchtool`, or network access for tests.
+- Keep `sourceLayerIds` traceability on every transformed or replacement node.
+- Keep theme-first style policy intact: project theme settings outrank uniform style overrides.
+- Treat `docs/公司app.sketch` as an optional local smoke fixture and never add it to git unless explicitly requested.
+- Use TDD for each implementation task.
+- Complete P0 Sketch-to-DOM fidelity tasks before treating P1 component planning or P2 optional providers as production-relevant.
+
+## Current Status Calibration
+
+- Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
+- Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
+- Full verification observed for this continuation: `npm test` PASS with 464/464 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Not completed: Task 5 component composition from structured tree and P2 optional provider boundaries.
+- Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
+- Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
+- Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
+
+---
+
+## Priority Bands
+
+Implementation order is priority-gated, not numeric. Complete P0 in this order:
+Task 0, Task 1, Task 2, Task 3, Task 4, then Task 6. Run P1 Task 5 only after
+the P0 smoke/artifact gate passes. Run P2 Task 7 through Task 13 last.
+
+**P0: Sketch-To-DOM Fidelity Loop**
+- Task 0: DOM fidelity contract and renderer matrix.
+- Task 1: Structured main preview renderer.
+- Task 2: Direct Sketch primitive and slice import.
+- Task 3: Page to resource artboard binding.
+- Task 4: Asset-over-vector rendering policy for preview/codegen leaves.
+- Task 6: Real Sketch smoke and agent artifacts.
+
+**P1: Component Consumption From The Same Tree**
+- Task 5: Component, icon, and slot planning on the same structured tree.
+
+**P2: Optional Provider Boundaries**
+- Task 7 through Task 12: dependency decision record and optional provider boundaries.
+- Task 13: final documentation sanity check.
+
+### Task 0 [P0]: DOM Fidelity Contract And Renderer Matrix
+
+**Files:**
+- Create: `src/render/dom-fidelity.js`
+- Test: `tests/dom-fidelity.test.js`
+- Modify: `src/render/html-preview.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Produces: `DOM_FIDELITY_MATRIX`.
+- Produces: `FIDELITY_STATUSES`.
+- Produces: `createDomFidelityReport(spec)`.
+- Consumes: Page Spec `layoutTree`, `assets`, and `resourceBindings`.
+- Produces: `dom-fidelity-report.json` data used by CLI/MCP artifacts in later tasks.
+- Defines the professional baseline for Sketch-to-DOM fidelity. The required
+  categories below are not a user checklist; they come from Sketch document,
+  layer, style, export, and browser rendering models. Future real-file facts
+  must extend the matrix instead of being silently ignored.
+
+- [x] **Step 1: Write the failing DOM fidelity matrix test**
+
+Create `tests/dom-fidelity.test.js`:
+
+```js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  DOM_FIDELITY_MATRIX,
+  FIDELITY_STATUSES,
+  createDomFidelityReport
+} from '../src/render/dom-fidelity.js';
+
+test('DOM_FIDELITY_MATRIX covers high-impact Sketch to DOM facts', () => {
+  const categories = DOM_FIDELITY_MATRIX.map((entry) => entry.category);
+
+  const requiredCategories = [
+    'document-color-profile',
+    'page-artboard-selection',
+    'root-artboard',
+    'group-container',
+    'symbol-overrides',
+    'visibility-locking',
+    'nested-coordinate-space',
+    'text',
+    'rich-text-runs',
+    'bitmap-image',
+    'bitmap-density',
+    'replacement-cut-asset',
+    'rectangle',
+    'rounded-rectangle',
+    'oval',
+    'vector-path',
+    'boolean-vector-combine',
+    'slice-resource',
+    'export-options',
+    'solid-fill',
+    'multiple-fills',
+    'image-fill',
+    'linear-gradient',
+    'radial-gradient',
+    'unsupported-effect',
+    'border',
+    'shadow',
+    'blur',
+    'opacity-blend',
+    'compositing-isolation',
+    'mask-clip',
+    'rotation-transform',
+    'resizing-constraints',
+    'paint-order'
+  ];
+
+  assert.deepEqual(
+    requiredCategories.filter((category) => !categories.includes(category)),
+    []
+  );
+
+  for (const entry of DOM_FIDELITY_MATRIX) {
+    assert.ok(entry.sketchFacts.length > 0, `${entry.category} must name Sketch facts`);
+    assert.ok(entry.target, `${entry.category} must name a DOM/CSS/SVG target`);
+    assert.ok(FIDELITY_STATUSES.includes(entry.defaultStatus), `${entry.category} must use a valid default status`);
+  }
+});
+
+test('createDomFidelityReport records DOM tags, CSS targets, and unsupported facts', () => {
+  const spec = {
+    metadata: {
+      colorProfile: 'sRGB',
+      selection: {
+        generatedArtboardIds: ['root'],
+        resourceArtboardIds: ['resource-artboard']
+      }
+    },
+    assets: [
+      {
+        id: 'asset-logo',
+        path: 'assets/logo.png',
+        sourceLayerIds: ['resource-logo'],
+        intrinsicSize: { width: 114, height: 124 },
+        displayScale: 2,
+        exportOptions: { format: 'png', scale: 2, suffix: '@2x' }
+      }
+    ],
+    resourceBindings: [
+      {
+        pageLayerId: 'page-logo',
+        resourceLayerId: 'resource-logo',
+        resourceArtboardId: 'resource-artboard',
+        decision: 'use-asset',
+        assetId: 'asset-logo',
+        exportOptions: { format: 'png', scale: 2, suffix: '@2x' }
+      },
+      {
+        pageLayerId: 'page-vector-only',
+        resourceLayerId: 'resource-vector-only',
+        resourceArtboardId: 'resource-artboard',
+        decision: 'unavailable',
+        reason: 'matched-resource-slice-without-bitmap-bytes'
+      }
+    ],
+    unsupportedSketchFacts: [
+      {
+        sourceLayerIds: ['blur-background'],
+        category: 'unsupported-effect',
+        reason: 'background-blur-with-nonrectangular-mask'
+      }
+    ],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      constraints: { horizontal: 'fixed', vertical: 'fixed' },
+      children: [
+        {
+          id: 'title',
+          sourceLayerIds: ['title'],
+          type: 'text',
+          geometry: { x: 24, y: 48, width: 160, height: 24 },
+          text: {
+            content: 'Hello',
+            fontSize: 16,
+            lineHeight: 22,
+            runs: [
+              { text: 'He', styles: { fills: ['#111827'], fontWeight: 600 } },
+              { text: 'llo', styles: { fills: ['#2563eb'], fontWeight: 400 } }
+            ]
+          },
+          styles: { fills: ['#111827'] },
+          children: []
+        },
+        {
+          id: 'card',
+          sourceLayerIds: ['card'],
+          type: 'shape',
+          shape: 'rounded-rect',
+          geometry: { x: 24, y: 96, width: 327, height: 120 },
+          styles: {
+            fills: [
+              '#ffffff',
+              'linear-gradient(180deg,#ffffff 0%,#f8fafc 100%)'
+            ],
+            borders: [{ width: 1, color: '#e5e7eb' }],
+            radius: 12,
+            shadows: [{ x: 0, y: 8, blur: 20, spread: 0, color: '#0000001f' }],
+            blendMode: 'normal',
+            isolation: true
+          },
+          children: []
+        },
+        {
+          id: 'page-logo',
+          sourceLayerIds: ['page-logo'],
+          type: 'group',
+          geometry: { x: 160, y: 120, width: 57, height: 62 },
+          asset: { id: 'asset-logo', replacement: true, path: 'assets/logo.png' },
+          children: [
+            {
+              id: 'page-logo-vector-child',
+              sourceLayerIds: ['page-logo-vector-child'],
+              type: 'shape',
+              geometry: { x: 160, y: 120, width: 57, height: 62 },
+              shape: 'path',
+              path: {
+                type: 'path',
+                booleanOperation: 'union',
+                commands: []
+              },
+              styles: {},
+              children: []
+            }
+          ]
+        },
+        {
+          id: 'avatar',
+          sourceLayerIds: ['avatar'],
+          type: 'image',
+          geometry: { x: 24, y: 244, width: 48, height: 48 },
+          asset: { id: 'asset-logo', path: 'assets/logo.png', scale: 2 },
+          styles: { radius: 24 },
+          children: []
+        },
+        {
+          id: 'locked-hidden-guide',
+          sourceLayerIds: ['locked-hidden-guide'],
+          type: 'group',
+          visible: false,
+          locked: true,
+          geometry: { x: 0, y: 0, width: 10, height: 10 },
+          styles: {},
+          children: []
+        }
+      ]
+    }
+  };
+
+  const report = createDomFidelityReport(spec);
+  const byCategory = new Map(report.coverage.map((entry) => [entry.category, entry]));
+
+  assert.equal(report.schemaVersion, 'pixelrosetta.dom-fidelity.v1');
+  assert.ok(report.coverage.every((entry) => FIDELITY_STATUSES.includes(entry.status)));
+  assert.equal(byCategory.get('text').target.domTag, 'div');
+  assert.ok(byCategory.get('rounded-rectangle').target.cssProperties.includes('border-radius'));
+  assert.ok(byCategory.get('linear-gradient').target.cssProperties.includes('background'));
+  assert.equal(byCategory.get('replacement-cut-asset').target.domTag, 'img');
+  assert.equal(byCategory.get('replacement-cut-asset').status, 'asset-exact');
+  assert.equal(byCategory.get('bitmap-density').status, 'exact');
+  assert.equal(byCategory.get('boolean-vector-combine').status, 'approximate');
+  assert.equal(byCategory.get('unsupported-effect').status, 'unsupported');
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.reason === 'matched-resource-slice-without-bitmap-bytes' && diagnostic.status === 'unsupported'));
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.reason === 'background-blur-with-nonrectangular-mask' && diagnostic.status === 'unsupported'));
+});
+```
+
+- [x] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/dom-fidelity.test.js`
+
+Expected: FAIL because `src/render/dom-fidelity.js` does not exist.
+
+- [x] **Step 3: Implement the fidelity matrix and report creator**
+
+Create `src/render/dom-fidelity.js`:
+
+```js
+export const FIDELITY_STATUSES = [
+  'exact',
+  'asset-exact',
+  'semantic-equivalent',
+  'approximate',
+  'unsupported'
+];
+
+export const DOM_FIDELITY_MATRIX = [
+  matrixEntry('document-color-profile', ['document.colorSpace', 'meta.colorProfile'], { metadata: true }, 'semantic-equivalent'),
+  matrixEntry('page-artboard-selection', ['page', 'artboard', 'selection'], { metadata: true }, 'exact'),
+  matrixEntry('root-artboard', ['artboard', 'frame'], { domTag: 'main', cssProperties: ['width', 'height', 'background', 'overflow'] }, 'exact'),
+  matrixEntry('group-container', ['group', 'symbolInstance'], { domTag: 'div', cssProperties: ['position', 'left', 'top', 'width', 'height', 'opacity', 'transform'] }, 'exact'),
+  matrixEntry('symbol-overrides', ['symbolInstance.overrides'], { metadata: true }, 'semantic-equivalent'),
+  matrixEntry('visibility-locking', ['isVisible', 'isLocked'], { metadata: true }, 'semantic-equivalent'),
+  matrixEntry('nested-coordinate-space', ['frame', 'group.frame', 'symbol.frame', 'mask.frame'], { cssProperties: ['position', 'left', 'top', 'width', 'height'] }, 'exact'),
+  matrixEntry('text', ['text'], { domTag: 'div', cssProperties: ['font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-decoration-line', 'color'] }, 'exact'),
+  matrixEntry('rich-text-runs', ['attributedString.attributes'], { domTag: 'span', cssProperties: ['font-family', 'font-size', 'font-weight', 'color'] }, 'exact'),
+  matrixEntry('bitmap-image', ['bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit', 'object-position'] }, 'asset-exact'),
+  matrixEntry('bitmap-density', ['image._ref', 'exportOptions.scale'], { metadata: true, cssProperties: ['width', 'height'] }, 'exact'),
+  matrixEntry('replacement-cut-asset', ['slice', 'exportable resource bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit'] }, 'asset-exact'),
+  matrixEntry('rectangle', ['rectangle'], { domTag: 'div', cssProperties: ['background', 'border', 'box-shadow'] }, 'exact'),
+  matrixEntry('rounded-rectangle', ['rectangle.fixedRadius'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border', 'box-shadow'] }, 'exact'),
+  matrixEntry('oval', ['oval'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border'] }, 'exact'),
+  matrixEntry('vector-path', ['shapePath'], { domTag: 'svg', cssProperties: ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'] }, 'exact'),
+  matrixEntry('boolean-vector-combine', ['shapeGroup.booleanOperation'], { domTag: 'svg', cssProperties: ['fill-rule', 'clip-rule'] }, 'approximate'),
+  matrixEntry('slice-resource', ['slice'], { metadata: true }, 'semantic-equivalent'),
+  matrixEntry('export-options', ['exportOptions'], { metadata: true }, 'exact'),
+  matrixEntry('solid-fill', ['style.fills.color'], { cssProperties: ['background', 'color'] }, 'exact'),
+  matrixEntry('multiple-fills', ['style.fills[]'], { cssProperties: ['background'] }, 'exact'),
+  matrixEntry('image-fill', ['style.fills.image'], { cssProperties: ['background-image', 'background-size', 'background-position'] }, 'exact'),
+  matrixEntry('linear-gradient', ['gradient.linear'], { cssProperties: ['background'] }, 'exact'),
+  matrixEntry('radial-gradient', ['gradient.radial'], { cssProperties: ['background'] }, 'exact'),
+  matrixEntry('unsupported-effect', ['unsupported gradient', 'unsupported blur', 'unsupported compositing'], { metadata: true }, 'unsupported'),
+  matrixEntry('border', ['style.borders'], { cssProperties: ['border', 'box-shadow'] }, 'exact'),
+  matrixEntry('shadow', ['style.shadows', 'style.innerShadows'], { cssProperties: ['box-shadow'] }, 'exact'),
+  matrixEntry('blur', ['style.blur'], { cssProperties: ['filter', 'backdrop-filter'] }, 'exact'),
+  matrixEntry('opacity-blend', ['opacity', 'blendMode'], { cssProperties: ['opacity', 'mix-blend-mode'] }, 'exact'),
+  matrixEntry('compositing-isolation', ['group.blendMode', 'isolation'], { cssProperties: ['isolation', 'mix-blend-mode'] }, 'exact'),
+  matrixEntry('mask-clip', ['hasClippingMask', 'clipPath'], { domTag: 'div', cssProperties: ['overflow', 'clip-path'] }, 'exact'),
+  matrixEntry('rotation-transform', ['rotation'], { cssProperties: ['transform', 'transform-origin'] }, 'exact'),
+  matrixEntry('resizing-constraints', ['resizingConstraint'], { metadata: true }, 'semantic-equivalent'),
+  matrixEntry('paint-order', ['layers[]'], { cssProperties: ['dom-order', 'z-index'] }, 'exact')
+];
+
+function matrixEntry(category, sketchFacts, target, defaultStatus) {
+  return { category, sketchFacts, target, defaultStatus };
+}
+
+function walk(node, visit) {
+  visit(node);
+  for (const child of node.children ?? []) {
+    walk(child, visit);
+  }
+}
+
+function readFills(node) {
+  return node.styles?.fills ?? [];
+}
+
+function hasGradient(node, kind) {
+  return readFills(node).some((fill) => String(fill).includes(`${kind}-gradient`));
+}
+
+function hasImageFill(node) {
+  return readFills(node).some((fill) => typeof fill === 'object' && fill?.type === 'image');
+}
+
+function categoryStatus(category, spec, usedCategories) {
+  if (category === 'replacement-cut-asset' && usedCategories.has(category)) {
+    return 'asset-exact';
+  }
+  if (category === 'bitmap-image' && usedCategories.has(category)) {
+    return 'asset-exact';
+  }
+  if (category === 'boolean-vector-combine' && usedCategories.has(category)) {
+    return 'approximate';
+  }
+  if (category === 'slice-resource' && (spec.resourceBindings ?? []).some((binding) => binding.decision === 'unavailable')) {
+    return 'unsupported';
+  }
+  if (category === 'unsupported-effect') {
+    return 'unsupported';
+  }
+
+  return DOM_FIDELITY_MATRIX.find((entry) => entry.category === category).defaultStatus;
+}
+
+export function createDomFidelityReport(spec) {
+  const usedCategories = new Set(['root-artboard', 'paint-order']);
+  const diagnostics = [];
+
+  if (spec.metadata?.colorProfile) {
+    usedCategories.add('document-color-profile');
+  }
+  if (spec.metadata?.selection) {
+    usedCategories.add('page-artboard-selection');
+  }
+  if ((spec.assets ?? []).some((asset) => asset.exportOptions)) {
+    usedCategories.add('export-options');
+  }
+
+  walk(spec.layoutTree, (node) => {
+    if (node.type === 'group' || node.type === 'frame') {
+      usedCategories.add('group-container');
+    }
+    if ((node.children ?? []).length > 0) {
+      usedCategories.add('nested-coordinate-space');
+    }
+    if (node.symbol?.overrides || node.overrides) {
+      usedCategories.add('symbol-overrides');
+    }
+    if (node.visible === false || node.locked === true) {
+      usedCategories.add('visibility-locking');
+    }
+    if (node.type === 'text') {
+      usedCategories.add('text');
+      usedCategories.add('solid-fill');
+      if ((node.text?.runs ?? []).length > 0) {
+        usedCategories.add('rich-text-runs');
+      }
+    }
+    if (node.type === 'image') {
+      usedCategories.add('bitmap-image');
+      if (node.asset?.scale || node.asset?.displayScale) {
+        usedCategories.add('bitmap-density');
+      }
+    }
+    if (node.asset?.replacement) {
+      usedCategories.add('replacement-cut-asset');
+      if (node.asset?.scale || node.asset?.displayScale) {
+        usedCategories.add('bitmap-density');
+      }
+    }
+    if (node.type === 'shape') {
+      if (node.shape === 'ellipse') {
+        usedCategories.add('oval');
+      } else if (node.shape === 'rounded-rect') {
+        usedCategories.add('rounded-rectangle');
+      } else {
+        usedCategories.add('rectangle');
+      }
+      if (node.path?.type === 'path') {
+        usedCategories.add('vector-path');
+      }
+      if (node.path?.booleanOperation || node.path?.combined === true) {
+        usedCategories.add('boolean-vector-combine');
+      }
+    }
+    if (readFills(node).length > 1) {
+      usedCategories.add('multiple-fills');
+    }
+    if (hasImageFill(node)) {
+      usedCategories.add('image-fill');
+    }
+    if (hasGradient(node, 'linear')) {
+      usedCategories.add('linear-gradient');
+    }
+    if (hasGradient(node, 'radial')) {
+      usedCategories.add('radial-gradient');
+    }
+    if ((node.styles?.borders ?? []).length > 0) {
+      usedCategories.add('border');
+    }
+    if ((node.styles?.shadows ?? []).length > 0 || (node.styles?.innerShadows ?? []).length > 0) {
+      usedCategories.add('shadow');
+    }
+    if (node.styles?.blur) {
+      usedCategories.add('blur');
+    }
+    if (typeof node.opacity === 'number' || node.styles?.blendMode) {
+      usedCategories.add('opacity-blend');
+    }
+    if (node.styles?.isolation || node.styles?.blendMode) {
+      usedCategories.add('compositing-isolation');
+    }
+    if (node.mask || (node.children ?? []).some((child) => child.mask)) {
+      usedCategories.add('mask-clip');
+    }
+    if (typeof node.rotation === 'number' && node.rotation !== 0) {
+      usedCategories.add('rotation-transform');
+    }
+    if (node.constraints) {
+      usedCategories.add('resizing-constraints');
+    }
+  });
+
+  for (const binding of spec.resourceBindings ?? []) {
+    usedCategories.add('slice-resource');
+    if (binding.exportOptions) {
+      usedCategories.add('export-options');
+    }
+    if (binding.decision === 'unavailable') {
+      diagnostics.push({
+        sourceLayerIds: [binding.pageLayerId, binding.resourceLayerId].filter(Boolean),
+        category: 'slice-resource',
+        severity: 'warning',
+        status: 'unsupported',
+        reason: binding.reason
+      });
+    }
+  }
+
+  for (const fact of spec.unsupportedSketchFacts ?? []) {
+    usedCategories.add(fact.category ?? 'unsupported-effect');
+    diagnostics.push({
+      sourceLayerIds: fact.sourceLayerIds ?? [],
+      category: fact.category ?? 'unsupported-effect',
+      severity: 'warning',
+      status: 'unsupported',
+      reason: fact.reason
+    });
+  }
+
+  return {
+    schemaVersion: 'pixelrosetta.dom-fidelity.v1',
+    coverage: DOM_FIDELITY_MATRIX
+      .filter((entry) => usedCategories.has(entry.category))
+      .map((entry) => ({
+        ...entry,
+        status: categoryStatus(entry.category, spec, usedCategories)
+      })),
+    diagnostics
+  };
+}
+```
+
+- [x] **Step 4: Re-export the report helper from the preview module**
+
+In `src/render/html-preview.js`, re-export the report helper so later CLI/MCP
+tasks can write the same fidelity report next to preview artifacts without
+depending on a second public module path:
+
+```js
+export { createDomFidelityReport } from './dom-fidelity.js';
+```
+
+The renderer does not need to write files in this task. The important interface
+is that preview artifacts and fidelity reports can be produced from the same
+render package.
+
+- [x] **Step 5: Run focused tests**
+
+Run: `node --test tests/dom-fidelity.test.js tests/preview.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/render/dom-fidelity.js src/render/html-preview.js src/types.d.ts tests/dom-fidelity.test.js
+git commit -m "feat: define sketch dom fidelity matrix"
+```
+
+---
+
+### Task 1 [P0]: Structured Main Preview Renderer
+
+**Files:**
+- Modify: `src/render/html-preview.js`
+- Modify: `tests/preview.test.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: `renderHtmlPreview(spec)` and `writeHtmlPreview(spec, outDir, options)`.
+- Produces: `renderHtmlPreview(spec)` as the nested-tree main preview.
+- Produces: `renderFlatDebugPreview(spec)` for the old flat absolute preview.
+- Produces: `writeHtmlPreview(spec, outDir, { includeDebugFlatPreview?: boolean })`.
+
+- [x] **Step 1: Write the failing structured preview test**
+
+Add this test to `tests/preview.test.js`:
+
+```js
+test('renderHtmlPreview preserves nested layout structure in the main preview', () => {
+  const spec = {
+    metadata: { page: { name: 'Structured Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'card',
+          sourceLayerIds: ['card'],
+          type: 'group',
+          name: 'Card',
+          geometry: { x: 24, y: 80, width: 327, height: 120 },
+          styles: { fills: ['#ffffff'], radius: 12 },
+          children: [
+            {
+              id: 'card-title',
+              sourceLayerIds: ['card-title'],
+              type: 'text',
+              name: 'Card Title',
+              geometry: { x: 40, y: 104, width: 160, height: 24 },
+              styles: { fills: ['#111827'] },
+              text: { content: 'Account', fontSize: 16 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /class="pr-node pr-group" data-source="card"/);
+  assert.match(html, /data-source="card"[^>]*left:24px;top:80px;width:327px;height:120px/);
+  assert.match(html, /data-source="card-title"[^>]*left:16px;top:24px;width:160px;height:24px/);
+  assert.ok(html.indexOf('data-source="card"') < html.indexOf('data-source="card-title"'));
+});
+```
+
+- [x] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/preview.test.js`
+
+Expected: FAIL because the current renderer flattens `card-title` as a root sibling with `left:40px;top:104px`.
+
+- [x] **Step 3: Extract the old flat renderer**
+
+In `src/render/html-preview.js`, rename the current flatten-based rendering path into:
+
+```js
+export function renderFlatDebugPreview(spec) {
+  const root = spec.layoutTree;
+  const rootFill = firstFill(root) ?? '#ffffff';
+  const assetMap = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
+  const nodes = flattenNodes(root).sort((left, right) => (left.paintOrder ?? 0) - (right.paintOrder ?? 0));
+  const renderedNodes = nodes.map((node) => renderNode(node, assetMap)).join('\n');
+  return renderHtmlDocument(spec, rootFill, renderedNodes, 'debug-flat');
+}
+```
+
+Keep `flattenNodes()` private to the debug renderer and mask helper until later tasks replace mask rendering.
+
+- [x] **Step 4: Implement parent-relative structured rendering**
+
+Add these helpers in `src/render/html-preview.js` and route `renderHtmlPreview(spec)` through `renderTreeChildren(root, assetMap)`:
+
+```js
+function localGeometry(node, parent) {
+  if (!parent) {
+    return node.geometry;
+  }
+  return {
+    x: node.geometry.x - parent.geometry.x,
+    y: node.geometry.y - parent.geometry.y,
+    width: node.geometry.width,
+    height: node.geometry.height
+  };
+}
+
+function geometryStyleFor(node, parent) {
+  const geometry = localGeometry(node, parent);
+  return `position:absolute;left:${px(geometry.x)};top:${px(geometry.y)};width:${px(geometry.width)};height:${px(geometry.height)};`;
+}
+
+function renderTreeChildren(node, assetMap) {
+  return (node.children ?? [])
+    .filter((child) => child.visible !== false)
+    .map((child) => renderTreeNode(child, node, assetMap))
+    .join('\n');
+}
+```
+
+Update style helpers so the structured renderer passes the parent into the
+geometry style calculation instead of using root-absolute coordinates.
+
+- [x] **Step 5: Preserve visual order without flattening**
+
+Render siblings in their existing Sketch order. Do not recurse into a node after
+rendering it as a replacement asset or mask container.
+
+Use this structure for non-leaf groups:
+
+```html
+<div class="pr-node pr-group" data-source="card" style="position:absolute;left:24px;top:80px;width:327px;height:120px;background:#ffffff;border-radius:12px;">
+  <div class="pr-node pr-text" data-source="card-title" style="position:absolute;left:16px;top:24px;width:160px;height:24px;color:#111827;background:transparent;font-size:16px;">Account</div>
+</div>
+```
+
+Keep text, image, shape, and SVG shape output as leaves unless a later task
+explicitly marks them as containers.
+
+- [x] **Step 6: Update writeHtmlPreview artifact behavior**
+
+Change `writeHtmlPreview()` to always write structured `preview.html`. When
+`includeDebugFlatPreview === true`, also write `debug-flat-preview.html`.
+
+Expected return shape:
+
+```js
+{
+  previewPath: join(outDir, 'preview.html'),
+  debugFlatPreviewPath: join(outDir, 'debug-flat-preview.html')
+}
+```
+
+Omit `debugFlatPreviewPath` when the option is not enabled.
+
+- [x] **Step 7: Run focused preview tests**
+
+Run: `node --test tests/preview.test.js`
+
+Expected: PASS. Existing tests that asserted root-absolute child coordinates
+inside nested groups should be updated to assert parent-relative coordinates.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/render/html-preview.js src/types.d.ts tests/preview.test.js
+git commit -m "feat: render structured html preview"
+```
+
+---
+
+### Task 2 [P0]: Direct Sketch Primitive And Slice Import
+
+**Files:**
+- Modify: `tests/helpers/sketch-archive.js`
+- Modify: `tests/sketch.test.js`
+- Modify: `tests/preview.test.js`
+- Modify: `src/importers/sketch.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: Sketch layers with `_class` values `rectangle`, `oval`, `shapePath`, and `slice`.
+- Produces: layout nodes with accurate `type`, `shape`, `path`, `sketchClass`, and optional `slice` metadata.
+
+- [x] **Step 1: Write the failing importer test**
+
+Add a helper `sketchArchiveWithDirectPrimitiveLayers()` containing:
+
+```js
+{
+  _class: 'rectangle',
+  do_objectID: 'plain-rect',
+  name: 'Plain Rect',
+  frame: { x: 24, y: 48, width: 80, height: 40 },
+  style: { fills: [{ isEnabled: true, color: { red: 1, green: 1, blue: 1, alpha: 1 } }] },
+  layers: []
+}
+```
+
+Also include direct `oval`, direct `shapePath`, and direct `slice` layers. Add
+this helper and assertions to `tests/sketch.test.js`:
+
+```js
+function findSourceNode(node, sourceId) {
+  if (node.sourceId === sourceId) {
+    return node;
+  }
+  for (const child of node.children ?? []) {
+    const match = findSourceNode(child, sourceId);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
+const ast = await parseDesignFile(sketchPath);
+
+assert.equal(findSourceNode(ast.root, 'plain-rect').type, 'shape');
+assert.equal(findSourceNode(ast.root, 'plain-rect').shape, 'rect');
+assert.equal(findSourceNode(ast.root, 'direct-oval').shape, 'ellipse');
+assert.equal(findSourceNode(ast.root, 'direct-path').path.type, 'path');
+assert.equal(findSourceNode(ast.root, 'logo-slice').type, 'slice');
+```
+
+- [x] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/sketch.test.js`
+
+Expected: FAIL because direct primitive classes currently fall through as
+generic groups.
+
+- [x] **Step 3: Add primitive class helpers**
+
+In `src/importers/sketch.js`, add:
+
+```js
+function isShapeLayerClass(layer) {
+  return ['shapeGroup', 'rectangle', 'oval', 'shapePath'].includes(layer?._class);
+}
+
+function isSliceLayer(layer) {
+  return layer?._class === 'slice';
+}
+```
+
+Update `shapeKind(layer)` so direct `oval` returns `ellipse`, direct
+`rectangle` returns `rounded-rect` when `fixedRadius` is a positive number, and
+direct `shapePath` returns `path`.
+
+- [x] **Step 4: Update shapePath extraction**
+
+Make `shapePath(layer)` read direct shape paths before scanning child layers:
+
+```js
+function shapePath(layer) {
+  if (layer?._class === 'shapePath') {
+    return pathFromShapeLayer(layer);
+  }
+  const childPath = (layer.layers ?? []).find((child) => child._class === 'shapePath');
+  return childPath ? pathFromShapeLayer(childPath) : null;
+}
+```
+
+Use the existing path conversion logic for `pathFromShapeLayer()`.
+
+- [x] **Step 5: Convert slices as non-page resource facts**
+
+In `convertLayer()`, return a node like this for `slice`:
+
+```js
+{
+  sourceId: layer.do_objectID,
+  type: 'slice',
+  name: layer.name ?? layer.do_objectID,
+  geometry,
+  visible,
+  opacity,
+  rotation,
+  sketchClass: 'slice',
+  slice: {
+    exportFormats: exportFormats(layer.exportOptions),
+    hasExportOptions: Boolean(layer.exportOptions)
+  },
+  styles: {},
+  children: []
+}
+```
+
+Do not render slice nodes as normal visible page groups in the main preview.
+
+- [x] **Step 6: Add preview coverage for primitive shapes**
+
+In `tests/preview.test.js`, assert direct rectangles render as rectangles, direct
+ovals render with `border-radius:50%`, and direct paths render as SVG paths.
+
+- [x] **Step 7: Run focused tests**
+
+Run: `node --test tests/sketch.test.js tests/preview.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/importers/sketch.js src/types.d.ts tests/helpers/sketch-archive.js tests/sketch.test.js tests/preview.test.js
+git commit -m "feat: import direct sketch primitives"
+```
+
+---
+
+### Task 3 [P0]: Page To Resource Artboard Binding
+
+**Files:**
+- Modify: `tests/helpers/sketch-archive.js`
+- Modify: `tests/sketch.test.js`
+- Modify: `tests/pipeline.test.js`
+- Modify: `src/importers/sketch.js`
+- Modify: `src/core/pipeline.js`
+- Modify: `src/schema/page-spec.schema.json`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: Sketch page artboards and resource/cut artboards from the same document.
+- Consumes: `exportPageSpecBatch(filePath, { artboardNames, artboardIds, artboardSelection })`.
+- Consumes: resource selection options `resourceArtboardName`, `resourceArtboardNames`, `resourceArtboardId`, `resourceArtboardIds`, and `resourceArtboardSelection`.
+- Produces: `spec.metadata.resources.artboards`.
+- Produces: `spec.resourceBindings`.
+- Produces: batch items that generate selected page artboards while linking cut/resource artboards as asset sources.
+- Produces: layout nodes with `asset.replacement === true` when a resource bitmap is selected.
+
+- [x] **Step 1: Write the failing resource binding test**
+
+Add `sketchArchiveWithPageAndCutResource()`:
+
+- page artboard: `Login` with a vector/group node named `LOGO`;
+- resource artboard: `切图` with a bitmap layer named `LOGO`;
+- bitmap bytes stored under `images/logo-cut.png`.
+
+Add assertions:
+
+```js
+const spec = await exportPageSpec(sketchPath, { adapter: 'html', artboardName: 'Login' });
+const logo = findLayoutNode(spec.layoutTree, 'page-logo');
+
+assert.equal(spec.metadata.resources.artboards[0].name, '切图');
+assert.equal(spec.resourceBindings[0].pageLayerId, 'page-logo');
+assert.equal(spec.resourceBindings[0].resourceLayerId, 'resource-logo');
+assert.equal(spec.resourceBindings[0].decision, 'use-asset');
+assert.equal(logo.asset.replacement, true);
+assert.equal(logo.asset.id, spec.resourceBindings[0].assetId);
+```
+
+- [x] **Step 2: Write the failing multi-selection resource association test**
+
+Use the same fixture and assert single, repeated, all-page, and all-artboard
+selection semantics are stable:
+
+```js
+const selected = await exportPageSpecBatch(sketchPath, {
+  artboardNames: ['Login', 'Home'],
+  assetOutDir: outDir
+});
+assert.deepEqual(selected.items.map((item) => item.artboardName), ['Login', 'Home']);
+assert.ok(selected.items.every((item) => {
+  return item.spec.metadata.resources.artboards.some((artboard) => artboard.name === '切图');
+}));
+
+const allPages = await exportPageSpecBatch(sketchPath, {
+  artboardSelection: 'all-pages',
+  assetOutDir: outDir
+});
+assert.equal(allPages.items.some((item) => item.artboardName === '切图'), false);
+assert.ok(allPages.items.every((item) => {
+  return item.spec.assets.some((asset) => asset.path === 'assets/logo-cut.png');
+}));
+
+const allArtboards = await exportPageSpecBatch(sketchPath, {
+  artboardSelection: 'all-artboards',
+  assetOutDir: outDir
+});
+assert.equal(allArtboards.items.some((item) => item.artboardName === '切图'), true);
+```
+
+- [x] **Step 3: Write the failing explicit resource selection test**
+
+Assert an explicitly selected resource artboard limits the candidate pool:
+
+```js
+const spec = await exportPageSpec(sketchPath, {
+  adapter: 'html',
+  artboardName: 'Login',
+  resourceArtboardNames: ['切图']
+});
+
+assert.deepEqual(spec.metadata.resources.artboards.map((artboard) => artboard.name), ['切图']);
+assert.equal(spec.resourceBindings[0].resourceArtboardId, 'resource-cut-board');
+```
+
+- [x] **Step 4: Run the test to verify it fails**
+
+Run: `node --test tests/sketch.test.js tests/pipeline.test.js`
+
+Expected: FAIL because resource assets are collected globally but not attached
+back to page nodes and multi-selection/resource-selection semantics are not yet
+covered by the new binding report.
+
+- [x] **Step 5: Classify resource artboards**
+
+In `src/importers/sketch.js`, keep the existing page-artboard role detection and
+normalize resource names with:
+
+```js
+function isResourceArtboardName(name) {
+  return /切图|slice|asset|资源/i.test(String(name ?? ''));
+}
+```
+
+Selected page artboards generate UI. Resource artboards are retained under
+`design.resourceRoots` and excluded from generated pages unless explicitly
+selected as a page.
+
+- [x] **Step 6: Build resource candidate records**
+
+Create records with this shape:
+
+```js
+{
+  resourceLayerId,
+  resourceArtboardId,
+  name,
+  normalizedName,
+  geometry,
+  asset,
+  slice,
+  sourceLayerIds
+}
+```
+
+Only candidates with bitmap bytes can produce `decision: 'use-asset'`. Vector
+or slice-only candidates remain candidates but produce diagnostics until a
+rasterization fallback exists.
+
+- [x] **Step 7: Attach strict resource matches in the pipeline**
+
+In `src/core/pipeline.js`, add deterministic matching:
+
+1. exact normalized name match;
+2. normalized name plus similar size, where both width and height differ by
+   no more than 40 percent;
+3. no fuzzy text matching in v14.1.
+
+Produce this binding:
+
+```js
+{
+  pageLayerId: pageNode.sourceId,
+  resourceLayerId: candidate.resourceLayerId,
+  resourceArtboardId: candidate.resourceArtboardId,
+  matchKind: 'exact-name',
+  confidence: 0.95,
+  assetId: candidate.asset.id,
+  decision: 'use-asset',
+  reason: 'matched-resource-bitmap-by-name'
+}
+```
+
+Clone the asset onto the page node as:
+
+```js
+{
+  ...candidate.asset,
+  replacement: true,
+  sourceLayerIds: [pageNode.sourceId, candidate.resourceLayerId]
+}
+```
+
+- [x] **Step 8: Preserve page and resource selection semantics**
+
+Ensure batch selection keeps the current behavior:
+
+- `artboardNames` and `artboardIds` generate exactly those page artboards.
+- `artboardSelection: 'all-pages'` excludes resource artboards from generated pages.
+- `artboardSelection: 'all-artboards'` includes resource artboards as generated debug pages.
+- `resourceArtboardNames`, `resourceArtboardIds`, and `resourceArtboardSelection` only control the asset candidate pool.
+
+- [x] **Step 9: Emit unavailable diagnostics for vector-only resource slices**
+
+When a resource candidate matches by name but has no bitmap bytes, emit:
+
+```js
+{
+  pageLayerId,
+  resourceLayerId,
+  decision: 'unavailable',
+  reason: 'matched-resource-slice-without-bitmap-bytes'
+}
+```
+
+Do not silently redraw it as if it were equivalent to a designer-provided asset.
+
+- [x] **Step 10: Update schema and types**
+
+Extend Page Spec schema and TypeScript declarations for:
+
+- `metadata.resources.artboards`;
+- `resourceBindings`;
+- `asset.replacement`;
+- `asset.sourceLayerIds`.
+
+- [x] **Step 11: Run focused tests**
+
+Run: `node --test tests/sketch.test.js tests/pipeline.test.js tests/schema.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 12: Commit**
+
+```bash
+git add src/importers/sketch.js src/core/pipeline.js src/schema/page-spec.schema.json src/types.d.ts tests/helpers/sketch-archive.js tests/sketch.test.js tests/pipeline.test.js tests/schema.test.js
+git commit -m "feat: bind page layers to sketch resources"
+```
+
+---
+
+### Task 4 [P0]: Asset-Over-Vector Rendering And Codegen Policy
+
+**Files:**
+- Modify: `tests/preview.test.js`
+- Modify: `tests/vue-codegen.test.js`
+- Modify: `tests/component-binding.test.js`
+- Modify: `src/render/html-preview.js`
+- Modify: `src/codegen/vue.js`
+- Modify: `src/codegen/binding/semantic.js`
+- Modify: `src/codegen/binding/engine.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: layout nodes with `asset.replacement === true`.
+- Produces: preview image leaves instead of decomposed vector children.
+- Produces: Vue image output or asset-backed component props for replacement assets.
+- Produces: diagnostics when an icon/component replacement is lower confidence than the design asset.
+
+- [x] **Step 1: Write the failing preview replacement test**
+
+Add this test:
+
+```js
+test('renderHtmlPreview collapses replacement asset nodes into image leaves', () => {
+  const spec = replacementAssetSpec();
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /<img class="pr-node pr-image" data-source="complex-icon"/);
+  assert.match(html, /src="assets\/complex-icon.png"/);
+  assert.doesNotMatch(html, /data-source="complex-icon-vector-child"/);
+});
+```
+
+- [x] **Step 2: Write the failing Vue replacement test**
+
+In `tests/vue-codegen.test.js`, assert a replacement asset node generates image
+markup and the generation report records the design-asset decision:
+
+```js
+assert.match(appVue, /<img class="pr-node pr-asset pr-complex-icon"/);
+assert.equal(report.assetPolicy.decisions[0].decision, 'use-design-asset');
+```
+
+- [ ] **Step 3: Run tests to verify they fail**
+
+Run: `node --test tests/preview.test.js tests/vue-codegen.test.js tests/component-binding.test.js`
+
+Expected: FAIL because replacement assets are not yet treated as collapsed
+visual leaves across preview and codegen.
+
+Status calibration: not separately observed in the current continuation; the
+post-implementation focused run passed and is recorded in Step 7.
+
+- [x] **Step 4: Render replacement assets before shape/group logic**
+
+In `src/render/html-preview.js`, add:
+
+```js
+function isReplacementAssetNode(node) {
+  return Boolean(node.asset?.replacement);
+}
+```
+
+In structured rendering, check this before `type === 'shape'` or generic group
+rendering. Return an image node and do not render children.
+
+- [x] **Step 5: Update Vue generation**
+
+In `src/codegen/vue.js`, treat replacement asset nodes as asset leaves. Preserve
+their geometry and source trace. Do not emit decomposed vector child nodes in the
+generated Vue profile or `App.vue`.
+
+- [x] **Step 6: Update component binding policy**
+
+In `src/codegen/binding/engine.js`, enforce the final replacement-asset
+selection policy after candidate ranking:
+
+```js
+if (semanticNode.role === 'icon' && semanticNode.layoutNode?.asset?.replacement && best.confidence < 0.92) {
+  return 'prefer-design-asset';
+}
+```
+
+Use `0.92` as the v14.1 threshold. The test must cover that a component-library
+icon with `confidence: 0.91` does not replace the design asset.
+
+- [x] **Step 7: Run focused tests**
+
+Run: `node --test tests/preview.test.js tests/vue-codegen.test.js tests/component-binding.test.js`
+
+Observed: PASS with `node --test tests/sketch.test.js tests/preview.test.js tests/vue-codegen.test.js tests/component-binding.test.js`.
+
+- [ ] **Step 8: Commit**
+
+```bash
+git add src/render/html-preview.js src/codegen/vue.js src/codegen/binding/semantic.js src/codegen/binding/engine.js src/types.d.ts tests/preview.test.js tests/vue-codegen.test.js tests/component-binding.test.js
+git commit -m "feat: prefer design assets over unsafe vector reconstruction"
+```
+
+---
+
+### Task 5 [P1]: Component, Icon, And Slot Planning On The Same Tree
+
+**Files:**
+- Modify: `tests/composition-planner.test.js`
+- Modify: `tests/component-binding.test.js`
+- Modify: `src/codegen/binding/composition-planner.js`
+- Modify: `src/codegen/binding/slots.js`
+- Modify: `src/codegen/binding/semantic.js`
+- Modify: `src/codegen/vue.js`
+
+**Interfaces:**
+- Consumes: the same structured `layoutTree` used by `renderHtmlPreview()`.
+- Consumes: plural `componentLibraries`, for example `['ant-design-vue', 'vant']`.
+- Produces: slot and component plans that respect replacement asset leaves.
+- Produces: no regression to singular `componentLibrary` adapter metadata.
+- Produces: style decisions that keep theme tokens and safe props ahead of shared or component overrides.
+- Produces: no component plan derived from `debug-flat-preview.html`.
+
+- [ ] **Step 1: Write the failing structured composition test**
+
+Add a Page Spec with:
+
+- `Card` group;
+- `Card Header` child;
+- `Card Body` child;
+- replacement asset child named `Status Icon`;
+- button-like child.
+
+Assert:
+
+```js
+const plan = createCompositionPlan(spec, { componentLibraries: ['ant-design-vue', 'vant'] });
+
+assert.equal(plan.source, 'layoutTree');
+assert.equal(plan.nodes.find((node) => node.name === 'Card').slots.header.length, 1);
+assert.equal(plan.nodes.find((node) => node.name === 'Card').slots.default.length, 1);
+assert.equal(plan.nodes.find((node) => node.name === 'Status Icon').decision, 'design-asset');
+```
+
+- [ ] **Step 2: Write the failing multi-library and theme-first regression test**
+
+Add a test that rejects singular component-library metadata and keeps theme
+coverage ahead of shared overrides:
+
+```js
+const plan = createCompositionPlan(spec, {
+  componentLibraries: ['ant-design-vue', 'vant'],
+  componentLibrary: 'ant-design-vue',
+  themeResults: {
+    'ant-design-vue': {
+      themeDelta: {
+        controlHeight: { target: 28, strategy: 'theme-token', path: 'theme.token.controlHeight' }
+      }
+    }
+  }
+});
+
+assert.deepEqual(plan.componentLibraries, ['ant-design-vue', 'vant']);
+assert.ok(plan.diagnostics.some((diagnostic) => diagnostic.code === 'componentLibrary.singularIgnored'));
+assert.equal(plan.styleStrategy.themeFirst, true);
+assert.equal(plan.styleStrategy.decisions[0].strategy, 'theme-token');
+```
+
+- [ ] **Step 3: Run tests to verify failure**
+
+Run: `node --test tests/composition-planner.test.js tests/component-binding.test.js`
+
+Expected: FAIL if slot planning still assumes flattened candidates or decomposes
+replacement assets, or if composition planning regresses to singular
+`componentLibrary`/override-first behavior.
+
+- [ ] **Step 4: Add explicit source metadata**
+
+In `composition-planner.js`, set:
+
+```js
+source: 'layoutTree'
+```
+
+Reject any option that tries to build component plans from debug flat preview
+artifacts.
+
+- [ ] **Step 5: Preserve replacement assets as semantic leaves**
+
+In `semantic.js`, when `node.asset?.replacement === true`, produce a semantic
+node with:
+
+```js
+{
+  role: 'image',
+  decision: 'design-asset',
+  children: []
+}
+```
+
+Do not walk into its vector children for component-library binding.
+
+- [ ] **Step 6: Keep plural component libraries and theme-first styling**
+
+Normalize composition options with these rules:
+
+- `componentLibraries` is the only accepted library list for new plans.
+- `componentLibrary` is ignored with diagnostic code
+  `componentLibrary.singularIgnored`.
+- component candidates can come from Ant Design Vue, Vant, or any future adapter
+  in the same plan.
+- theme-capable differences produce theme-token or css-var decisions before
+  shared style overrides.
+- component-level overrides are allowed only when adapter metadata explicitly
+  allows them for that component and property.
+
+- [ ] **Step 7: Improve slot hints from structured group names**
+
+In `slots.js`, use child names and vertical order to assign:
+
+- `header` for names matching `/header|title|顶部|头部/i`;
+- `footer` for names matching `/footer|底部/i`;
+- `default` for remaining content children;
+- `icon` for a replacement asset or icon-like child inside button/list items.
+
+- [ ] **Step 8: Run focused tests**
+
+Run: `node --test tests/composition-planner.test.js tests/component-binding.test.js tests/adapter-sdk-v3.test.js tests/vue-codegen.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 9: Commit**
+
+```bash
+git add src/codegen/binding/composition-planner.js src/codegen/binding/slots.js src/codegen/binding/semantic.js src/codegen/vue.js tests/composition-planner.test.js tests/component-binding.test.js tests/vue-codegen.test.js
+git commit -m "feat: plan components from structured layout tree"
+```
+
+---
+
+### Task 6 [P0]: Real Sketch Smoke And Agent Artifacts
+
+**Files:**
+- Create: `scripts/smoke-real-sketch.mjs`
+- Modify: `tests/cli.test.js`
+- Modify: `tests/mcp.test.js`
+- Modify: `src/mcp/tools.js`
+- Modify: `src/cli.js`
+- Modify: `README.md`
+
+**Interfaces:**
+- Consumes: optional local `docs/公司app.sketch`.
+- Produces: smoke artifacts under `/tmp/pixelrosetta-real-sketch-smoke-*`.
+- Produces: CLI/MCP output that names `preview.html`, `debug-flat-preview.html`, `dom-fidelity-report.json`, and `resource-bindings-report.json` clearly.
+
+- [x] **Step 1: Write smoke script**
+
+Create `scripts/smoke-real-sketch.mjs`:
+
+```js
+import { access, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { mkdtemp } from 'node:fs/promises';
+import { exportPageSpec } from '../src/core/pipeline.js';
+import { writeHtmlPreview } from '../src/render/html-preview.js';
+
+const sketchPath = new URL('../docs/公司app.sketch', import.meta.url);
+
+try {
+  await access(sketchPath, constants.R_OK);
+} catch {
+  console.log('SKIP docs/公司app.sketch is not present');
+  process.exit(0);
+}
+
+const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-real-sketch-smoke-'));
+const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+const preview = await writeHtmlPreview(spec, outDir, { includeDebugFlatPreview: true });
+const html = await readFile(preview.previewPath, 'utf8');
+
+if (!html.includes('<main class="pr-canvas"')) {
+  throw new Error('preview.html did not contain a PixelRosetta canvas');
+}
+
+if ((spec.assets ?? []).length === 0) {
+  throw new Error('real Sketch smoke expected at least one asset');
+}
+
+console.log(JSON.stringify({ outDir, preview }, null, 2));
+```
+
+- [x] **Step 2: Add CLI and MCP artifact naming tests**
+
+Update tests to assert generated responses distinguish:
+
+- `preview.html`: structured main preview;
+- `debug-flat-preview.html`: debug-only flat preview when requested;
+- `dom-fidelity-report.json`: DOM tag/style coverage and unsupported facts;
+- `resource-bindings-report.json`: resource decisions.
+
+- [x] **Step 3: Update tool output**
+
+In `src/mcp/tools.js` and `src/cli.js`, update generated artifact summaries so
+agents do not interpret the flat debug preview as the production preview.
+
+- [x] **Step 4: Update README**
+
+Add a manual verification section:
+
+```bash
+node scripts/smoke-real-sketch.mjs
+```
+
+Document that `docs/公司app.sketch` is an optional local fixture and remains
+untracked unless explicitly committed by a human.
+
+- [x] **Step 5: Run focused tests and smoke**
+
+Run:
+
+```bash
+node --test tests/cli.test.js tests/mcp.test.js
+node scripts/smoke-real-sketch.mjs
+```
+
+Expected: tests PASS. Smoke either PASS with artifact JSON or SKIP when the
+local Sketch file is absent.
+
+Observed:
+
+- `node --test tests/cli.test.js tests/mcp.test.js tests/mcp-server.test.js`: PASS.
+- `node scripts/smoke-real-sketch.mjs`: PASS locally with
+  `assetCount: 6` and `resourceBindingCount: 23`.
+- Latest local real-file smoke on `docs/公司app.sketch`: `resource-bindings-report.json`
+  reports `total: 23`, `useAsset: 0`, `unavailable: 23`,
+  `componentLibraryMatches: 0`. This is an explicit fidelity limitation, not a
+  success claim for cut-asset replacement. The matched resources are currently
+  vector-only without designer-provided bitmap bytes, so later vector
+  rasterization or bitmap extraction work must keep them diagnostic-backed.
+
+- [x] **Step 6: Aggregate commit**
+
+The original per-task commit command is superseded by the aggregate v14.1 P0
+checkpoint commit for this continuation. The local fixture `docs/公司app.sketch`
+must remain untracked.
+
+---
+
+### Task 7 [P2]: Open-Source Dependency Decision Record And Provider Boundaries
+
+**Files:**
+- Modify: `docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md`
+- Create: `src/visual/fidelity-providers.js`
+- Test: `tests/visual.test.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: v14.1 implementation evidence from Tasks 1 through 6.
+- Produces: dependency decision records for later v14.1.x or v15 work.
+- Produces: stable optional-provider capability names for later tasks.
+
+- [ ] **Step 1: Write the failing provider capability test**
+
+Add to `tests/visual.test.js`:
+
+```js
+import { optionalFidelityCapabilities } from '../src/visual/fidelity-providers.js';
+
+test('optional fidelity providers default to unavailable without crashing', () => {
+  const capabilities = optionalFidelityCapabilities();
+
+  assert.deepEqual(capabilities, {
+    sketchSchema: { available: false, packageName: '@sketch-hq/sketch-file-format' },
+    spatialIndex: { available: false, packageName: 'rbush' },
+    bitmapProcessor: { available: false, packageName: 'sharp' },
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' },
+    fontMetrics: { available: false, packageName: 'fontkit' },
+    pixelDiff: { available: false, packageName: 'pixelmatch' },
+    perceptualDiff: { available: false, packageName: 'ssim.js' },
+    reviewDiff: { available: false, packageName: 'resemblejs' },
+    vectorGeometry: { available: false, packageName: 'paper' },
+    layoutEngine: { available: false, packageName: 'yoga-layout' },
+    computerVision: { available: false, packageName: 'image-js' }
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/visual.test.js`
+
+Expected: FAIL because `src/visual/fidelity-providers.js` does not exist.
+
+- [ ] **Step 3: Implement provider capability registry**
+
+Create `src/visual/fidelity-providers.js`:
+
+```js
+export function optionalFidelityCapabilities() {
+  return {
+    sketchSchema: { available: false, packageName: '@sketch-hq/sketch-file-format' },
+    spatialIndex: { available: false, packageName: 'rbush' },
+    bitmapProcessor: { available: false, packageName: 'sharp' },
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' },
+    fontMetrics: { available: false, packageName: 'fontkit' },
+    pixelDiff: { available: false, packageName: 'pixelmatch' },
+    perceptualDiff: { available: false, packageName: 'ssim.js' },
+    reviewDiff: { available: false, packageName: 'resemblejs' },
+    vectorGeometry: { available: false, packageName: 'paper' },
+    layoutEngine: { available: false, packageName: 'yoga-layout' },
+    computerVision: { available: false, packageName: 'image-js' }
+  };
+}
+```
+
+- [ ] **Step 4: Update the existing dependency decision record**
+
+In `docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md`,
+keep the dependency decision record in the existing `Open-Source Library Upgrade
+Tracks` section and make sure it contains this table:
+
+```md
+| Library | Possible Role | Add In v14.1? | Reason |
+| --- | --- | --- | --- |
+| @sketch-hq/sketch-file-format | Schema reference | No | Existing importer already reads required JSON. Use as reference first. |
+| @sketch-hq/sketch-file-format-ts | TypeScript schema reference | No | Useful for future type generation, but current runtime is plain Node ESM. |
+| rbush | Spatial index for resource matching | No | Strict name and size matching should be measured before adding dependency. |
+| sharp | Bitmap crop, resize, composite | No | Useful after resource binding proves real bitmap bytes are available. |
+| @resvg/resvg-js | Vector slice raster fallback | No | Should be explicit fallback and marked generated, not designer-provided. |
+| fontkit | Font metrics | No | Text needs a measured error report before adding font engine weight. |
+| pixelmatch / ssim.js / Resemble.js | Visual similarity metrics | No | Add after structured preview is stable enough for screenshots. |
+| Paper.js | Vector geometry analysis | No | Direct primitive and path import should land first. |
+| Yoga | Layout inference sanity checks | No | Useful for responsive inference, not for Sketch drawing fidelity. |
+| OpenCV.js / image-js | Computer vision fallback | No | Too heavy for default path; keep as last-resort metadata recovery. |
+```
+
+- [ ] **Step 5: Add promotion criteria**
+
+For each library, document the exact condition that would justify adding it. For
+example:
+
+```md
+Add `sharp` only when at least one test fixture proves a resource bitmap must be
+cropped or resized to match a page node and the operation cannot be represented
+as CSS `object-fit` without visible loss.
+```
+
+- [ ] **Step 6: Run focused tests and documentation sanity check**
+
+Run:
+
+```bash
+node --test tests/visual.test.js
+git diff --check HEAD
+```
+
+Expected: test PASS and no trailing whitespace or patch formatting warnings.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md src/visual/fidelity-providers.js src/types.d.ts tests/visual.test.js
+git commit -m "docs: define optional fidelity provider boundaries"
+```
+
+---
+
+### Task 8 [P2]: Optional Spatial Resource Matching Boundary
+
+**Files:**
+- Create: `src/importers/resource-matching.js`
+- Test: `tests/resource-matching.test.js`
+- Modify: `src/core/pipeline.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: page layout nodes and resource candidate records.
+- Produces: deterministic binding candidates with provider metadata.
+- Leaves `rbush` uninstalled by default.
+
+- [ ] **Step 1: Write the failing resource matching test**
+
+Create `tests/resource-matching.test.js`:
+
+```js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { matchResourceCandidates } from '../src/importers/resource-matching.js';
+
+test('matchResourceCandidates uses deterministic linear matching by default', () => {
+  const pageNodes = [
+    { sourceId: 'page-logo', name: 'LOGO', geometry: { x: 159, y: 118, width: 57, height: 62 } }
+  ];
+  const resources = [
+    {
+      resourceLayerId: 'resource-logo',
+      resourceArtboardId: 'cut-board',
+      name: 'LOGO',
+      normalizedName: 'logo',
+      geometry: { x: 27, y: 382, width: 85, height: 85 },
+      asset: { id: 'asset-logo', type: 'image', path: 'assets/logo.png' }
+    }
+  ];
+
+  const matches = matchResourceCandidates(pageNodes, resources);
+
+  assert.equal(matches[0].pageLayerId, 'page-logo');
+  assert.equal(matches[0].resourceLayerId, 'resource-logo');
+  assert.equal(matches[0].provider, 'linear');
+  assert.equal(matches[0].decision, 'use-asset');
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/resource-matching.test.js`
+
+Expected: FAIL because the module does not exist.
+
+- [ ] **Step 3: Implement default linear matcher**
+
+Create `src/importers/resource-matching.js`:
+
+```js
+function normalizeName(value) {
+  return String(value ?? '').trim().toLowerCase().replace(/\s+/g, '').replace(/[-_]/g, '');
+}
+
+function sizeRatioClose(left, right) {
+  const widthRatio = Math.abs(left.width - right.width) / Math.max(left.width, right.width, 1);
+  const heightRatio = Math.abs(left.height - right.height) / Math.max(left.height, right.height, 1);
+  return widthRatio <= 0.4 && heightRatio <= 0.4;
+}
+
+export function matchResourceCandidates(pageNodes, resourceCandidates, options = {}) {
+  const provider = options.spatialIndexProvider?.available ? 'rbush' : 'linear';
+  const matches = [];
+
+  for (const node of pageNodes) {
+    const normalized = normalizeName(node.name);
+    const exact = resourceCandidates.find((candidate) => {
+      return candidate.normalizedName === normalized && sizeRatioClose(node.geometry, candidate.geometry);
+    });
+
+    if (!exact) {
+      continue;
+    }
+
+    matches.push({
+      pageLayerId: node.sourceId,
+      resourceLayerId: exact.resourceLayerId,
+      resourceArtboardId: exact.resourceArtboardId,
+      matchKind: 'size-name',
+      confidence: 0.95,
+      assetId: exact.asset?.id,
+      decision: exact.asset ? 'use-asset' : 'unavailable',
+      reason: exact.asset ? 'matched-resource-bitmap-by-name-and-size' : 'matched-resource-without-bitmap-bytes',
+      provider
+    });
+  }
+
+  return matches;
+}
+```
+
+- [ ] **Step 4: Add rbush promotion note**
+
+In the dependency decision record, state:
+
+```md
+Promote `rbush` only when `resource-bindings-report.json` shows more than 200
+resource candidates or when geometric nearest-neighbor matching is needed after
+strict name/size matching fails on real files.
+```
+
+- [ ] **Step 5: Run focused tests**
+
+Run: `node --test tests/resource-matching.test.js tests/pipeline.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/importers/resource-matching.js src/core/pipeline.js src/types.d.ts tests/resource-matching.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
+git commit -m "feat: add resource matching provider boundary"
+```
+
+---
+
+### Task 9 [P2]: Optional Bitmap Processing Boundary
+
+**Files:**
+- Create: `src/visual/bitmap-processing.js`
+- Test: `tests/bitmap-processing.test.js`
+- Modify: `src/render/html-preview.js`
+- Modify: `src/codegen/vue.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: design bitmap assets and target node geometry.
+- Produces: bitmap processing decisions.
+- Leaves `sharp` uninstalled by default.
+
+- [ ] **Step 1: Write the failing bitmap processing test**
+
+Create `tests/bitmap-processing.test.js`:
+
+```js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { planBitmapProcessing } from '../src/visual/bitmap-processing.js';
+
+test('planBitmapProcessing keeps original bitmap when sharp is unavailable', () => {
+  const decision = planBitmapProcessing({
+    asset: { id: 'asset-hero', width: 800, height: 600 },
+    targetGeometry: { width: 200, height: 150 },
+    provider: { available: false, packageName: 'sharp' }
+  });
+
+  assert.deepEqual(decision, {
+    assetId: 'asset-hero',
+    action: 'use-original',
+    provider: 'css-object-fit',
+    reason: 'sharp-unavailable'
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/bitmap-processing.test.js`
+
+Expected: FAIL because the module does not exist.
+
+- [ ] **Step 3: Implement default bitmap processing planner**
+
+Create `src/visual/bitmap-processing.js`:
+
+```js
+export function planBitmapProcessing({ asset, provider }) {
+  if (!provider?.available) {
+    return {
+      assetId: asset.id,
+      action: 'use-original',
+      provider: 'css-object-fit',
+      reason: 'sharp-unavailable'
+    };
+  }
+
+  return {
+    assetId: asset.id,
+    action: 'process-bitmap',
+    provider: 'sharp',
+    reason: 'sharp-available'
+  };
+}
+```
+
+- [ ] **Step 4: Add sharp promotion note**
+
+In the dependency decision record, state:
+
+```md
+Promote `sharp` only after a fixture proves a design bitmap must be physically
+cropped, resized, or composited before preview and Vue output can match the
+Sketch page. CSS `object-fit` remains the default when it is visually adequate.
+```
+
+- [ ] **Step 5: Run focused tests**
+
+Run: `node --test tests/bitmap-processing.test.js tests/preview.test.js tests/vue-codegen.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/visual/bitmap-processing.js src/render/html-preview.js src/codegen/vue.js src/types.d.ts tests/bitmap-processing.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
+git commit -m "feat: add bitmap processing provider boundary"
+```
+
+---
+
+### Task 10 [P2]: Optional Vector Raster Fallback Boundary
+
+**Files:**
+- Create: `src/visual/vector-rasterization.js`
+- Test: `tests/vector-rasterization.test.js`
+- Modify: `src/core/pipeline.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: vector-only resource slice candidates.
+- Produces: explicit unavailable diagnostics when `@resvg/resvg-js` is absent.
+- Leaves `@resvg/resvg-js` uninstalled by default.
+
+- [ ] **Step 1: Write the failing vector rasterization test**
+
+Create `tests/vector-rasterization.test.js`:
+
+```js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { planVectorRasterization } from '../src/visual/vector-rasterization.js';
+
+test('planVectorRasterization reports vector-only slices as unavailable by default', () => {
+  const decision = planVectorRasterization({
+    resourceLayerId: 'resource-logo-slice',
+    provider: { available: false, packageName: '@resvg/resvg-js' }
+  });
+
+  assert.deepEqual(decision, {
+    resourceLayerId: 'resource-logo-slice',
+    decision: 'unavailable',
+    provider: 'none',
+    reason: 'resvg-unavailable-vector-only-slice'
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/vector-rasterization.test.js`
+
+Expected: FAIL because the module does not exist.
+
+- [ ] **Step 3: Implement vector rasterization planner**
+
+Create `src/visual/vector-rasterization.js`:
+
+```js
+export function planVectorRasterization({ resourceLayerId, provider }) {
+  if (!provider?.available) {
+    return {
+      resourceLayerId,
+      decision: 'unavailable',
+      provider: 'none',
+      reason: 'resvg-unavailable-vector-only-slice'
+    };
+  }
+
+  return {
+    resourceLayerId,
+    decision: 'generate-raster-fallback',
+    provider: '@resvg/resvg-js',
+    reason: 'resvg-available-vector-only-slice'
+  };
+}
+```
+
+- [ ] **Step 4: Add resvg promotion note**
+
+In the dependency decision record, state:
+
+```md
+Promote `@resvg/resvg-js` only when vector-only cut slices block high-value
+icons or logos. Generated PNGs must be marked `generated: true` and must not be
+reported as designer-provided cut assets.
+```
+
+- [ ] **Step 5: Run focused tests**
+
+Run: `node --test tests/vector-rasterization.test.js tests/pipeline.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/visual/vector-rasterization.js src/core/pipeline.js src/types.d.ts tests/vector-rasterization.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
+git commit -m "feat: add vector rasterization provider boundary"
+```
+
+---
+
+### Task 11 [P2]: Optional Font Metrics Boundary
+
+**Files:**
+- Create: `src/visual/font-metrics.js`
+- Test: `tests/font-metrics.test.js`
+- Modify: `src/render/html-preview.js`
+- Modify: `src/codegen/vue.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: Sketch text attributes and optional font metric provider.
+- Produces: text metric decisions for preview and codegen reports.
+- Leaves `fontkit` uninstalled by default.
+
+- [ ] **Step 1: Write the failing font metrics test**
+
+Create `tests/font-metrics.test.js`:
+
+```js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { resolveTextMetrics } from '../src/visual/font-metrics.js';
+
+test('resolveTextMetrics uses Sketch attributes when fontkit is unavailable', () => {
+  const result = resolveTextMetrics({
+    text: { fontFamily: 'PingFang SC', fontSize: 16, lineHeight: 22 },
+    provider: { available: false, packageName: 'fontkit' }
+  });
+
+  assert.deepEqual(result, {
+    provider: 'sketch-css',
+    fontFamily: 'PingFang SC',
+    fontSize: 16,
+    lineHeight: 22,
+    reason: 'fontkit-unavailable'
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/font-metrics.test.js`
+
+Expected: FAIL because the module does not exist.
+
+- [ ] **Step 3: Implement default text metric resolver**
+
+Create `src/visual/font-metrics.js`:
+
+```js
+export function resolveTextMetrics({ text, provider }) {
+  if (!provider?.available) {
+    return {
+      provider: 'sketch-css',
+      fontFamily: text.fontFamily,
+      fontSize: text.fontSize,
+      lineHeight: text.lineHeight,
+      reason: 'fontkit-unavailable'
+    };
+  }
+
+  return {
+    provider: 'fontkit',
+    fontFamily: text.fontFamily,
+    fontSize: text.fontSize,
+    lineHeight: text.lineHeight,
+    reason: 'fontkit-available'
+  };
+}
+```
+
+- [ ] **Step 4: Add fontkit promotion note**
+
+In the dependency decision record, state:
+
+```md
+Promote `fontkit` only when structured preview screenshots show repeated text
+baseline, line-height, or glyph-bound errors that cannot be fixed from Sketch
+text attributes alone.
+```
+
+- [ ] **Step 5: Run focused tests**
+
+Run: `node --test tests/font-metrics.test.js tests/preview.test.js tests/vue-codegen.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/visual/font-metrics.js src/render/html-preview.js src/codegen/vue.js src/types.d.ts tests/font-metrics.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
+git commit -m "feat: add font metrics provider boundary"
+```
+
+---
+
+### Task 12 [P2]: Optional Visual Similarity Metrics Boundary
+
+**Files:**
+- Create: `src/visual/similarity-providers.js`
+- Test: `tests/visual-similarity.test.js`
+- Modify: `src/codegen/quality/visual.js`
+- Modify: `src/types.d.ts`
+
+**Interfaces:**
+- Consumes: rendered screenshots or image buffers from existing visual pipeline.
+- Produces: visual metric availability and deterministic skip diagnostics.
+- Leaves `pixelmatch`, `ssim.js`, and `Resemble.js` uninstalled by default.
+
+- [ ] **Step 1: Write the failing visual similarity test**
+
+Create `tests/visual-similarity.test.js`:
+
+```js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { planVisualSimilarity } from '../src/visual/similarity-providers.js';
+
+test('planVisualSimilarity skips optional metrics when providers are unavailable', () => {
+  const plan = planVisualSimilarity({
+    pixelDiff: { available: false, packageName: 'pixelmatch' },
+    perceptualDiff: { available: false, packageName: 'ssim.js' },
+    reviewDiff: { available: false, packageName: 'resemblejs' }
+  });
+
+  assert.deepEqual(plan, {
+    metrics: [],
+    diagnostics: [
+      { provider: 'pixelmatch', reason: 'provider-unavailable' },
+      { provider: 'ssim.js', reason: 'provider-unavailable' },
+      { provider: 'resemblejs', reason: 'provider-unavailable' }
+    ]
+  });
+});
+```
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+Run: `node --test tests/visual-similarity.test.js`
+
+Expected: FAIL because the module does not exist.
+
+- [ ] **Step 3: Implement similarity provider planner**
+
+Create `src/visual/similarity-providers.js`:
+
+```js
+export function planVisualSimilarity(providers) {
+  const metrics = [];
+  const diagnostics = [];
+
+  for (const [key, provider] of Object.entries(providers)) {
+    if (provider.available) {
+      metrics.push({ key, provider: provider.packageName });
+    } else {
+      diagnostics.push({ provider: provider.packageName, reason: 'provider-unavailable' });
+    }
+  }
+
+  return { metrics, diagnostics };
+}
+```
+
+- [ ] **Step 4: Add visual metrics promotion note**
+
+In the dependency decision record, state:
+
+```md
+Promote `pixelmatch` first for deterministic screenshot diff after structured
+preview screenshots are stable. Add `ssim.js` only if antialiasing makes pixel
+diff too noisy. Add `Resemble.js` only if human review reports need annotated
+bounding boxes and mismatch summaries.
+```
+
+- [ ] **Step 5: Run focused tests**
+
+Run: `node --test tests/visual-similarity.test.js tests/quality.test.js tests/visual.test.js`
+
+Expected: PASS.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/visual/similarity-providers.js src/codegen/quality/visual.js src/types.d.ts tests/visual-similarity.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
+git commit -m "feat: add visual similarity provider boundary"
+```
+
+---
+
+### Task 13 [P2]: Final Documentation Sanity Check
+
+Run: `git diff --check HEAD`
+
+Expected: no trailing whitespace or patch formatting warnings.
+
+- [ ] **Step 1: Verify all v14.1 documents mention open-source upgrade tracks**
+
+Run:
+
+```bash
+rg -n "rbush|sharp|resvg|fontkit|pixelmatch|ssim|Resemble|Paper|Yoga|OpenCV|image-js" docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md docs/superpowers/plans/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity.md
+```
+
+Expected: every listed library appears in the v14.1 planning documents.
+
+- [ ] **Step 2: Run documentation sanity check**
+
+Run: `git diff --check HEAD`
+
+Expected: no trailing whitespace or patch formatting warnings.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md docs/superpowers/plans/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity.md
+git commit -m "docs: expand v14.1 open-source fidelity upgrade plan"
+```
+
+---
+
+## Final Verification
+
+After all tasks are complete, run:
+
+```bash
+pnpm test
+node scripts/smoke-real-sketch.mjs
+node --test tests/dom-fidelity.test.js
+node --test tests/resource-matching.test.js tests/bitmap-processing.test.js tests/vector-rasterization.test.js tests/font-metrics.test.js tests/visual-similarity.test.js
+git diff --check HEAD
+```
+
+Expected:
+
+- P0 Sketch-to-DOM fidelity checks pass before P1/P2 claims are made;
+- all tracked tests pass;
+- real Sketch smoke passes or skips only when the local file is absent;
+- `preview.html` is structured;
+- `debug-flat-preview.html` is explicitly debug-only;
+- `dom-fidelity-report.json` explains tag, image, color, background, size,
+  radius, shadow, position, gradient, shape, mask, opacity, blend, and cut asset
+  coverage;
+- resource binding diagnostics explain every asset/vector fallback decision.
+- optional open-source provider boundaries work without installing optional
+  packages.
+
+## Locked Execution Decisions
+
+1. `preview.html` becomes the structured nested DOM preview in Task 1.
+   `debug-flat-preview.html` is the only flat-renderer artifact.
+2. Resource binding starts with deterministic exact-name and size-name matching.
+   `rbush` remains an optional provider boundary until measured evidence
+   justifies it.
+3. Vector-only resource slices emit unavailable diagnostics by default.
+   `@resvg/resvg-js` remains an optional generated-raster boundary.
+4. Real Sketch smoke stays outside `pnpm test` and runs as a skip-safe local
+   script because `docs/公司app.sketch` is not tracked.
+5. v14.1 implements optional-provider boundaries without installing `sharp`,
+   `rbush`, `fontkit`, visual-diff libraries, or rasterization libraries.

@@ -87,18 +87,34 @@ test('preview writes HTML preview artifacts for binary .sketch archives', async 
   await writeFile(sketchPath, sketchArchiveWithBitmap());
 
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-preview-'));
-  const result = runCli(['preview', sketchPath, '--profile', 'default', '--out', outDir]);
+  const result = runCli(['preview', sketchPath, '--profile', 'default', '--debug-flat-preview', '--out', outDir]);
 
   assert.equal(result.status, 0);
   const output = jsonStdout(result);
   assert.equal(output.pageSpecPath, join(outDir, 'page-spec.json'));
   assert.equal(output.diagnosticsPath, join(outDir, 'diagnostics.json'));
   assert.equal(output.previewPath, join(outDir, 'preview.html'));
+  assert.equal(output.previewMode, 'structured');
+  assert.equal(output.debugFlatPreviewPath, join(outDir, 'debug-flat-preview.html'));
+  assert.equal(output.debugFlatPreviewMode, 'debug-flat');
+  assert.equal(output.domFidelityReportPath, join(outDir, 'dom-fidelity-report.json'));
+  assert.equal(output.resourceBindingsReportPath, join(outDir, 'resource-bindings-report.json'));
 
   const html = await readFile(output.previewPath, 'utf8');
+  const debugHtml = await readFile(output.debugFlatPreviewPath, 'utf8');
+  const domFidelityReport = JSON.parse(await readFile(output.domFidelityReportPath, 'utf8'));
+  const resourceBindingsReport = JSON.parse(await readFile(output.resourceBindingsReportPath, 'utf8'));
+
   assert.match(html, /PixelRosetta/);
+  assert.match(html, /data-preview-mode="structured"/);
+  assert.match(debugHtml, /data-preview-mode="debug-flat"/);
   assert.match(html, /Get started/);
   assert.match(html, /src="assets\/logo\.png"/);
+  assert.equal(domFidelityReport.schemaVersion, 'pixelrosetta.dom-fidelity.v1');
+  assert.equal(resourceBindingsReport.schemaVersion, 'pixelrosetta.resource-bindings-report.v1');
+  assert.equal(resourceBindingsReport.summary.total, 0);
+  assert.equal(resourceBindingsReport.summary.componentLibraryMatches, 0);
+  assert.equal(Object.prototype.hasOwnProperty.call(resourceBindingsReport.summary, 'componentLibrary'), false);
   assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
 });
 

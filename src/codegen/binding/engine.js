@@ -88,6 +88,44 @@ function iconAssetFallback(semanticNode) {
   };
 }
 
+function designAssetFallback(semanticNode, reason) {
+  const asset = semanticNode.layoutNode?.asset;
+  if (!asset?.path) {
+    return null;
+  }
+  return {
+    required: true,
+    strategy: 'design-asset',
+    reason,
+    sourceLayerIds: semanticNode.sourceLayerIds ?? [],
+    asset: {
+      id: asset.id,
+      path: asset.path,
+      type: asset.type ?? 'image'
+    }
+  };
+}
+
+function fallbackDecision({ semanticNode, candidates, best, reasons, assetFallback }) {
+  return {
+    semanticNode,
+    candidates,
+    selected: null,
+    binding: bindingFallback({
+      node: semanticNode,
+      element: fallbackElement(semanticNode),
+      confidence: best?.confidence ?? 0,
+      reasons,
+      candidates,
+      assetFallback
+    }),
+    styleResolution: null,
+    slotAssignments: [],
+    fallback: true,
+    reasons
+  };
+}
+
 export function bindSemanticNode({
   semanticNode,
   adapters,
@@ -135,25 +173,43 @@ export function bindSemanticNode({
   candidates.sort(compareRankedCandidates);
   const publicCandidateList = publicCandidates(candidates);
   const best = candidates[0];
-  if (!best || best.confidence < config.threshold) {
-    const assetFallback = iconAssetFallback(semanticNode);
-    return {
+  const replacementAsset = semanticNode.layoutNode?.asset?.replacement === true;
+  if (replacementAsset && semanticNode.role !== 'icon') {
+    const assetFallback = designAssetFallback(
+      semanticNode,
+      'Replacement node is backed by a designer-provided asset; preserve it as an image leaf.'
+    );
+    return fallbackDecision({
       semanticNode,
       candidates: publicCandidateList,
-      selected: null,
-      binding: bindingFallback({
-        node: semanticNode,
-        element: fallbackElement(semanticNode),
-        confidence: best?.confidence ?? 0,
-        reasons: ['below-threshold', assetFallback ? 'icon.design-asset-required' : null].filter(Boolean),
-        candidates: publicCandidateList,
-        assetFallback
-      }),
-      styleResolution: null,
-      slotAssignments: [],
-      fallback: true,
-      reasons: ['below-threshold', assetFallback ? 'icon.design-asset-required' : null].filter(Boolean)
-    };
+      best,
+      reasons: ['replacement-design-asset'],
+      assetFallback
+    });
+  }
+  if (replacementAsset && semanticNode.role === 'icon' && (!best || best.confidence < 0.92)) {
+    const assetFallback = designAssetFallback(
+      semanticNode,
+      'Component-library icon confidence is below the v14.1 design-asset threshold; preserve the designer asset.'
+    );
+    return fallbackDecision({
+      semanticNode,
+      candidates: publicCandidateList,
+      best,
+      reasons: ['icon.design-asset-required', 'icon.design-asset-confidence-threshold'],
+      assetFallback
+    });
+  }
+
+  if (!best || best.confidence < config.threshold) {
+    const assetFallback = iconAssetFallback(semanticNode);
+    return fallbackDecision({
+      semanticNode,
+      candidates: publicCandidateList,
+      best,
+      reasons: ['below-threshold', assetFallback ? 'icon.design-asset-required' : null].filter(Boolean),
+      assetFallback
+    });
   }
 
   const styleResolution = resolveStyleForComponent({

@@ -301,6 +301,14 @@ function shapeRadius(layer) {
   return (layer.layers ?? []).find((child) => typeof child.fixedRadius === 'number')?.fixedRadius;
 }
 
+function isShapeLayerClass(layer) {
+  return ['shapeGroup', 'rectangle', 'oval', 'shapePath'].includes(layer?._class);
+}
+
+function isSliceLayer(layer) {
+  return layer?._class === 'slice';
+}
+
 function parsePathPoint(point) {
   const anchor = sketchPoint(point.point);
   if (!anchor) {
@@ -347,7 +355,9 @@ function pathCommands(points, closed) {
 }
 
 function shapePath(layer) {
-  const pathLayer = (layer.layers ?? []).find((child) => child._class === 'shapePath');
+  const pathLayer = layer?._class === 'shapePath'
+    ? layer
+    : (layer.layers ?? []).find((child) => child._class === 'shapePath');
   const points = pathLayer?.points ?? [];
   if (!pathLayer) {
     return undefined;
@@ -590,17 +600,31 @@ function bitmapAsset(layer) {
 }
 
 function shapeKind(layer) {
+  if (layer._class === 'oval') {
+    return 'ellipse';
+  }
   if ((layer.layers ?? []).some((child) => child._class === 'oval')) {
     return 'ellipse';
   }
   if (typeof shapeRadius(layer) === 'number') {
     return 'rounded-rect';
   }
+  if (layer._class === 'rectangle') {
+    return 'rect';
+  }
   const path = shapePath(layer);
   if (path) {
     return path.type;
   }
   return 'shape';
+}
+
+function exportFormats(exportOptions) {
+  return (exportOptions?.exportFormats ?? []).map((format) => ({
+    format: format.fileFormat ?? format.format ?? 'png',
+    scale: format.scale ?? 1,
+    suffix: format.name ?? format.suffix ?? ''
+  }));
 }
 
 function stringOverrides(layer) {
@@ -800,6 +824,7 @@ function convertLayer(layer, parentOffset = { x: 0, y: 0 }, index = 0, context =
     name: layer.name ?? layer.do_objectID,
     geometry,
     zIndex: index,
+    sketchClass: layer._class,
     visible: layer.isVisible !== false,
     opacity: layer.style?.contextSettings?.opacity ?? layer.opacity ?? 1,
     rotation: typeof layer.rotation === 'number' ? layer.rotation : 0,
@@ -848,13 +873,26 @@ function convertLayer(layer, parentOffset = { x: 0, y: 0 }, index = 0, context =
     };
   }
 
-  if (layer._class === 'shapeGroup') {
+  if (isShapeLayerClass(layer)) {
     const path = shapePath(layer);
     return {
       ...base,
       type: 'shape',
       shape: shapeKind(layer),
       ...(path ? { path } : {}),
+      styles: layerStyles(layer),
+      children: []
+    };
+  }
+
+  if (isSliceLayer(layer)) {
+    return {
+      ...base,
+      type: 'slice',
+      slice: {
+        exportFormats: exportFormats(layer.exportOptions),
+        hasExportOptions: Boolean(layer.exportOptions)
+      },
       styles: layerStyles(layer),
       children: []
     };
@@ -1246,6 +1284,7 @@ async function readSketchArchive(absolutePath, options = {}) {
     },
     pages: documentPagesMetadata(document, entries),
     resources: resourceMetadata(resourceArtboards),
+    resourceRoots,
     canvas: {
       width: root.geometry.width,
       height: root.geometry.height

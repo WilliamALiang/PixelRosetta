@@ -87,6 +87,8 @@ test('MCP design tools expose Sketch artboard selection fields', () => {
     assert.equal(tool.inputSchema.properties.artboardSelection.type, 'string');
     assert.equal(tool.inputSchema.properties.resourceArtboardSelection.type, 'string');
   }
+  const previewTool = pixelRosettaTools.find((candidate) => candidate.name === 'render_ui_preview');
+  assert.equal(previewTool.inputSchema.properties.includeDebugFlatPreview.type, 'boolean');
 });
 
 test('guarded repair MCP schemas expose v9.2 component-map fields', () => {
@@ -166,16 +168,32 @@ test('render_ui_preview writes HTML preview artifacts for binary .sketch archive
   const result = await callPixelRosettaTool('render_ui_preview', {
     designFile: sketchPath,
     profile: 'default',
+    includeDebugFlatPreview: true,
     outDir
   });
 
   assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
   assert.equal(result.structuredContent.diagnosticsPath, join(outDir, 'diagnostics.json'));
   assert.equal(result.structuredContent.previewPath, join(outDir, 'preview.html'));
+  assert.equal(result.structuredContent.previewMode, 'structured');
+  assert.equal(result.structuredContent.debugFlatPreviewPath, join(outDir, 'debug-flat-preview.html'));
+  assert.equal(result.structuredContent.debugFlatPreviewMode, 'debug-flat');
+  assert.equal(result.structuredContent.domFidelityReportPath, join(outDir, 'dom-fidelity-report.json'));
+  assert.equal(result.structuredContent.resourceBindingsReportPath, join(outDir, 'resource-bindings-report.json'));
   const html = await readFile(result.structuredContent.previewPath, 'utf8');
+  const debugHtml = await readFile(result.structuredContent.debugFlatPreviewPath, 'utf8');
+  const domFidelityReport = JSON.parse(await readFile(result.structuredContent.domFidelityReportPath, 'utf8'));
+  const resourceBindingsReport = JSON.parse(await readFile(result.structuredContent.resourceBindingsReportPath, 'utf8'));
+
   assert.match(html, /PixelRosetta/);
+  assert.match(html, /data-preview-mode="structured"/);
+  assert.match(debugHtml, /data-preview-mode="debug-flat"/);
   assert.match(html, /Get started/);
   assert.match(html, /src="assets\/logo\.png"/);
+  assert.equal(domFidelityReport.schemaVersion, 'pixelrosetta.dom-fidelity.v1');
+  assert.equal(resourceBindingsReport.schemaVersion, 'pixelrosetta.resource-bindings-report.v1');
+  assert.equal(resourceBindingsReport.summary.componentLibraryMatches, 0);
+  assert.equal(Object.prototype.hasOwnProperty.call(resourceBindingsReport.summary, 'componentLibrary'), false);
   assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
 });
 

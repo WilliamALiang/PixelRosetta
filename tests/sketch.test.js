@@ -13,6 +13,7 @@ import {
   sketchArchiveWithBlurredShape,
   sketchArchiveWithCenteredText,
   sketchArchiveWithCurvedPathShape,
+  sketchArchiveWithDirectPrimitiveLayers,
   sketchArchiveWithGradientFill,
   sketchArchiveWithHiddenGroup,
   sketchArchiveWithInnerShadow,
@@ -28,6 +29,7 @@ import {
   sketchArchiveWithMultipleFills,
   sketchArchiveWithOpenLinePath,
   sketchArchiveWithOval,
+  sketchArchiveWithPageAndCutResource,
   sketchArchiveWithPaintOrderOverlay,
   sketchArchiveWithPolygonShape,
   sketchArchiveWithRadialGradient,
@@ -39,10 +41,24 @@ import {
   sketchArchiveWithSymbolInstance,
   sketchArchiveWithTextDecoration,
   sketchArchiveWithTranslucentGroup,
+  sketchArchiveWithVectorOnlyResource,
   sketchArchiveWithVerticalCenterText
 } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
+
+function findSourceNode(node, sourceId) {
+  if (node.sourceId === sourceId) {
+    return node;
+  }
+  for (const child of node.children ?? []) {
+    const match = findSourceNode(child, sourceId);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
 
 test('accepts .sketch.json exports through the Sketch importer boundary', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-json-'));
@@ -148,6 +164,66 @@ test('exportPageSpec includes auto-associated Sketch resource artboard assets', 
   assert.deepEqual(spec.metadata.resources.artboards.map((artboard) => artboard.id), ['artboard-slice-sheet']);
   assert.ok(spec.assets.some((asset) => asset.path === 'assets/slice-logo.png'));
   assert.deepEqual(await readFile(join(outDir, 'assets/slice-logo.png')), SKETCH_BITMAP_PNG);
+});
+
+test('exportPageSpec binds matching page layers to resource artboard bitmap assets', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-resource-binding-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPageAndCutResource());
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: outDir
+  });
+  const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
+
+  assert.deepEqual(spec.metadata.resources.artboards.map((artboard) => artboard.id), ['resource-cut-board']);
+  assert.equal(spec.resourceBindings[0].pageLayerId, 'page-logo');
+  assert.equal(spec.resourceBindings[0].resourceLayerId, 'resource-logo');
+  assert.equal(spec.resourceBindings[0].resourceArtboardId, 'resource-cut-board');
+  assert.equal(spec.resourceBindings[0].decision, 'use-asset');
+  assert.equal(spec.resourceBindings[0].assetId, 'asset-resource-logo');
+  assert.equal(logo.asset.replacement, true);
+  assert.equal(logo.asset.id, 'asset-resource-logo');
+  assert.deepEqual(logo.asset.sourceLayerIds, ['page-logo', 'resource-logo']);
+  assert.deepEqual(await readFile(join(outDir, 'assets/logo-cut.png')), SKETCH_BITMAP_PNG);
+});
+
+test('exportPageSpec limits resource candidates with explicit resource artboard selection', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-explicit-resource-binding-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithPageAndCutResource());
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    resourceArtboardNames: ['切图']
+  });
+
+  assert.deepEqual(spec.metadata.resources.artboards.map((artboard) => artboard.name), ['切图']);
+  assert.equal(spec.resourceBindings[0].resourceArtboardId, 'resource-cut-board');
+});
+
+test('exportPageSpec reports vector-only resource matches as unavailable', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-resource-binding-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource());
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: outDir
+  });
+  const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
+
+  assert.equal(spec.resourceBindings.length, 1);
+  assert.equal(spec.resourceBindings[0].pageLayerId, 'page-logo');
+  assert.equal(spec.resourceBindings[0].resourceLayerId, 'resource-logo-vector-only');
+  assert.equal(spec.resourceBindings[0].resourceArtboardId, 'resource-vector-board');
+  assert.equal(spec.resourceBindings[0].decision, 'unavailable');
+  assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.equal(logo.asset, undefined);
 });
 
 test('exportPageSpecBatch exports all Sketch page artboards without rendering resource sheets as pages', async () => {
@@ -257,6 +333,28 @@ test('preserves oval shape groups from binary .sketch archives', async () => {
   assert.equal(oval.type, 'shape');
   assert.equal(oval.shape, 'ellipse');
   assert.deepEqual(oval.geometry, { x: 320, y: 32, width: 72, height: 72 });
+});
+
+test('imports direct Sketch primitive and slice layers without converting them to generic groups', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-direct-primitives-'));
+  const sketchPath = join(outDir, 'direct-primitives.sketch');
+  await writeFile(sketchPath, sketchArchiveWithDirectPrimitiveLayers());
+
+  const ast = await parseDesignFile(sketchPath);
+
+  assert.equal(findSourceNode(ast.root, 'plain-rect').type, 'shape');
+  assert.equal(findSourceNode(ast.root, 'plain-rect').shape, 'rect');
+  assert.equal(findSourceNode(ast.root, 'plain-rect').sketchClass, 'rectangle');
+  assert.equal(findSourceNode(ast.root, 'direct-oval').type, 'shape');
+  assert.equal(findSourceNode(ast.root, 'direct-oval').shape, 'ellipse');
+  assert.equal(findSourceNode(ast.root, 'direct-path').type, 'shape');
+  assert.equal(findSourceNode(ast.root, 'direct-path').path.type, 'path');
+  assert.equal(findSourceNode(ast.root, 'direct-path').sketchClass, 'shapePath');
+  assert.equal(findSourceNode(ast.root, 'logo-slice').type, 'slice');
+  assert.equal(findSourceNode(ast.root, 'logo-slice').sketchClass, 'slice');
+  assert.deepEqual(findSourceNode(ast.root, 'logo-slice').slice.exportFormats, [
+    { format: 'png', scale: 2, suffix: '@2x' }
+  ]);
 });
 
 test('preserves layer rotation from binary .sketch archives', async () => {

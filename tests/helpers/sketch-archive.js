@@ -1128,6 +1128,77 @@ export function minimalSketchArchive() {
   ], 8);
 }
 
+export function sketchArchiveWithDirectPrimitiveLayers() {
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-direct-primitives',
+    name: 'Direct Primitive Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-direct-primitives',
+        name: 'Direct Primitives',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          {
+            _class: 'rectangle',
+            do_objectID: 'plain-rect',
+            name: 'Plain Rect',
+            frame: { x: 24, y: 48, width: 80, height: 40 },
+            style: { fills: [{ isEnabled: true, color: { red: 1, green: 1, blue: 1, alpha: 1 } }] },
+            layers: []
+          },
+          {
+            _class: 'oval',
+            do_objectID: 'direct-oval',
+            name: 'Direct Oval',
+            frame: { x: 120, y: 48, width: 40, height: 40 },
+            style: { fills: [{ isEnabled: true, color: { red: 0, green: 0.5, blue: 1, alpha: 1 } }] },
+            layers: []
+          },
+          {
+            _class: 'shapePath',
+            do_objectID: 'direct-path',
+            name: 'Direct Path',
+            frame: { x: 184, y: 48, width: 80, height: 40 },
+            isClosed: false,
+            points: [
+              { point: '{0, 0.5}', curveFrom: '{0, 0.5}', curveTo: '{0, 0.5}' },
+              { point: '{1, 0.5}', curveFrom: '{1, 0.5}', curveTo: '{1, 0.5}' }
+            ],
+            style: {
+              borders: [
+                {
+                  isEnabled: true,
+                  thickness: 2,
+                  color: { red: 0.1, green: 0.1, blue: 0.1, alpha: 1 },
+                  style: { lineCapStyle: 1, lineJoinStyle: 1 }
+                }
+              ]
+            },
+            layers: []
+          },
+          {
+            _class: 'slice',
+            do_objectID: 'logo-slice',
+            name: 'Logo Slice',
+            frame: { x: 24, y: 120, width: 64, height: 64 },
+            exportOptions: {
+              exportFormats: [{ fileFormat: 'png', scale: 2, name: '@2x' }]
+            },
+            layers: []
+          }
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-direct-primitives']))],
+    ['pages/page-direct-primitives.json', JSON.stringify(page)]
+  ], 8);
+}
+
 export function sketchArchiveWithMultipleArtboards() {
   const homePage = {
     _class: 'page',
@@ -1302,6 +1373,146 @@ export function sketchArchiveWithSliceSheetFirst() {
     ['document.json', JSON.stringify(sketchDocument(['pages/page-company-app']))],
     ['pages/page-company-app.json', JSON.stringify(page)],
     ['images/slice-logo.png', SKETCH_BITMAP_PNG]
+  ], 8);
+}
+
+export function sketchArchiveWithPageAndCutResource() {
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-resource-binding',
+    name: 'Resource Binding Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'resource-cut-board',
+        name: '切图',
+        frame: { x: -240, y: 0, width: 160, height: 160 },
+        layers: [
+          {
+            _class: 'bitmap',
+            do_objectID: 'resource-logo',
+            name: 'LOGO',
+            frame: { x: 24, y: 24, width: 64, height: 64 },
+            image: { _ref: 'images/logo-cut.png' },
+            layers: []
+          }
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'page-login',
+        name: 'Login',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          {
+            _class: 'group',
+            do_objectID: 'page-logo',
+            name: 'LOGO',
+            frame: { x: 155, y: 96, width: 64, height: 64 },
+            layers: [
+              {
+                _class: 'shapeGroup',
+                do_objectID: 'page-logo-vector',
+                name: 'LOGO Vector',
+                frame: { x: 0, y: 0, width: 64, height: 64 },
+                layers: [
+                  {
+                    _class: 'oval',
+                    do_objectID: 'page-logo-vector-oval',
+                    name: 'LOGO Vector Oval',
+                    layers: []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-resource-binding']))],
+    ['pages/page-resource-binding.json', JSON.stringify(page)],
+    ['images/logo-cut.png', SKETCH_BITMAP_PNG]
+  ], 8);
+}
+
+export function sketchArchiveWithVectorOnlyResource() {
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-vector-resource-binding',
+    name: 'Vector Resource Binding Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'resource-vector-board',
+        name: '切图',
+        frame: { x: -240, y: 0, width: 160, height: 160 },
+        layers: [
+          {
+            _class: 'group',
+            do_objectID: 'resource-logo-vector-only',
+            name: 'LOGO',
+            frame: { x: 24, y: 24, width: 64, height: 64 },
+            layers: [
+              {
+                _class: 'shapeGroup',
+                do_objectID: 'resource-logo-vector-circle',
+                name: 'LOGO Vector Circle',
+                frame: { x: 0, y: 0, width: 64, height: 64 },
+                style: {
+                  fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]
+                },
+                layers: [
+                  {
+                    _class: 'oval',
+                    do_objectID: 'resource-logo-vector-circle-path',
+                    name: 'LOGO Vector Circle Path',
+                    layers: []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'page-login-vector-resource',
+        name: 'Login',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          {
+            _class: 'group',
+            do_objectID: 'page-logo',
+            name: 'LOGO',
+            frame: { x: 155, y: 96, width: 64, height: 64 },
+            layers: [
+              {
+                _class: 'shapeGroup',
+                do_objectID: 'page-logo-vector',
+                name: 'LOGO Vector',
+                frame: { x: 0, y: 0, width: 64, height: 64 },
+                layers: [
+                  {
+                    _class: 'oval',
+                    do_objectID: 'page-logo-vector-oval',
+                    name: 'LOGO Vector Oval',
+                    layers: []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-vector-resource-binding']))],
+    ['pages/page-vector-resource-binding.json', JSON.stringify(page)]
   ], 8);
 }
 

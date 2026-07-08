@@ -17,7 +17,7 @@ import { exportPageSpec, exportPageSpecBatch, inspectDesignFile, parseDesignFile
 import { applyHtmlRepairPlan } from './repair/apply-html.js';
 import { runHtmlRepairLoop } from './repair/loop.js';
 import { createRepairPlan } from './repair/plan.js';
-import { renderHtmlPreview, writeHtmlPreview } from './render/html-preview.js';
+import { writePreviewArtifacts } from './render/preview-artifacts.js';
 import { validatePageSpec } from './schema/validate.js';
 import { compareScreenshots } from './visual/diff.js';
 import { capturePreviewScreenshot } from './visual/screenshot.js';
@@ -93,7 +93,10 @@ async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
-async function writePageSpecBatchArtifacts(batch, outDir, { includePreview = false } = {}) {
+async function writePageSpecBatchArtifacts(batch, outDir, {
+  includePreview = false,
+  includeDebugFlatPreview = false
+} = {}) {
   await mkdir(outDir, { recursive: true });
   const items = [];
 
@@ -104,10 +107,17 @@ async function writePageSpecBatchArtifacts(batch, outDir, { includePreview = fal
     await writeJsonArtifact(pageSpecPath, item.spec);
     await writeJsonArtifact(diagnosticsPath, item.spec.diagnostics);
 
-    const previewPath = includePreview ? join(outDir, `preview-${segment}.html`) : undefined;
-    if (previewPath) {
-      await writeFile(previewPath, renderHtmlPreview(item.spec), 'utf8');
-    }
+    const previewArtifacts = includePreview
+      ? await writePreviewArtifacts(item.spec, outDir, {
+        includeDebugFlatPreview,
+        names: {
+          preview: `preview-${segment}.html`,
+          debugFlatPreview: `debug-flat-preview-${segment}.html`,
+          domFidelityReport: `dom-fidelity-report-${segment}.json`,
+          resourceBindingsReport: `resource-bindings-report-${segment}.json`
+        }
+      })
+      : null;
 
     items.push({
       pageId: item.pageId,
@@ -117,7 +127,7 @@ async function writePageSpecBatchArtifacts(batch, outDir, { includePreview = fal
       artboardRole: item.artboardRole,
       pageSpecPath,
       diagnosticsPath,
-      ...(previewPath ? { previewPath } : {})
+      ...(previewArtifacts ?? {})
     });
   }
 
@@ -138,7 +148,7 @@ function usage() {
       'pixelrosetta inspect <design-file>',
       'pixelrosetta parse <design-file> --artboard-name <name> --out <dir>',
       'pixelrosetta export <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --out <dir>',
-      'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --out <dir>',
+      'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --debug-flat-preview --out <dir>',
       'pixelrosetta screenshot <preview-html> --out <dir> --width <px> --height <px>',
       'pixelrosetta diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
       'pixelrosetta analyze-diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
@@ -233,6 +243,7 @@ async function previewCommand(args) {
   const outDir = readFlag(args, '--out');
   const profile = readFlag(args, '--profile', 'default');
   const selectionOptions = designSelectionOptions(args);
+  const includeDebugFlatPreview = hasFlag(args, '--debug-flat-preview');
   if (!designFile || !outDir) {
     throw new Error('preview requires <design-file> --out <dir>');
   }
@@ -240,21 +251,21 @@ async function previewCommand(args) {
   await mkdir(outDir, { recursive: true });
   if (needsBatchExport(selectionOptions)) {
     const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
-    printJson(await writePageSpecBatchArtifacts(batch, outDir, { includePreview: true }));
+    printJson(await writePageSpecBatchArtifacts(batch, outDir, { includePreview: true, includeDebugFlatPreview }));
     return;
   }
 
   const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
-  const preview = await writeHtmlPreview(spec, outDir);
+  const preview = await writePreviewArtifacts(spec, outDir, { includeDebugFlatPreview });
 
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
   printJson({
     pageSpecPath,
     diagnosticsPath,
-    previewPath: preview.previewPath,
+    ...preview,
     diagnostics: spec.diagnostics
   });
 }

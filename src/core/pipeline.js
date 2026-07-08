@@ -17,6 +17,13 @@ export { generateReactUi } from '../codegen/react.js';
 export { generateVueUi } from '../codegen/vue.js';
 export { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
 export { createReviewReport } from '../codegen/review/report.js';
+export { DOM_FIDELITY_MATRIX, FIDELITY_STATUSES, createDomFidelityReport } from '../render/dom-fidelity.js';
+export { renderFlatDebugPreview, renderHtmlPreview, writeHtmlPreview } from '../render/html-preview.js';
+export {
+  RESOURCE_BINDINGS_REPORT_SCHEMA_VERSION,
+  createResourceBindingsReport,
+  writePreviewArtifacts
+} from '../render/preview-artifacts.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;
@@ -194,6 +201,7 @@ function toLayoutNode(node) {
     name: node.name,
     geometry: node.geometry,
     zIndex: node.zIndex,
+    sketchClass: node.sketchClass,
     visible: node.visible,
     opacity: node.opacity,
     rotation: node.rotation,
@@ -204,6 +212,7 @@ function toLayoutNode(node) {
     path: node.path,
     ...(node.layoutHints ? { layoutHints: node.layoutHints } : {}),
     asset: node.asset,
+    slice: node.slice,
     children: node.children.map(toLayoutNode)
   };
 }
@@ -388,6 +397,122 @@ function publicAsset(asset) {
   };
 }
 
+function normalizeResourceName(value) {
+  return String(value ?? '').trim().toLowerCase().replace(/\s+/g, '').replace(/[-_]/g, '');
+}
+
+function flattenDesignNodes(node, resourceArtboardId, nodes = []) {
+  if (!node) {
+    return nodes;
+  }
+  nodes.push({ ...node, resourceArtboardId });
+  for (const child of node.children ?? []) {
+    flattenDesignNodes(child, resourceArtboardId, nodes);
+  }
+  return nodes;
+}
+
+function flattenLayoutNodes(node, nodes = []) {
+  if (!node) {
+    return nodes;
+  }
+  nodes.push(node);
+  for (const child of node.children ?? []) {
+    flattenLayoutNodes(child, nodes);
+  }
+  return nodes;
+}
+
+function sizeRatioClose(left, right) {
+  const widthRatio = Math.abs(left.width - right.width) / Math.max(left.width, right.width, 1);
+  const heightRatio = Math.abs(left.height - right.height) / Math.max(left.height, right.height, 1);
+  return widthRatio <= 0.4 && heightRatio <= 0.4;
+}
+
+function collectResourceCandidates(resourceRoots = [], assets = []) {
+  const assetsBySourceId = new Map();
+  for (const asset of assets) {
+    for (const sourceLayerId of asset.sourceLayerIds ?? []) {
+      assetsBySourceId.set(sourceLayerId, asset);
+    }
+  }
+
+  return resourceRoots.flatMap((root) => {
+    return flattenDesignNodes(root, root.sourceId)
+      .filter((node) => node.sourceId !== root.sourceId)
+      .map((node) => ({
+        resourceLayerId: node.sourceId,
+        resourceArtboardId: node.resourceArtboardId,
+        name: node.name,
+        normalizedName: normalizeResourceName(node.name),
+        geometry: node.geometry,
+        asset: assetsBySourceId.get(node.sourceId),
+        slice: node.slice,
+        sourceLayerIds: [node.sourceId]
+      }));
+  });
+}
+
+function bindResourceAssets(layoutTree, resourceRoots = [], assets = []) {
+  const candidates = collectResourceCandidates(resourceRoots, assets)
+    .filter((candidate) => candidate.normalizedName);
+  const bindings = [];
+  const usedPageLayerIds = new Set();
+
+  for (const node of flattenLayoutNodes(layoutTree)) {
+    const pageLayerId = node.sourceLayerIds?.[0];
+    const normalizedName = normalizeResourceName(node.name);
+    if (!pageLayerId || !normalizedName || node.type === 'frame' || node.type === 'slice' || node.type === 'image') {
+      continue;
+    }
+    if (usedPageLayerIds.has(pageLayerId)) {
+      continue;
+    }
+
+    const matches = candidates.filter((candidate) => candidate.normalizedName === normalizedName);
+    if (matches.length === 0) {
+      continue;
+    }
+
+    const match = matches.find((candidate) => candidate.asset && sizeRatioClose(node.geometry, candidate.geometry)) ??
+      matches.find((candidate) => candidate.asset) ??
+      matches[0];
+    const closeSize = sizeRatioClose(node.geometry, match.geometry);
+
+    if (match.asset) {
+      node.asset = {
+        ...publicAsset(match.asset),
+        replacement: true,
+        sourceLayerIds: [pageLayerId, match.resourceLayerId]
+      };
+      bindings.push({
+        pageLayerId,
+        resourceLayerId: match.resourceLayerId,
+        resourceArtboardId: match.resourceArtboardId,
+        matchKind: closeSize ? 'size-name' : 'exact-name',
+        confidence: closeSize ? 0.95 : 0.9,
+        assetId: match.asset.id,
+        decision: 'use-asset',
+        reason: closeSize ? 'matched-resource-bitmap-by-name-and-size' : 'matched-resource-bitmap-by-name'
+      });
+    } else {
+      bindings.push({
+        pageLayerId,
+        resourceLayerId: match.resourceLayerId,
+        resourceArtboardId: match.resourceArtboardId,
+        matchKind: closeSize ? 'size-name' : 'exact-name',
+        confidence: closeSize ? 0.75 : 0.7,
+        decision: 'unavailable',
+        reason: 'matched-resource-slice-without-bitmap-bytes'
+      });
+    }
+
+    usedPageLayerIds.add(pageLayerId);
+  }
+
+  return bindings;
+}
+
 function safeRelativeAssetPath(assetPath) {
   return String(assetPath)
     .split(/[\\/]/)
@@ -467,6 +592,7 @@ export async function exportPageSpec(filePath, options = {}) {
   const threshold = confidenceThreshold(config, options.confidenceThreshold ?? 0.5);
   await writeAssetFiles(design.assets, options.assetOutDir);
   const layoutTree = toLayoutNode(design.root);
+  const resourceBindings = bindResourceAssets(layoutTree, design.resourceRoots, design.assets);
 
   return {
     schemaVersion: '1.0.0',
@@ -478,6 +604,7 @@ export async function exportPageSpec(filePath, options = {}) {
       : layoutTree,
     componentTree: toComponentNode(design.root, diagnostics, config, threshold, true),
     assets: design.assets.map(publicAsset),
+    resourceBindings,
     diagnostics
   };
 }
