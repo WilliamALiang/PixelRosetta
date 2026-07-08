@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { readNormalizedDesign } from '../importers/normalized.js';
+import { matchResourceCandidates, normalizeResourceName } from '../importers/resource-matching.js';
 import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
 import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js';
@@ -28,6 +29,11 @@ export {
   OPTIONAL_FIDELITY_PROVIDER_PACKAGES,
   optionalFidelityCapabilities
 } from '../visual/fidelity-providers.js';
+export {
+  matchResourceCandidates,
+  normalizeResourceName,
+  resourceSizeRatioClose
+} from '../importers/resource-matching.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;
@@ -401,10 +407,6 @@ function publicAsset(asset) {
   };
 }
 
-function normalizeResourceName(value) {
-  return String(value ?? '').trim().toLowerCase().replace(/\s+/g, '').replace(/[-_]/g, '');
-}
-
 function flattenDesignNodes(node, resourceArtboardId, nodes = []) {
   if (!node) {
     return nodes;
@@ -425,12 +427,6 @@ function flattenLayoutNodes(node, nodes = []) {
     flattenLayoutNodes(child, nodes);
   }
   return nodes;
-}
-
-function sizeRatioClose(left, right) {
-  const widthRatio = Math.abs(left.width - right.width) / Math.max(left.width, right.width, 1);
-  const heightRatio = Math.abs(left.height - right.height) / Math.max(left.height, right.height, 1);
-  return widthRatio <= 0.4 && heightRatio <= 0.4;
 }
 
 function collectResourceCandidates(resourceRoots = [], assets = []) {
@@ -460,61 +456,29 @@ function collectResourceCandidates(resourceRoots = [], assets = []) {
 function bindResourceAssets(layoutTree, resourceRoots = [], assets = []) {
   const candidates = collectResourceCandidates(resourceRoots, assets)
     .filter((candidate) => candidate.normalizedName);
-  const bindings = [];
-  const usedPageLayerIds = new Set();
+  const layoutNodes = flattenLayoutNodes(layoutTree);
+  const matches = matchResourceCandidates(layoutNodes, candidates);
+  const candidatesByLayerId = new Map(candidates.map((candidate) => [candidate.resourceLayerId, candidate]));
+  const nodesByLayerId = new Map(layoutNodes
+    .map((node) => [node.sourceLayerIds?.[0], node])
+    .filter(([sourceLayerId]) => Boolean(sourceLayerId)));
 
-  for (const node of flattenLayoutNodes(layoutTree)) {
-    const pageLayerId = node.sourceLayerIds?.[0];
-    const normalizedName = normalizeResourceName(node.name);
-    if (!pageLayerId || !normalizedName || node.type === 'frame' || node.type === 'slice' || node.type === 'image') {
+  for (const binding of matches) {
+    if (binding.decision !== 'use-asset') {
       continue;
     }
-    if (usedPageLayerIds.has(pageLayerId)) {
-      continue;
-    }
-
-    const matches = candidates.filter((candidate) => candidate.normalizedName === normalizedName);
-    if (matches.length === 0) {
-      continue;
-    }
-
-    const match = matches.find((candidate) => candidate.asset && sizeRatioClose(node.geometry, candidate.geometry)) ??
-      matches.find((candidate) => candidate.asset) ??
-      matches[0];
-    const closeSize = sizeRatioClose(node.geometry, match.geometry);
-
-    if (match.asset) {
+    const node = nodesByLayerId.get(binding.pageLayerId);
+    const match = candidatesByLayerId.get(binding.resourceLayerId);
+    if (node && match?.asset) {
       node.asset = {
         ...publicAsset(match.asset),
         replacement: true,
-        sourceLayerIds: [pageLayerId, match.resourceLayerId]
+        sourceLayerIds: [binding.pageLayerId, binding.resourceLayerId]
       };
-      bindings.push({
-        pageLayerId,
-        resourceLayerId: match.resourceLayerId,
-        resourceArtboardId: match.resourceArtboardId,
-        matchKind: closeSize ? 'size-name' : 'exact-name',
-        confidence: closeSize ? 0.95 : 0.9,
-        assetId: match.asset.id,
-        decision: 'use-asset',
-        reason: closeSize ? 'matched-resource-bitmap-by-name-and-size' : 'matched-resource-bitmap-by-name'
-      });
-    } else {
-      bindings.push({
-        pageLayerId,
-        resourceLayerId: match.resourceLayerId,
-        resourceArtboardId: match.resourceArtboardId,
-        matchKind: closeSize ? 'size-name' : 'exact-name',
-        confidence: closeSize ? 0.75 : 0.7,
-        decision: 'unavailable',
-        reason: 'matched-resource-slice-without-bitmap-bytes'
-      });
     }
-
-    usedPageLayerIds.add(pageLayerId);
   }
 
-  return bindings;
+  return matches;
 }
 
 function safeRelativeAssetPath(assetPath) {

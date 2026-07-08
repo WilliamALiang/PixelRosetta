@@ -183,6 +183,7 @@ test('exportPageSpec binds matching page layers to resource artboard bitmap asse
   assert.equal(spec.resourceBindings[0].resourceLayerId, 'resource-logo');
   assert.equal(spec.resourceBindings[0].resourceArtboardId, 'resource-cut-board');
   assert.equal(spec.resourceBindings[0].decision, 'use-asset');
+  assert.equal(spec.resourceBindings[0].provider, 'linear');
   assert.equal(spec.resourceBindings[0].assetId, 'asset-resource-logo');
   assert.equal(logo.asset.replacement, true);
   assert.equal(logo.asset.id, 'asset-resource-logo');
@@ -222,6 +223,7 @@ test('exportPageSpec reports vector-only resource matches as unavailable', async
   assert.equal(spec.resourceBindings[0].resourceLayerId, 'resource-logo-vector-only');
   assert.equal(spec.resourceBindings[0].resourceArtboardId, 'resource-vector-board');
   assert.equal(spec.resourceBindings[0].decision, 'unavailable');
+  assert.equal(spec.resourceBindings[0].provider, 'linear');
   assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
   assert.equal(logo.asset, undefined);
 });

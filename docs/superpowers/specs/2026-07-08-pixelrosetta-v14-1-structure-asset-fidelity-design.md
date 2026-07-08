@@ -387,9 +387,9 @@ implementation to be added without changing Page Spec semantics.
 - Add `@sketch-hq/sketch-file-format-ts` only when generated TypeScript schema
   types would remove duplicated local type definitions without changing the
   runtime importer path.
-- Add `rbush` only when `resource-bindings-report.json` from measured real files
-  shows enough candidates or ambiguity that deterministic linear matching is
-  either too slow or produces unstable matches.
+- Promote `rbush` only when `resource-bindings-report.json` shows more than
+  200 resource candidates or when geometric nearest-neighbor matching is needed
+  after strict name/size matching fails on real files.
 - Add `sharp` only when at least one test fixture proves a resource bitmap must
   be cropped, resized, or composited to match a page node and CSS
   `object-fit`/sizing cannot reproduce it without visible loss.

@@ -242,6 +242,7 @@ export interface ResourceBinding {
   decision: 'use-asset' | 'render-vector' | 'component-library' | 'unavailable' | string;
   reason?: string;
   exportOptions?: Record<string, unknown>;
+  provider?: 'linear' | 'rbush' | string;
 }
 
 export interface UnsupportedSketchFact extends Partial<SourceTrace> {
@@ -1379,6 +1380,16 @@ export function inspectDesignFile(filePath: string | URL): Promise<Record<string
 export function parseDesignFile(filePath: string | URL, options?: DesignSelectionOptions): Promise<NormalizedDesign>;
 export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
 export function exportPageSpecBatch(filePath: string | URL, options?: ExportPageSpecOptions): Promise<PageSpecBatch>;
+export function normalizeResourceName(value: unknown): string;
+export function resourceSizeRatioClose(
+  left?: { width?: number; height?: number },
+  right?: { width?: number; height?: number }
+): boolean;
+export function matchResourceCandidates(
+  pageNodes?: Array<Record<string, unknown>>,
+  resourceCandidates?: Array<Record<string, unknown>>,
+  options?: Record<string, unknown>
+): ResourceBinding[];
 export const FIDELITY_STATUSES: DomFidelityStatus[];
 export const DOM_FIDELITY_MATRIX: DomFidelityMatrixEntry[];
 export function createDomFidelityReport(spec: AgentPageSpec): DomFidelityReport;

@@ -23,10 +23,11 @@
 
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
 - Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
-- Full verification observed for this continuation: `npm test` PASS with 469/469 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Full verification observed for this continuation: `npm test` PASS with 472/472 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
-- Not completed: Task 8 through Task 13 optional provider follow-up boundaries.
+- Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
+- Not completed: Task 9 through Task 13 optional provider follow-up boundaries.
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
@@ -548,7 +549,7 @@ Run: `node --test tests/dom-fidelity.test.js tests/preview.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/render/dom-fidelity.js src/render/html-preview.js src/types.d.ts tests/dom-fidelity.test.js
@@ -1564,7 +1565,7 @@ git commit -m "docs: define optional fidelity provider boundaries"
 - Produces: deterministic binding candidates with provider metadata.
 - Leaves `rbush` uninstalled by default.
 
-- [ ] **Step 1: Write the failing resource matching test**
+- [x] **Step 1: Write the failing resource matching test**
 
 Create `tests/resource-matching.test.js`:
 
@@ -1598,13 +1599,13 @@ test('matchResourceCandidates uses deterministic linear matching by default', ()
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `node --test tests/resource-matching.test.js`
 
 Expected: FAIL because the module does not exist.
 
-- [ ] **Step 3: Implement default linear matcher**
+- [x] **Step 3: Implement default linear matcher**
 
 Create `src/importers/resource-matching.js`:
 
@@ -1650,7 +1651,7 @@ export function matchResourceCandidates(pageNodes, resourceCandidates, options =
 }
 ```
 
-- [ ] **Step 4: Add rbush promotion note**
+- [x] **Step 4: Add rbush promotion note**
 
 In the dependency decision record, state:
 
@@ -1660,11 +1661,15 @@ resource candidates or when geometric nearest-neighbor matching is needed after
 strict name/size matching fails on real files.
 ```
 
-- [ ] **Step 5: Run focused tests**
+- [x] **Step 5: Run focused tests**
 
 Run: `node --test tests/resource-matching.test.js tests/pipeline.test.js`
 
 Expected: PASS.
+
+Observed:
+
+- `node --test tests/resource-matching.test.js tests/pipeline.test.js tests/sketch.test.js`: PASS with 51/51 tests.
 
 - [ ] **Step 6: Commit**
 
