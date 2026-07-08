@@ -41,6 +41,7 @@ import {
   sketchArchiveWithSliceSheetFirst,
   sketchArchiveWithSymbolInstance,
   sketchArchiveWithTextDecoration,
+  sketchArchiveWithTextCompositeVectorResource,
   sketchArchiveWithTranslucentGroup,
   sketchArchiveWithVectorOnlyResource,
   sketchArchiveWithVerticalCenterText
@@ -357,6 +358,40 @@ test('exportPageSpec marks direct vector resource matches as render-vector inste
   assert.equal(binding.decision, 'render-vector');
   assert.equal(binding.reason, 'direct-vector-resource-rendered-as-dom');
   assert.equal(vectorNode.asset, undefined);
+});
+
+test('exportPageSpec keeps text composite resource matches as structured DOM instead of unavailable', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-text-composite-resource-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithTextCompositeVectorResource());
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Text Composite',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-feature-item');
+  const featureNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-feature-item');
+
+  assert.equal(calls.length, 0);
+  assert.ok(binding);
+  assert.equal(binding.decision, 'render-structured');
+  assert.equal(binding.reason, 'text-composite-resource-rendered-as-structured-dom');
+  assert.equal(binding.rasterFallback, undefined);
+  assert.equal(featureNode.asset, undefined);
+  assert.ok(findLayoutNodeBySourceLayerId(featureNode, 'page-feature-label'));
 });
 
 test('exportPageSpec does not replace large page containers with small generated vector assets', async () => {

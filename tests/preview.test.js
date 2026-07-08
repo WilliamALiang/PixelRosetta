@@ -6,7 +6,7 @@ import { test } from 'node:test';
 
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { renderFlatDebugPreview, renderHtmlPreview, writeHtmlPreview } from '../src/render/html-preview.js';
-import { writePreviewArtifacts } from '../src/render/preview-artifacts.js';
+import { createResourceBindingsReport, writePreviewArtifacts } from '../src/render/preview-artifacts.js';
 import {
   SKETCH_BITMAP_PNG,
   sketchArchiveWithArtboardBackground,
@@ -149,6 +149,20 @@ test('writePreviewArtifacts exposes DOM fidelity diagnostics beside preview path
   assert.deepEqual(result.fidelitySummary.unsupportedCategories, ['slice-resource']);
   assert.equal(result.fidelityDiagnostics[0].reason, 'resvg-unavailable-vector-only-slice');
   assert.deepEqual(result.fidelityDiagnostics, domFidelityReport.diagnostics);
+});
+
+test('createResourceBindingsReport summarizes structured DOM resource bindings', () => {
+  const report = createResourceBindingsReport({
+    resourceBindings: [
+      { decision: 'render-structured' },
+      { decision: 'render-vector' },
+      { decision: 'use-asset', generated: true }
+    ]
+  });
+
+  assert.equal(report.summary.renderStructured, 1);
+  assert.equal(report.summary.renderVector, 1);
+  assert.equal(report.summary.generatedAssets, 1);
 });
 
 test('renderHtmlPreview renders Sketch artboard background color on the canvas', async () => {

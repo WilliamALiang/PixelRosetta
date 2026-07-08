@@ -1575,6 +1575,97 @@ export function sketchArchiveWithDirectVectorResource() {
   ], 8);
 }
 
+export function sketchArchiveWithTextCompositeVectorResource() {
+  const featureIconLayer = (id, frame) => ({
+    _class: 'shapeGroup',
+    do_objectID: id,
+    name: 'Feature Icon',
+    frame,
+    fixedRadius: 8,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'rectangle',
+        do_objectID: `${id}-path`,
+        name: 'Feature Icon Path',
+        layers: []
+      }
+    ]
+  });
+  const featureLabelLayer = {
+    _class: 'text',
+    do_objectID: 'page-feature-label',
+    name: 'Feature Label',
+    frame: { x: 0, y: 40, width: 72, height: 18 },
+    attributedString: {
+      string: '待办事项',
+      attributes: [
+        {
+          location: 0,
+          length: 4,
+          attributes: {
+            MSAttributedStringFontAttribute: {
+              attributes: { name: 'Inter-Regular', size: 12 }
+            },
+            paragraphStyle: { minimumLineHeight: 18, maximumLineHeight: 18 },
+            MSAttributedStringColorAttribute: { red: 0.38, green: 0.431, blue: 0.502, alpha: 1 }
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-text-composite-resource-binding',
+    name: 'Text Composite Resource Binding Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'resource-text-composite-board',
+        name: '切图',
+        frame: { x: -180, y: 0, width: 120, height: 120 },
+        layers: [
+          {
+            _class: 'group',
+            do_objectID: 'resource-feature-item',
+            name: 'Feature Item',
+            frame: { x: 24, y: 24, width: 72, height: 58 },
+            layers: [
+              featureIconLayer('resource-feature-icon', { x: 16, y: 0, width: 40, height: 40 })
+            ]
+          }
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'page-text-composite-artboard',
+        name: 'Text Composite',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          {
+            _class: 'group',
+            do_objectID: 'page-feature-item',
+            name: 'Feature Item',
+            frame: { x: 48, y: 96, width: 72, height: 58 },
+            layers: [
+              featureIconLayer('page-feature-icon', { x: 16, y: 0, width: 40, height: 40 }),
+              featureLabelLayer
+            ]
+          }
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-text-composite-resource-binding']))],
+    ['pages/page-text-composite-resource-binding.json', JSON.stringify(page)]
+  ], 8);
+}
+
 export function sketchArchiveWithOffsetArtboard() {
   const page = {
     _class: 'page',

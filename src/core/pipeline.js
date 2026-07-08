@@ -610,6 +610,11 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
     }
 
     if (binding.decision !== 'use-asset') {
+      if (containsTextNode(node)) {
+        binding.decision = 'render-structured';
+        binding.reason = 'text-composite-resource-rendered-as-structured-dom';
+        continue;
+      }
       if (isDirectVectorPrimitive(node) && isDirectVectorPrimitive(match.node)) {
         binding.decision = 'render-vector';
         binding.reason = 'direct-vector-resource-rendered-as-dom';

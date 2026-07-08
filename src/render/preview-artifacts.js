@@ -48,6 +48,7 @@ export function createResourceBindingsReport(spec) {
       generatedAssets: bindings.filter((binding) => binding.generated === true).length,
       unavailable: countBindings(bindings, 'unavailable'),
       renderVector: countBindings(bindings, 'render-vector'),
+      renderStructured: countBindings(bindings, 'render-structured'),
       componentLibraryMatches: countBindings(bindings, 'component-library')
     },
     bindings

@@ -43,6 +43,10 @@
   `tests/sketch.test.js`, `tests/dom-fidelity.test.js`, and
   `tests/preview.test.js` PASS with 89/89 tests; `npm test` PASS with 506/506
   tests; `git diff --check HEAD` PASS.
+- Latest render-structured-resource verification: targeted `node --test` over
+  `tests/sketch.test.js`, `tests/preview.test.js`, and
+  `tests/dom-fidelity.test.js` PASS with 91/91 tests; `npm test` PASS with
+  508/508 tests; `git diff --check HEAD` PASS.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -87,6 +91,10 @@
 - Completed and test-backed in this continuation: direct page/resource vector
   primitive matches now emit `render-vector` bindings instead of unsupported
   missing-slice diagnostics.
+- Completed and test-backed in this continuation: text-containing composite
+  page/resource matches now emit `render-structured` bindings instead of
+  unsupported missing-slice diagnostics, preserving editable structured DOM
+  text instead of replacing the group with a generated raster asset.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-fidelity-diagnostics-preview`; top-level preview
   output reported `fidelitySummary.totalDiagnostics: 23`,
@@ -106,6 +114,13 @@
   `/tmp/pixelrosetta-v14-render-vector-preview`; resource binding summary is
   `useAsset: 59`, `renderVector: 7`, and `unavailable: 8`, with unsupported
   `slice-resource` diagnostics dropping from 15 to 8.
+- Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
+  `/tmp/pixelrosetta-v14-render-structured-preview`; resource binding summary is
+  `useAsset: 59`, `generatedAssets: 58`, `renderVector: 7`,
+  `renderStructured: 5`, and `unavailable: 3`, with unsupported
+  `slice-resource` diagnostics dropping from 8 to 3. The remaining unavailable
+  bindings are `layer 2`, `编组 35`, and `编组 36`, all with
+  `vector-raster-safety-policy-rejected`.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.
