@@ -31,6 +31,10 @@
 - Latest fidelity-diagnostics verification: preview/CLI/MCP targeted tests PASS
   with 82/82 tests; `npm test` PASS with 503/503 tests;
   `git diff --check HEAD` PASS.
+- Latest raster-fallback-reason verification: targeted `node --test` over
+  `tests/sketch.test.js`, `tests/vector-rasterization.test.js`, and
+  `tests/preview.test.js` PASS with 91/91 tests; `npm test` PASS with 503/503
+  tests; `git diff --check HEAD` PASS.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -47,6 +51,11 @@
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
   responsibilities.
+- Status-calibrated conversion boundary: Sketch-to-DOM is rules-first and
+  agent-reviewed, not pure rules and not pure model output. Geometry, DOM tags,
+  style facts, masks, assets, coordinates, and renderer output stay deterministic;
+  an agent/model may review semantic grouping, component intent, slot fit,
+  naming, and ambiguous decisions only through auditable structured artifacts.
 - Completed and test-backed in this continuation: Sketch image-fill preview
   backgrounds now render as non-repeating centered cover backgrounds instead of
   browser-default tiled backgrounds.
@@ -58,11 +67,22 @@
   MCP now expose `fidelitySummary` and `fidelityDiagnostics` derived from
   `dom-fidelity-report.json`, so agents cannot mistake an empty import/export
   `diagnostics` array for full Sketch-to-DOM fidelity.
+- Completed and test-backed in this continuation: vector-only resource bindings
+  now carry `rasterFallback` decisions and precise unavailable reasons such as
+  `resvg-unavailable-vector-only-slice`,
+  `vector-raster-safety-policy-rejected`, provider no-bytes, or generated-asset
+  limit reached.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-fidelity-diagnostics-preview`; top-level preview
   output reported `fidelitySummary.totalDiagnostics: 23`,
   `unsupportedDiagnostics: 23`, and `unsupportedCategories: ["slice-resource"]`
   while import/export `diagnostics` remained empty.
+- Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
+  `/tmp/pixelrosetta-v14-1-raster-fallback-reasons-preview`; the 23
+  unsupported `slice-resource` diagnostics now report
+  `vector-raster-safety-policy-rejected`, proving the remaining issue is the
+  current safety boundary rather than a missing local `@resvg/resvg-js`
+  provider.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.

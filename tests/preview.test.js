@@ -147,7 +147,7 @@ test('writePreviewArtifacts exposes DOM fidelity diagnostics beside preview path
   assert.equal(result.fidelitySummary.totalDiagnostics, 1);
   assert.equal(result.fidelitySummary.unsupportedDiagnostics, 1);
   assert.deepEqual(result.fidelitySummary.unsupportedCategories, ['slice-resource']);
-  assert.equal(result.fidelityDiagnostics[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.equal(result.fidelityDiagnostics[0].reason, 'resvg-unavailable-vector-only-slice');
   assert.deepEqual(result.fidelityDiagnostics, domFidelityReport.diagnostics);
 });
 

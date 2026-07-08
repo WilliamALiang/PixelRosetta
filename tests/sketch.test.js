@@ -239,7 +239,12 @@ test('exportPageSpec reports vector-only resource matches as unavailable', async
   assert.equal(spec.resourceBindings[0].resourceArtboardId, 'resource-vector-board');
   assert.equal(spec.resourceBindings[0].decision, 'unavailable');
   assert.equal(spec.resourceBindings[0].provider, 'linear');
-  assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.equal(spec.resourceBindings[0].reason, 'resvg-unavailable-vector-only-slice');
+  assert.deepEqual(spec.resourceBindings[0].rasterFallback, {
+    decision: 'unavailable',
+    provider: 'none',
+    reason: 'resvg-unavailable-vector-only-slice'
+  });
   assert.equal(logo.asset, undefined);
 });
 
@@ -273,6 +278,12 @@ test('exportPageSpec can replace vector-only resource matches with generated ras
   assert.equal(spec.resourceBindings[0].decision, 'use-asset');
   assert.equal(spec.resourceBindings[0].generated, true);
   assert.equal(spec.resourceBindings[0].reason, 'generated-raster-fallback-from-vector-resource');
+  assert.deepEqual(spec.resourceBindings[0].rasterFallback, {
+    decision: 'generate-raster-fallback',
+    provider: 'test-rasterizer',
+    reason: 'vector-raster-provider-generated-asset',
+    generated: true
+  });
   assert.equal(logo.asset.replacement, true);
   assert.equal(logo.asset.generated, true);
   assert.deepEqual(logo.asset.sourceLayerIds, ['page-logo', 'resource-logo-vector-only']);

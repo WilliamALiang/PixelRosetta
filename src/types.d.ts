@@ -247,6 +247,7 @@ export interface ResourceBinding {
   provider?: 'linear' | 'rbush' | string;
   generated?: boolean;
   rasterProvider?: string;
+  rasterFallback?: VectorRasterizationDecision;
 }
 
 export interface UnsupportedSketchFact extends Partial<SourceTrace> {

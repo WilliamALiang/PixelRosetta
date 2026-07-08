@@ -71,6 +71,12 @@ Recent real-file testing with `docs/公司app.sketch` exposed several gaps:
   as unsupported.
 - One tree is authoritative. Structure and visual evidence must be produced from
   the same `layoutTree`.
+- Sketch-to-DOM conversion is rules-first and agent-reviewed. Deterministic
+  rules own geometry, DOM tags, style facts, masks, assets, coordinates, and
+  renderer output. An agent/model may help with semantic grouping, component
+  intent, slot fit, naming, and ambiguous review items, but its decisions must
+  be written back as auditable structured artifacts rather than replacing the
+  rule-owned visual facts.
 - The main `preview.html` must render the nested tree. A flat absolute preview is
   allowed only as `debug-flat-preview.html`.
 - A visual mismatch in the nested preview is a real bug in import, coordinate
@@ -133,8 +139,8 @@ deterministic engine owns Sketch import, geometry, style extraction, resource
 binding, design-asset preservation, and preview rendering. It should emit
 `agentGuidance` and `agentReviewItems` for low-confidence structure decisions so
 an agent or model can confirm container roles, component choices, and slot fit
-without inventing geometry, flattening the DOM, or replacing preserved design
-assets.
+without inventing geometry, flattening the DOM, replacing preserved design
+assets, or making untraceable visual changes.
 
 ### P2: Optional Fidelity Providers
 
@@ -344,6 +350,9 @@ Each candidate resource binding should include:
 - `decision`: `use-asset`, `render-vector`, `component-library`, or
   `unavailable`.
 - `reason`: short deterministic reason, suitable for agent display.
+- `rasterFallback`: optional vector-raster fallback decision for vector-only
+  resource matches, including provider, decision, reason, and generated marker
+  when applicable.
 
 Resource matching is strict by design. Text layers, frame/slice/image page
 nodes, generic/default Sketch names such as `矩形`, `路径`, `形状`, `编组`,

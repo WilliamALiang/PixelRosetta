@@ -564,6 +564,32 @@ function vectorMatchWithinRasterBounds(node, match, options = {}) {
     isSafeVectorResourceForRasterization(match.node);
 }
 
+function rasterProviderName(provider) {
+  return provider?.packageName ?? 'custom-vector-rasterizer';
+}
+
+function unavailableRasterFallback(reason, provider = {}) {
+  return {
+    decision: 'unavailable',
+    provider: vectorRasterizerAvailable(provider) ? rasterProviderName(provider) : 'none',
+    reason
+  };
+}
+
+function generatedRasterFallback(provider = {}) {
+  return {
+    decision: 'generate-raster-fallback',
+    provider: rasterProviderName(provider),
+    reason: 'vector-raster-provider-generated-asset',
+    generated: true
+  };
+}
+
+function markUnavailableRasterFallback(binding, reason, provider) {
+  binding.reason = reason;
+  binding.rasterFallback = unavailableRasterFallback(reason, provider);
+}
+
 async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], options = {}) {
   const candidates = collectResourceCandidates(resourceRoots, assets)
     .filter((candidate) => candidate.normalizedName);
@@ -585,10 +611,19 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
 
     if (binding.decision !== 'use-asset') {
       if (!vectorMatchWithinRasterBounds(node, match, options)) {
+        markUnavailableRasterFallback(binding, 'vector-raster-safety-policy-rejected', options.vectorRasterizer);
+        continue;
+      }
+      if (!vectorRasterizerAvailable(options.vectorRasterizer)) {
+        markUnavailableRasterFallback(binding, 'resvg-unavailable-vector-only-slice', options.vectorRasterizer);
         continue;
       }
       let generatedAsset = generatedAssetsByResourceLayerId.get(binding.resourceLayerId);
       const canGenerateMore = generatedAssetsByResourceLayerId.size < maxGeneratedVectorAssets;
+      if (!generatedAsset && !canGenerateMore) {
+        markUnavailableRasterFallback(binding, 'vector-raster-generated-asset-limit-reached', options.vectorRasterizer);
+        continue;
+      }
       if (!generatedAsset && canGenerateMore) {
         generatedAsset = await generatedRasterAssetForMatch(binding, match, options.vectorRasterizer);
         if (generatedAsset) {
@@ -597,13 +632,15 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
         }
       }
       if (!generatedAsset) {
+        markUnavailableRasterFallback(binding, 'vector-raster-provider-returned-no-bytes', options.vectorRasterizer);
         continue;
       }
       binding.assetId = generatedAsset.id;
       binding.decision = 'use-asset';
       binding.reason = 'generated-raster-fallback-from-vector-resource';
       binding.generated = true;
-      binding.rasterProvider = options.vectorRasterizer.packageName ?? 'custom-vector-rasterizer';
+      binding.rasterProvider = rasterProviderName(options.vectorRasterizer);
+      binding.rasterFallback = generatedRasterFallback(options.vectorRasterizer);
       node.asset = {
         ...publicAsset(generatedAsset),
         replacement: true,
