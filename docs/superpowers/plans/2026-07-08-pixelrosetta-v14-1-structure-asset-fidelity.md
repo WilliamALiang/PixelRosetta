@@ -1845,7 +1845,8 @@ git commit -m "feat: add bitmap processing provider boundary"
 - Produces: explicit unavailable diagnostics when `@resvg/resvg-js` is absent.
 - Produces: generated raster fallback decisions marked `generated: true` when `@resvg/resvg-js` is available.
 - Does not report non-`@resvg/resvg-js` providers as resvg output.
-- Leaves `@resvg/resvg-js` uninstalled by default.
+- Keeps `@resvg/resvg-js` optional; if unavailable, vector-only resources remain
+  diagnostic-backed instead of silently using generated assets.
 
 - [x] **Step 1: Write the failing vector rasterization test**
 
@@ -1944,10 +1945,38 @@ Observed:
 
 - `node --test tests/vector-rasterization.test.js tests/pipeline.test.js`: PASS with 9/9 tests.
 
-- [x] **Step 6: Commit**
+- [x] **Step 6: Harden real-file generated raster fallback**
+
+Real-file verification against `docs/公司app.sketch` exposed two additional
+boundaries:
+
+- `@resvg/resvg-js` can abort the Node process on unsafe symbol-instance SVG
+  input with out-of-root child coordinates, so the default rasterizer must skip
+  symbol instances, text-bearing nodes, non-renderable vectors, and unsafe
+  descendant geometry before invoking `Resvg`.
+- Generated asset caching must remain scoped by the current page node
+  eligibility. A small generated resource image must not be reused for a large
+  page container, card background, or page group just because the resource layer
+  id already has cached bytes.
+
+Observed:
+
+- `node --test tests/sketch.test.js --test-name-pattern "large page containers"`:
+  PASS.
+- `node --test tests/sketch.test.js --test-name-pattern "cached generated"`:
+  PASS.
+- `node --test tests/vector-rasterization.test.js tests/sketch.test.js tests/cli.test.js tests/mcp.test.js`:
+  PASS with 98/98 tests.
+- Real-file preview:
+  `node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --debug-flat-preview --out /tmp/pixelrosetta-v14-1-raster-home-fixed2`.
+  Result: success with no diagnostics; `largeGeneratedCount: 0`;
+  `resource-bindings-report.json` summary `total: 295`, `useAsset: 203`,
+  `generatedAssets: 202`, `unavailable: 92`.
+
+- [x] **Step 7: Commit**
 
 ```bash
-git add src/visual/vector-rasterization.js src/core/pipeline.js src/types.d.ts tests/vector-rasterization.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md
+git add package.json pnpm-lock.yaml README.md src/visual/vector-rasterization.js src/core/pipeline.js src/types.d.ts tests/vector-rasterization.test.js tests/sketch.test.js tests/helpers/sketch-archive.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md docs/superpowers/plans/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity.md
 git commit -m "feat: add vector rasterization provider boundary"
 ```
 

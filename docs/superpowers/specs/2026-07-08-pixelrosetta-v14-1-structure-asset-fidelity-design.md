@@ -24,8 +24,10 @@ This spec is intentionally strict about claims:
   boundary, tests, diagnostics, and a no-dependency fallback.
 - Resource/cut bitmap assets are the safest source for complex icons and vector
   combinations. If the matching resource is vector-only and no designer bitmap
-  bytes exist, PixelRosetta must report `unavailable` instead of silently
-  treating SVG reconstruction as equivalent.
+  bytes exist, PixelRosetta may use a bounded generated raster fallback only
+  when the optional rasterizer is available and the node is small, text-free,
+  non-symbol-instance, and coordinate-safe. Otherwise it must report
+  `unavailable` instead of silently treating SVG reconstruction as equivalent.
 - Vue/component generation must consume the same replacement-asset decisions as
   the preview. A component-library icon may replace a design icon only when its
   confidence is high enough; otherwise the design asset remains the default.
@@ -286,8 +288,9 @@ For each visual node, choose the first applicable strategy:
    fact.
 3. Use inline SVG when the shape/path is simple enough to reconstruct with high
    confidence.
-4. Use an optional generated raster fallback only when explicitly enabled and
-   marked as generated.
+4. Use an optional generated raster fallback only when available, bounded to
+   small safe vector resources, and marked as generated. Do not reuse generated
+   resource images for large page containers.
 5. Emit a diagnostic and keep the node traceable when no high-fidelity rendering
    is available.
 
@@ -327,16 +330,17 @@ Each candidate resource binding should include:
 
 ## Dependency Policy
 
-v14.1 should start without new runtime dependencies. Optional libraries can be
-introduced only behind focused tasks:
+v14.1 should start without new mandatory runtime dependencies. Optional
+libraries can be introduced only behind focused tasks:
 
 - official Sketch file-format packages: schema reference only unless they reduce
   parser risk without forcing a package migration;
 - `rbush`: spatial index only if name and size matching become too slow or
   ambiguous;
 - `sharp`: crop, resize, and composite only when real bitmap bytes exist;
-- `@resvg/resvg-js`: vector-to-PNG fallback only when no design bitmap exists,
-  and the report must mark the asset as generated rather than designer-provided;
+- `@resvg/resvg-js`: optional vector-to-PNG fallback only when no design bitmap
+  exists and the candidate is safe; the report must mark the asset as generated
+  rather than designer-provided;
 - `fontkit`: font metrics only after text positioning remains a measurable
   source of visual error;
 - `pixelmatch`, `ssim.js`, or `Resemble.js`: visual regression metrics after
@@ -355,7 +359,7 @@ implementation to be added without changing Page Spec semantics.
 | `@sketch-hq/sketch-file-format` / `@sketch-hq/sketch-file-format-ts` | Sketch schema validation | Reduce parser drift against Sketch JSON schema | Use as schema reference only | Add only if importer bugs come from schema mismatch that tests cannot guard clearly |
 | `rbush` | Spatial resource matching | Fast nearest-neighbor matching between page nodes and cut/resource nodes | Linear deterministic matcher | Add when real files have enough resource candidates that linear matching becomes slow or ambiguous |
 | `sharp` | Bitmap processing | Crop, resize, composite, and normalize real bitmap bytes | Use original design bitmap with CSS `object-fit` | Add when a fixture proves CSS sizing cannot reproduce the cut asset without visible error |
-| `@resvg/resvg-js` | Vector raster fallback | Convert vector-only slices into PNG fallback assets | Emit `unavailable` diagnostic for vector-only slice | Add when vector-only slices block real icons and generated fallback is accepted as non-designer asset |
+| `@resvg/resvg-js` | Vector raster fallback | Convert safe vector-only slices into PNG fallback assets | Optional generated fallback for small safe resources; otherwise `unavailable` diagnostic | Expand only when vector-only slices block real icons and generated fallback remains bounded and non-designer |
 | `fontkit` | Text fidelity | Font metrics, glyph bounds, and line-height correction | Use Sketch text attributes and CSS only | Add when text mismatch report proves metrics are a top visual error source |
 | `pixelmatch` | Pixel diff | Fast deterministic screenshot diff | No default visual gate | Add after structured preview screenshots are stable |
 | `ssim.js` | Perceptual similarity | Higher-level image similarity score | No default visual gate | Add if pixel diffs over-report harmless antialiasing |
@@ -372,7 +376,7 @@ implementation to be added without changing Page Spec semantics.
 | @sketch-hq/sketch-file-format-ts | TypeScript schema reference | No | Useful for future type generation, but current runtime is plain Node ESM. |
 | rbush | Spatial index for resource matching | No | Strict name and size matching should be measured before adding dependency. |
 | sharp | Bitmap crop, resize, composite | No | Useful after resource binding proves real bitmap bytes are available. |
-| @resvg/resvg-js | Vector slice raster fallback | No | Should be explicit fallback and marked generated, not designer-provided. |
+| @resvg/resvg-js | Vector slice raster fallback | Optional | Used behind a safe generated-fallback boundary; output is marked generated, not designer-provided. |
 | fontkit | Font metrics | No | Text needs a measured error report before adding font engine weight. |
 | pixelmatch / ssim.js / Resemble.js | Visual similarity metrics | No | Add after structured preview is stable enough for screenshots. |
 | Paper.js | Vector geometry analysis | No | Direct primitive and path import should land first. |

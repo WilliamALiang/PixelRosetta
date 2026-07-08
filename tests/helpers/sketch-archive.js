@@ -1438,7 +1438,32 @@ export function sketchArchiveWithPageAndCutResource() {
   ], 8);
 }
 
-export function sketchArchiveWithVectorOnlyResource() {
+export function sketchArchiveWithVectorOnlyResource({
+  pageLogoFrame = { x: 155, y: 96, width: 64, height: 64 },
+  extraPageLogoFrame = null
+} = {}) {
+  const pageLogoLayer = (id, frame) => ({
+    _class: 'group',
+    do_objectID: id,
+    name: 'LOGO',
+    frame,
+    layers: [
+      {
+        _class: 'shapeGroup',
+        do_objectID: `${id}-vector`,
+        name: 'LOGO Vector',
+        frame: { x: 0, y: 0, width: 64, height: 64 },
+        layers: [
+          {
+            _class: 'oval',
+            do_objectID: `${id}-vector-oval`,
+            name: 'LOGO Vector Oval',
+            layers: []
+          }
+        ]
+      }
+    ]
+  });
   const page = {
     _class: 'page',
     do_objectID: 'page-vector-resource-binding',
@@ -1483,28 +1508,8 @@ export function sketchArchiveWithVectorOnlyResource() {
         name: 'Login',
         frame: { x: 0, y: 0, width: 375, height: 812 },
         layers: [
-          {
-            _class: 'group',
-            do_objectID: 'page-logo',
-            name: 'LOGO',
-            frame: { x: 155, y: 96, width: 64, height: 64 },
-            layers: [
-              {
-                _class: 'shapeGroup',
-                do_objectID: 'page-logo-vector',
-                name: 'LOGO Vector',
-                frame: { x: 0, y: 0, width: 64, height: 64 },
-                layers: [
-                  {
-                    _class: 'oval',
-                    do_objectID: 'page-logo-vector-oval',
-                    name: 'LOGO Vector Oval',
-                    layers: []
-                  }
-                ]
-              }
-            ]
-          }
+          pageLogoLayer('page-logo', pageLogoFrame),
+          ...(extraPageLogoFrame ? [pageLogoLayer('page-logo-large', extraPageLogoFrame)] : [])
         ]
       }
     ]

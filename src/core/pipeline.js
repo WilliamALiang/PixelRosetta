@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -6,6 +7,10 @@ import { matchResourceCandidates, normalizeResourceName } from '../importers/res
 import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
 import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js';
+import { isSafeVectorResourceForRasterization, loadDefaultVectorRasterizer } from '../visual/vector-rasterization.js';
+
+const DEFAULT_MAX_GENERATED_VECTOR_ASSETS = 64;
+const DEFAULT_MAX_VECTOR_RASTER_DIMENSION = 96;
 
 // v1 EN: Core pipeline exports design facts into Agent Page Spec without generating app code.
 // v1 中文：核心管线负责把设计事实导出为 Agent Page Spec，不直接生成应用代码。
@@ -31,7 +36,13 @@ export {
 } from '../visual/fidelity-providers.js';
 export { planBitmapProcessing } from '../visual/bitmap-processing.js';
 export { resolveTextMetrics } from '../visual/font-metrics.js';
-export { planVectorRasterization } from '../visual/vector-rasterization.js';
+export {
+  createResvgVectorRasterizer,
+  isSafeVectorResourceForRasterization,
+  loadDefaultVectorRasterizer,
+  planVectorRasterization,
+  renderVectorResourceSvg
+} from '../visual/vector-rasterization.js';
 export { planVisualSimilarity } from '../visual/similarity-providers.js';
 export {
   matchResourceCandidates,
@@ -407,7 +418,8 @@ function publicAsset(asset) {
     width: asset.width,
     height: asset.height,
     hash: asset.hash,
-    sourceLayerIds: asset.sourceLayerIds
+    sourceLayerIds: asset.sourceLayerIds,
+    ...(asset.generated === true ? { generated: true } : {})
   };
 }
 
@@ -445,6 +457,7 @@ function collectResourceCandidates(resourceRoots = [], assets = []) {
     return flattenDesignNodes(root, root.sourceId)
       .filter((node) => node.sourceId !== root.sourceId)
       .map((node) => ({
+        node,
         resourceLayerId: node.sourceId,
         resourceArtboardId: node.resourceArtboardId,
         name: node.name,
@@ -457,7 +470,88 @@ function collectResourceCandidates(resourceRoots = [], assets = []) {
   });
 }
 
-function bindResourceAssets(layoutTree, resourceRoots = [], assets = []) {
+function vectorRasterizerAvailable(provider) {
+  return provider?.available === true && typeof provider.rasterize === 'function';
+}
+
+function generatedRasterAssetPath(resourceLayerId) {
+  const safeId = String(resourceLayerId ?? 'resource')
+    .replace(/[^a-z0-9_-]+/gi, '-')
+    .replace(/^-+|-+$/g, '') || 'resource';
+  return `assets/generated/${safeId}.png`;
+}
+
+function normalizeRasterBytes(result) {
+  if (Buffer.isBuffer(result)) {
+    return result;
+  }
+  if (Buffer.isBuffer(result?.bytes)) {
+    return result.bytes;
+  }
+  if (result?.bytes instanceof Uint8Array) {
+    return Buffer.from(result.bytes);
+  }
+  return null;
+}
+
+async function generatedRasterAssetForMatch(binding, match, provider) {
+  if (!vectorRasterizerAvailable(provider)) {
+    return null;
+  }
+
+  const bytes = normalizeRasterBytes(await provider.rasterize({
+    resourceLayer: match.node,
+    resourceLayerId: match.resourceLayerId,
+    resourceArtboardId: match.resourceArtboardId,
+    width: match.geometry?.width,
+    height: match.geometry?.height
+  }));
+  if (!bytes) {
+    return null;
+  }
+
+  const hash = createHash('sha1').update(bytes).digest('hex');
+  return {
+    id: `asset-generated-${match.resourceLayerId}`,
+    type: 'image',
+    path: generatedRasterAssetPath(match.resourceLayerId),
+    width: match.geometry?.width,
+    height: match.geometry?.height,
+    hash,
+    sourceLayerIds: [binding.pageLayerId, match.resourceLayerId],
+    generated: true,
+    bytes
+  };
+}
+
+function geometryWithinVectorRasterBounds(geometry = {}, options = {}) {
+  const maxDimension = options.maxVectorRasterDimension ?? DEFAULT_MAX_VECTOR_RASTER_DIMENSION;
+  const width = geometry.width;
+  const height = geometry.height;
+  return Number.isFinite(width) &&
+    Number.isFinite(height) &&
+    width > 0 &&
+    height > 0 &&
+    width <= maxDimension &&
+    height <= maxDimension;
+}
+
+function containsTextNode(node = {}) {
+  if (node.type === 'text' || node.text) {
+    return true;
+  }
+  return (node.children ?? []).some((child) => containsTextNode(child));
+}
+
+function vectorMatchWithinRasterBounds(node, match, options = {}) {
+  return geometryWithinVectorRasterBounds(node.geometry, options) &&
+    geometryWithinVectorRasterBounds(match.geometry, options) &&
+    !containsTextNode(node) &&
+    !containsTextNode(match.node) &&
+    isSafeVectorResourceForRasterization(match.node);
+}
+
+async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], options = {}) {
   const candidates = collectResourceCandidates(resourceRoots, assets)
     .filter((candidate) => candidate.normalizedName);
   const layoutNodes = flattenLayoutNodes(layoutTree);
@@ -466,14 +560,46 @@ function bindResourceAssets(layoutTree, resourceRoots = [], assets = []) {
   const nodesByLayerId = new Map(layoutNodes
     .map((node) => [node.sourceLayerIds?.[0], node])
     .filter(([sourceLayerId]) => Boolean(sourceLayerId)));
+  const generatedAssetsByResourceLayerId = new Map();
+  const maxGeneratedVectorAssets = options.maxGeneratedVectorAssets ?? DEFAULT_MAX_GENERATED_VECTOR_ASSETS;
 
   for (const binding of matches) {
-    if (binding.decision !== 'use-asset') {
-      continue;
-    }
     const node = nodesByLayerId.get(binding.pageLayerId);
     const match = candidatesByLayerId.get(binding.resourceLayerId);
-    if (node && match?.asset) {
+    if (!node || !match) {
+      continue;
+    }
+
+    if (binding.decision !== 'use-asset') {
+      if (!vectorMatchWithinRasterBounds(node, match, options)) {
+        continue;
+      }
+      let generatedAsset = generatedAssetsByResourceLayerId.get(binding.resourceLayerId);
+      const canGenerateMore = generatedAssetsByResourceLayerId.size < maxGeneratedVectorAssets;
+      if (!generatedAsset && canGenerateMore) {
+        generatedAsset = await generatedRasterAssetForMatch(binding, match, options.vectorRasterizer);
+        if (generatedAsset) {
+          generatedAssetsByResourceLayerId.set(binding.resourceLayerId, generatedAsset);
+          assets.push(generatedAsset);
+        }
+      }
+      if (!generatedAsset) {
+        continue;
+      }
+      binding.assetId = generatedAsset.id;
+      binding.decision = 'use-asset';
+      binding.reason = 'generated-raster-fallback-from-vector-resource';
+      binding.generated = true;
+      binding.rasterProvider = options.vectorRasterizer.packageName ?? 'custom-vector-rasterizer';
+      node.asset = {
+        ...publicAsset(generatedAsset),
+        replacement: true,
+        sourceLayerIds: [binding.pageLayerId, binding.resourceLayerId]
+      };
+      continue;
+    }
+
+    if (match.asset) {
       node.asset = {
         ...publicAsset(match.asset),
         replacement: true,
@@ -562,9 +688,14 @@ export async function exportPageSpec(filePath, options = {}) {
   const diagnostics = [...(design.diagnostics ?? [])];
   const config = options.config ?? {};
   const threshold = confidenceThreshold(config, options.confidenceThreshold ?? 0.5);
-  await writeAssetFiles(design.assets, options.assetOutDir);
   const layoutTree = toLayoutNode(design.root);
-  const resourceBindings = bindResourceAssets(layoutTree, design.resourceRoots, design.assets);
+  const vectorRasterizer = options.vectorRasterizer ?? await loadDefaultVectorRasterizer();
+  const resourceBindings = await bindResourceAssets(layoutTree, design.resourceRoots, design.assets, {
+    vectorRasterizer,
+    maxGeneratedVectorAssets: options.maxGeneratedVectorAssets,
+    maxVectorRasterDimension: options.maxVectorRasterDimension
+  });
+  await writeAssetFiles(design.assets, options.assetOutDir);
 
   return {
     schemaVersion: '1.0.0',

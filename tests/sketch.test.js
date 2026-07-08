@@ -60,6 +60,19 @@ function findSourceNode(node, sourceId) {
   return null;
 }
 
+function findLayoutNodeBySourceLayerId(node, sourceLayerId) {
+  if ((node.sourceLayerIds ?? []).includes(sourceLayerId)) {
+    return node;
+  }
+  for (const child of node.children ?? []) {
+    const match = findLayoutNodeBySourceLayerId(child, sourceLayerId);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 test('accepts .sketch.json exports through the Sketch importer boundary', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-json-'));
   const sketchJsonPath = join(outDir, 'home.sketch.json');
@@ -174,7 +187,8 @@ test('exportPageSpec binds matching page layers to resource artboard bitmap asse
   const spec = await exportPageSpec(sketchPath, {
     adapter: 'html',
     artboardName: 'Login',
-    assetOutDir: outDir
+    assetOutDir: outDir,
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' }
   });
   const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
 
@@ -214,7 +228,8 @@ test('exportPageSpec reports vector-only resource matches as unavailable', async
   const spec = await exportPageSpec(sketchPath, {
     adapter: 'html',
     artboardName: 'Login',
-    assetOutDir: outDir
+    assetOutDir: outDir,
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' }
   });
   const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
 
@@ -226,6 +241,109 @@ test('exportPageSpec reports vector-only resource matches as unavailable', async
   assert.equal(spec.resourceBindings[0].provider, 'linear');
   assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
   assert.equal(logo.asset, undefined);
+});
+
+test('exportPageSpec can replace vector-only resource matches with generated raster assets', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-resource-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource());
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'resource-logo-vector-only');
+  assert.equal(calls[0].resourceLayer.name, 'LOGO');
+  assert.equal(spec.resourceBindings[0].decision, 'use-asset');
+  assert.equal(spec.resourceBindings[0].generated, true);
+  assert.equal(spec.resourceBindings[0].reason, 'generated-raster-fallback-from-vector-resource');
+  assert.equal(logo.asset.replacement, true);
+  assert.equal(logo.asset.generated, true);
+  assert.deepEqual(logo.asset.sourceLayerIds, ['page-logo', 'resource-logo-vector-only']);
+  assert.deepEqual(await readFile(join(outDir, logo.asset.path)), SKETCH_BITMAP_PNG);
+});
+
+test('exportPageSpec does not replace large page containers with small generated vector assets', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-large-page-node-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource({
+    pageLogoFrame: { x: 0, y: 0, width: 375, height: 812 }
+  }));
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
+
+  assert.equal(calls.length, 0);
+  assert.equal(spec.resourceBindings[0].decision, 'unavailable');
+  assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.equal(logo.asset, undefined);
+});
+
+test('exportPageSpec does not reuse cached generated vector assets for large page containers', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-cache-scope-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource({
+    extraPageLogoFrame: { x: 0, y: 200, width: 375, height: 412 }
+  }));
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+
+  const smallLogo = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo');
+  const largeLogo = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo-large');
+  const largeBinding = spec.resourceBindings.find((binding) => binding.pageLayerId === 'page-logo-large');
+
+  assert.equal(calls.length, 1);
+  assert.equal(smallLogo.asset.generated, true);
+  assert.equal(largeBinding.decision, 'unavailable');
+  assert.equal(largeLogo.asset, undefined);
 });
 
 test('exportPageSpecBatch exports all Sketch page artboards without rendering resource sheets as pages', async () => {

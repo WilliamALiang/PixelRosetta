@@ -87,6 +87,7 @@ export interface Asset extends SourceTrace {
   width: number;
   height: number;
   hash: string;
+  generated?: boolean;
   displayScale?: number;
   intrinsicSize?: { width: number; height: number };
   exportOptions?: Record<string, unknown>;
@@ -126,6 +127,7 @@ export interface NormalizedAssetRef {
   width?: number;
   height?: number;
   replacement?: boolean;
+  generated?: boolean;
   sourceLayerIds?: string[];
   displayScale?: number;
   exportOptions?: Record<string, unknown>;
@@ -243,6 +245,8 @@ export interface ResourceBinding {
   reason?: string;
   exportOptions?: Record<string, unknown>;
   provider?: 'linear' | 'rbush' | string;
+  generated?: boolean;
+  rasterProvider?: string;
 }
 
 export interface UnsupportedSketchFact extends Partial<SourceTrace> {
@@ -297,6 +301,9 @@ export interface ExportPageSpecOptions extends DesignSelectionOptions {
   config?: MappingConfig;
   assetOutDir?: string;
   compactLayoutTree?: boolean;
+  vectorRasterizer?: VectorRasterizerProvider;
+  maxGeneratedVectorAssets?: number;
+  maxVectorRasterDimension?: number;
 }
 
 export interface ColorToken extends SourceTrace {
@@ -395,11 +402,31 @@ export interface ResourceBindingsReport {
   summary: {
     total: number;
     useAsset: number;
+    generatedAssets: number;
     unavailable: number;
     renderVector: number;
     componentLibraryMatches: number;
   };
   bindings: ResourceBinding[];
+}
+
+export interface VectorRasterizerInput {
+  resourceLayer?: Record<string, unknown>;
+  resourceLayerId?: string;
+  resourceArtboardId?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface VectorRasterizerResult {
+  bytes?: Uint8Array;
+  contentType?: string;
+}
+
+export interface VectorRasterizerProvider {
+  available?: boolean;
+  packageName?: string;
+  rasterize?(input: VectorRasterizerInput): VectorRasterizerResult | Uint8Array | Promise<VectorRasterizerResult | Uint8Array>;
 }
 
 export type OptionalFidelityProviderName =
@@ -1480,6 +1507,10 @@ export function planVectorRasterization(options?: {
   resourceLayerId?: string;
   provider?: OptionalFidelityCapability | Record<string, unknown>;
 }): VectorRasterizationDecision;
+export function renderVectorResourceSvg(resourceLayer?: Record<string, unknown>): string;
+export function isSafeVectorResourceForRasterization(resourceLayer?: Record<string, unknown>): boolean;
+export function createResvgVectorRasterizer(Resvg?: unknown): VectorRasterizerProvider;
+export function loadDefaultVectorRasterizer(): Promise<VectorRasterizerProvider>;
 export function resolveTextMetrics(options?: {
   text?: Record<string, unknown>;
   provider?: OptionalFidelityCapability | Record<string, unknown>;
