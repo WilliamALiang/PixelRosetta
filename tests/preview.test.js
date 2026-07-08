@@ -108,6 +108,7 @@ test('renderHtmlPreview preserves nested layout structure in the main preview', 
   assert.match(html, /class="pr-node pr-group" data-source="card"/);
   assert.match(html, /data-source="card"[^>]*left:24px;top:80px;width:327px;height:120px/);
   assert.match(html, /data-source="card-title"[^>]*left:16px;top:24px;width:160px;height:24px/);
+  assert.match(html, /data-source="card-title"[^>]*data-text-metrics-provider="sketch-css"/);
   assert.equal(html.indexOf('data-source="card"') < html.indexOf('data-source="card-title"'), true);
 });
 

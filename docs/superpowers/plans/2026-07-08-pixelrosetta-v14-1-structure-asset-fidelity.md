@@ -23,13 +23,14 @@
 
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
 - Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
-- Full verification observed for this continuation: `npm test` PASS with 481/481 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Full verification observed for this continuation: `npm test` PASS with 486/486 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
 - Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
 - Completed and test-backed in this continuation: Task 9 optional bitmap processing boundary.
 - Completed and test-backed in this continuation: Task 10 optional vector raster fallback boundary.
-- Not completed: Task 11 through Task 13 optional provider follow-up boundaries.
+- Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
+- Not completed: Task 12 through Task 13 optional provider follow-up boundaries.
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
@@ -1954,9 +1955,11 @@ git commit -m "feat: add vector rasterization provider boundary"
 **Interfaces:**
 - Consumes: Sketch text attributes and optional font metric provider.
 - Produces: text metric decisions for preview and codegen reports.
+- Does not report non-`fontkit` providers as fontkit metrics.
+- Does not report fontkit metrics when required Sketch text attributes are missing.
 - Leaves `fontkit` uninstalled by default.
 
-- [ ] **Step 1: Write the failing font metrics test**
+- [x] **Step 1: Write the failing font metrics test**
 
 Create `tests/font-metrics.test.js`:
 
@@ -1980,57 +1983,88 @@ test('resolveTextMetrics uses Sketch attributes when fontkit is unavailable', ()
     reason: 'fontkit-unavailable'
   });
 });
+
+test('resolveTextMetrics reports missing Sketch text attributes explicitly', () => {
+  const result = resolveTextMetrics({
+    text: { content: 'Label' },
+    provider: { available: true, packageName: 'fontkit' }
+  });
+
+  assert.deepEqual(result, {
+    provider: 'sketch-css',
+    fontFamily: null,
+    fontSize: null,
+    lineHeight: null,
+    reason: 'sketch-text-attributes-missing'
+  });
+});
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `node --test tests/font-metrics.test.js`
 
 Expected: FAIL because the module does not exist.
 
-- [ ] **Step 3: Implement default text metric resolver**
+- [x] **Step 3: Implement default text metric resolver**
 
 Create `src/visual/font-metrics.js`:
 
 ```js
-export function resolveTextMetrics({ text, provider }) {
-  if (!provider?.available) {
+const FONTKIT_PACKAGE = 'fontkit';
+
+function hasRequiredSketchTextAttributes(text) {
+  return Boolean(text?.fontFamily) && Number.isFinite(text.fontSize) && Number.isFinite(text.lineHeight);
+}
+
+function hasFontkitProvider(provider) {
+  return provider?.available === true && provider.packageName === FONTKIT_PACKAGE;
+}
+
+export function resolveTextMetrics({ text = {}, provider = {} } = {}) {
+  if (!hasRequiredSketchTextAttributes(text)) {
     return {
       provider: 'sketch-css',
-      fontFamily: text.fontFamily,
-      fontSize: text.fontSize,
-      lineHeight: text.lineHeight,
-      reason: 'fontkit-unavailable'
+      fontFamily: text.fontFamily ?? null,
+      fontSize: Number.isFinite(text.fontSize) ? text.fontSize : null,
+      lineHeight: Number.isFinite(text.lineHeight) ? text.lineHeight : null,
+      reason: 'sketch-text-attributes-missing'
     };
   }
 
+  const metricProvider = hasFontkitProvider(provider) ? 'fontkit' : 'sketch-css';
   return {
-    provider: 'fontkit',
+    provider: metricProvider,
     fontFamily: text.fontFamily,
     fontSize: text.fontSize,
     lineHeight: text.lineHeight,
-    reason: 'fontkit-available'
+    reason: metricProvider === 'fontkit' ? 'fontkit-available' : 'fontkit-unavailable'
   };
 }
 ```
 
-- [ ] **Step 4: Add fontkit promotion note**
+- [x] **Step 4: Add fontkit promotion note**
 
 In the dependency decision record, state:
 
 ```md
 Promote `fontkit` only when structured preview screenshots show repeated text
 baseline, line-height, or glyph-bound errors that cannot be fixed from Sketch
-text attributes alone.
+text attributes alone. The boundary reports `sketch-text-attributes-missing`
+instead of `fontkit-available` when the Sketch text fact is incomplete.
 ```
 
-- [ ] **Step 5: Run focused tests**
+- [x] **Step 5: Run focused tests**
 
 Run: `node --test tests/font-metrics.test.js tests/preview.test.js tests/vue-codegen.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+Observed:
+
+- `node --test tests/font-metrics.test.js tests/preview.test.js tests/vue-codegen.test.js`: PASS with 73/73 tests.
+
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/visual/font-metrics.js src/render/html-preview.js src/codegen/vue.js src/types.d.ts tests/font-metrics.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md

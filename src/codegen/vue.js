@@ -35,6 +35,7 @@ import { analyzeThemeDelta, projectThemeForAdapter, resolveEffectiveTheme } from
 import { compileThemeStrategy } from './binding/theme-compiler.js';
 import { planBitmapProcessing } from '../visual/bitmap-processing.js';
 import { optionalFidelityCapabilities } from '../visual/fidelity-providers.js';
+import { resolveTextMetrics } from '../visual/font-metrics.js';
 
 const builtInAdapters = [antDesignVueAdapter, vantAdapter];
 
@@ -213,6 +214,36 @@ function buildAssetPolicyReport(spec) {
   return {
     schemaVersion: 'pixelrosetta.asset-policy.v1',
     decisions
+  };
+}
+
+function collectTextMetricDecisions(node, provider, decisions = []) {
+  if (!node || node.visible === false) {
+    return decisions;
+  }
+  if (node.text) {
+    decisions.push({
+      nodeId: node.id,
+      sourceLayerIds: node.sourceLayerIds ?? [],
+      ...resolveTextMetrics({
+        text: node.text,
+        provider
+      })
+    });
+  }
+  for (const child of node.children ?? []) {
+    collectTextMetricDecisions(child, provider, decisions);
+  }
+  return decisions;
+}
+
+function buildTextMetricsReport(spec) {
+  return {
+    schemaVersion: 'pixelrosetta.text-metrics.v1',
+    decisions: collectTextMetricDecisions(
+      spec.layoutTree,
+      optionalFidelityCapabilities().fontMetrics
+    )
   };
 }
 
@@ -414,6 +445,7 @@ export async function generateVueUi(spec, {
   const diagnostics = [...(spec.diagnostics ?? [])];
   const assetReport = buildAssetReport(spec);
   const assetPolicy = buildAssetPolicyReport(spec);
+  const textMetrics = buildTextMetricsReport(spec);
   const responsiveLayout = inferPageResponsiveLayout(spec);
   const responsiveCssReport = responsiveCss
     ? buildResponsiveCss({ pageSpec: spec, responsiveLayout })
@@ -452,7 +484,8 @@ export async function generateVueUi(spec, {
       enabled: Boolean(responsiveBreakpoints)
     },
     assetReport,
-    assetPolicy
+    assetPolicy,
+    textMetrics
   });
   const config = normalizeBindingConfig(componentBindingConfig ?? {
     componentLibraries: [

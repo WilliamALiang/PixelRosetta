@@ -1,6 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { optionalFidelityCapabilities } from '../visual/fidelity-providers.js';
+import { resolveTextMetrics } from '../visual/font-metrics.js';
+
 export { createDomFidelityReport } from './dom-fidelity.js';
 
 // Static preview renders Page Spec layout facts into inspectable HTML evidence.
@@ -143,12 +146,16 @@ function svgShapeStyle(node, parent = null) {
 
 function textStyle(node, parent = null) {
   const text = node.text ?? {};
+  const metrics = resolveTextMetrics({
+    text,
+    provider: optionalFidelityCapabilities().fontMetrics
+  });
   const styles = [visualStyle(node, parent)];
-  if (text.fontFamily) {
-    styles.push(`font-family:${text.fontFamily};`);
+  if (metrics.fontFamily) {
+    styles.push(`font-family:${metrics.fontFamily};`);
   }
-  if (text.fontSize) {
-    styles.push(`font-size:${px(text.fontSize)};`);
+  if (metrics.fontSize) {
+    styles.push(`font-size:${px(metrics.fontSize)};`);
   }
   if (text.fontWeight) {
     styles.push(`font-weight:${text.fontWeight};`);
@@ -156,8 +163,8 @@ function textStyle(node, parent = null) {
   if (text.fontStyle) {
     styles.push(`font-style:${text.fontStyle};`);
   }
-  if (text.lineHeight) {
-    styles.push(`line-height:${px(text.lineHeight)};`);
+  if (metrics.lineHeight) {
+    styles.push(`line-height:${px(metrics.lineHeight)};`);
   }
   if (text.textAlign) {
     styles.push(`text-align:${text.textAlign};`);
@@ -176,6 +183,14 @@ function textStyle(node, parent = null) {
     styles.push(`color:${color};background:transparent;`);
   }
   return styles.join('');
+}
+
+function textMetricsAttributes(node) {
+  const metrics = resolveTextMetrics({
+    text: node.text ?? {},
+    provider: optionalFidelityCapabilities().fontMetrics
+  });
+  return `data-text-metrics-provider="${escapeHtml(metrics.provider)}" data-text-metrics-reason="${escapeHtml(metrics.reason)}"`;
 }
 
 function textRunStyle(run) {
@@ -389,7 +404,7 @@ function renderFlatNode(node, assetMap) {
   }
 
   if (node.type === 'text') {
-    return `<div class="pr-node pr-text" data-source="${sourceId}" style="${textStyle(node)}">${renderTextContent(node)}</div>`;
+    return `<div class="pr-node pr-text" data-source="${sourceId}" ${textMetricsAttributes(node)} style="${textStyle(node)}">${renderTextContent(node)}</div>`;
   }
 
   if (hasMask(node)) {
@@ -432,7 +447,7 @@ function renderTreeNode(node, parent, assetMap) {
   }
 
   if (node.type === 'text') {
-    return `<div class="pr-node pr-text" data-source="${sourceId}" style="${textStyle(node, parent)}">${renderTextContent(node)}</div>`;
+    return `<div class="pr-node pr-text" data-source="${sourceId}" ${textMetricsAttributes(node)} style="${textStyle(node, parent)}">${renderTextContent(node)}</div>`;
   }
 
   if (hasMask(node)) {

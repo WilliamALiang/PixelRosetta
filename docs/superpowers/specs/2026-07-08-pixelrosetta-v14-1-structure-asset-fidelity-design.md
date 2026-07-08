@@ -401,8 +401,11 @@ implementation to be added without changing Page Spec semantics.
   icons or logos. Generated PNGs must be marked `generated: true`, and the
   boundary must not report non-`@resvg/resvg-js` providers as resvg output or
   designer-provided cut assets.
-- Add `fontkit` only after text mismatch reports identify font metrics, glyph
-  bounds, or line-height correction as a top source of visual error.
+- Promote `fontkit` only when structured preview screenshots show repeated
+  baseline, line-height, or glyph-bound errors that cannot be fixed from Sketch
+  text attributes alone. The boundary must report
+  `sketch-text-attributes-missing` instead of `fontkit-available` when the
+  Sketch text fact is incomplete.
 - Add `pixelmatch` only after structured preview screenshot capture is stable
   enough for deterministic pixel-level regression gates.
 - Add `ssim.js` only if pixel-level diffs over-report harmless anti-aliasing or

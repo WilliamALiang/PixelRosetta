@@ -30,6 +30,7 @@ export {
   optionalFidelityCapabilities
 } from '../visual/fidelity-providers.js';
 export { planBitmapProcessing } from '../visual/bitmap-processing.js';
+export { resolveTextMetrics } from '../visual/font-metrics.js';
 export { planVectorRasterization } from '../visual/vector-rasterization.js';
 export {
   matchResourceCandidates,

@@ -451,6 +451,21 @@ export interface VectorRasterizationDecision {
   generated?: true;
 }
 
+export interface TextMetricsDecision {
+  nodeId?: string;
+  sourceLayerIds?: string[];
+  provider: 'sketch-css' | 'fontkit' | string;
+  fontFamily: string | null;
+  fontSize: number | null;
+  lineHeight: number | null;
+  reason: 'fontkit-unavailable' | 'fontkit-available' | 'sketch-text-attributes-missing' | string;
+}
+
+export interface TextMetricsReport {
+  schemaVersion: 'pixelrosetta.text-metrics.v1';
+  decisions: TextMetricsDecision[];
+}
+
 export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
   names?: {
     preview?: string;
@@ -893,6 +908,7 @@ export interface VueGenerationReport {
   responsiveBreakpoints?: Record<string, unknown>;
   assetReport: VueAssetReport;
   assetPolicy: VueAssetPolicyReport;
+  textMetrics: TextMetricsReport;
 }
 
 export type IntegrationStatus = 'pass' | 'warn' | 'block';
@@ -1446,6 +1462,10 @@ export function planVectorRasterization(options?: {
   resourceLayerId?: string;
   provider?: OptionalFidelityCapability | Record<string, unknown>;
 }): VectorRasterizationDecision;
+export function resolveTextMetrics(options?: {
+  text?: Record<string, unknown>;
+  provider?: OptionalFidelityCapability | Record<string, unknown>;
+}): TextMetricsDecision;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;

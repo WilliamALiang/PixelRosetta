@@ -139,6 +139,36 @@ test('generateVueUi reports oversized bitmap assets without mutating output', as
   assert.equal(report.assetReport.oversized[0].reason, 'intrinsic-display-ratio');
 });
 
+test('generateVueUi reports text metric decisions without mutating output', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-text-metrics-'));
+  const spec = {
+    layoutTree: {
+      id: 'layout-root',
+      type: 'frame',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 320, height: 240 },
+      styles: { fills: ['#ffffff'] },
+      children: [textNode('title', 24, 32, 180, 24, 'Dashboard')]
+    },
+    assets: []
+  };
+
+  const result = await generateVueUi(spec, { outDir });
+  const report = JSON.parse(await readFile(filePath(result, 'generation-report.json'), 'utf8'));
+
+  assert.equal(report.textMetrics.schemaVersion, 'pixelrosetta.text-metrics.v1');
+  assert.deepEqual(report.textMetrics.decisions[0], {
+    nodeId: 'layout-title',
+    sourceLayerIds: ['title'],
+    provider: 'sketch-css',
+    fontFamily: 'Inter',
+    fontSize: 14,
+    lineHeight: 20,
+    reason: 'fontkit-unavailable'
+  });
+});
+
 test('generateVueUi preserves replacement assets as design image leaves', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-replacement-asset-'));
   const sketchPath = join(outDir, 'company.sketch');
