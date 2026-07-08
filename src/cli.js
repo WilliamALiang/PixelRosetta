@@ -13,7 +13,13 @@ import { normalizeQualityThreshold } from './codegen/quality/schema.js';
 import { applyIntegrationPlan } from './codegen/integration/apply.js';
 import { generateReactUi } from './codegen/react.js';
 import { generateVueUi } from './codegen/vue.js';
-import { exportPageSpec, exportPageSpecBatch, inspectDesignFile, parseDesignFile } from './core/pipeline.js';
+import {
+  exportPageSpec,
+  exportPageSpecBatch,
+  inspectDesignFile,
+  loadDesignExportManifestProvider,
+  parseDesignFile
+} from './core/pipeline.js';
 import { applyHtmlRepairPlan } from './repair/apply-html.js';
 import { runHtmlRepairLoop } from './repair/loop.js';
 import { createRepairPlan } from './repair/plan.js';
@@ -75,6 +81,12 @@ function designSelectionOptions(args) {
     ...optionalRepeatedFlag(args, '--resource-artboard-id', 'resourceArtboardIds'),
     ...optionalRepeatedFlag(args, '--resource-artboard-name', 'resourceArtboardNames')
   };
+}
+
+async function designExportOptions(args) {
+  const manifestPath = readFlag(args, '--design-export-manifest');
+  const designExportProvider = await loadDesignExportManifestProvider(manifestPath);
+  return designExportProvider ? { designExportProvider } : {};
 }
 
 function needsBatchExport(selectionOptions) {
@@ -147,16 +159,16 @@ function usage() {
     commands: [
       'pixelrosetta inspect <design-file>',
       'pixelrosetta parse <design-file> --artboard-name <name> --out <dir>',
-      'pixelrosetta export <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --out <dir>',
-      'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --debug-flat-preview --out <dir>',
+      'pixelrosetta export <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --out <dir>',
+      'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --debug-flat-preview --out <dir>',
       'pixelrosetta screenshot <preview-html> --out <dir> --width <px> --height <px>',
       'pixelrosetta diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
       'pixelrosetta analyze-diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
       'pixelrosetta repair-plan <page-spec-json> <diff-report-json> --out <dir>',
       'pixelrosetta repair-html <generated-dir> <repair-plan-json> --max-patches <n>',
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
-      'pixelrosetta generate <design-file> --target html|react|vue --artboard-name <name> --profile <profile> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
-      'pixelrosetta convert <design-file> --target react|vue --artboard-name <name> --react-profile absolute|component --vue-profile absolute|component --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta generate <design-file> --target html|react|vue --artboard-name <name> --profile <profile> --design-export-manifest <file> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta convert <design-file> --target react|vue --artboard-name <name> --react-profile absolute|component --vue-profile absolute|component --design-export-manifest <file> --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
       'pixelrosetta quality-check <integration-plan-json> --project-root <dir> --out <dir> [--page-spec <file>] [--expected-screenshot <png>] [--actual-screenshot <png>] [--threshold <score>]',
       'pixelrosetta handoff <integration-plan-json> --project-root <dir> --quality-report <file> --quality-repair-plan <file> --visual-evidence <file> --out <dir>',
@@ -218,13 +230,14 @@ async function exportCommand(args) {
   }
 
   await mkdir(outDir, { recursive: true });
+  const exportOptions = await designExportOptions(args);
   if (needsBatchExport(selectionOptions)) {
-    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
     printJson(await writePageSpecBatchArtifacts(batch, outDir));
     return;
   }
 
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
 
@@ -249,13 +262,14 @@ async function previewCommand(args) {
   }
 
   await mkdir(outDir, { recursive: true });
+  const exportOptions = await designExportOptions(args);
   if (needsBatchExport(selectionOptions)) {
-    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
     printJson(await writePageSpecBatchArtifacts(batch, outDir, { includePreview: true, includeDebugFlatPreview }));
     return;
   }
 
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
   const preview = await writePreviewArtifacts(spec, outDir, { includeDebugFlatPreview });
@@ -475,7 +489,8 @@ async function generateCommand(args) {
     throw new Error('generate requires <design-file> --out <dir>');
   }
 
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+  const exportOptions = await designExportOptions(args);
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
   // v2/v3 EN: The CLI exports Page Spec first, then dispatches target-specific generators.
   // v2/v3 中文：CLI 先导出 Page Spec，再分发到具体目标代码生成器。
   const generator = generatorForTarget(target);
@@ -504,7 +519,8 @@ async function convertCommand(args) {
   }
 
   await mkdir(outDir, { recursive: true });
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions });
+  const exportOptions = await designExportOptions(args);
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
   await writeJsonArtifact(pageSpecPath, spec);

@@ -9,6 +9,7 @@ import {
   SKETCH_BITMAP_PNG,
   minimalSketchArchive,
   sketchArchiveWithBitmap,
+  sketchArchiveWithLargeCompositeVectorResource,
   sketchArchiveWithSliceSheetFirst
 } from './helpers/sketch-archive.js';
 
@@ -136,6 +137,50 @@ test('preview selects a Sketch artboard by name through CLI flags', async () => 
   assert.equal(spec.layoutTree.name, '首页备份');
   assert.equal(spec.metadata.page.artboardId, 'artboard-home-backup');
   assert.match(html, /首页/);
+});
+
+test('preview uses a design export manifest for native resource assets', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-native-manifest-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLargeCompositeVectorResource());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-native-manifest-'));
+  const nativePath = join(outDir, 'native-product-card.png');
+  const manifestPath = join(outDir, 'design-export-manifest.json');
+  await writeFile(nativePath, SKETCH_BITMAP_PNG);
+  await writeFile(manifestPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.design-export-manifest.v1',
+    provider: 'fixture-native-export',
+    assets: [
+      {
+        pageLayerId: 'page-product-card',
+        resourceLayerId: 'resource-product-card',
+        path: nativePath
+      }
+    ]
+  }), 'utf8');
+
+  const result = runCli([
+    'preview',
+    sketchPath,
+    '--artboard-name',
+    'Large Composite',
+    '--design-export-manifest',
+    manifestPath,
+    '--out',
+    outDir
+  ]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  const spec = JSON.parse(await readFile(output.pageSpecPath, 'utf8'));
+  const report = JSON.parse(await readFile(output.resourceBindingsReportPath, 'utf8'));
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
+
+  assert.equal(binding.nativeExport, true);
+  assert.equal(binding.designExportProvider, 'fixture-native-export');
+  assert.equal(report.summary.nativeExports, 1);
+  assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 });
 
 test('export writes a batch manifest for all Sketch page artboards', async () => {

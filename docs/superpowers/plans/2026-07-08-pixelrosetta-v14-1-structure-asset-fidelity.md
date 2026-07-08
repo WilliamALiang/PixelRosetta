@@ -295,6 +295,23 @@
   supplied, `resourceBindingsSummary.coveredByAncestorAsset: 25`,
   `resourceBindingsSummary.unavailable: 0`, and
   `vueGenerationSummary.appAssetImageCount: 47`.
+- Latest CLI/MCP design-export-manifest verification: targeted tests first
+  failed because `--design-export-manifest` / `designExportManifest` were not
+  wired to the core provider path, then passed after adding a file-backed
+  provider. `node --check src/cli.js`, `node --check src/mcp/tools.js`, and
+  `node --check src/core/design-export-manifest.js` PASS; `node --test
+  tests/cli.test.js tests/mcp.test.js --test-name-pattern
+  "design export manifest|artboard selection fields"` PASS with 47/47 tests.
+  The manifest path is now available to CLI and MCP `export`, `preview`,
+  `generate`, and `convert` flows, so agent-visible tools can use native PNG
+  exports without passing a JavaScript provider function.
+- Latest full verification after design-export-manifest work: `npm test` PASS
+  with 537/537 tests; `node scripts/smoke-real-sketch.mjs` PASS for
+  `docs/公司app.sketch` / `首页备份`, writing
+  `/var/folders/yq/_p1rzhbd58d1tg_kjtynr0gh0000gn/T/pixelrosetta-real-sketch-smoke-sd3kEz`.
+  The no-manifest smoke path kept `resourceBindingsSummary.nativeExports: 0`,
+  `resourceBindingsSummary.unavailable: 0`, and
+  `vueGenerationSummary.appAssetImageCount: 47`.
 - Open-source library calibration for the current fidelity issue: no mature
   drop-in Sketch-to-DOM library was found that would replace PixelRosetta's
   conversion strategy. Useful reference categories remain
@@ -2893,6 +2910,74 @@ node --test tests/preview.test.js --test-name-pattern "ResourceBindingsReport"
 Observed: PASS with 103/103 targeted tests. Broader verification: `npm test`
 PASS with 535/535 tests; `node scripts/smoke-real-sketch.mjs` PASS with
 `resourceBindingsSummary.nativeExports: 0` on the default no-provider path.
+
+---
+
+### Task 15 [P2]: Agent-Usable Design Export Manifest
+
+**Purpose:** Make the native export provider boundary usable from CLI and MCP
+  tools, where callers cannot pass a JavaScript function.
+
+- [x] **Step 1: Add failing CLI/MCP tests**
+
+Coverage:
+
+- `preview --design-export-manifest <file>` uses a manifest entry to produce
+  `assets/native/<layer>.png`;
+- `render_ui_preview` accepts `designExportManifest` and records
+  `nativeExport: true`;
+- MCP schemas expose `designExportManifest` for export, preview, generate, and
+  convert tools.
+
+- [x] **Step 2: Implement file-backed provider**
+
+Implementation:
+
+- add `src/core/design-export-manifest.js`;
+- support manifest `assets` or `exports` arrays;
+- resolve relative PNG paths from the manifest directory;
+- match by `pageLayerId` + `resourceLayerId` first, then `layerId` or
+  `sourceLayerIds`;
+- export `loadDesignExportManifestProvider()` from the public core module.
+
+- [x] **Step 3: Wire CLI/MCP entry points**
+
+Implementation:
+
+- CLI: `export`, `preview`, `generate`, and `convert` accept
+  `--design-export-manifest`;
+- MCP: `export_page_spec`, `render_ui_preview`, `generate_ui_code`,
+  `convert_design_to_code`, and `convert_design_to_react` accept
+  `designExportManifest`.
+
+- [x] **Step 4: Document manifest protocol**
+
+Implementation:
+
+- README documents CLI usage and the
+  `pixelrosetta.design-export-manifest.v1` JSON shape;
+- `src/types.d.ts` exposes `DesignExportManifest`,
+  `DesignExportManifestAsset`, `DESIGN_EXPORT_MANIFEST_SCHEMA_VERSION`, and
+  `loadDesignExportManifestProvider()`.
+
+- [x] **Step 5: Verify**
+
+Run:
+
+```bash
+node --check src/cli.js
+node --check src/mcp/tools.js
+node --check src/core/design-export-manifest.js
+node --test tests/cli.test.js tests/mcp.test.js --test-name-pattern "design export manifest|artboard selection fields"
+```
+
+Observed: PASS with 47/47 targeted tests. Broader verification: `npm test`
+PASS with 537/537 tests; `node scripts/smoke-real-sketch.mjs` PASS for
+`docs/公司app.sketch` / `首页备份`, writing
+`/var/folders/yq/_p1rzhbd58d1tg_kjtynr0gh0000gn/T/pixelrosetta-real-sketch-smoke-sd3kEz`.
+The default no-manifest smoke path kept `resourceBindingsSummary.nativeExports:
+0`, `resourceBindingsSummary.unavailable: 0`, and
+`vueGenerationSummary.appAssetImageCount: 47`.
 
 ---
 

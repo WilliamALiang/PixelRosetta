@@ -51,6 +51,10 @@ export {
   normalizeResourceName,
   resourceSizeRatioClose
 } from '../importers/resource-matching.js';
+export {
+  DESIGN_EXPORT_MANIFEST_SCHEMA_VERSION,
+  loadDesignExportManifestProvider
+} from './design-export-manifest.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;

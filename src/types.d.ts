@@ -483,6 +483,23 @@ export interface DesignExportProvider {
   exportLayer?(input: DesignExportLayerInput): DesignExportResult | Uint8Array | Promise<DesignExportResult | Uint8Array | null> | null;
 }
 
+export interface DesignExportManifestAsset {
+  path: string;
+  pageLayerId?: string;
+  resourceLayerId?: string;
+  layerId?: string;
+  sourceLayerIds?: string[];
+  contentType?: string;
+}
+
+export interface DesignExportManifest {
+  schemaVersion?: 'pixelrosetta.design-export-manifest.v1' | string;
+  provider?: string;
+  packageName?: string;
+  assets?: DesignExportManifestAsset[];
+  exports?: DesignExportManifestAsset[];
+}
+
 export type OptionalFidelityProviderName =
   | 'sketchSchema'
   | 'spatialIndex'
@@ -1537,6 +1554,8 @@ export function inspectDesignFile(filePath: string | URL): Promise<Record<string
 export function parseDesignFile(filePath: string | URL, options?: DesignSelectionOptions): Promise<NormalizedDesign>;
 export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
 export function exportPageSpecBatch(filePath: string | URL, options?: ExportPageSpecOptions): Promise<PageSpecBatch>;
+export const DESIGN_EXPORT_MANIFEST_SCHEMA_VERSION: 'pixelrosetta.design-export-manifest.v1';
+export function loadDesignExportManifestProvider(manifestPath?: string | null): Promise<DesignExportProvider | null>;
 export function normalizeResourceName(value: unknown): string;
 export function resourceSizeRatioClose(
   left?: { width?: number; height?: number },

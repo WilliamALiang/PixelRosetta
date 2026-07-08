@@ -142,6 +142,37 @@ falling back to SVG/resvg vector reconstruction. This is the intended seam for
 Sketch App, Lanhu-style, or other design-platform exporters that can render a
 layer by id.
 
+CLI and MCP callers cannot pass JavaScript functions, so they can use a design
+export manifest instead:
+
+```bash
+node src/cli.js preview docs/company.sketch \
+  --artboard-name "首页备份" \
+  --design-export-manifest /tmp/native-exports/manifest.json \
+  --out /tmp/pixelrosetta-preview
+```
+
+Manifest entries map page/resource layer ids to PNG files produced by a native
+design-tool exporter:
+
+```json
+{
+  "schemaVersion": "pixelrosetta.design-export-manifest.v1",
+  "provider": "sketch-native-export",
+  "assets": [
+    {
+      "pageLayerId": "page-product-card",
+      "resourceLayerId": "resource-product-card",
+      "path": "native/product-card.png"
+    }
+  ]
+}
+```
+
+Relative `path` values are resolved from the manifest file. Matching prefers
+entries with both `pageLayerId` and `resourceLayerId`, then falls back to
+`layerId` or `sourceLayerIds`.
+
 ### Agent API
 
 v12.7 exposes a stable agent-facing helper surface through
@@ -190,7 +221,9 @@ For Sketch files with multiple artboards, agents should first call
 `convert_design_to_code`. Use `artboardSelection: "all-pages"` when the agent
 needs all page artboards in one manifest. Resource/cut artboards are associated
 automatically with selected page artboards unless `resourceArtboardSelection` is
-set to `"none"`.
+set to `"none"`. `export_page_spec`, `render_ui_preview`, `generate_ui_code`,
+`convert_design_to_code`, and `convert_design_to_react` accept
+`designExportManifest` to use externally generated native PNG layer exports.
 
 Available tools:
 

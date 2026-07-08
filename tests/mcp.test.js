@@ -15,6 +15,7 @@ import {
   SKETCH_BITMAP_PNG,
   minimalSketchArchive,
   sketchArchiveWithBitmap,
+  sketchArchiveWithLargeCompositeVectorResource,
   sketchArchiveWithSliceSheetFirst
 } from './helpers/sketch-archive.js';
 
@@ -86,6 +87,12 @@ test('MCP design tools expose Sketch artboard selection fields', () => {
     assert.equal(tool.inputSchema.properties.artboardName.type, 'string');
     assert.equal(tool.inputSchema.properties.artboardSelection.type, 'string');
     assert.equal(tool.inputSchema.properties.resourceArtboardSelection.type, 'string');
+  }
+  for (const toolName of ['export_page_spec', 'render_ui_preview', 'generate_ui_code', 'convert_design_to_code', 'convert_design_to_react']) {
+    const tool = pixelRosettaTools.find((candidate) => candidate.name === toolName);
+    assert.ok(tool);
+    assert.equal(tool.inputSchema.properties.designExportManifest.type, 'string');
+    assert.match(tool.inputSchema.properties.designExportManifest.description, /native PNG/i);
   }
   const previewTool = pixelRosettaTools.find((candidate) => candidate.name === 'render_ui_preview');
   assert.equal(previewTool.inputSchema.properties.includeDebugFlatPreview.type, 'boolean');
@@ -197,6 +204,43 @@ test('render_ui_preview writes HTML preview artifacts for binary .sketch archive
   assert.equal(resourceBindingsReport.summary.componentLibraryMatches, 0);
   assert.equal(Object.prototype.hasOwnProperty.call(resourceBindingsReport.summary, 'componentLibrary'), false);
   assert.deepEqual(await readFile(join(outDir, 'assets/logo.png')), SKETCH_BITMAP_PNG);
+});
+
+test('render_ui_preview uses a design export manifest for native resource assets', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-native-manifest-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLargeCompositeVectorResource());
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-native-manifest-'));
+  const nativePath = join(outDir, 'native-product-card.png');
+  const manifestPath = join(outDir, 'design-export-manifest.json');
+  await writeFile(nativePath, SKETCH_BITMAP_PNG);
+  await writeFile(manifestPath, JSON.stringify({
+    schemaVersion: 'pixelrosetta.design-export-manifest.v1',
+    provider: 'fixture-native-export',
+    assets: [
+      {
+        pageLayerId: 'page-product-card',
+        resourceLayerId: 'resource-product-card',
+        path: nativePath
+      }
+    ]
+  }), 'utf8');
+
+  const result = await callPixelRosettaTool('render_ui_preview', {
+    designFile: sketchPath,
+    artboardName: 'Large Composite',
+    designExportManifest: manifestPath,
+    outDir
+  });
+  const spec = JSON.parse(await readFile(result.structuredContent.pageSpecPath, 'utf8'));
+  const report = JSON.parse(await readFile(result.structuredContent.resourceBindingsReportPath, 'utf8'));
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
+
+  assert.equal(binding.nativeExport, true);
+  assert.equal(binding.designExportProvider, 'fixture-native-export');
+  assert.equal(report.summary.nativeExports, 1);
+  assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 });
 
 test('render_ui_preview selects Sketch artboards by name and export_page_spec can batch all pages', async () => {
