@@ -84,6 +84,36 @@ test('inferResponsiveLayout infers flex-row from non-overlapping horizontal geom
   assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
 
+test('inferResponsiveLayout infers grid from complete multi-row geometry', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    children: [
+      child('cell-1', 0, 0, 40, 32),
+      child('cell-2', 56, 0, 40, 32),
+      child('cell-3', 0, 48, 40, 32),
+      child('cell-4', 56, 48, 40, 32)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'grid');
+  assert.equal(result.grid.rowCount, 2);
+  assert.equal(result.grid.columnCount, 2);
+  assert.deepEqual(result.grid.columnTracks, [40, 16, 40]);
+  assert.deepEqual(result.grid.rowTracks, [32, 16, 32]);
+  assert.deepEqual(result.grid.items.map((item) => ({
+    nodeId: item.nodeId,
+    gridRow: item.gridRow,
+    gridColumn: item.gridColumn,
+    marginLeft: item.marginLeft,
+    marginTop: item.marginTop
+  })), [
+    { nodeId: 'cell-1', gridRow: 1, gridColumn: 1, marginLeft: 0, marginTop: 0 },
+    { nodeId: 'cell-2', gridRow: 1, gridColumn: 3, marginLeft: 0, marginTop: 0 },
+    { nodeId: 'cell-3', gridRow: 3, gridColumn: 1, marginLeft: 0, marginTop: 0 },
+    { nodeId: 'cell-4', gridRow: 3, gridColumn: 3, marginLeft: 0, marginTop: 0 }
+  ]);
+  assert.ok(result.reasons.includes('geometry.grid'));
+});
+
 test('inferResponsiveLayout prefers safe geometry stacks over generic fixed constraints', () => {
   const result = inferResponsiveLayout(layoutNode({
     layoutHints: {

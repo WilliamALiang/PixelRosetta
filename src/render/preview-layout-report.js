@@ -14,11 +14,14 @@ function layoutSource(reasons = []) {
   if (reasons.includes('geometry.vertical-stack')) {
     return 'geometry.vertical-stack';
   }
+  if (reasons.includes('geometry.grid')) {
+    return 'geometry.grid';
+  }
   return reasons[0] ?? 'unknown';
 }
 
 function previewLayoutFromResponsiveResult(result) {
-  if (!result || (result.strategy !== 'flex-row' && result.strategy !== 'flex-column')) {
+  if (!result || (result.strategy !== 'flex-row' && result.strategy !== 'flex-column' && result.strategy !== 'grid')) {
     return null;
   }
   const confidence = Number(result.confidence ?? 0);
@@ -31,7 +34,8 @@ function previewLayoutFromResponsiveResult(result) {
     gap: Number.isFinite(Number(result.gap)) ? Number(result.gap) : null,
     padding: result.padding ?? null,
     source: layoutSource(result.reasons),
-    confidence
+    confidence,
+    grid: result.grid ?? null
   };
 }
 
@@ -80,6 +84,10 @@ function reportEntryForNode(node, layout) {
     source: layout.source,
     confidence: layout.confidence,
     ...(layout.gap !== null ? { gap: layout.gap } : {}),
+    ...(layout.grid ? {
+      rowCount: layout.grid.rowCount,
+      columnCount: layout.grid.columnCount
+    } : {}),
     childCount: renderedChildCount(node)
   };
 }
@@ -122,6 +130,7 @@ function summarizePreviewLayouts(layouts) {
     total: layouts.length,
     flexRowCount: layouts.filter((layout) => layout.strategy === 'flex-row').length,
     flexColumnCount: layouts.filter((layout) => layout.strategy === 'flex-column').length,
+    gridCount: layouts.filter((layout) => layout.strategy === 'grid').length,
     geometryInferredCount: layouts.filter((layout) => String(layout.source).startsWith('geometry.')).length,
     autoLayoutHintCount: layouts.filter((layout) => layout.source === 'layoutHints.autoLayout').length
   };

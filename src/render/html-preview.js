@@ -113,6 +113,13 @@ function stackLayoutStyle(layout) {
   if (!layout) {
     return '';
   }
+  if (layout.strategy === 'grid') {
+    return [
+      'display:grid;',
+      `grid-template-columns:${layout.grid.columnTracks.map(px).join(' ')};`,
+      `grid-template-rows:${layout.grid.rowTracks.map(px).join(' ')};`
+    ].join('');
+  }
   return [
     'display:flex;',
     `flex-direction:${layout.direction};`,
@@ -157,8 +164,25 @@ function localGeometry(node, parent) {
   };
 }
 
+function gridItemStyle(item) {
+  if (!item) {
+    return '';
+  }
+  return [
+    `grid-column:${item.gridColumn};`,
+    `grid-row:${item.gridRow};`,
+    item.marginLeft ? `margin-left:${px(item.marginLeft)};` : '',
+    item.marginTop ? `margin-top:${px(item.marginTop)};` : '',
+    'justify-self:start;',
+    'align-self:start;'
+  ].filter(Boolean).join('');
+}
+
 function geometryStyle(node, parent = null, options = {}) {
   const { x, y, width, height } = localGeometry(node, parent);
+  if (options.positioning === 'grid-item') {
+    return `position:relative;left:auto;top:auto;width:${px(width)};height:${px(height)};${gridItemStyle(options.gridItem)}`;
+  }
   if (options.positioning === 'flex-item') {
     return `position:relative;left:auto;top:auto;width:${px(width)};height:${px(height)};flex:0 0 auto;`;
   }
@@ -464,15 +488,25 @@ function renderFlatNode(node, assetMap) {
   return `<div class="pr-node pr-group" data-source="${sourceId}" style="${visualStyle(node)}pointer-events:none;"></div>`;
 }
 
-function childLayoutOptions(parent, layoutMap) {
-  return previewLayout(parent, layoutMap) ? { positioning: 'flex-item' } : {};
+function gridItemFor(layout, child) {
+  return (layout?.grid?.items ?? []).find((item) => item.nodeId === child.id);
+}
+
+function childLayoutOptions(parent, child, layoutMap) {
+  const layout = previewLayout(parent, layoutMap);
+  if (!layout) {
+    return {};
+  }
+  if (layout.strategy === 'grid') {
+    return { positioning: 'grid-item', gridItem: gridItemFor(layout, child) };
+  }
+  return { positioning: 'flex-item' };
 }
 
 function renderTreeChildren(node, assetMap, layoutMap = null) {
-  const options = childLayoutOptions(node, layoutMap);
   return (node.children ?? [])
     .filter((child) => child.visible !== false)
-    .map((child) => renderTreeNode(child, node, assetMap, options, layoutMap))
+    .map((child) => renderTreeNode(child, node, assetMap, childLayoutOptions(node, child, layoutMap), layoutMap))
     .join('\n');
 }
 

@@ -43,6 +43,41 @@ function flexChildrenBlocks(node) {
     ]));
 }
 
+function trackList(tracks = []) {
+  return tracks.map(px).join(' ');
+}
+
+function gridBlock(node, selector) {
+  return cssBlock(selector, [
+    'position: relative;',
+    'display: grid;',
+    `grid-template-columns: ${trackList(node.grid?.columnTracks)};`,
+    `grid-template-rows: ${trackList(node.grid?.rowTracks)};`,
+    'box-sizing: border-box;'
+  ]);
+}
+
+function gridItemFor(node, child) {
+  return (node.grid?.items ?? []).find((item) => item.nodeId === child.nodeId);
+}
+
+function gridChildrenBlocks(node) {
+  return (node.children ?? [])
+    .map((child) => ({ child, item: gridItemFor(node, child) }))
+    .filter(({ item }) => item)
+    .map(({ child, item }) => cssBlock(selectorFor(child), [
+      'position: relative;',
+      'left: auto;',
+      'top: auto;',
+      `grid-column: ${item.gridColumn};`,
+      `grid-row: ${item.gridRow};`,
+      item.marginLeft ? `margin-left: ${px(item.marginLeft)};` : null,
+      item.marginTop ? `margin-top: ${px(item.marginTop)};` : null,
+      'justify-self: start;',
+      'align-self: start;'
+    ]));
+}
+
 function constrainedBlock(node, selector) {
   const fixed = node.constraints?.fixed ?? {};
   return cssBlock(selector, [
@@ -66,6 +101,9 @@ function walkResponsiveCss(node, { root = false } = {}) {
   if (node.strategy === 'flex-row' || node.strategy === 'flex-column') {
     cssBlocks.push(flexBlock(node, selector));
     cssBlocks.push(...flexChildrenBlocks(node));
+  } else if (node.strategy === 'grid') {
+    cssBlocks.push(gridBlock(node, selector));
+    cssBlocks.push(...gridChildrenBlocks(node));
   } else if (node.strategy === 'constrained-absolute') {
     cssBlocks.push(constrainedBlock(node, selector));
   } else if (node.strategy === 'absolute') {
@@ -94,4 +132,3 @@ export function buildResponsiveCss({ responsiveLayout } = {}) {
     diagnostics: result.diagnostics
   };
 }
-

@@ -42,6 +42,15 @@ function averageGap(gaps) {
   return Number((gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length).toFixed(3));
 }
 
+function roundLayoutNumber(value) {
+  return Number(Number(value).toFixed(3));
+}
+
+function centerOf(node, axis) {
+  const box = bounds(node);
+  return axis === 'x' ? box.x + box.width / 2 : box.y + box.height / 2;
+}
+
 function verticalStackGap(children = []) {
   if (children.length < 2) {
     return null;
@@ -84,6 +93,127 @@ function horizontalStackGap(children = []) {
     gaps.push(gap);
   }
   return averageGap(gaps);
+}
+
+function clusterByCenter(children = [], axis) {
+  if (children.length === 0) {
+    return [];
+  }
+  const dimension = axis === 'x' ? 'width' : 'height';
+  const dimensions = children.map((node) => bounds(node)[dimension]).filter((value) => value > 0);
+  const tolerance = Math.max(2, averageGap(dimensions) * 0.2);
+  const sorted = [...children].sort((left, right) => centerOf(left, axis) - centerOf(right, axis));
+  const clusters = [];
+  for (const node of sorted) {
+    const center = centerOf(node, axis);
+    const last = clusters[clusters.length - 1];
+    if (last && Math.abs(center - last.center) <= tolerance) {
+      last.members.push(node);
+      last.center = averageGap(last.members.map((member) => centerOf(member, axis)));
+    } else {
+      clusters.push({ center, members: [node] });
+    }
+  }
+  return clusters;
+}
+
+function bandForCluster(cluster, axis, index) {
+  const starts = cluster.members.map((node) => {
+    const box = bounds(node);
+    return axis === 'x' ? box.x : box.y;
+  });
+  const ends = cluster.members.map((node) => {
+    const box = bounds(node);
+    return axis === 'x' ? box.x + box.width : box.y + box.height;
+  });
+  const start = Math.min(...starts);
+  const end = Math.max(...ends);
+  return {
+    index,
+    start: roundLayoutNumber(start),
+    size: roundLayoutNumber(end - start)
+  };
+}
+
+function tracksForBands(bands) {
+  const sorted = [...bands].sort((left, right) => left.start - right.start);
+  const tracks = [];
+  for (let index = 0; index < sorted.length; index += 1) {
+    const band = sorted[index];
+    tracks.push(band.size);
+    const next = sorted[index + 1];
+    if (next) {
+      const gap = roundLayoutNumber(next.start - (band.start + band.size));
+      if (gap < 0) {
+        return null;
+      }
+      tracks.push(gap);
+    }
+  }
+  return tracks;
+}
+
+function clusterIndexForNode(clusters, node) {
+  return clusters.findIndex((cluster) => cluster.members.includes(node));
+}
+
+function gridGeometry(children = []) {
+  if (children.length < 4) {
+    return null;
+  }
+  const rowClusters = clusterByCenter(children, 'y');
+  const columnClusters = clusterByCenter(children, 'x');
+  if (rowClusters.length < 2 || columnClusters.length < 2) {
+    return null;
+  }
+  if (rowClusters.length * columnClusters.length !== children.length) {
+    return null;
+  }
+
+  const rowBands = rowClusters.map((cluster, index) => bandForCluster(cluster, 'y', index));
+  const columnBands = columnClusters.map((cluster, index) => bandForCluster(cluster, 'x', index));
+  const rowTracks = tracksForBands(rowBands);
+  const columnTracks = tracksForBands(columnBands);
+  if (!rowTracks || !columnTracks) {
+    return null;
+  }
+
+  const occupied = new Set();
+  const sortedRows = [...rowBands].sort((left, right) => left.start - right.start);
+  const sortedColumns = [...columnBands].sort((left, right) => left.start - right.start);
+  const rowBandByIndex = new Map(rowBands.map((band) => [band.index, band]));
+  const columnBandByIndex = new Map(columnBands.map((band) => [band.index, band]));
+  const visualRowForIndex = new Map(sortedRows.map((band, index) => [band.index, index]));
+  const visualColumnForIndex = new Map(sortedColumns.map((band, index) => [band.index, index]));
+  const items = [];
+
+  for (const node of children) {
+    const rowIndex = clusterIndexForNode(rowClusters, node);
+    const columnIndex = clusterIndexForNode(columnClusters, node);
+    const key = `${rowIndex}:${columnIndex}`;
+    if (rowIndex < 0 || columnIndex < 0 || occupied.has(key)) {
+      return null;
+    }
+    occupied.add(key);
+    const rowBand = rowBandByIndex.get(rowIndex);
+    const columnBand = columnBandByIndex.get(columnIndex);
+    const box = bounds(node);
+    items.push({
+      nodeId: String(node.id ?? node.sourceId ?? 'unknown'),
+      gridRow: visualRowForIndex.get(rowIndex) * 2 + 1,
+      gridColumn: visualColumnForIndex.get(columnIndex) * 2 + 1,
+      marginLeft: roundLayoutNumber(box.x - columnBand.start),
+      marginTop: roundLayoutNumber(box.y - rowBand.start)
+    });
+  }
+
+  return {
+    rowCount: rowClusters.length,
+    columnCount: columnClusters.length,
+    rowTracks,
+    columnTracks,
+    items
+  };
 }
 
 function stackHintResult(node, children) {
@@ -137,6 +267,17 @@ function geometryResult(node, sourceChildren, childResults) {
         message: `Overlapping children prevent safe responsive stack inference`,
         nodeId: node.id ?? null
       }],
+      children: childResults
+    };
+  }
+  const grid = gridGeometry(sourceChildren);
+  if (grid) {
+    return {
+      strategy: 'grid',
+      confidence: 0.78,
+      grid,
+      reasons: ['geometry.grid'],
+      diagnostics: [],
       children: childResults
     };
   }
@@ -214,12 +355,14 @@ export function inferResponsiveLayout(node = {}) {
 function countStrategies(node, counts = {
   flexRowCount: 0,
   flexColumnCount: 0,
+  gridCount: 0,
   constrainedAbsoluteCount: 0,
   absoluteCount: 0,
   diagnosticCount: 0
 }) {
   if (node.strategy === 'flex-row') counts.flexRowCount += 1;
   if (node.strategy === 'flex-column') counts.flexColumnCount += 1;
+  if (node.strategy === 'grid') counts.gridCount += 1;
   if (node.strategy === 'constrained-absolute') counts.constrainedAbsoluteCount += 1;
   if (node.strategy === 'absolute') counts.absoluteCount += 1;
   counts.diagnosticCount += node.diagnostics?.length ?? 0;

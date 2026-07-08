@@ -243,6 +243,78 @@ test('renderHtmlPreview uses safe freeform horizontal geometry for semantic flex
   assert.match(html, /data-source="action-label"[^>]*position:relative;left:auto;top:auto;width:96px;height:28px;flex:0 0 auto/);
 });
 
+test('renderHtmlPreview uses safe freeform grid geometry for semantic grid containers', async () => {
+  const spec = {
+    metadata: { page: { name: 'Freeform Grid Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'feature-grid',
+          sourceLayerIds: ['feature-grid'],
+          type: 'group',
+          name: 'Feature Grid',
+          geometry: { x: 24, y: 120, width: 96, height: 80 },
+          children: [
+            {
+              id: 'cell-1',
+              sourceLayerIds: ['cell-1'],
+              type: 'shape',
+              geometry: { x: 24, y: 120, width: 40, height: 32 },
+              styles: { fills: ['#2563eb'] },
+              children: []
+            },
+            {
+              id: 'cell-2',
+              sourceLayerIds: ['cell-2'],
+              type: 'shape',
+              geometry: { x: 80, y: 120, width: 40, height: 32 },
+              styles: { fills: ['#16a34a'] },
+              children: []
+            },
+            {
+              id: 'cell-3',
+              sourceLayerIds: ['cell-3'],
+              type: 'shape',
+              geometry: { x: 24, y: 168, width: 40, height: 32 },
+              styles: { fills: ['#9333ea'] },
+              children: []
+            },
+            {
+              id: 'cell-4',
+              sourceLayerIds: ['cell-4'],
+              type: 'shape',
+              geometry: { x: 80, y: 168, width: 40, height: 32 },
+              styles: { fills: ['#f97316'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-grid-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const html = await readFile(result.previewPath, 'utf8');
+  const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
+
+  assert.match(html, /data-source="feature-grid"[^>]*data-layout-strategy="grid"[^>]*data-layout-source="geometry.grid"/);
+  assert.match(html, /data-source="feature-grid"[^>]*display:grid;grid-template-columns:40px 16px 40px;grid-template-rows:32px 16px 32px/);
+  assert.match(html, /data-source="cell-1"[^>]*position:relative;left:auto;top:auto;width:40px;height:32px;grid-column:1;grid-row:1/);
+  assert.match(html, /data-source="cell-2"[^>]*position:relative;left:auto;top:auto;width:40px;height:32px;grid-column:3;grid-row:1/);
+  assert.match(html, /data-source="cell-4"[^>]*position:relative;left:auto;top:auto;width:40px;height:32px;grid-column:3;grid-row:3/);
+  assert.equal(report.summary.gridCount, 1);
+  assert.equal(report.layouts[0].strategy, 'grid');
+  assert.equal(report.layouts[0].rowCount, 2);
+  assert.equal(report.layouts[0].columnCount, 2);
+});
+
 test('writeHtmlPreview can emit a debug-only flat preview beside the structured preview', async () => {
   const spec = await exportPageSpec(fixturePath, { adapter: 'html' });
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-debug-flat-'));
@@ -331,6 +403,7 @@ test('writePreviewArtifacts writes a structured preview layout report', async ()
     total: 1,
     flexRowCount: 1,
     flexColumnCount: 0,
+    gridCount: 0,
     geometryInferredCount: 1,
     autoLayoutHintCount: 0
   });

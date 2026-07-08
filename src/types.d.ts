@@ -430,7 +430,7 @@ export interface ResourceBindingsReport {
   bindings: ResourceBinding[];
 }
 
-export type PreviewLayoutStrategy = 'flex-row' | 'flex-column';
+export type PreviewLayoutStrategy = 'flex-row' | 'flex-column' | 'grid';
 
 export interface PreviewLayoutReportEntry {
   nodeId: string;
@@ -440,6 +440,8 @@ export interface PreviewLayoutReportEntry {
   source: string;
   confidence: number;
   gap?: number;
+  rowCount?: number;
+  columnCount?: number;
   childCount: number;
 }
 
@@ -449,6 +451,7 @@ export interface PreviewLayoutReport {
     total: number;
     flexRowCount: number;
     flexColumnCount: number;
+    gridCount: number;
     geometryInferredCount: number;
     autoLayoutHintCount: number;
   };
@@ -738,6 +741,7 @@ export interface FeedbackMemorySummary {
 export type ResponsiveLayoutStrategy =
   | 'flex-row'
   | 'flex-column'
+  | 'grid'
   | 'constrained-absolute'
   | 'absolute'
   | 'leaf'
@@ -751,6 +755,19 @@ export interface ResponsiveLayoutNode {
   confidence: number;
   gap?: number;
   padding?: { top: number; right: number; bottom: number; left: number };
+  grid?: {
+    rowCount: number;
+    columnCount: number;
+    rowTracks: number[];
+    columnTracks: number[];
+    items: Array<{
+      nodeId: string;
+      gridRow: number;
+      gridColumn: number;
+      marginLeft: number;
+      marginTop: number;
+    }>;
+  };
   constraints?: Record<string, unknown>;
   reasons: string[];
   diagnostics: Array<Diagnostic | Record<string, unknown>>;
@@ -760,6 +777,7 @@ export interface ResponsiveLayoutNode {
 export interface ResponsiveLayoutSummary {
   flexRowCount: number;
   flexColumnCount: number;
+  gridCount: number;
   constrainedAbsoluteCount: number;
   absoluteCount: number;
   diagnosticCount: number;

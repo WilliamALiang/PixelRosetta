@@ -4089,6 +4089,78 @@ returned `previewLayoutReportPath`, full `npm test` passed 569/569 tests,
 
 ---
 
+### Task 32 [P0]: Safe Geometry Grid Preview
+
+**Purpose:** Continue reducing parent-relative `position:absolute` in
+`preview.html` without inventing structure for ambiguous designs. When a
+container's direct children form a complete, non-overlapping, regular multi-row
+and multi-column geometry, promote that container to CSS grid and record the
+decision in the same responsive/preview layout reports. Irregular or incomplete
+grids must remain absolute.
+
+- [x] **Step 1: Add failing responsive layout tests**
+
+Coverage:
+
+- a complete two-row/two-column geometry must infer `grid`;
+- the inferred grid must include row/column counts, explicit grid tracks, and
+  per-child grid placement;
+- grid inference must happen only after overlap rejection and must not affect
+  simple one-dimensional stacks.
+
+- [x] **Step 2: Add failing preview tests**
+
+Coverage:
+
+- `renderHtmlPreview()` must render the container as `display:grid`;
+- direct grid children must become relative grid items with explicit
+  `grid-row`/`grid-column`;
+- `preview-layout-report.json` must summarize grid promotions and exclude
+  unrendered replacement-image internals.
+
+- [x] **Step 3: Implement shared safe grid inference**
+
+Implementation:
+
+- extend responsive layout inference with a conservative `geometry.grid`
+  candidate;
+- encode spacer tracks so variable-but-bounded row/column gaps can be rendered
+  without absolute child positioning;
+- update preview rendering, preview layout report, public types, and responsive
+  CSS generation to understand the `grid` strategy.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/responsive-layout.test.js tests/responsive-css.test.js tests/preview.test.js
+node --check src/codegen/layout/responsive.js src/codegen/layout/responsive-css.js src/render/html-preview.js src/render/preview-layout-report.js src/types.d.ts
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-preview-grid-company
+npm test
+node scripts/smoke-real-sketch.mjs
+git diff --check
+```
+
+Expected:
+
+- synthetic grid tests pass without weakening overlap/absolute fallback tests;
+- real Sketch `preview-layout-report.json` records any newly safe grid
+  promotions and its counts match `preview.html`;
+- full test suite and real Sketch smoke remain green.
+
+Observed: the new responsive, responsive CSS, and preview tests first failed
+because grid geometry remained `absolute`. After implementation, the targeted
+test run passed. The real `docs/公司app.sketch` preview promoted the 2x5 icon
+area (`编组 8`) to `data-layout-strategy="grid"` with exact spacer tracks, while
+preserving the existing 3 flex rows and 14 flex columns. The preview layout
+report summary became 18 total promoted containers: 1 grid, 3 flex rows, and 14
+flex columns, matching the 18 layout strategy attributes in `preview.html`.
+Full verification passed with `npm test` at 572/572 tests,
+`node scripts/smoke-real-sketch.mjs`, syntax checks, and `git diff --check`.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:
@@ -4108,8 +4180,8 @@ Expected:
 - real Sketch smoke passes or skips only when the local file is absent;
 - `preview.html` is structured;
 - `debug-flat-preview.html` is explicitly debug-only;
-- `preview-layout-report.json` records every preview flex promotion and leaves
-  unreported regions as explicit future structure work;
+- `preview-layout-report.json` records every preview flex/grid promotion and
+  leaves unreported regions as explicit future structure work;
 - `dom-fidelity-report.json` explains tag, image, color, background, size,
   radius, shadow, position, gradient, shape, mask, opacity, blend, and cut asset
   coverage;

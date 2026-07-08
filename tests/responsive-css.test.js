@@ -65,6 +65,28 @@ test('buildResponsiveCss renders flex row CSS from horizontal stack hints', () =
   assert.match(result.cssBlocks.join('\n'), /gap: 10px;/);
 });
 
+test('buildResponsiveCss renders grid CSS from complete multi-row geometry', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 96, height: 80 }, {
+    children: [
+      node('cell-1', { x: 0, y: 0, width: 40, height: 32 }),
+      node('cell-2', { x: 56, y: 0, width: 40, height: 32 }),
+      node('cell-3', { x: 0, y: 48, width: 40, height: 32 }),
+      node('cell-4', { x: 56, y: 48, width: 40, height: 32 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+
+  const css = result.cssBlocks.join('\n');
+  assert.match(css, /display: grid;/);
+  assert.match(css, /grid-template-columns: 40px 16px 40px;/);
+  assert.match(css, /grid-template-rows: 32px 16px 32px;/);
+  assert.match(css, /\.pr-cell-2 \{/);
+  assert.match(css, /grid-column: 3;/);
+  assert.match(css, /grid-row: 1;/);
+  assert.deepEqual(result.diagnostics, []);
+});
+
 test('buildResponsiveCss renders constrained absolute CSS', () => {
   const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 320, height: 80 }, {
     children: [
@@ -99,4 +121,3 @@ test('buildResponsiveCss reports absolute fallback diagnostics', () => {
   assert.equal(result.cssBlocks.length, 0);
   assert.equal(result.diagnostics[0].code, 'responsive.css.absoluteFallback');
 });
-
