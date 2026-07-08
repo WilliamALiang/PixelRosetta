@@ -882,9 +882,11 @@ This reads `docs/公司app.sketch` when it exists locally and writes artifacts
 under `/tmp/pixelrosetta-real-sketch-smoke-*`: `page-spec.json`,
 `diagnostics.json`, structured `preview.html`, debug-only
 `debug-flat-preview.html`, `dom-fidelity-report.json`, and
-`resource-bindings-report.json`. If the file is absent, the command prints a
-SKIP message. The fixture remains untracked unless a human explicitly decides
-to commit it.
+`resource-bindings-report.json`. When the fixture contains the high-signal
+`首页备份` artboard, the smoke targets it explicitly and fails on unsupported or
+approximate fidelity diagnostics, or on unavailable resource bindings. If the
+file is absent, the command prints a SKIP message. The fixture remains
+untracked unless a human explicitly decides to commit it.
 
 ## Codex Plugin Packaging
 

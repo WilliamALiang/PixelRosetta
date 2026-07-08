@@ -53,6 +53,11 @@
   510/510 tests; `git diff --check HEAD` PASS. The new tests cover empty
   transparent resource matches as `ignore-empty` and large page-renderable
   composite matches as `render-structured`.
+- Latest real-Sketch-smoke hardening verification: `node --test
+  tests/quality.test.js` PASS with 50/50 tests; `node
+  scripts/smoke-real-sketch.mjs` now selects `selectedArtboardName: "首页备份"`
+  when present and fails on unsupported/approximate fidelity diagnostics or
+  unavailable resource bindings.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -1528,8 +1533,11 @@ Observed:
 
 - `node --test tests/cli.test.js tests/mcp.test.js tests/mcp-server.test.js`: PASS.
 - `node scripts/smoke-real-sketch.mjs`: PASS locally with
-  `assetCount: 6` and `resourceBindingCount: 23`.
-- Latest local real-file preview smoke on `docs/公司app.sketch` for artboard
+  `selectedArtboardName: "首页备份"`, `assetCount: 53`,
+  `resourceBindingCount: 74`, `fidelitySummary.unsupportedDiagnostics: 0`,
+  `fidelitySummary.approximateDiagnostics: 0`, and
+  `resourceBindingsSummary.unavailable: 0`.
+- Earlier local real-file preview smoke on `docs/公司app.sketch` for artboard
   `首页备份` after resource-binding noise filtering:
   `resource-bindings-report.json` reports `total: 74`, `useAsset: 51`,
   `generatedAssets: 50`, `unavailable: 23`, and
@@ -1544,7 +1552,7 @@ Observed:
   without using the debug-flat preview or mutating target projects. Observed
   `nodeCount: 211`, `agentReviewCount: 50`, and
   `iconTextCandidateCount: 24` for shortcut/menu/tabbar-like structures.
-- Latest real-file preview smoke after the image-fill CSS change remained
+- Earlier real-file preview smoke after the image-fill CSS change remained
   diagnostic-clean for `docs/公司app.sketch` / `首页备份`; the file has no
   `background:url(...)` image-fill nodes, so resource counts stayed at
   `total: 74`, `useAsset: 51`, `unavailable: 23`.

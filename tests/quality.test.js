@@ -909,6 +909,18 @@ test('smoke script threads high-fidelity evidence into quality and handoff tools
   assert.match(smoke, /name: 'create_agent_handoff'[\s\S]*?diffReportFile: diffReportPath/);
 });
 
+test('real Sketch smoke targets the high-fidelity artboard and fails on resource regressions', async () => {
+  const smoke = await readFile(new URL('../scripts/smoke-real-sketch.mjs', import.meta.url), 'utf8');
+
+  assert.match(smoke, /preferredArtboardName = '首页备份'/);
+  assert.match(smoke, /artboardName: selectedArtboardName/);
+  assert.match(smoke, /fidelitySummary\.unsupportedDiagnostics/);
+  assert.match(smoke, /fidelitySummary\.approximateDiagnostics/);
+  assert.match(smoke, /resourceBindingsReportPath/);
+  assert.match(smoke, /resourceBindingsSummary\.unavailable/);
+  assert.match(smoke, /selectedArtboardName/);
+});
+
 test('project integration quality scans non-plan artifacts for broad forbidden text variants', async () => {
   const fixture = await writeQualityFixture();
   const plan = JSON.parse(await readFile(fixture.planFile, 'utf8'));

@@ -5,10 +5,11 @@ import { access, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { exportPageSpec } from '../src/core/pipeline.js';
+import { exportPageSpec, inspectDesignFile } from '../src/core/pipeline.js';
 import { writePreviewArtifacts } from '../src/render/preview-artifacts.js';
 
 const sketchPath = new URL('../docs/公司app.sketch', import.meta.url);
+const preferredArtboardName = '首页备份';
 
 async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
@@ -22,8 +23,15 @@ try {
 }
 
 const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-real-sketch-smoke-'));
+const summary = await inspectDesignFile(sketchPath);
+const pageArtboards = (summary.pages ?? [])
+  .flatMap((page) => page.artboards ?? [])
+  .filter((artboard) => artboard.role !== 'resource');
+const selectedArtboardName = pageArtboards.find((artboard) => artboard.name === preferredArtboardName)?.name
+  ?? pageArtboards[0]?.name;
 const spec = await exportPageSpec(sketchPath, {
   adapter: 'html',
+  artboardName: selectedArtboardName,
   assetOutDir: outDir
 });
 const pageSpecPath = join(outDir, 'page-spec.json');
@@ -33,6 +41,8 @@ const preview = await writePreviewArtifacts(spec, outDir, {
 });
 const html = await readFile(preview.previewPath, 'utf8');
 const debugHtml = await readFile(preview.debugFlatPreviewPath, 'utf8');
+const resourceBindingsReport = JSON.parse(await readFile(preview.resourceBindingsReportPath, 'utf8'));
+const resourceBindingsSummary = resourceBindingsReport.summary ?? {};
 
 if (!html.includes('<main class="pr-canvas"')) {
   throw new Error('preview.html did not contain a PixelRosetta canvas');
@@ -50,6 +60,18 @@ if ((spec.assets ?? []).length === 0) {
   throw new Error('real Sketch smoke expected at least one asset');
 }
 
+if (preview.fidelitySummary.unsupportedDiagnostics !== 0) {
+  throw new Error(`real Sketch smoke found unsupported fidelity diagnostics: ${preview.fidelitySummary.unsupportedDiagnostics}`);
+}
+
+if (preview.fidelitySummary.approximateDiagnostics !== 0) {
+  throw new Error(`real Sketch smoke found approximate fidelity diagnostics: ${preview.fidelitySummary.approximateDiagnostics}`);
+}
+
+if ((resourceBindingsSummary.unavailable ?? 0) !== 0) {
+  throw new Error(`real Sketch smoke found unavailable resource bindings: ${resourceBindingsSummary.unavailable}`);
+}
+
 await writeJsonArtifact(pageSpecPath, spec);
 await writeJsonArtifact(diagnosticsPath, spec.diagnostics ?? []);
 
@@ -58,7 +80,9 @@ console.log(JSON.stringify({
   outDir,
   pageSpecPath,
   diagnosticsPath,
+  selectedArtboardName,
   preview,
   assetCount: spec.assets.length,
-  resourceBindingCount: spec.resourceBindings?.length ?? 0
+  resourceBindingCount: spec.resourceBindings?.length ?? 0,
+  resourceBindingsSummary
 }, null, 2));
