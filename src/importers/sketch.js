@@ -324,22 +324,50 @@ function parsePathPoint(point) {
   };
 }
 
+function pathSignedArea(points) {
+  let area = 0;
+  for (let index = 0; index < points.length; index += 1) {
+    const current = points[index].point;
+    const next = points[(index + 1) % points.length].point;
+    area += (current.x * next.y) - (next.x * current.y);
+  }
+  return area / 2;
+}
+
+function curveControls(current, next, reverseControls) {
+  const hasCurve = reverseControls
+    ? current.hasCurveFrom || next.hasCurveTo
+    : current.hasCurveTo || next.hasCurveFrom;
+  if (!hasCurve) {
+    return null;
+  }
+  return reverseControls
+    ? {
+        first: current.hasCurveFrom ? (current.curveFrom ?? current.point) : current.point,
+        second: next.hasCurveTo ? (next.curveTo ?? next.point) : next.point
+      }
+    : {
+        first: current.hasCurveTo ? (current.curveTo ?? current.point) : current.point,
+        second: next.hasCurveFrom ? (next.curveFrom ?? next.point) : next.point
+      };
+}
+
 function pathCommands(points, closed) {
   const commands = [{ type: 'M', ...points[0].point }];
   const segmentCount = closed ? points.length : points.length - 1;
+  const reverseControls = closed && pathSignedArea(points) < 0;
 
   for (let index = 0; index < segmentCount; index += 1) {
     const current = points[index];
     const next = points[(index + 1) % points.length];
-    if (current.hasCurveTo || next.hasCurveFrom) {
-      const firstControl = current.curveTo ?? current.point;
-      const secondControl = next.curveFrom ?? next.point;
+    const controls = curveControls(current, next, reverseControls);
+    if (controls) {
       commands.push({
         type: 'C',
-        x1: firstControl.x,
-        y1: firstControl.y,
-        x2: secondControl.x,
-        y2: secondControl.y,
+        x1: controls.first.x,
+        y1: controls.first.y,
+        x2: controls.second.x,
+        y2: controls.second.y,
         x: next.point.x,
         y: next.point.y
       });

@@ -499,6 +499,17 @@ test('renderHtmlPreview renders Sketch vector paths as clip-path polygons', asyn
   assert.match(html, /clip-path:polygon\(50% 0%,100% 100%,0% 100%\)/);
 });
 
+test('renderHtmlPreview keeps fallback SVG path strokes in screen pixels', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-svg-stroke-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOpenLinePath());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /vector-effect="non-scaling-stroke"/);
+});
+
 test('renderHtmlPreview falls back to stroked SVG paths when no raster asset exists', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-open-path-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');
@@ -508,7 +519,9 @@ test('renderHtmlPreview falls back to stroked SVG paths when no raster asset exi
   const html = renderHtmlPreview(spec);
 
   assert.match(html, /<svg class="pr-node pr-shape"[^>]*data-source="open-line-path"[^>]*viewBox="0 0 1 1"/);
-  assert.match(html, /<path d="M 0 0.5 L 1 0.5" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/);
+  assert.match(html, /<path d="M 0 0.5 L 1 0.5" fill="none" stroke="#f59e0b" stroke-width="4"/);
+  assert.match(html, /stroke-linecap="round"/);
+  assert.match(html, /vector-effect="non-scaling-stroke"/);
 });
 
 test('exportPageSpec rasterizes standalone page vector paths as generated image assets', async () => {

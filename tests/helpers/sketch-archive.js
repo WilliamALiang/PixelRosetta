@@ -536,6 +536,85 @@ function curvedPathShapeLayer() {
   };
 }
 
+function counterClockwiseCurvedPathLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'counter-clockwise-calculator-frame',
+    name: 'Counter Clockwise Calculator Frame',
+    frame: { x: 1280, y: 288, width: 18, height: 20 },
+    style: {
+      borders: [{ isEnabled: true, thickness: 1.5, color: { red: 0.161, green: 0.176, blue: 0.196, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'shapePath',
+        do_objectID: 'counter-clockwise-calculator-frame-path',
+        name: 'Counter Clockwise Calculator Frame Path',
+        isClosed: true,
+        points: [
+          {
+            point: '{0.611111111111111, 1}',
+            curveFrom: '{0.888888888888889, 1}',
+            curveTo: '{0.611111111111111, 1}',
+            hasCurveFrom: true,
+            hasCurveTo: false
+          },
+          {
+            point: '{1, 0.65}',
+            curveFrom: '{1, 0.65}',
+            curveTo: '{1, 0.9}',
+            hasCurveFrom: false,
+            hasCurveTo: true
+          },
+          {
+            point: '{1, 0.35}',
+            curveFrom: '{1, 0.1}',
+            curveTo: '{1, 0.35}',
+            hasCurveFrom: true,
+            hasCurveTo: false
+          },
+          {
+            point: '{0.611111111111111, 0}',
+            curveFrom: '{0.611111111111111, 0}',
+            curveTo: '{0.888888888888889, 0}',
+            hasCurveFrom: false,
+            hasCurveTo: true
+          },
+          {
+            point: '{0.388888888888889, 0}',
+            curveFrom: '{0.111111111111111, 0}',
+            curveTo: '{0.388888888888889, 0}',
+            hasCurveFrom: true,
+            hasCurveTo: false
+          },
+          {
+            point: '{0, 0.35}',
+            curveFrom: '{0, 0.35}',
+            curveTo: '{0, 0.1}',
+            hasCurveFrom: false,
+            hasCurveTo: true
+          },
+          {
+            point: '{0, 0.65}',
+            curveFrom: '{0, 0.9}',
+            curveTo: '{0, 0.65}',
+            hasCurveFrom: true,
+            hasCurveTo: false
+          },
+          {
+            point: '{0.388888888888889, 1}',
+            curveFrom: '{0.388888888888889, 1}',
+            curveTo: '{0.111111111111111, 1}',
+            hasCurveFrom: false,
+            hasCurveTo: true
+          }
+        ],
+        layers: []
+      }
+    ]
+  };
+}
+
 function letterSpacedTextLayer() {
   return {
     _class: 'text',
@@ -922,6 +1001,7 @@ function sketchPage({
   includePolygonShape = false,
   includeOpenLinePath = false,
   includeCurvedPathShape = false,
+  includeCounterClockwiseCurvedPath = false,
   includeLetterSpacing = false,
   includeTextDecoration = false,
   includeItalicText = false,
@@ -1053,6 +1133,9 @@ function sketchPage({
   }
   if (includeCurvedPathShape) {
     artboardLayers.push(curvedPathShapeLayer());
+  }
+  if (includeCounterClockwiseCurvedPath) {
+    artboardLayers.push(counterClockwiseCurvedPathLayer());
   }
   if (includeLetterSpacing) {
     artboardLayers.push(letterSpacedTextLayer());
@@ -1950,6 +2033,13 @@ export function sketchArchiveWithCurvedPathShape() {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],
     ['pages/page-home.json', JSON.stringify(sketchPage({ includeCurvedPathShape: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithCounterClockwiseCurvedPathShape() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeCounterClockwiseCurvedPath: true }))]
   ], 8);
 }
 

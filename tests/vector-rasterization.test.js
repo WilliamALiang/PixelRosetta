@@ -131,6 +131,66 @@ test('renderVectorResourceSvg preserves Sketch vector dash patterns', () => {
   assert.match(svg, /stroke-dasharray="6 3"/);
 });
 
+test('renderVectorResourceSvg keeps path stroke widths in pixel space', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Pixel Stroke Icon',
+    geometry: { x: 100, y: 200, width: 64, height: 64 },
+    children: [{
+      type: 'shape',
+      shape: 'path',
+      name: 'Icon Line',
+      geometry: { x: 110, y: 220, width: 32, height: 32 },
+      path: {
+        type: 'path',
+        closed: false,
+        commands: [
+          { type: 'M', x: 0, y: 0.5 },
+          { type: 'L', x: 1, y: 0.5 }
+        ]
+      },
+      styles: {
+        borders: [{ color: '#1f70ff', width: 2 }]
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<path d="M 10 36 L 42 36" fill="none" stroke="#1f70ff" stroke-width="2"/);
+  assert.doesNotMatch(svg, /transform="translate\(10 20\) scale\(32 32\)"/);
+});
+
+test('renderVectorResourceSvg renders stroke-only closed paths without a fill', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Outlined Icon',
+    geometry: { x: 0, y: 0, width: 32, height: 32 },
+    children: [{
+      type: 'shape',
+      shape: 'path',
+      name: 'Frame',
+      geometry: { x: 7, y: 6, width: 18, height: 20 },
+      path: {
+        type: 'path',
+        closed: true,
+        commands: [
+          { type: 'M', x: 0, y: 0 },
+          { type: 'L', x: 1, y: 0 },
+          { type: 'L', x: 1, y: 1 },
+          { type: 'L', x: 0, y: 1 },
+          { type: 'Z' }
+        ]
+      },
+      styles: {
+        borders: [{ color: '#292d32', width: 1.5 }]
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<path d="M 7 6 L 25 6 L 25 26 L 7 26 Z" fill="none" stroke="#292d32" stroke-width="1.5"/);
+  assert.doesNotMatch(svg, /fill="transparent"/);
+  assert.doesNotMatch(svg, /transform="translate\(7 6\) scale\(18 20\)"/);
+});
+
 test('renderVectorResourceSvg converts Sketch linear gradient fills into SVG defs', () => {
   const svg = renderVectorResourceSvg({
     name: 'Gradient Badge',

@@ -261,13 +261,15 @@ function commandNumber(value) {
   return String(number(value));
 }
 
-function svgPathD(path) {
+function svgPathD(path, frame = null) {
+  const x = (value) => commandNumber(frame ? frame.x + (value * frame.width) : value);
+  const y = (value) => commandNumber(frame ? frame.y + (value * frame.height) : value);
   return (path.commands ?? []).map((command) => {
     if (command.type === 'M' || command.type === 'L') {
-      return `${command.type} ${commandNumber(command.x)} ${commandNumber(command.y)}`;
+      return `${command.type} ${x(command.x)} ${y(command.y)}`;
     }
     if (command.type === 'C') {
-      return `C ${commandNumber(command.x1)} ${commandNumber(command.y1)} ${commandNumber(command.x2)} ${commandNumber(command.y2)} ${commandNumber(command.x)} ${commandNumber(command.y)}`;
+      return `C ${x(command.x1)} ${y(command.y1)} ${x(command.x2)} ${y(command.y2)} ${x(command.x)} ${y(command.y)}`;
     }
     return 'Z';
   }).join(' ');
@@ -375,19 +377,19 @@ export function isSafeVectorResourceForRasterization(resourceLayer = {}) {
 }
 
 function renderPathNode(node, root, context) {
-  const { x, y, width, height } = geometryRelativeTo(node, root);
+  const frame = geometryRelativeTo(node, root);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
   const filter = svgFilterAttribute(node, context);
-  const transform = `translate(${x} ${y}) scale(${width} ${height})`;
+  const pathData = svgPathD(node.path, frame);
   if (node.path?.closed === false) {
-    return `<path d="${escapeXml(svgPathD(node.path))}" fill="none" ${stroke} transform="${transform}"${opacity}${filter}/>`;
+    return `<path d="${escapeXml(pathData)}" fill="none" ${stroke}${opacity}${filter}/>`;
   }
-  const paints = svgFillPaints(node, context);
+  const paints = svgFillPaints(node, context, 'none');
   return paints
     .map((fill, index) => {
       const pathStroke = index === paints.length - 1 ? stroke : '';
-      return `<path d="${escapeXml(svgPathD(node.path))}" fill="${escapeXml(fill)}" ${pathStroke} transform="${transform}"${opacity}${filter}/>`;
+      return `<path d="${escapeXml(pathData)}" fill="${escapeXml(fill)}" ${pathStroke}${opacity}${filter}/>`;
     })
     .join('');
 }

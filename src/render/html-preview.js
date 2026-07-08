@@ -259,7 +259,7 @@ function svgPathD(path) {
 
 function svgPathFill(node) {
   const fill = firstFill(node);
-  return fill?.startsWith('#') ? fill : 'transparent';
+  return fill?.startsWith('#') ? fill : 'none';
 }
 
 function svgPathStroke(node) {
@@ -273,6 +273,7 @@ function svgPathAttributes(node) {
   if (stroke) {
     attributes.push(`stroke="${escapeHtml(stroke.color)}"`);
     attributes.push(`stroke-width="${escapeHtml(stroke.width)}"`);
+    attributes.push('vector-effect="non-scaling-stroke"');
     if (stroke.lineCap) {
       attributes.push(`stroke-linecap="${escapeHtml(stroke.lineCap)}"`);
     }

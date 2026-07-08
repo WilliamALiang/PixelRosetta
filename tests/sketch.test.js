@@ -12,6 +12,7 @@ import {
   sketchArchiveWithBitmap,
   sketchArchiveWithBlurredShape,
   sketchArchiveWithCenteredText,
+  sketchArchiveWithCounterClockwiseCurvedPathShape,
   sketchArchiveWithCurvedPathShape,
   sketchArchiveWithDirectPrimitiveLayers,
   sketchArchiveWithGradientFill,
@@ -890,6 +891,34 @@ test('preserves curved vector path commands from binary .sketch archives', async
       { type: 'C', x1: 1, y1: 0.724, x2: 0.724, y2: 1, x: 0.5, y: 1 },
       { type: 'C', x1: 0.276, y1: 1, x2: 0, y2: 0.724, x: 0, y: 0.5 },
       { type: 'C', x1: 0, y1: 0.276, x2: 0.276, y2: 0, x: 0.5, y: 0 },
+      { type: 'Z' }
+    ]
+  });
+});
+
+test('preserves counter-clockwise curved vector path commands from binary .sketch archives', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-counter-clockwise-path-'));
+  const sketchPath = join(outDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithCounterClockwiseCurvedPathShape());
+
+  const ast = await parseDesignFile(sketchPath);
+  const frame = ast.root.children.find((child) => child.sourceId === 'counter-clockwise-calculator-frame');
+
+  assert.equal(frame.type, 'shape');
+  assert.equal(frame.shape, 'path');
+  assert.deepEqual(frame.path, {
+    type: 'path',
+    closed: true,
+    commands: [
+      { type: 'M', x: 0.611111111111111, y: 1 },
+      { type: 'C', x1: 0.888888888888889, y1: 1, x2: 1, y2: 0.9, x: 1, y: 0.65 },
+      { type: 'L', x: 1, y: 0.35 },
+      { type: 'C', x1: 1, y1: 0.1, x2: 0.888888888888889, y2: 0, x: 0.611111111111111, y: 0 },
+      { type: 'L', x: 0.388888888888889, y: 0 },
+      { type: 'C', x1: 0.111111111111111, y1: 0, x2: 0, y2: 0.1, x: 0, y: 0.35 },
+      { type: 'L', x: 0, y: 0.65 },
+      { type: 'C', x1: 0, y1: 0.9, x2: 0.111111111111111, y2: 1, x: 0.388888888888889, y: 1 },
+      { type: 'L', x: 0.611111111111111, y: 1 },
       { type: 'Z' }
     ]
   });
