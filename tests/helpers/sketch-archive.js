@@ -1442,7 +1442,8 @@ export function sketchArchiveWithVectorOnlyResource({
   pageLogoFrame = { x: 155, y: 96, width: 64, height: 64 },
   extraPageLogoFrame = null,
   pageLogoName = 'LOGO',
-  resourceLogoName = 'LOGO'
+  resourceLogoName = 'LOGO',
+  resourceNestedOffsetFrame = null
 } = {}) {
   const pageLogoLayer = (id, frame) => ({
     _class: 'group',
@@ -1466,6 +1467,32 @@ export function sketchArchiveWithVectorOnlyResource({
       }
     ]
   });
+  const resourceVectorShape = {
+    _class: 'shapeGroup',
+    do_objectID: 'resource-logo-vector-circle',
+    name: `${resourceLogoName} Vector Circle`,
+    frame: { x: 0, y: 0, width: 64, height: 64 },
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'oval',
+        do_objectID: 'resource-logo-vector-circle-path',
+        name: 'LOGO Vector Circle Path',
+        layers: []
+      }
+    ]
+  };
+  const resourceLogoLayers = resourceNestedOffsetFrame
+    ? [{
+        _class: 'group',
+        do_objectID: 'resource-logo-offset-inner',
+        name: resourceLogoName,
+        frame: resourceNestedOffsetFrame,
+        layers: [resourceVectorShape]
+      }]
+    : [resourceVectorShape];
   const page = {
     _class: 'page',
     do_objectID: 'page-vector-resource-binding',
@@ -1482,25 +1509,7 @@ export function sketchArchiveWithVectorOnlyResource({
             do_objectID: 'resource-logo-vector-only',
             name: resourceLogoName,
             frame: { x: 24, y: 24, width: 64, height: 64 },
-            layers: [
-              {
-                _class: 'shapeGroup',
-                do_objectID: 'resource-logo-vector-circle',
-                name: `${resourceLogoName} Vector Circle`,
-                frame: { x: 0, y: 0, width: 64, height: 64 },
-                style: {
-                  fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]
-                },
-                layers: [
-                  {
-                    _class: 'oval',
-                    do_objectID: 'resource-logo-vector-circle-path',
-                    name: 'LOGO Vector Circle Path',
-                    layers: []
-                  }
-                ]
-              }
-            ]
+            layers: resourceLogoLayers
           }
         ]
       },

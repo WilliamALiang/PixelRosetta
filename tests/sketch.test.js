@@ -290,6 +290,43 @@ test('exportPageSpec can replace vector-only resource matches with generated ras
   assert.deepEqual(await readFile(join(outDir, logo.asset.path)), SKETCH_BITMAP_PNG);
 });
 
+test('exportPageSpec rasterizes same-size offset wrapper vector resources from inner icon roots', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-offset-wrapper-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource({
+    resourceLogoName: 'vuesax/linear/save-2',
+    pageLogoName: 'vuesax/linear/save-2',
+    resourceNestedOffsetFrame: { x: -475, y: -372, width: 64, height: 64 }
+  }));
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const logo = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo');
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'resource-logo-vector-only');
+  assert.equal(calls[0].resourceLayer.children[0].sourceId, 'resource-logo-offset-inner');
+  assert.equal(spec.resourceBindings[0].decision, 'use-asset');
+  assert.equal(spec.resourceBindings[0].reason, 'generated-raster-fallback-from-vector-resource');
+  assert.equal(logo.asset.generated, true);
+  assert.deepEqual(await readFile(join(outDir, logo.asset.path)), SKETCH_BITMAP_PNG);
+});
+
 test('exportPageSpec does not replace large page containers with small generated vector assets', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-large-page-node-'));
   const sketchPath = join(outDir, 'company.sketch');

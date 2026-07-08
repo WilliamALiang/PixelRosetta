@@ -35,6 +35,10 @@
   `tests/sketch.test.js`, `tests/vector-rasterization.test.js`, and
   `tests/preview.test.js` PASS with 91/91 tests; `npm test` PASS with 503/503
   tests; `git diff --check HEAD` PASS.
+- Latest offset-symbol-raster verification: targeted `node --test` over
+  `tests/vector-rasterization.test.js`, `tests/sketch.test.js`, and
+  `tests/preview.test.js` PASS with 93/93 tests; `npm test` PASS with 505/505
+  tests; `git diff --check HEAD` PASS.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -72,6 +76,10 @@
   `resvg-unavailable-vector-only-slice`,
   `vector-raster-safety-policy-rejected`, provider no-bytes, or generated-asset
   limit reached.
+- Completed and test-backed in this continuation: vector raster fallback now
+  unwraps expanded same-size symbol-instance offset wrappers to their safe inner
+  icon roots, covering real `vuesax/...` resources without allowing arbitrary
+  symbol-instance rasterization.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-fidelity-diagnostics-preview`; top-level preview
   output reported `fidelitySummary.totalDiagnostics: 23`,
@@ -83,6 +91,10 @@
   `vector-raster-safety-policy-rejected`, proving the remaining issue is the
   current safety boundary rather than a missing local `@resvg/resvg-js`
   provider.
+- Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
+  `/tmp/pixelrosetta-v14-offset-symbol-preview`; generated resource assets
+  increased from 50 to 58, `useAsset` bindings increased from 51 to 59, and
+  unsupported `slice-resource` diagnostics dropped from 23 to 15.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.

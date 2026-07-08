@@ -97,6 +97,16 @@ function hasSymbolInstanceNode(node = {}) {
   return (node.children ?? []).some((child) => hasSymbolInstanceNode(child));
 }
 
+function normalizedName(value) {
+  return String(value ?? '').trim().toLowerCase().replace(/\s+/g, '').replace(/[-_]/g, '');
+}
+
+function dimensionsClose(left = {}, right = {}) {
+  const tolerance = 0.5;
+  return Math.abs((left.width ?? 0) - (right.width ?? 0)) <= tolerance &&
+    Math.abs((left.height ?? 0) - (right.height ?? 0)) <= tolerance;
+}
+
 function nodeGeometrySafeWithinRoot(node = {}, root = {}) {
   if (!hasFiniteGeometry(node)) {
     return false;
@@ -113,12 +123,41 @@ function nodeGeometrySafeWithinRoot(node = {}, root = {}) {
     (node.children ?? []).every((child) => nodeGeometrySafeWithinRoot(child, root));
 }
 
+function sameSizeOffsetWrapperRoot(resourceLayer = {}) {
+  const children = resourceLayer.children ?? [];
+  if (children.length !== 1 || !hasFiniteGeometry(resourceLayer)) {
+    return null;
+  }
+  const child = children[0];
+  if (!hasFiniteGeometry(child) || !dimensionsClose(resourceLayer.geometry, child.geometry)) {
+    return null;
+  }
+  const rootName = normalizedName(resourceLayer.name);
+  const childName = normalizedName(child.name);
+  if (rootName && childName && rootName !== childName) {
+    return null;
+  }
+  return child;
+}
+
+function vectorRasterRoot(resourceLayer = {}) {
+  if (nodeGeometrySafeWithinRoot(resourceLayer, resourceLayer)) {
+    return resourceLayer;
+  }
+  const offsetRoot = sameSizeOffsetWrapperRoot(resourceLayer);
+  if (offsetRoot && nodeGeometrySafeWithinRoot(offsetRoot, offsetRoot)) {
+    return offsetRoot;
+  }
+  return null;
+}
+
 export function isSafeVectorResourceForRasterization(resourceLayer = {}) {
+  const rasterRoot = vectorRasterRoot(resourceLayer);
   return hasFiniteGeometry(resourceLayer) &&
-    hasRenderableVectorNode(resourceLayer) &&
+    Boolean(rasterRoot) &&
+    hasRenderableVectorNode(rasterRoot) &&
     !hasTextNode(resourceLayer) &&
-    !hasSymbolInstanceNode(resourceLayer) &&
-    nodeGeometrySafeWithinRoot(resourceLayer, resourceLayer);
+    !hasSymbolInstanceNode(rasterRoot);
 }
 
 function renderPathNode(node, root) {
@@ -185,9 +224,10 @@ function renderSvgNode(node, root) {
 }
 
 export function renderVectorResourceSvg(resourceLayer = {}) {
-  const width = Math.max(1, number(resourceLayer.geometry?.width, 1));
-  const height = Math.max(1, number(resourceLayer.geometry?.height, 1));
-  const content = renderSvgNode(resourceLayer, resourceLayer);
+  const rasterRoot = vectorRasterRoot(resourceLayer) ?? resourceLayer;
+  const width = Math.max(1, number(rasterRoot.geometry?.width, 1));
+  const height = Math.max(1, number(rasterRoot.geometry?.height, 1));
+  const content = renderSvgNode(rasterRoot, rasterRoot);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${content}</svg>`;
 }
 

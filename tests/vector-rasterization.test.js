@@ -7,7 +7,8 @@ import {
 import {
   createResvgVectorRasterizer,
   isSafeVectorResourceForRasterization,
-  planVectorRasterization
+  planVectorRasterization,
+  renderVectorResourceSvg
 } from '../src/visual/vector-rasterization.js';
 
 const PNG_BYTES = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -148,4 +149,50 @@ test('isSafeVectorResourceForRasterization rejects resources with out-of-root ch
   };
 
   assert.equal(isSafeVectorResourceForRasterization(unsafeResource), false);
+});
+
+test('vector rasterization accepts same-size offset wrapper resources from inner icon root', async () => {
+  const offsetWrapperResource = {
+    type: 'group',
+    sketchClass: 'symbolInstance',
+    name: 'vuesax/linear/save-2',
+    geometry: { x: 111, y: 3022, width: 24, height: 24 },
+    children: [{
+      type: 'group',
+      sketchClass: 'group',
+      name: 'vuesax/linear/save-2',
+      geometry: { x: -364, y: 2650, width: 24, height: 24 },
+      children: [{
+        type: 'shape',
+        sketchClass: 'shapePath',
+        name: 'Vector',
+        shape: 'rectangle',
+        geometry: { x: -362, y: 2652, width: 20, height: 20 },
+        styles: { fills: ['#292d32'] },
+        children: []
+      }]
+    }]
+  };
+  let capturedSvg = '';
+  class FakeResvg {
+    constructor(svg) {
+      capturedSvg = svg;
+    }
+
+    render() {
+      return {
+        asPng() {
+          return PNG_BYTES;
+        }
+      };
+    }
+  }
+
+  const provider = createResvgVectorRasterizer(FakeResvg);
+  const result = await provider.rasterize({ resourceLayer: offsetWrapperResource });
+
+  assert.equal(isSafeVectorResourceForRasterization(offsetWrapperResource), true);
+  assert.match(renderVectorResourceSvg(offsetWrapperResource), /viewBox="0 0 24 24"/);
+  assert.match(capturedSvg, /<rect x="2" y="2" width="20" height="20"/);
+  assert.deepEqual(result.bytes, PNG_BYTES);
 });

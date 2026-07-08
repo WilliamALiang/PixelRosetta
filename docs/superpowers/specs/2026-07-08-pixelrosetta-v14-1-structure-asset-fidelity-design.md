@@ -362,6 +362,14 @@ keeps `resource-bindings-report.json` focused on stable resource relationships
 instead of reporting normal DOM/CSS/SVG-renderable primitives as missing cut
 assets.
 
+Vector raster fallback may unwrap an expanded symbol-instance wrapper only when
+the wrapper has a single same-size inner icon root, the inner root is not a
+symbol instance, contains no text, and its descendant geometry is safe relative
+to that inner root. This covers Sketch exports where a `vuesax/...` icon keeps
+the outer symbol instance coordinates while the imported vector group lives at a
+different absolute origin. It does not allow arbitrary symbol-instance
+rasterization.
+
 ## Dependency Policy
 
 v14.1 should start without new mandatory runtime dependencies. Optional

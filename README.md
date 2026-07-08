@@ -244,7 +244,9 @@ matches may be emitted as generated PNG fallback assets under
 node must be small, text-free, and safe for deterministic rasterization. Large
 containers, card backgrounds, and unsafe symbol-instance coordinates remain DOM,
 SVG, or `unavailable` resource-binding diagnostics rather than being silently
-replaced by generated images. Unavailable vector-only bindings include a
+replaced by generated images. Expanded symbol-instance wrappers may be
+rasterized only when they unwrap to a single same-size, text-free, non-symbol
+inner icon root whose geometry is safe. Unavailable vector-only bindings include a
 `rasterFallback` decision explaining whether the provider was unavailable, the
 safety policy rejected the resource, the generation limit was reached, or the
 provider returned no bytes. Generic/default layer names such as `矩形`,
