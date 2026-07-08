@@ -362,6 +362,11 @@ keeps `resource-bindings-report.json` focused on stable resource relationships
 instead of reporting normal DOM/CSS/SVG-renderable primitives as missing cut
 assets.
 
+When both the page layer and matched resource layer are direct vector
+primitives, the binding should use `decision: "render-vector"` with a
+deterministic reason. The page node stays as DOM/SVG output, and the binding is
+not an unsupported slice-resource diagnostic.
+
 Vector raster fallback may unwrap an expanded symbol-instance wrapper only when
 the wrapper has a single same-size inner icon root, the inner root is not a
 symbol instance, contains no text, and its descendant geometry is safe relative

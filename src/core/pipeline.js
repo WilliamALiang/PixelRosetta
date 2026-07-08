@@ -610,6 +610,11 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
     }
 
     if (binding.decision !== 'use-asset') {
+      if (isDirectVectorPrimitive(node) && isDirectVectorPrimitive(match.node)) {
+        binding.decision = 'render-vector';
+        binding.reason = 'direct-vector-resource-rendered-as-dom';
+        continue;
+      }
       if (!vectorMatchWithinRasterBounds(node, match, options)) {
         markUnavailableRasterFallback(binding, 'vector-raster-safety-policy-rejected', options.vectorRasterizer);
         continue;

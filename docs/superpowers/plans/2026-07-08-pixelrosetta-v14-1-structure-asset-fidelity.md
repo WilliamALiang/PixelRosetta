@@ -39,6 +39,10 @@
   `tests/vector-rasterization.test.js`, `tests/sketch.test.js`, and
   `tests/preview.test.js` PASS with 93/93 tests; `npm test` PASS with 505/505
   tests; `git diff --check HEAD` PASS.
+- Latest render-vector-resource verification: targeted `node --test` over
+  `tests/sketch.test.js`, `tests/dom-fidelity.test.js`, and
+  `tests/preview.test.js` PASS with 89/89 tests; `npm test` PASS with 506/506
+  tests; `git diff --check HEAD` PASS.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -80,6 +84,9 @@
   unwraps expanded same-size symbol-instance offset wrappers to their safe inner
   icon roots, covering real `vuesax/...` resources without allowing arbitrary
   symbol-instance rasterization.
+- Completed and test-backed in this continuation: direct page/resource vector
+  primitive matches now emit `render-vector` bindings instead of unsupported
+  missing-slice diagnostics.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-fidelity-diagnostics-preview`; top-level preview
   output reported `fidelitySummary.totalDiagnostics: 23`,
@@ -95,6 +102,10 @@
   `/tmp/pixelrosetta-v14-offset-symbol-preview`; generated resource assets
   increased from 50 to 58, `useAsset` bindings increased from 51 to 59, and
   unsupported `slice-resource` diagnostics dropped from 23 to 15.
+- Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
+  `/tmp/pixelrosetta-v14-render-vector-preview`; resource binding summary is
+  `useAsset: 59`, `renderVector: 7`, and `unavailable: 8`, with unsupported
+  `slice-resource` diagnostics dropping from 15 to 8.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.

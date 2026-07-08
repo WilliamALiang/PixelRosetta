@@ -252,9 +252,10 @@ safety policy rejected the resource, the generation limit was reached, or the
 provider returned no bytes. Generic/default layer names such as `矩形`,
 `路径`, `形状`, `编组`, `Vector`, `rectangle`, `group`, or `path` also remain
 DOM/CSS/SVG so simple browser-renderable facts are not degraded into image
-leaves. Text layers and vector-only exact-name matches with mismatched geometry
-are ignored as resource bindings instead of being reported as missing cut
-assets.
+leaves. Direct page/resource vector primitive matches are recorded as
+`render-vector` bindings rather than missing cut assets. Text layers and
+vector-only exact-name matches with mismatched geometry are ignored as resource
+bindings instead of being reported as missing cut assets.
 
 For icon mapping, component-library icons are only appropriate when an adapter
 selects them with high confidence. Low-confidence icon bindings carry an

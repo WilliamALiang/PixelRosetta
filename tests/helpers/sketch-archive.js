@@ -1532,6 +1532,49 @@ export function sketchArchiveWithVectorOnlyResource({
   ], 8);
 }
 
+export function sketchArchiveWithDirectVectorResource() {
+  const directVectorLayer = (id, frame) => ({
+    _class: 'shapeGroup',
+    do_objectID: id,
+    name: 'Badge Arrow',
+    frame,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]
+    },
+    layers: []
+  });
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-direct-vector-resource-binding',
+    name: 'Direct Vector Resource Binding Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'resource-direct-vector-board',
+        name: '切图',
+        frame: { x: -160, y: 0, width: 120, height: 120 },
+        layers: [
+          directVectorLayer('resource-direct-vector', { x: 16, y: 16, width: 24, height: 12 })
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'page-direct-vector-artboard',
+        name: 'Direct Vector',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          directVectorLayer('page-direct-vector', { x: 48, y: 96, width: 24, height: 12 })
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-direct-vector-resource-binding']))],
+    ['pages/page-direct-vector-resource-binding.json', JSON.stringify(page)]
+  ], 8);
+}
+
 export function sketchArchiveWithOffsetArtboard() {
   const page = {
     _class: 'page',

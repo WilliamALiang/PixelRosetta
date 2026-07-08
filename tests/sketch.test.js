@@ -25,6 +25,7 @@ import {
   sketchArchiveWithMultipleArtboards,
   sketchArchiveWithMultiplyBlend,
   sketchArchiveWithDashedBorder,
+  sketchArchiveWithDirectVectorResource,
   sketchArchiveWithMultipleBorders,
   sketchArchiveWithMultipleFills,
   sketchArchiveWithOpenLinePath,
@@ -325,6 +326,37 @@ test('exportPageSpec rasterizes same-size offset wrapper vector resources from i
   assert.equal(spec.resourceBindings[0].reason, 'generated-raster-fallback-from-vector-resource');
   assert.equal(logo.asset.generated, true);
   assert.deepEqual(await readFile(join(outDir, logo.asset.path)), SKETCH_BITMAP_PNG);
+});
+
+test('exportPageSpec marks direct vector resource matches as render-vector instead of unavailable', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-direct-vector-resource-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithDirectVectorResource());
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Direct Vector',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const binding = spec.resourceBindings[0];
+  const vectorNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-direct-vector');
+
+  assert.equal(calls.length, 0);
+  assert.equal(binding.decision, 'render-vector');
+  assert.equal(binding.reason, 'direct-vector-resource-rendered-as-dom');
+  assert.equal(vectorNode.asset, undefined);
 });
 
 test('exportPageSpec does not replace large page containers with small generated vector assets', async () => {
