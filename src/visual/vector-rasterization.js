@@ -87,12 +87,16 @@ function parseGradientStop(stop) {
   return { color, offset };
 }
 
+function parseGradientStops(value) {
+  return splitCssList(value).map(parseGradientStop).filter(Boolean);
+}
+
 function registerLinearGradient(fill, context) {
   const match = String(fill ?? '').match(/^linear-gradient\(([-\d.]+)deg,(.*)\)$/);
   if (!match || !context) {
     return null;
   }
-  const stops = splitCssList(match[2]).map(parseGradientStop).filter(Boolean);
+  const stops = parseGradientStops(match[2]);
   if (stops.length < 2) {
     return null;
   }
@@ -102,6 +106,23 @@ function registerLinearGradient(fill, context) {
     .map((stop) => `<stop offset="${escapeXml(stop.offset)}" stop-color="${escapeXml(stop.color)}"/>`)
     .join('');
   context.defs.push(`<linearGradient id="${id}" x1="${vector.x1}" y1="${vector.y1}" x2="${vector.x2}" y2="${vector.y2}">${stopNodes}</linearGradient>`);
+  return `url(#${id})`;
+}
+
+function registerRadialGradient(fill, context) {
+  const match = String(fill ?? '').match(/^radial-gradient\(circle at ([\d.]+%) ([\d.]+%),(.*)\)$/);
+  if (!match || !context) {
+    return null;
+  }
+  const stops = parseGradientStops(match[3]);
+  if (stops.length < 2) {
+    return null;
+  }
+  const id = `pr-gradient-${context.gradientCount += 1}`;
+  const stopNodes = stops
+    .map((stop) => `<stop offset="${escapeXml(stop.offset)}" stop-color="${escapeXml(stop.color)}"/>`)
+    .join('');
+  context.defs.push(`<radialGradient id="${id}" cx="${escapeXml(match[1])}" cy="${escapeXml(match[2])}" r="50%">${stopNodes}</radialGradient>`);
   return `url(#${id})`;
 }
 
@@ -115,6 +136,9 @@ function svgFillPaint(node, context, fallback = 'transparent') {
   }
   if (fill.startsWith('linear-gradient(')) {
     return registerLinearGradient(fill, context) ?? fallback;
+  }
+  if (fill.startsWith('radial-gradient(')) {
+    return registerRadialGradient(fill, context) ?? fallback;
   }
   return fallback;
 }

@@ -119,6 +119,16 @@
   `resourceBindingsSummary.renderVector: 0`, and
   `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
   PASS with 516/516 tests.
+- Latest vector-raster radial-gradient verification: `node --test
+  tests/vector-rasterization.test.js` PASS with 11/11 tests; `node --test
+  tests/preview.test.js` PASS with 39/39 tests; `node --test
+  tests/sketch.test.js` PASS with 52/52 tests; `node
+  scripts/smoke-real-sketch.mjs` PASS with
+  `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.generatedAssets: 45`,
+  `resourceBindingsSummary.renderVector: 0`, and
+  `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
+  PASS with 517/517 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -142,6 +152,10 @@
   generation now converts Sketch/CSS linear gradient fills into SVG
   `<linearGradient>` defs and `fill="url(#...)"`, avoiding transparent PNG
   fallback output for gradient-filled vector resources.
+- Completed and test-backed in this continuation: vector raster fallback SVG
+  generation now converts importer-normalized radial gradient fills into SVG
+  `<radialGradient>` defs and `fill="url(#...)"`, avoiding transparent PNG
+  fallback output for radial-glow vector resources.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -1669,6 +1683,9 @@ Observed:
 - Vector raster fallback now translates importer-normalized linear gradient
   fills into SVG gradient defs before optional PNG generation, so gradient
   vector resources do not degrade to transparent fills.
+- Vector raster fallback now translates importer-normalized radial gradient
+  fills into SVG radial gradient defs before optional PNG generation, preserving
+  radial glows and alpha-stop fades in generated vector assets.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.

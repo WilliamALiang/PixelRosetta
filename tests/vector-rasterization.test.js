@@ -153,6 +153,28 @@ test('renderVectorResourceSvg converts Sketch linear gradient fills into SVG def
   assert.match(svg, /fill="url\(#pr-gradient-1\)"/);
 });
 
+test('renderVectorResourceSvg converts Sketch radial gradient fills into SVG defs', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Radial Glow',
+    geometry: { x: 0, y: 0, width: 48, height: 48 },
+    children: [{
+      type: 'shape',
+      shape: 'ellipse',
+      name: 'Glow Fill',
+      geometry: { x: 0, y: 0, width: 48, height: 48 },
+      styles: {
+        fills: ['radial-gradient(circle at 50% 50%,#2563ebd9 0%,#2563eb00 100%)']
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<defs><radialGradient id="pr-gradient-1" cx="50%" cy="50%" r="50%"/);
+  assert.match(svg, /<stop offset="0%" stop-color="#2563ebd9"\/>/);
+  assert.match(svg, /<stop offset="100%" stop-color="#2563eb00"\/>/);
+  assert.match(svg, /fill="url\(#pr-gradient-1\)"/);
+});
+
 test('createResvgVectorRasterizer skips unsafe symbol instance resources before invoking resvg', async () => {
   let constructed = false;
   class FakeResvg {
