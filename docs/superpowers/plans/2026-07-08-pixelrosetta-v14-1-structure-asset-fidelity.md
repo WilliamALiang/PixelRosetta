@@ -1552,6 +1552,11 @@ Observed:
   without using the debug-flat preview or mutating target projects. Observed
   `nodeCount: 211`, `agentReviewCount: 50`, and
   `iconTextCandidateCount: 24` for shortcut/menu/tabbar-like structures.
+- Follow-up hardening adds `agentGuidance.decisionBoundary`,
+  `agentReviewItems[].immutableFacts`, and
+  `agentReviewItems[].reviewableDecisions`, making the rule-owned facts
+  (geometry, styles, text, asset bindings, source ids, visibility, paint order)
+  distinct from the agent-owned semantic review choices.
 - Earlier real-file preview smoke after the image-fill CSS change remained
   diagnostic-clean for `docs/公司app.sketch` / `首页备份`; the file has no
   `background:url(...)` image-fill nodes, so resource counts stayed at

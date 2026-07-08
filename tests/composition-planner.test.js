@@ -259,6 +259,37 @@ test('createCompositionPlan emits agent review guidance for ambiguous structure 
   assert.ok(review.agentDecisionSchema.allowedActions.includes('remap-slots'));
   assert.ok(review.constraints.includes('use-layoutTree-not-debug-flat-preview'));
   assert.ok(review.constraints.includes('preserve-design-asset-leaves'));
+  assert.deepEqual(plan.agentGuidance.decisionBoundary.immutableFacts, [
+    'geometry',
+    'styles',
+    'text-content',
+    'asset-bindings',
+    'source-layer-ids',
+    'visibility',
+    'paint-order'
+  ]);
+  assert.deepEqual(plan.agentGuidance.decisionBoundary.reviewableDecisions, [
+    'container-role',
+    'component-selection',
+    'slot-mapping',
+    'theme-vs-shared-style-strategy'
+  ]);
+  assert.deepEqual(review.immutableFacts.geometry, { x: 16, y: 120, width: 343, height: 180 });
+  assert.deepEqual(review.immutableFacts.styles, { fill: '#ffffff', radius: 12 });
+  assert.deepEqual(review.immutableFacts.textContent.map((entry) => entry.text), [
+    '保障服务',
+    '服务说明'
+  ]);
+  assert.deepEqual(review.immutableFacts.sourceLayerIds, ['service-section']);
+  assert.deepEqual(review.immutableFacts.childOrder.map((child) => child.sourceLayerIds[0]), [
+    'service-title',
+    'service-icon',
+    'service-body'
+  ]);
+  assert.deepEqual(review.reviewableDecisions.roleCandidates, review.agentDecisionSchema.allowedRoles);
+  assert.deepEqual(review.reviewableDecisions.slotCandidates, review.slotCandidates);
+  assert.ok(review.agentDecisionSchema.prohibitedActions.includes('mutate-immutable-facts'));
+  assert.ok(review.agentDecisionSchema.prohibitedActions.includes('replace-design-asset-with-unverified-icon'));
   assert.deepEqual(review.slotCandidates.header.map((slot) => slot.sourceLayerIds[0]), ['service-title']);
   assert.deepEqual(review.slotCandidates.icon.map((slot) => slot.sourceLayerIds[0]), ['service-icon']);
   assert.deepEqual(review.slotCandidates.default.map((slot) => slot.sourceLayerIds[0]), ['service-body']);
@@ -270,6 +301,8 @@ test('public docs and types mention composition planner', async () => {
 
   assert.match(readme, /createCompositionPlan/);
   assert.match(readme, /pixelrosetta\.composition-plan\.v1/);
+  assert.match(readme, /immutableFacts/);
+  assert.match(readme, /reviewableDecisions/);
   assert.match(types, /COMPOSITION_PLAN_SCHEMA_VERSION/);
   assert.match(types, /createCompositionPlan/);
 });

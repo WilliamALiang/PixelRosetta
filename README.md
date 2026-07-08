@@ -755,6 +755,12 @@ can apply a rules-first workflow: PixelRosetta owns deterministic Sketch import,
 geometry, style, resource binding, and asset preservation; the agent reviews
 low-confidence container roles, component candidates, and slot fit without
 flattening the DOM or dropping source traceability.
+`agentGuidance.decisionBoundary` lists immutable rule-owned facts and reviewable
+agent decisions. Each `agentReviewItems[]` entry includes `immutableFacts`
+covering geometry, styles, text content, asset bindings, source layer ids,
+visibility, paint order, and child order, plus `reviewableDecisions` for bounded
+role, component, slot, and theme-strategy review. Agents must not mutate
+`immutableFacts` when choosing components or slots.
 
 v12.4 adds a theme-first compiler report for project-aware Vue generation.
 `theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and

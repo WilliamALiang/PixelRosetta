@@ -183,6 +183,23 @@ function structuredSummary(nodes = [], diagnostics = [], entries = []) {
 function agentGuidance() {
   return {
     processingModel: 'rules-first-agent-review',
+    decisionBoundary: {
+      immutableFacts: [
+        'geometry',
+        'styles',
+        'text-content',
+        'asset-bindings',
+        'source-layer-ids',
+        'visibility',
+        'paint-order'
+      ],
+      reviewableDecisions: [
+        'container-role',
+        'component-selection',
+        'slot-mapping',
+        'theme-vs-shared-style-strategy'
+      ]
+    },
     ruleOwned: [
       'sketch-import',
       'geometry-and-style-extraction',
@@ -273,6 +290,103 @@ function slotCandidatesForPlan(plan) {
     }))]));
 }
 
+function definedObject(entries) {
+  return Object.fromEntries(entries.filter(([, value]) => value !== undefined && value !== null));
+}
+
+function geometryFactsForPlan(plan) {
+  return definedObject([
+    ['x', plan.visual?.x],
+    ['y', plan.visual?.y],
+    ['width', plan.visual?.width],
+    ['height', plan.visual?.height]
+  ]);
+}
+
+function styleFactsForPlan(plan) {
+  return definedObject([
+    ['fill', plan.visual?.fill],
+    ['radius', plan.visual?.radius],
+    ['fontSize', plan.visual?.fontSize],
+    ['fontWeight', plan.visual?.fontWeight],
+    ['lineHeight', plan.visual?.lineHeight]
+  ]);
+}
+
+function textFactsForPlan(plan) {
+  const facts = [];
+  const visit = (node) => {
+    const text = node.layoutNode?.text?.content;
+    if (typeof text === 'string' && text.length > 0) {
+      facts.push({
+        nodeId: node.id,
+        sourceLayerIds: node.sourceLayerIds ?? [],
+        text
+      });
+    }
+    for (const child of node.children ?? []) {
+      visit(child);
+    }
+  };
+  visit(plan);
+  return facts;
+}
+
+function assetBindingFactsForPlan(plan) {
+  const bindings = [];
+  const visit = (node) => {
+    if (node.decision === 'design-asset') {
+      bindings.push({
+        nodeId: node.id,
+        sourceLayerIds: node.sourceLayerIds ?? [],
+        assetId: node.layoutNode?.asset?.id ?? null,
+        path: node.layoutNode?.asset?.path ?? null,
+        locked: true
+      });
+      return;
+    }
+    for (const child of node.children ?? []) {
+      visit(child);
+    }
+  };
+  visit(plan);
+  return bindings;
+}
+
+function immutableFactsForPlan(plan) {
+  return {
+    geometry: geometryFactsForPlan(plan),
+    styles: styleFactsForPlan(plan),
+    textContent: textFactsForPlan(plan),
+    assetBindings: assetBindingFactsForPlan(plan),
+    sourceLayerIds: plan.sourceLayerIds ?? [],
+    visibility: plan.layoutNode?.visible === false ? 'hidden' : 'visible',
+    paintOrder: (plan.children ?? []).map((child) => child.id),
+    childOrder: (plan.children ?? []).map((child) => ({
+      id: child.id,
+      name: child.name,
+      role: child.role,
+      decision: child.decision,
+      sourceLayerIds: child.sourceLayerIds ?? []
+    }))
+  };
+}
+
+function reviewableDecisionsForPlan(plan) {
+  return {
+    roleCandidates: roleCandidatesForPlan(plan),
+    slotCandidates: slotCandidatesForPlan(plan),
+    componentSelection: {
+      allowed: true,
+      requiresAdapterMatch: true
+    },
+    themeStrategy: {
+      allowed: true,
+      preferThemeBeforeSharedOverride: true
+    }
+  };
+}
+
 function agentReviewRequired(plan, confidence) {
   if (plan.decision === 'design-asset') {
     return false;
@@ -308,10 +422,14 @@ function agentReviewItem(plan) {
       prohibitedActions: [
         'use-debug-flat-preview',
         'drop-sourceLayerIds',
+        'mutate-immutable-facts',
         'mutate-target-project',
-        'replace-low-confidence-design-icon'
+        'replace-low-confidence-design-icon',
+        'replace-design-asset-with-unverified-icon'
       ]
     },
+    immutableFacts: immutableFactsForPlan(plan),
+    reviewableDecisions: reviewableDecisionsForPlan(plan),
     constraints: agentGuidance().constraints,
     recommendedAction: 'confirm-or-correct-structure-and-slots'
   };

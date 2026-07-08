@@ -141,6 +141,12 @@ binding, design-asset preservation, and preview rendering. It should emit
 an agent or model can confirm container roles, component choices, and slot fit
 without inventing geometry, flattening the DOM, replacing preserved design
 assets, or making untraceable visual changes.
+`agentGuidance.decisionBoundary` must explicitly separate immutable
+rules-owned facts from reviewable agent decisions. Each `agentReviewItems[]`
+entry must include `immutableFacts` for geometry, styles, text content, asset
+bindings, source layer ids, visibility, paint order, and child order, and
+`reviewableDecisions` for bounded role candidates, component selection, slot
+mapping, and theme-vs-shared-style strategy.
 
 ### P2: Optional Fidelity Providers
 
