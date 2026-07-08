@@ -1561,6 +1561,9 @@ Observed:
   `首页备份` artboard and fails if the rules-first decision boundary,
   `immutableFacts`, or `reviewableDecisions` are missing from the generated
   agent review artifacts.
+- The same smoke now also fails if composition planning produces empty
+  design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
+  coverage, and reports these counts as `compositionPlanFactSummary`.
 - Earlier real-file preview smoke after the image-fill CSS change remained
   diagnostic-clean for `docs/公司app.sketch` / `首页备份`; the file has no
   `background:url(...)` image-fill nodes, so resource counts stayed at

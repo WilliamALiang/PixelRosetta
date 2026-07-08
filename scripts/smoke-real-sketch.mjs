@@ -16,6 +16,10 @@ async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+function reviewItemCount(items, predicate) {
+  return items.filter(predicate).length;
+}
+
 try {
   await access(sketchPath, constants.R_OK);
 } catch {
@@ -44,6 +48,24 @@ const preview = await writePreviewArtifacts(spec, outDir, {
 const compositionPlan = createCompositionPlan(spec, {
   componentLibraries: ['ant-design-vue', 'vant']
 });
+const agentReviewItems = compositionPlan.agentReviewItems ?? [];
+const compositionPlanFactSummary = {
+  designAssetCount: compositionPlan.summary?.designAssetCount ?? 0,
+  slotCount: compositionPlan.summary?.slotCount ?? 0,
+  agentReviewCount: compositionPlan.summary?.agentReviewCount ?? 0,
+  reviewItemsWithTextFacts: reviewItemCount(agentReviewItems, (item) => (
+    (item.immutableFacts?.textContent ?? []).length > 0
+  )),
+  reviewItemsWithChildOrder: reviewItemCount(agentReviewItems, (item) => (
+    (item.immutableFacts?.childOrder ?? []).length > 0
+  )),
+  reviewItemsWithAssetBindings: reviewItemCount(agentReviewItems, (item) => (
+    (item.immutableFacts?.assetBindings ?? []).length > 0
+  )),
+  reviewItemsWithSlotCandidates: reviewItemCount(agentReviewItems, (item) => (
+    Object.values(item.reviewableDecisions?.slotCandidates ?? {}).some((candidates) => candidates.length > 0)
+  ))
+};
 const html = await readFile(preview.previewPath, 'utf8');
 const debugHtml = await readFile(preview.debugFlatPreviewPath, 'utf8');
 const resourceBindingsReport = JSON.parse(await readFile(preview.resourceBindingsReportPath, 'utf8'));
@@ -97,6 +119,30 @@ if (!compositionPlan.agentReviewItems?.[0]?.reviewableDecisions) {
   throw new Error('real Sketch smoke expected review items to expose reviewable decisions');
 }
 
+if (compositionPlanFactSummary.designAssetCount === 0) {
+  throw new Error('real Sketch smoke expected composition plan to preserve at least one design asset');
+}
+
+if (compositionPlanFactSummary.slotCount === 0) {
+  throw new Error('real Sketch smoke expected composition plan to expose structured slots');
+}
+
+if (compositionPlanFactSummary.reviewItemsWithTextFacts === 0) {
+  throw new Error('real Sketch smoke expected review items to include text immutable facts');
+}
+
+if (compositionPlanFactSummary.reviewItemsWithChildOrder === 0) {
+  throw new Error('real Sketch smoke expected review items to include child-order immutable facts');
+}
+
+if (compositionPlanFactSummary.reviewItemsWithAssetBindings === 0) {
+  throw new Error('real Sketch smoke expected review items to include asset-binding immutable facts');
+}
+
+if (compositionPlanFactSummary.reviewItemsWithSlotCandidates === 0) {
+  throw new Error('real Sketch smoke expected review items to include non-empty slot candidates');
+}
+
 await writeJsonArtifact(pageSpecPath, spec);
 await writeJsonArtifact(diagnosticsPath, spec.diagnostics ?? []);
 await writeJsonArtifact(compositionPlanPath, compositionPlan);
@@ -110,6 +156,7 @@ console.log(JSON.stringify({
   selectedArtboardName,
   preview,
   compositionPlanSummary: compositionPlan.summary,
+  compositionPlanFactSummary,
   assetCount: spec.assets.length,
   resourceBindingCount: spec.resourceBindings?.length ?? 0,
   resourceBindingsSummary
