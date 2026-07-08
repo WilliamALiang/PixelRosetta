@@ -1,6 +1,8 @@
 import { readFile, stat } from 'node:fs/promises';
 
 import { qualityDiagnostic } from './schema.js';
+import { optionalFidelityCapabilities } from '../../visual/fidelity-providers.js';
+import { planVisualSimilarity } from '../../visual/similarity-providers.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -31,8 +33,18 @@ async function screenshotInfo(filePath) {
   }
 }
 
+function defaultSimilarityPlan() {
+  const capabilities = optionalFidelityCapabilities();
+  return planVisualSimilarity({
+    pixelDiff: capabilities.pixelDiff,
+    perceptualDiff: capabilities.perceptualDiff,
+    reviewDiff: capabilities.reviewDiff
+  });
+}
+
 export async function evaluateVisualQuality(evidence = {}) {
   const diagnostics = [];
+  const similarity = defaultSimilarityPlan();
   if (evidence.visualEvidence) {
     const visualEvidence = evidence.visualEvidence;
     const baseEvidence = [`visualEvidence.status.${visualEvidence.status}`];
@@ -43,14 +55,16 @@ export async function evaluateVisualQuality(evidence = {}) {
         score: Math.max(0, Math.min(1, 1 - Math.max(0, changedRatio - threshold))),
         degraded: false,
         evidence: [...baseEvidence, 'visualEvidence.metrics.changedRatio'],
-        diagnostics: visualEvidence.diagnostics ?? []
+        diagnostics: visualEvidence.diagnostics ?? [],
+        similarity
       };
     }
     return {
       score: evidence.pageSpec ? 0.72 : 0.6,
       degraded: true,
       evidence: baseEvidence,
-      diagnostics: visualEvidence.diagnostics ?? []
+      diagnostics: visualEvidence.diagnostics ?? [],
+      similarity
     };
   }
   const expectedScreenshot = await screenshotInfo(evidence.expectedScreenshot);
@@ -71,7 +85,8 @@ export async function evaluateVisualQuality(evidence = {}) {
       score: evidence.pageSpec ? 0.72 : 0.6,
       degraded: true,
       evidence: missingVisualEvidence(evidence.pageSpec),
-      diagnostics
+      diagnostics,
+      similarity
     };
   }
 
@@ -90,7 +105,8 @@ export async function evaluateVisualQuality(evidence = {}) {
       score: evidence.pageSpec ? 0.72 : 0.6,
       degraded: true,
       evidence: missingVisualEvidence(evidence.pageSpec),
-      diagnostics
+      diagnostics,
+      similarity
     };
   }
 
@@ -98,6 +114,7 @@ export async function evaluateVisualQuality(evidence = {}) {
     score: 0.9,
     degraded: false,
     evidence: ['expectedScreenshot', 'actualScreenshot'],
-    diagnostics
+    diagnostics,
+    similarity
   };
 }

@@ -466,6 +466,23 @@ export interface TextMetricsReport {
   decisions: TextMetricsDecision[];
 }
 
+export interface VisualSimilarityMetric {
+  key: 'pixelDiff' | 'perceptualDiff' | 'reviewDiff' | string;
+  provider: 'pixelmatch' | 'ssim.js' | 'resemblejs' | string;
+}
+
+export interface VisualSimilarityDiagnostic {
+  key: 'pixelDiff' | 'perceptualDiff' | 'reviewDiff' | string;
+  provider: string | null;
+  expectedProvider?: string;
+  reason: 'provider-unavailable' | 'provider-mismatch' | string;
+}
+
+export interface VisualSimilarityPlan {
+  metrics: VisualSimilarityMetric[];
+  diagnostics: VisualSimilarityDiagnostic[];
+}
+
 export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
   names?: {
     preview?: string;
@@ -1161,6 +1178,7 @@ export interface QualityDimensionResult {
   degraded?: boolean;
   evidence: string[];
   diagnostics: QualityDiagnostic[];
+  similarity?: VisualSimilarityPlan;
 }
 
 export interface QualityDimensions {
@@ -1466,6 +1484,9 @@ export function resolveTextMetrics(options?: {
   text?: Record<string, unknown>;
   provider?: OptionalFidelityCapability | Record<string, unknown>;
 }): TextMetricsDecision;
+export function planVisualSimilarity(
+  providers?: Record<string, OptionalFidelityCapability | Record<string, unknown>>
+): VisualSimilarityPlan;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;

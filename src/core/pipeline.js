@@ -32,6 +32,7 @@ export {
 export { planBitmapProcessing } from '../visual/bitmap-processing.js';
 export { resolveTextMetrics } from '../visual/font-metrics.js';
 export { planVectorRasterization } from '../visual/vector-rasterization.js';
+export { planVisualSimilarity } from '../visual/similarity-providers.js';
 export {
   matchResourceCandidates,
   normalizeResourceName,

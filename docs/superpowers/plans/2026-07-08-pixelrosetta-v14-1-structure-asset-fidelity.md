@@ -23,14 +23,15 @@
 
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
 - Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
-- Full verification observed for this continuation: `npm test` PASS with 486/486 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Full verification observed for this continuation: `npm test` PASS with 490/490 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
 - Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
 - Completed and test-backed in this continuation: Task 9 optional bitmap processing boundary.
 - Completed and test-backed in this continuation: Task 10 optional vector raster fallback boundary.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
-- Not completed: Task 12 through Task 13 optional provider follow-up boundaries.
+- Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
+- Not completed: Task 13 final documentation sanity check.
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
@@ -2084,9 +2085,11 @@ git commit -m "feat: add font metrics provider boundary"
 **Interfaces:**
 - Consumes: rendered screenshots or image buffers from existing visual pipeline.
 - Produces: visual metric availability and deterministic skip diagnostics.
+- Does not report mismatched provider packages as available visual metrics.
+- Threads similarity availability into visual quality results without running optional diff libraries.
 - Leaves `pixelmatch`, `ssim.js`, and `Resemble.js` uninstalled by default.
 
-- [ ] **Step 1: Write the failing visual similarity test**
+- [x] **Step 1: Write the failing visual similarity test**
 
 Create `tests/visual-similarity.test.js`:
 
@@ -2106,34 +2109,43 @@ test('planVisualSimilarity skips optional metrics when providers are unavailable
   assert.deepEqual(plan, {
     metrics: [],
     diagnostics: [
-      { provider: 'pixelmatch', reason: 'provider-unavailable' },
-      { provider: 'ssim.js', reason: 'provider-unavailable' },
-      { provider: 'resemblejs', reason: 'provider-unavailable' }
+      { key: 'pixelDiff', provider: 'pixelmatch', reason: 'provider-unavailable' },
+      { key: 'perceptualDiff', provider: 'ssim.js', reason: 'provider-unavailable' },
+      { key: 'reviewDiff', provider: 'resemblejs', reason: 'provider-unavailable' }
     ]
   });
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `node --test tests/visual-similarity.test.js`
 
 Expected: FAIL because the module does not exist.
 
-- [ ] **Step 3: Implement similarity provider planner**
+- [x] **Step 3: Implement similarity provider planner**
 
 Create `src/visual/similarity-providers.js`:
 
 ```js
-export function planVisualSimilarity(providers) {
+const EXPECTED_VISUAL_SIMILARITY_PROVIDERS = {
+  pixelDiff: 'pixelmatch',
+  perceptualDiff: 'ssim.js',
+  reviewDiff: 'resemblejs'
+};
+
+export function planVisualSimilarity(providers = {}) {
   const metrics = [];
   const diagnostics = [];
 
-  for (const [key, provider] of Object.entries(providers)) {
-    if (provider.available) {
-      metrics.push({ key, provider: provider.packageName });
+  for (const [key, expectedProvider] of Object.entries(EXPECTED_VISUAL_SIMILARITY_PROVIDERS)) {
+    const provider = providers[key] ?? {};
+    if (provider.available === true && provider.packageName === expectedProvider) {
+      metrics.push({ key, provider: expectedProvider });
+    } else if (provider.available === true) {
+      diagnostics.push({ key, provider: provider.packageName, expectedProvider, reason: 'provider-mismatch' });
     } else {
-      diagnostics.push({ provider: provider.packageName, reason: 'provider-unavailable' });
+      diagnostics.push({ key, provider: provider.packageName ?? expectedProvider, reason: 'provider-unavailable' });
     }
   }
 
@@ -2141,7 +2153,7 @@ export function planVisualSimilarity(providers) {
 }
 ```
 
-- [ ] **Step 4: Add visual metrics promotion note**
+- [x] **Step 4: Add visual metrics promotion note**
 
 In the dependency decision record, state:
 
@@ -2150,15 +2162,21 @@ Promote `pixelmatch` first for deterministic screenshot diff after structured
 preview screenshots are stable. Add `ssim.js` only if antialiasing makes pixel
 diff too noisy. Add `Resemble.js` only if human review reports need annotated
 bounding boxes and mismatch summaries.
+The boundary must report `provider-mismatch` instead of enabling a metric when
+the installed package does not match the expected provider for that metric.
 ```
 
-- [ ] **Step 5: Run focused tests**
+- [x] **Step 5: Run focused tests**
 
 Run: `node --test tests/visual-similarity.test.js tests/quality.test.js tests/visual.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 6: Commit**
+Observed:
+
+- `node --test tests/visual-similarity.test.js tests/quality.test.js tests/visual.test.js`: PASS with 62/62 tests.
+
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/visual/similarity-providers.js src/codegen/quality/visual.js src/types.d.ts tests/visual-similarity.test.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md

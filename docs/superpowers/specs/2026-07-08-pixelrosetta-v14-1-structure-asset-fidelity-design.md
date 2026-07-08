@@ -412,6 +412,9 @@ implementation to be added without changing Page Spec semantics.
   device-rendering noise in otherwise acceptable previews.
 - Add `Resemble.js` only if human review needs richer visual diff reporting
   such as mismatch bounding boxes and review-friendly summaries.
+  Visual similarity boundaries must report `provider-mismatch` instead of
+  enabling a metric when the available package does not match the expected
+  provider for that metric.
 - Add `Paper.js` only if combined-vector bounds or boolean-like path analysis
   remain inaccurate after direct primitive and path import fixes.
 - Add `Yoga` only for responsive layout planning validation; it must not become
