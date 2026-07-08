@@ -180,10 +180,15 @@ node src/cli.js preview docs/company.sketch \
 MCP callers use the same provider through `designExportProvider: "auto"` or
 `"sketchtool"` and optional `sketchtoolPath`. This remains optional: CI and
 normal tests do not require Sketch.app, and `designExportManifest` is still the
-portable path for externally generated native PNG assets. PixelRosetta asks `sketchtool` for
-cropped PNG exports so native images align with Page Spec geometry; replacement
-images are not restyled with the source node's DOM/codegen background, border,
-or shadow.
+portable path for externally generated native PNG assets. PixelRosetta asks
+`sketchtool` for cropped PNG exports so native images align with Page Spec
+geometry; replacement images are not restyled with the source node's DOM/codegen
+background, border, or shadow.
+
+When the selected provider can export the whole artboard, `preview` and
+`render_ui_preview` also return `referenceArtboardPath`. This is a native PNG
+rendered by the design tool for the selected artboard, intended as the expected
+image for visual diff workflows against a browser screenshot of `preview.html`.
 
 Manifest entries map page/resource layer ids to PNG files produced by a native
 design-tool exporter:
@@ -311,7 +316,10 @@ diff analysis, source-traceable code generation, and bounded HTML repair.
 
 `render_ui_preview` writes `page-spec.json`, `diagnostics.json`, structured
 `preview.html`, `dom-fidelity-report.json`, and
-`resource-bindings-report.json`. Pass `includeDebugFlatPreview: true` through
+`resource-bindings-report.json`. When `designExportProvider: "auto"` or
+`"sketchtool"` can export the selected artboard, it also writes
+`reference-artboard.png` and returns `referenceArtboardPath`. Pass
+`includeDebugFlatPreview: true` through
 MCP or `--debug-flat-preview` through the CLI to also write
 `debug-flat-preview.html`. The main `preview.html` is structured DOM evidence
 and is marked with `data-preview-mode="structured"`; the flat preview is

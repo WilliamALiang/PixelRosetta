@@ -62,8 +62,59 @@ async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+function normalizeBytes(result) {
+  if (Buffer.isBuffer(result)) {
+    return result;
+  }
+  if (result instanceof Uint8Array) {
+    return Buffer.from(result);
+  }
+  if (Buffer.isBuffer(result?.bytes)) {
+    return result.bytes;
+  }
+  if (result?.bytes instanceof Uint8Array) {
+    return Buffer.from(result.bytes);
+  }
+  return null;
+}
+
+function artboardReferenceInput(spec = {}) {
+  const artboardId = spec.metadata?.page?.artboardId ?? spec.layoutTree?.sourceLayerIds?.[0] ?? spec.layoutTree?.id;
+  if (!artboardId) {
+    return null;
+  }
+  return {
+    artboardId,
+    artboardName: spec.metadata?.page?.artboardName ?? spec.metadata?.page?.name ?? spec.layoutTree?.name,
+    layer: spec.layoutTree,
+    layerId: artboardId,
+    sourceLayerIds: [artboardId],
+    width: spec.layoutTree?.geometry?.width,
+    height: spec.layoutTree?.geometry?.height,
+    format: 'png'
+  };
+}
+
+async function writeReferenceArtboard(spec, outDir, provider, names = {}) {
+  if (typeof provider?.exportArtboard !== 'function') {
+    return null;
+  }
+  const input = artboardReferenceInput(spec);
+  if (!input) {
+    return null;
+  }
+  const bytes = normalizeBytes(await provider.exportArtboard(input));
+  if (!bytes) {
+    return null;
+  }
+  const referenceArtboardPath = join(outDir, names.referenceArtboard ?? 'reference-artboard.png');
+  await writeFile(referenceArtboardPath, bytes);
+  return referenceArtboardPath;
+}
+
 export async function writePreviewArtifacts(spec, outDir, {
   includeDebugFlatPreview = false,
+  designReferenceProvider = null,
   names = {}
 } = {}) {
   await mkdir(outDir, { recursive: true });
@@ -78,6 +129,7 @@ export async function writePreviewArtifacts(spec, outDir, {
   await writeFile(previewPath, renderHtmlPreview(spec), 'utf8');
   await writeJsonArtifact(domFidelityReportPath, domFidelityReport);
   await writeJsonArtifact(resourceBindingsReportPath, createResourceBindingsReport(spec));
+  const referenceArtboardPath = await writeReferenceArtboard(spec, outDir, designReferenceProvider, names);
 
   if (!includeDebugFlatPreview) {
     return {
@@ -85,6 +137,7 @@ export async function writePreviewArtifacts(spec, outDir, {
       previewMode: 'structured',
       domFidelityReportPath,
       resourceBindingsReportPath,
+      ...(referenceArtboardPath ? { referenceArtboardPath } : {}),
       fidelitySummary,
       fidelityDiagnostics
     };
@@ -100,6 +153,7 @@ export async function writePreviewArtifacts(spec, outDir, {
     debugFlatPreviewMode: 'debug-flat',
     domFidelityReportPath,
     resourceBindingsReportPath,
+    ...(referenceArtboardPath ? { referenceArtboardPath } : {}),
     fidelitySummary,
     fidelityDiagnostics
   };

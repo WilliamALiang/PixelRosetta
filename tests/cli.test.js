@@ -250,10 +250,14 @@ test('preview can auto-select sketchtool as the native design export provider', 
   const spec = JSON.parse(await readFile(output.pageSpecPath, 'utf8'));
   const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
   const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+  const artboardExport = loggedArgs.find((args) => args[0] === 'export' && args[1] === 'artboards');
 
   assert.equal(binding.nativeExport, true);
   assert.equal(binding.designExportProvider, 'sketchtool');
   assert.ok(loggedArgs[0].includes('--item=resource-product-card'));
+  assert.equal(output.referenceArtboardPath, join(outDir, 'reference-artboard.png'));
+  assert.ok(artboardExport.includes(`--item=${spec.metadata.page.artboardId}`));
+  assert.deepEqual(await readFile(output.referenceArtboardPath), SKETCH_BITMAP_PNG);
   assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 });
 

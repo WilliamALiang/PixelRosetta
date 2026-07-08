@@ -472,6 +472,17 @@ export interface DesignExportLayerInput {
   format: 'png' | string;
 }
 
+export interface DesignExportArtboardInput {
+  artboardId: string;
+  artboardName?: string;
+  layer?: Record<string, unknown>;
+  layerId?: string;
+  sourceLayerIds: string[];
+  width?: number;
+  height?: number;
+  format: 'png' | string;
+}
+
 export interface DesignExportResult {
   bytes?: Uint8Array;
   contentType?: string;
@@ -490,6 +501,7 @@ export interface DesignExportProvider {
   available?: boolean;
   packageName?: string;
   exportLayer?(input: DesignExportLayerInput): DesignExportResult | Uint8Array | Promise<DesignExportResult | Uint8Array | null> | null;
+  exportArtboard?(input: DesignExportArtboardInput): DesignExportResult | Uint8Array | Promise<DesignExportResult | Uint8Array | null> | null;
 }
 
 export interface DesignExportManifestAsset {
@@ -616,7 +628,9 @@ export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
     debugFlatPreview?: string;
     domFidelityReport?: string;
     resourceBindingsReport?: string;
+    referenceArtboard?: string;
   };
+  designReferenceProvider?: DesignExportProvider | null;
 }
 
 export interface WritePreviewArtifactsResult extends WriteHtmlPreviewResult {
@@ -624,6 +638,7 @@ export interface WritePreviewArtifactsResult extends WriteHtmlPreviewResult {
   debugFlatPreviewMode?: 'debug-flat';
   domFidelityReportPath: string;
   resourceBindingsReportPath: string;
+  referenceArtboardPath?: string;
   fidelitySummary: PreviewFidelitySummary;
   fidelityDiagnostics: DomFidelityDiagnostic[];
 }

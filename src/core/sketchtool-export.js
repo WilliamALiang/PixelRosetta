@@ -24,6 +24,10 @@ function layerExportItemId(input = {}) {
   return input.resourceLayerId ?? input.layerId ?? input.pageLayerId ?? input.sourceLayerIds?.[0] ?? null;
 }
 
+function artboardExportItemId(input = {}) {
+  return input.artboardId ?? input.pageArtboardId ?? input.layerId ?? input.sourceLayerIds?.[0] ?? null;
+}
+
 async function canExecute(path) {
   if (path === 'sketchtool') {
     return true;
@@ -98,6 +102,42 @@ export async function loadSketchtoolDesignExportProvider({
     available: true,
     packageName: 'sketchtool',
     sketchtoolPath: resolvedSketchtoolPath,
+    async exportArtboard(input = {}) {
+      const itemId = artboardExportItemId(input);
+      if (!itemId) {
+        return null;
+      }
+      const artboardDir = join(rootDir, safeFileSegment(`artboard-${itemId}`));
+      await mkdir(artboardDir, { recursive: true });
+      await execFileAsync(resolvedSketchtoolPath, [
+        'export',
+        'artboards',
+        designFile,
+        '--formats=png',
+        `--item=${itemId}`,
+        `--output=${artboardDir}`,
+        '--use-id-for-name=YES',
+        '--overwriting=YES',
+        '--trimmed=NO',
+        '--cropped=YES'
+      ], {
+        timeout: timeoutMs,
+        maxBuffer: 1024 * 1024
+      });
+
+      const assetPath = pickExportedPng(await listPngFiles(artboardDir), itemId);
+      if (!assetPath) {
+        return null;
+      }
+      const bytes = await readFile(assetPath);
+      return {
+        bytes,
+        contentType: 'image/png',
+        intrinsicSize: pngIntrinsicSize(bytes),
+        scale,
+        assetPath
+      };
+    },
     async exportLayer(input = {}) {
       const itemId = layerExportItemId(input);
       if (!itemId) {

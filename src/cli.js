@@ -115,7 +115,8 @@ async function writeJsonArtifact(filePath, value) {
 
 async function writePageSpecBatchArtifacts(batch, outDir, {
   includePreview = false,
-  includeDebugFlatPreview = false
+  includeDebugFlatPreview = false,
+  designReferenceProvider = null
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const items = [];
@@ -130,11 +131,13 @@ async function writePageSpecBatchArtifacts(batch, outDir, {
     const previewArtifacts = includePreview
       ? await writePreviewArtifacts(item.spec, outDir, {
         includeDebugFlatPreview,
+        designReferenceProvider,
         names: {
           preview: `preview-${segment}.html`,
           debugFlatPreview: `debug-flat-preview-${segment}.html`,
           domFidelityReport: `dom-fidelity-report-${segment}.json`,
-          resourceBindingsReport: `resource-bindings-report-${segment}.json`
+          resourceBindingsReport: `resource-bindings-report-${segment}.json`,
+          referenceArtboard: `reference-artboard-${segment}.png`
         }
       })
       : null;
@@ -273,14 +276,21 @@ async function previewCommand(args) {
   const exportOptions = await designExportOptions(args, designFile, outDir);
   if (needsBatchExport(selectionOptions)) {
     const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
-    printJson(await writePageSpecBatchArtifacts(batch, outDir, { includePreview: true, includeDebugFlatPreview }));
+    printJson(await writePageSpecBatchArtifacts(batch, outDir, {
+      includePreview: true,
+      includeDebugFlatPreview,
+      designReferenceProvider: exportOptions.designExportProvider
+    }));
     return;
   }
 
   const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
-  const preview = await writePreviewArtifacts(spec, outDir, { includeDebugFlatPreview });
+  const preview = await writePreviewArtifacts(spec, outDir, {
+    includeDebugFlatPreview,
+    designReferenceProvider: exportOptions.designExportProvider
+  });
 
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);

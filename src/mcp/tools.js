@@ -471,7 +471,8 @@ function artifactSegment(value, index) {
 
 async function writePageSpecBatchArtifacts(batch, outDir, {
   includePreview = false,
-  includeDebugFlatPreview = false
+  includeDebugFlatPreview = false,
+  designReferenceProvider = null
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const items = [];
@@ -486,11 +487,13 @@ async function writePageSpecBatchArtifacts(batch, outDir, {
     const previewArtifacts = includePreview
       ? await writePreviewArtifacts(item.spec, outDir, {
         includeDebugFlatPreview,
+        designReferenceProvider,
         names: {
           preview: `preview-${segment}.html`,
           debugFlatPreview: `debug-flat-preview-${segment}.html`,
           domFidelityReport: `dom-fidelity-report-${segment}.json`,
-          resourceBindingsReport: `resource-bindings-report-${segment}.json`
+          resourceBindingsReport: `resource-bindings-report-${segment}.json`,
+          referenceArtboard: `reference-artboard-${segment}.png`
         }
       })
       : null;
@@ -586,7 +589,8 @@ async function previewTool(args) {
     });
     return toolResult(await writePageSpecBatchArtifacts(batch, args.outDir, {
       includePreview: true,
-      includeDebugFlatPreview: Boolean(args.includeDebugFlatPreview)
+      includeDebugFlatPreview: Boolean(args.includeDebugFlatPreview),
+      designReferenceProvider: exportOptions.designExportProvider
     }));
   }
 
@@ -599,7 +603,8 @@ async function previewTool(args) {
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
   const preview = await writePreviewArtifacts(spec, args.outDir, {
-    includeDebugFlatPreview: Boolean(args.includeDebugFlatPreview)
+    includeDebugFlatPreview: Boolean(args.includeDebugFlatPreview),
+    designReferenceProvider: exportOptions.designExportProvider
   });
 
   await writeJsonArtifact(pageSpecPath, spec);

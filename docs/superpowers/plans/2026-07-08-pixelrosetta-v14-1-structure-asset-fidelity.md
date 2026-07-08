@@ -568,6 +568,18 @@
   `nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
   `assets/generated`, 51 replacement images, and no `<svg>` occurrences in
   `preview.html`; `npm test` PASS with 544/544 tests.
+- Latest native artboard reference verification: CLI/MCP auto-provider tests
+  first failed because `referenceArtboardPath` was absent, then passed after
+  preview artifacts used `designExportProvider.exportArtboard()` when
+  available. Targeted `node --test tests/cli.test.js tests/mcp.test.js
+  --test-name-pattern "auto-select sketchtool|sketchtool|design export
+  manifest"` PASS with 51/51 tests. Real auto-provider smoke command `node
+  src/cli.js preview docs/公司app.sketch --profile default --artboard-name
+  首页备份 --design-export-provider auto --out
+  /private/tmp/pixelrosetta-reference-artboard-real-check` returned
+  `referenceArtboardPath`, emitted empty diagnostics, wrote a native 375x1308
+  `reference-artboard.png`, kept `nativeAssetCount: 43`, and had no `<svg>`
+  occurrences in `preview.html`; `npm test` PASS with 544/544 tests.
 
 ---
 
@@ -3296,6 +3308,65 @@ smoke emitted empty diagnostics, `fidelitySummary.totalDiagnostics: 0`,
 `nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
 `assets/generated`, 51 replacement images, and no `<svg>` occurrences in
 `preview.html`. Full `npm test` PASS with 544/544 tests.
+
+---
+
+### Task 20 [P2]: Native Artboard Reference Artifact
+
+**Purpose:** Close the visual verification loop for agents by emitting a native
+design-tool PNG of the selected artboard beside `preview.html`. Agents can use
+that `reference-artboard.png` as the expected image for existing screenshot and
+diff tools instead of relying only on manual comparison.
+
+- [x] **Step 1: Add failing CLI/MCP tests**
+
+Coverage:
+
+- CLI `preview --design-export-provider auto --sketchtool-path <path>` returns
+  `referenceArtboardPath`;
+- MCP `render_ui_preview` returns the same path in structured content;
+- fake `sketchtool` logs an `export artboards` call with the selected Page Spec
+  artboard id;
+- the returned reference PNG exists on disk.
+
+- [x] **Step 2: Implement reference artifact generation**
+
+Implementation:
+
+- `loadSketchtoolDesignExportProvider()` now exposes `exportArtboard()`;
+- `writePreviewArtifacts()` accepts `designReferenceProvider` and writes
+  `reference-artboard.png` when the provider supports whole-artboard export;
+- CLI and MCP preview paths pass the selected design export provider into
+  preview artifact generation;
+- batch preview artifact names include per-artboard reference PNGs to avoid
+  collisions;
+- public types and README document `referenceArtboardPath`.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --check src/render/preview-artifacts.js
+node --check src/core/sketchtool-export.js
+node --check src/cli.js
+node --check src/mcp/tools.js
+node --test tests/cli.test.js --test-name-pattern "auto-select sketchtool"
+node --test tests/mcp.test.js --test-name-pattern "auto-select sketchtool"
+node --test tests/cli.test.js tests/mcp.test.js --test-name-pattern "auto-select sketchtool|sketchtool|design export manifest"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --design-export-provider auto --out /private/tmp/pixelrosetta-reference-artboard-real-check
+npm test
+```
+
+Observed: focused CLI/MCP tests first failed because `referenceArtboardPath` was
+missing, then passed. Targeted tests PASS with 51/51 tests. Real Sketch smoke
+returned `referenceArtboardPath`, wrote a valid native PNG at
+`reference-artboard.png` with size 375x1308, emitted empty diagnostics, kept
+`resourceBindingsReport.summary.nativeExports: 21`,
+`resourceBindingsReport.summary.renderVector: 0`,
+`resourceBindingsReport.summary.unavailable: 0`, kept `nativeAssetCount: 43`,
+and had no `<svg>` occurrences in `preview.html`. Full `npm test` PASS with
+544/544 tests.
 
 ---
 
