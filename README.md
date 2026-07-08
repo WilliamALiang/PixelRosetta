@@ -254,9 +254,10 @@ provider returned no bytes. Generic/default layer names such as `矩形`,
 DOM/CSS/SVG so simple browser-renderable facts are not degraded into image
 leaves. Direct page/resource vector primitive matches are recorded as
 `render-vector` bindings rather than missing cut assets. Page groups that
-already contain live text are recorded as `render-structured` bindings, so
-agents know the editable DOM subtree is the intended fallback instead of a
-missing cut image. Text layers and vector-only exact-name matches with
+already contain live text or other renderable descendants are recorded as
+`render-structured` bindings, so agents know the DOM subtree is the intended
+fallback instead of a missing cut image. Empty transparent resource matches are
+recorded as `ignore-empty`. Text layers and vector-only exact-name matches with
 mismatched geometry are ignored as resource bindings instead of being reported
 as missing cut assets.
 

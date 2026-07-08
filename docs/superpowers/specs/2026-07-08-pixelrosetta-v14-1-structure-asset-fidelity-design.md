@@ -348,7 +348,7 @@ Each candidate resource binding should include:
 - `confidence`: number from 0 to 1.
 - `assetId`: asset id when usable bitmap bytes are available.
 - `decision`: `use-asset`, `render-vector`, `render-structured`,
-  `component-library`, or `unavailable`.
+  `ignore-empty`, `component-library`, or `unavailable`.
 - `reason`: short deterministic reason, suitable for agent display.
 - `rasterFallback`: optional vector-raster fallback decision for vector-only
   resource matches, including provider, decision, reason, and generated marker
@@ -367,11 +367,14 @@ primitives, the binding should use `decision: "render-vector"` with a
 deterministic reason. The page node stays as DOM/SVG output, and the binding is
 not an unsupported slice-resource diagnostic.
 
-When the matched page layer is a composite group that already contains live text,
-the binding should use `decision: "render-structured"` with a deterministic
-reason. The page node stays as the structured DOM subtree, preserving editable
-text and descendants instead of replacing the group with a generated raster
-asset or reporting a missing slice.
+When the matched page layer is a composite group that already contains live text
+or other renderable descendants, the binding should use
+`decision: "render-structured"` with a deterministic reason. Small safe vector
+resources still take the bounded raster fallback first; structured DOM is the
+fallback for resource matches that are not suitable for generated raster assets
+but whose page subtree is already renderable. Empty transparent page/resource
+matches should use `decision: "ignore-empty"` instead of emitting a missing
+slice diagnostic.
 
 Vector raster fallback may unwrap an expanded symbol-instance wrapper only when
 the wrapper has a single same-size inner icon root, the inner root is not a

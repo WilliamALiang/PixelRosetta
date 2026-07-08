@@ -49,6 +49,7 @@ export function createResourceBindingsReport(spec) {
       unavailable: countBindings(bindings, 'unavailable'),
       renderVector: countBindings(bindings, 'render-vector'),
       renderStructured: countBindings(bindings, 'render-structured'),
+      ignoredEmpty: countBindings(bindings, 'ignore-empty'),
       componentLibraryMatches: countBindings(bindings, 'component-library')
     },
     bindings

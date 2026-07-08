@@ -155,12 +155,14 @@ test('createResourceBindingsReport summarizes structured DOM resource bindings',
   const report = createResourceBindingsReport({
     resourceBindings: [
       { decision: 'render-structured' },
+      { decision: 'ignore-empty' },
       { decision: 'render-vector' },
       { decision: 'use-asset', generated: true }
     ]
   });
 
   assert.equal(report.summary.renderStructured, 1);
+  assert.equal(report.summary.ignoredEmpty, 1);
   assert.equal(report.summary.renderVector, 1);
   assert.equal(report.summary.generatedAssets, 1);
 });

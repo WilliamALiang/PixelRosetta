@@ -1666,6 +1666,125 @@ export function sketchArchiveWithTextCompositeVectorResource() {
   ], 8);
 }
 
+export function sketchArchiveWithEmptyResourceMatch() {
+  const emptyLayer = (id, frame) => ({
+    _class: 'group',
+    do_objectID: id,
+    name: 'Empty Layer',
+    frame,
+    layers: []
+  });
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-empty-resource-binding',
+    name: 'Empty Resource Binding Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'resource-empty-board',
+        name: '切图',
+        frame: { x: -120, y: 0, width: 80, height: 80 },
+        layers: [
+          emptyLayer('resource-empty-layer', { x: 16, y: 16, width: 12, height: 12 })
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'page-empty-artboard',
+        name: 'Empty Resource',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          emptyLayer('page-empty-layer', { x: 48, y: 96, width: 12, height: 12 })
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-empty-resource-binding']))],
+    ['pages/page-empty-resource-binding.json', JSON.stringify(page)]
+  ], 8);
+}
+
+export function sketchArchiveWithLargeCompositeVectorResource() {
+  const cardBackground = (id, frame) => ({
+    _class: 'shapeGroup',
+    do_objectID: id,
+    name: 'Card Background',
+    frame,
+    fixedRadius: 8,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.945, green: 0.965, blue: 1, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'rectangle',
+        do_objectID: `${id}-path`,
+        name: 'Card Background Path',
+        layers: []
+      }
+    ]
+  });
+  const cardIcon = (id, frame) => ({
+    _class: 'shapeGroup',
+    do_objectID: id,
+    name: 'Card Icon',
+    frame,
+    fixedRadius: 6,
+    style: {
+      fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]
+    },
+    layers: [
+      {
+        _class: 'rectangle',
+        do_objectID: `${id}-path`,
+        name: 'Card Icon Path',
+        layers: []
+      }
+    ]
+  });
+  const cardLayer = (id, frame) => ({
+    _class: 'group',
+    do_objectID: id,
+    name: 'Product Card',
+    frame,
+    layers: [
+      cardBackground(`${id}-background`, { x: 0, y: 0, width: 152, height: 65 }),
+      cardIcon(`${id}-icon`, { x: 104, y: 16, width: 32, height: 32 })
+    ]
+  });
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-large-composite-resource-binding',
+    name: 'Large Composite Resource Binding Page',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'resource-large-composite-board',
+        name: '切图',
+        frame: { x: -240, y: 0, width: 220, height: 140 },
+        layers: [
+          cardLayer('resource-product-card', { x: 24, y: 24, width: 152, height: 65 })
+        ]
+      },
+      {
+        _class: 'artboard',
+        do_objectID: 'page-large-composite-artboard',
+        name: 'Large Composite',
+        frame: { x: 0, y: 0, width: 375, height: 812 },
+        layers: [
+          cardLayer('page-product-card', { x: 48, y: 96, width: 152, height: 65 })
+        ]
+      }
+    ]
+  };
+
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-large-composite-resource-binding']))],
+    ['pages/page-large-composite-resource-binding.json', JSON.stringify(page)]
+  ], 8);
+}
+
 export function sketchArchiveWithOffsetArtboard() {
   const page = {
     _class: 'page',

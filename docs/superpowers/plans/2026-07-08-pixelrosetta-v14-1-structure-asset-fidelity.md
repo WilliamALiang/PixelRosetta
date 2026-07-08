@@ -47,6 +47,12 @@
   `tests/sketch.test.js`, `tests/preview.test.js`, and
   `tests/dom-fidelity.test.js` PASS with 91/91 tests; `npm test` PASS with
   508/508 tests; `git diff --check HEAD` PASS.
+- Latest structured-composite-resource verification: targeted `node --test`
+  over `tests/sketch.test.js`, `tests/preview.test.js`, and
+  `tests/dom-fidelity.test.js` PASS with 93/93 tests; `npm test` PASS with
+  510/510 tests; `git diff --check HEAD` PASS. The new tests cover empty
+  transparent resource matches as `ignore-empty` and large page-renderable
+  composite matches as `render-structured`.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -121,6 +127,12 @@
   `slice-resource` diagnostics dropping from 8 to 3. The remaining unavailable
   bindings are `layer 2`, `编组 35`, and `编组 36`, all with
   `vector-raster-safety-policy-rejected`.
+- Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
+  `/tmp/pixelrosetta-v14-render-structured-composite-preview`; resource binding
+  summary is `useAsset: 59`, `generatedAssets: 58`, `renderVector: 7`,
+  `renderStructured: 7`, `ignoredEmpty: 1`, and `unavailable: 0`. Top-level
+  `fidelitySummary.totalDiagnostics`, `unsupportedDiagnostics`, and
+  `approximateDiagnostics` are all `0`.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.

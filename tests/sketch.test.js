@@ -26,6 +26,8 @@ import {
   sketchArchiveWithMultiplyBlend,
   sketchArchiveWithDashedBorder,
   sketchArchiveWithDirectVectorResource,
+  sketchArchiveWithEmptyResourceMatch,
+  sketchArchiveWithLargeCompositeVectorResource,
   sketchArchiveWithMultipleBorders,
   sketchArchiveWithMultipleFills,
   sketchArchiveWithOpenLinePath,
@@ -392,6 +394,60 @@ test('exportPageSpec keeps text composite resource matches as structured DOM ins
   assert.equal(binding.rasterFallback, undefined);
   assert.equal(featureNode.asset, undefined);
   assert.ok(findLayoutNodeBySourceLayerId(featureNode, 'page-feature-label'));
+});
+
+test('exportPageSpec ignores empty resource matches instead of reporting missing slices', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-empty-resource-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithEmptyResourceMatch());
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Empty Resource',
+    assetOutDir: outDir,
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' }
+  });
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-empty-layer');
+
+  assert.ok(binding);
+  assert.equal(binding.decision, 'ignore-empty');
+  assert.equal(binding.reason, 'empty-resource-layer-has-no-renderable-content');
+  assert.equal(binding.rasterFallback, undefined);
+});
+
+test('exportPageSpec keeps large renderable composite resource matches as structured DOM', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-large-composite-resource-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLargeCompositeVectorResource());
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Large Composite',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
+  const cardNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-product-card');
+
+  assert.equal(calls.length, 0);
+  assert.ok(binding);
+  assert.equal(binding.decision, 'render-structured');
+  assert.equal(binding.reason, 'composite-resource-rendered-as-structured-dom');
+  assert.equal(binding.rasterFallback, undefined);
+  assert.equal(cardNode.asset, undefined);
+  assert.ok(findLayoutNodeBySourceLayerId(cardNode, 'page-product-card-background'));
+  assert.ok(findLayoutNodeBySourceLayerId(cardNode, 'page-product-card-icon'));
 });
 
 test('exportPageSpec does not replace large page containers with small generated vector assets', async () => {

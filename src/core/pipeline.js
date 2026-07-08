@@ -544,6 +544,43 @@ function containsTextNode(node = {}) {
   return (node.children ?? []).some((child) => containsTextNode(child));
 }
 
+function hasRenderableStyle(node = {}) {
+  const styles = node.styles ?? {};
+  return Boolean(
+    (styles.fills ?? []).length ||
+    (styles.gradients ?? []).length ||
+    (styles.borders ?? []).length ||
+    (styles.shadows ?? []).length ||
+    styles.radius !== undefined ||
+    styles.blur ||
+    styles.blendMode
+  );
+}
+
+function hasRenderableDomContent(node = {}) {
+  if (
+    node.asset ||
+    node.text ||
+    node.shape ||
+    node.path ||
+    node.type === 'image' ||
+    node.type === 'text' ||
+    node.type === 'shape' ||
+    hasRenderableStyle(node)
+  ) {
+    return true;
+  }
+  return (node.children ?? []).some((child) => hasRenderableDomContent(child));
+}
+
+function isEmptyResourceNode(node = {}) {
+  return !hasRenderableDomContent(node) && (node.children ?? []).length === 0;
+}
+
+function isStructuredCompositeNode(node = {}) {
+  return node.type === 'group' && (node.children ?? []).length > 0 && hasRenderableDomContent(node);
+}
+
 function isDirectVectorPrimitive(node = {}) {
   return node.type === 'shape' || Boolean(node.shape || node.path);
 }
@@ -621,6 +658,16 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
         continue;
       }
       if (!vectorMatchWithinRasterBounds(node, match, options)) {
+        if (isEmptyResourceNode(node) && isEmptyResourceNode(match.node)) {
+          binding.decision = 'ignore-empty';
+          binding.reason = 'empty-resource-layer-has-no-renderable-content';
+          continue;
+        }
+        if (isStructuredCompositeNode(node)) {
+          binding.decision = 'render-structured';
+          binding.reason = 'composite-resource-rendered-as-structured-dom';
+          continue;
+        }
         markUnavailableRasterFallback(binding, 'vector-raster-safety-policy-rejected', options.vectorRasterizer);
         continue;
       }

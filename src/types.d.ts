@@ -241,7 +241,14 @@ export interface ResourceBinding {
   matchKind?: string;
   confidence?: number;
   assetId?: string;
-  decision: 'use-asset' | 'render-vector' | 'render-structured' | 'component-library' | 'unavailable' | string;
+  decision:
+    | 'use-asset'
+    | 'render-vector'
+    | 'render-structured'
+    | 'ignore-empty'
+    | 'component-library'
+    | 'unavailable'
+    | string;
   reason?: string;
   exportOptions?: Record<string, unknown>;
   provider?: 'linear' | 'rbush' | string;
@@ -407,6 +414,7 @@ export interface ResourceBindingsReport {
     unavailable: number;
     renderVector: number;
     renderStructured: number;
+    ignoredEmpty: number;
     componentLibraryMatches: number;
   };
   bindings: ResourceBinding[];
