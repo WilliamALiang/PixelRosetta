@@ -442,6 +442,9 @@ function renderSvgNode(node, root, context) {
   if (node.type === 'text') {
     return `${renderTextNode(node, root)}${children}`;
   }
+  if (children && node.opacity !== undefined) {
+    return `<g opacity="${number(node.opacity, 1)}">${children}</g>`;
+  }
   return children;
 }
 

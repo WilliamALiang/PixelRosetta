@@ -269,9 +269,10 @@ replaced by an image asset, its descendant paths are not generated as duplicate
 cut assets. During this internal SVG-to-PNG pass, supported Sketch Gaussian blur
 effects and outer shadows are translated into SVG filters before rasterization
 so generated image slices preserve blurred glows and shadowed cards without
-exposing SVG in the public preview. Page groups that already contain live text
-or other renderable descendants are recorded as `render-structured` bindings,
-so agents know the DOM subtree is the intended
+exposing SVG in the public preview; parent group opacity is preserved in the
+same internal raster input. Page groups that already contain live text or other
+renderable descendants are recorded as `render-structured` bindings, so agents
+know the DOM subtree is the intended
 fallback instead of a missing cut image. Empty transparent resource matches are
 recorded as `ignore-empty`. Text layers and vector-only exact-name matches with
 mismatched geometry are ignored as resource bindings instead of being reported

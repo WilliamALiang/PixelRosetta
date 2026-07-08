@@ -242,6 +242,29 @@ test('renderVectorResourceSvg converts Sketch outer shadows into SVG drop-shadow
   assert.match(svg, /<rect[^>]*filter="url\(#pr-filter-1\)"/);
 });
 
+test('renderVectorResourceSvg preserves parent group opacity around vector children', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Dimmed Icon',
+    geometry: { x: 0, y: 0, width: 64, height: 64 },
+    children: [{
+      type: 'group',
+      name: 'Dimmed Group',
+      opacity: 0.4,
+      geometry: { x: 0, y: 0, width: 64, height: 64 },
+      children: [{
+        type: 'shape',
+        shape: 'rectangle',
+        name: 'Inner Shape',
+        geometry: { x: 8, y: 8, width: 48, height: 48 },
+        styles: { fills: ['#2563eb'], radius: 8 },
+        children: []
+      }]
+    }]
+  });
+
+  assert.match(svg, /<g opacity="0\.4"><rect[\s\S]*\/><\/g>/);
+});
+
 test('createResvgVectorRasterizer skips unsafe symbol instance resources before invoking resvg', async () => {
   let constructed = false;
   class FakeResvg {
