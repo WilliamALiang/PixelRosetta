@@ -7,30 +7,41 @@ import {
   escapeAttribute,
   escapeHtml,
   firstFill,
-  flattenNodes,
   nodeCss,
   px,
+  renderableNodeEntries,
   renderPlainText,
   sourceId,
   writeGenerationReport
 } from './shared.js';
 
-function renderNode(node) {
+function visibleChildren(node) {
+  return (node.children ?? []).filter((child) => child.visible !== false && child.mask !== true);
+}
+
+function renderNode(node, depth = 4) {
   const id = escapeAttribute(sourceId(node));
   const classes = `pr-node ${className(node)}`;
+  const indent = ' '.repeat(depth);
   if (node.asset?.path) {
     return `<img class="${classes}" data-source-id="${id}" src="${escapeAttribute(node.asset.path)}" alt="" />`;
   }
   if (node.text?.content) {
     return `<div class="${classes}" data-source-id="${id}">${renderPlainText(node, escapeHtml)}</div>`;
   }
-  return `<div class="${classes}" data-source-id="${id}"></div>`;
+  const children = visibleChildren(node);
+  if (children.length === 0) {
+    return `<div class="${classes}" data-source-id="${id}"></div>`;
+  }
+  return `<div class="${classes}" data-source-id="${id}">
+${children.map((child) => `${' '.repeat(depth + 2)}${renderNode(child, depth + 2)}`).join('\n')}
+${indent}</div>`;
 }
 
 function renderHtml(spec) {
   const root = spec.layoutTree;
   const title = spec.metadata?.page?.name ?? 'PixelRosetta Generated UI';
-  const children = (root.children ?? []).flatMap(flattenNodes);
+  const children = visibleChildren(root);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -50,7 +61,7 @@ ${children.map((node) => `    ${renderNode(node)}`).join('\n')}
 
 function renderCss(spec) {
   const root = spec.layoutTree;
-  const nodes = (root.children ?? []).flatMap(flattenNodes);
+  const entries = visibleChildren(root).flatMap((node) => renderableNodeEntries(node, root));
   const rootFill = firstFill(root) ?? '#ffffff';
   return [
     cssBlock('html, body', [
@@ -65,7 +76,7 @@ function renderCss(spec) {
       `background: ${rootFill};`,
       'overflow: hidden;'
     ]),
-    ...nodes.map(nodeCss)
+    ...entries.map(({ node, parent }) => nodeCss(node, parent))
   ].join('\n\n');
 }
 

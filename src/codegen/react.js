@@ -7,9 +7,9 @@ import {
   cssBlock,
   escapeAttribute,
   firstFill,
-  flattenNodes,
   nodeCss,
   px,
+  renderableNodeEntries,
   renderPlainText,
   sourceId,
   writeGenerationReport
@@ -26,18 +26,32 @@ function renderText(node) {
   return renderPlainText(node, escapeJsx);
 }
 
-function renderElement(node) {
+function visibleChildren(node) {
+  return (node.children ?? []).filter((child) => child.visible !== false && child.mask !== true);
+}
+
+function renderElement(node, depth = 6) {
   const id = escapeAttribute(sourceId(node));
   const classAttr = `pr-node ${className(node)}`;
   if (node.asset?.path) {
     return `<img className="${classAttr}" data-source-id="${id}" src="${escapeAttribute(node.asset.path)}" alt="" />`;
   }
-  return `<div className="${classAttr}" data-source-id="${id}">${renderText(node)}</div>`;
+  if (node.text?.content) {
+    return `<div className="${classAttr}" data-source-id="${id}">${renderText(node)}</div>`;
+  }
+  const children = visibleChildren(node);
+  if (children.length === 0) {
+    return `<div className="${classAttr}" data-source-id="${id}"></div>`;
+  }
+  const indent = ' '.repeat(depth);
+  return `<div className="${classAttr}" data-source-id="${id}">
+${children.map((child) => `${' '.repeat(depth + 2)}${renderElement(child, depth + 2)}`).join('\n')}
+${indent}</div>`;
 }
 
 function renderApp(spec) {
   const root = spec.layoutTree;
-  const nodes = (root.children ?? []).flatMap(flattenNodes);
+  const nodes = visibleChildren(root);
   return `import './styles.css';
 
 export default function App() {
@@ -52,7 +66,7 @@ ${nodes.map((node) => `      ${renderElement(node)}`).join('\n')}
 
 function renderComponentProfile(spec) {
   const root = spec.layoutTree;
-  const nodes = (root.children ?? []).flatMap(flattenNodes);
+  const nodes = visibleChildren(root);
   const components = nodes.map((node) => {
     const name = componentNameForNode(node);
     return `function ${name}() {\n  return (${renderElement(node)});\n}`;
@@ -64,7 +78,7 @@ function renderComponentProfile(spec) {
 function renderCss(spec) {
   const root = spec.layoutTree;
   const rootFill = firstFill(root) ?? '#ffffff';
-  const nodes = (root.children ?? []).flatMap(flattenNodes);
+  const entries = visibleChildren(root).flatMap((node) => renderableNodeEntries(node, root));
   return [
     cssBlock('.pr-page', [
       'position: relative;',
@@ -73,7 +87,7 @@ function renderCss(spec) {
       `background: ${rootFill};`,
       'overflow: hidden;'
     ]),
-    ...nodes.map(nodeCss)
+    ...entries.map(({ node, parent }) => nodeCss(node, parent))
   ].join('\n\n');
 }
 

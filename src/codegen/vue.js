@@ -9,6 +9,7 @@ import {
   firstFill,
   nodeCss,
   px,
+  renderableNodeEntries,
   renderPlainText,
   sourceId,
   sourceIdsAttr,
@@ -43,7 +44,11 @@ function renderVueText(node) {
   return renderPlainText(node, escapeHtml);
 }
 
-function renderVueNode(node) {
+function visibleChildren(node) {
+  return (node.children ?? []).filter((child) => child.visible !== false && child.mask !== true);
+}
+
+function renderVueNode(node, depth = 4) {
   const source = escapeAttribute(sourceId(node));
   const sourceIds = escapeAttribute(sourceIdsAttr(node));
   const classes = node.asset?.replacement
@@ -52,21 +57,17 @@ function renderVueNode(node) {
   if (node.asset?.path) {
     return `<img class="${classes}" data-source-id="${source}" data-source-layer-ids="${sourceIds}" src="${escapeAttribute(node.asset.path)}" alt="" />`;
   }
-  return `<div class="${classes}" data-source-id="${source}" data-source-layer-ids="${sourceIds}">${renderVueText(node)}</div>`;
-}
-
-function renderableVueNodes(node, nodes = []) {
-  if (!node || node.visible === false) {
-    return nodes;
+  if (node.text?.content || node.text?.runs?.length) {
+    return `<div class="${classes}" data-source-id="${source}" data-source-layer-ids="${sourceIds}">${renderVueText(node)}</div>`;
   }
-  nodes.push(node);
-  if (node.asset?.replacement) {
-    return nodes;
+  const children = visibleChildren(node);
+  if (children.length === 0) {
+    return `<div class="${classes}" data-source-id="${source}" data-source-layer-ids="${sourceIds}"></div>`;
   }
-  for (const child of node.children ?? []) {
-    renderableVueNodes(child, nodes);
-  }
-  return nodes;
+  const indent = ' '.repeat(depth);
+  return `<div class="${classes}" data-source-id="${source}" data-source-layer-ids="${sourceIds}">
+${children.map((child) => `${' '.repeat(depth + 2)}${renderVueNode(child, depth + 2)}`).join('\n')}
+${indent}</div>`;
 }
 
 function designTokensForBinding(spec) {
@@ -337,7 +338,7 @@ function renderBoundNode(decision) {
 
 function renderTemplate(spec, { bindingReport = null } = {}) {
   const root = spec.layoutTree;
-  const nodes = (root.children ?? []).flatMap((node) => renderableVueNodes(node));
+  const nodes = visibleChildren(root);
   const renderedNodes = bindingReport?.decisions?.length
     ? bindingReport.decisions.map((decision) => renderBoundNode(decision))
     : nodes.map((node) => renderVueNode(node));
@@ -355,7 +356,7 @@ function renderScript(imports = '') {
 function renderStyle(spec, { responsiveCssBlocks = [] } = {}) {
   const root = spec.layoutTree;
   const rootFill = firstFill(root) ?? '#ffffff';
-  const nodes = (root.children ?? []).flatMap((node) => renderableVueNodes(node));
+  const entries = visibleChildren(root).flatMap((node) => renderableNodeEntries(node, root));
   const css = [
     cssBlock('.pr-page', [
       'position: relative;',
@@ -364,7 +365,7 @@ function renderStyle(spec, { responsiveCssBlocks = [] } = {}) {
       `background: ${rootFill};`,
       'overflow: hidden;'
     ]),
-    ...nodes.map(nodeCss),
+    ...entries.map(({ node, parent }) => nodeCss(node, parent)),
     ...responsiveCssBlocks
   ].join('\n\n');
 

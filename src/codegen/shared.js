@@ -59,12 +59,38 @@ export function flattenNodes(node) {
   return [node, ...(node.children ?? []).flatMap(flattenNodes)];
 }
 
+export function renderableNodeEntries(node, parent = null, entries = []) {
+  if (!node || node.visible === false || node.mask === true) {
+    return entries;
+  }
+  entries.push({ node, parent });
+  if (node.asset?.replacement) {
+    return entries;
+  }
+  for (const child of node.children ?? []) {
+    renderableNodeEntries(child, node, entries);
+  }
+  return entries;
+}
+
 export function cssBlock(selector, declarations) {
   return `${selector} {\n${declarations.filter(Boolean).map((line) => `  ${line}`).join('\n')}\n}`;
 }
 
-export function geometryDeclarations(node) {
-  const { x, y, width, height } = node.geometry;
+export function localGeometry(node, parent = null) {
+  if (!parent) {
+    return node.geometry;
+  }
+  return {
+    x: node.geometry.x - parent.geometry.x,
+    y: node.geometry.y - parent.geometry.y,
+    width: node.geometry.width,
+    height: node.geometry.height
+  };
+}
+
+export function geometryDeclarations(node, parent = null) {
+  const { x, y, width, height } = localGeometry(node, parent);
   return [
     'position: absolute;',
     `left: ${px(x)};`,
@@ -75,8 +101,8 @@ export function geometryDeclarations(node) {
   ];
 }
 
-export function visualDeclarations(node) {
-  const declarations = [...geometryDeclarations(node)];
+export function visualDeclarations(node, parent = null) {
+  const declarations = [...geometryDeclarations(node, parent)];
   const fill = firstFill(node);
   if (fill) {
     declarations.push(`background: ${fill};`);
@@ -100,9 +126,9 @@ export function visualDeclarations(node) {
   return declarations;
 }
 
-export function replacementAssetDeclarations(node) {
+export function replacementAssetDeclarations(node, parent = null) {
   const declarations = [
-    ...geometryDeclarations(node),
+    ...geometryDeclarations(node, parent),
     'object-fit: cover;',
     'object-position: center;'
   ];
@@ -116,9 +142,9 @@ export function replacementAssetDeclarations(node) {
   return declarations;
 }
 
-export function textDeclarations(node) {
+export function textDeclarations(node, parent = null) {
   const text = node.text ?? {};
-  const declarations = [...visualDeclarations(node), 'overflow: hidden;'];
+  const declarations = [...visualDeclarations(node, parent), 'overflow: hidden;'];
   if (text.fontFamily) {
     declarations.push(`font-family: ${JSON.stringify(text.fontFamily)};`);
   }
@@ -142,10 +168,10 @@ export function textDeclarations(node) {
   return declarations;
 }
 
-export function nodeCss(node) {
+export function nodeCss(node, parent = null) {
   const declarations = node.asset?.replacement
-    ? replacementAssetDeclarations(node)
-    : node.text ? textDeclarations(node) : visualDeclarations(node);
+    ? replacementAssetDeclarations(node, parent)
+    : node.text ? textDeclarations(node, parent) : visualDeclarations(node, parent);
   return cssBlock(`.${className(node)}`, declarations);
 }
 

@@ -626,6 +626,17 @@
   `previewMode: "structured"`, kept `fidelitySummary.totalDiagnostics: 0`, and
   produced nested mask content where child nodes are contained under their
   original group instead of being flattened as mask siblings.
+- Latest structured codegen verification: `node --test tests/codegen.test.js
+  tests/react-codegen.test.js tests/vue-codegen.test.js --test-name-pattern
+  "nested DOM|parent-relative"` first failed because HTML, React, and Vue
+  absolute-profile output flattened `layoutTree` descendants under the page
+  root and emitted root-absolute child CSS. It passed after codegen started
+  rendering the same nested `layoutTree` structure and computing CSS geometry
+  relative to each generated node's parent. Real command `node src/cli.js
+  generate docs/公司app.sketch --target vue --profile default --artboard-name
+  首页备份 --out /private/tmp/pixelrosetta-structured-codegen-company-vue`
+  produced `App.vue` where the first content group contains its child image
+  node and nested child CSS is parent-relative.
 
 ---
 
@@ -3822,6 +3833,62 @@ portable package output, and package scripts. Installer, packager, and plugin
 command script passed syntax checks. No live Sketch UI automation was run in
 tests; runtime validation still requires opening Sketch and invoking the
 installed menu command.
+
+---
+
+### Task 28 [P0]: Structured Absolute Codegen From LayoutTree
+
+**Purpose:** Keep generated HTML/React/Vue absolute-profile code aligned with
+`preview.html`: one `layoutTree` should drive both visual evidence and handoff
+code, with `position:absolute` used as parent-relative design coordinates rather
+than a flat page-root layout.
+
+- [x] **Step 1: Add failing codegen structure tests**
+
+Coverage:
+
+- `generateHtmlUi()` must nest child DOM inside its parent node;
+- `generateReactUi()` absolute profile must nest child JSX inside its parent
+  node;
+- `generateVueUi()` absolute profile must nest child template nodes inside
+  their parent node;
+- generated CSS for nested child nodes must use parent-relative coordinates.
+
+- [x] **Step 2: Implement shared parent-relative codegen geometry**
+
+Implementation:
+
+- add a shared `renderableNodeEntries(node, parent)` traversal;
+- keep replacement assets as leaves;
+- skip hidden and mask marker nodes during codegen traversal;
+- make shared CSS declaration helpers accept an optional parent and subtract
+  parent geometry before emitting `left`/`top`.
+
+- [x] **Step 3: Render HTML/React/Vue from the structured tree**
+
+Implementation:
+
+- HTML codegen now recursively renders visible `layoutTree` children;
+- React absolute profile now recursively renders visible `layoutTree` children;
+- React component profile uses root children as component entry points while
+  preserving nested contents inside each component;
+- Vue absolute profile now recursively renders visible `layoutTree` children;
+- Vue component-binding mode keeps its existing declarative binding path.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/codegen.test.js tests/react-codegen.test.js tests/vue-codegen.test.js --test-name-pattern "nested DOM|parent-relative"
+node --check src/codegen/shared.js
+node --check src/codegen/html.js
+node --check src/codegen/react.js
+node --check src/codegen/vue.js
+```
+
+Observed: the new tests first failed with flat sibling output, then passed after
+the codegen traversal became structured and parent-relative.
 
 ---
 

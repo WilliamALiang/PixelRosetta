@@ -43,6 +43,37 @@ function textNode(id, x, y, width, height, text) {
   };
 }
 
+function nestedSpec() {
+  return {
+    metadata: { page: { name: 'Nested Vue Codegen' } },
+    assets: [],
+    diagnostics: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [{
+        id: 'card',
+        sourceLayerIds: ['card'],
+        type: 'group',
+        geometry: { x: 24, y: 80, width: 327, height: 120 },
+        styles: { fills: ['#ffffff'], radius: 12 },
+        children: [{
+          id: 'card-title',
+          sourceLayerIds: ['card-title'],
+          type: 'text',
+          geometry: { x: 40, y: 104, width: 160, height: 24 },
+          styles: { fills: ['#111827'] },
+          text: { content: 'Account', fontSize: 16 },
+          children: []
+        }]
+      }]
+    }
+  };
+}
+
 test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-codegen-'));
   const spec = await exportPageSpec(fixturePath.pathname, {
@@ -73,6 +104,16 @@ test('generateVueUi writes source-traceable Vue SFC artifacts', async () => {
   assert.deepEqual(report.diagnostics, []);
   assert.equal(report.responsiveCss.enabled, false);
   assert.equal(app.match(/flex-direction:/g), null);
+});
+
+test('generateVueUi absolute profile preserves nested DOM and parent-relative CSS', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-structured-'));
+
+  const result = await generateVueUi(nestedSpec(), { outDir });
+  const app = await readFile(filePath(result, 'App.vue'), 'utf8');
+
+  assert.match(app, /data-source-id="card"[\s\S]*data-source-id="card-title"[\s\S]*<\/div>\s*<\/div>/);
+  assert.match(app, /\.pr-card-title \{[\s\S]*left: 16px;[\s\S]*top: 24px;/);
 });
 
 test('generateVueUi reports oversized bitmap assets without mutating output', async () => {

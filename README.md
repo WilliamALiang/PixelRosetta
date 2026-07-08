@@ -447,8 +447,12 @@ repairs.
 
 `generate_ui_code` and the `generate` CLI command create source-traceable code
 artifacts from Agent Page Spec. Targets currently include `html`, `react`, and
-`vue`. All targets preserve source ids for generated nodes. Code generation
-consumes Page Spec output; it does not read Sketch internals directly.
+`vue`. All targets preserve source ids for generated nodes. Absolute-profile
+HTML, React, and Vue output preserves the Page Spec `layoutTree` as nested DOM
+and uses parent-relative absolute CSS coordinates, matching the structured
+preview boundary instead of flattening every layer under the page root. Code
+generation consumes Page Spec output; it does not read Sketch internals
+directly.
 
 `convert_design_to_code` and the `convert` CLI command provide a one-shot agent
 handoff: they export `page-spec.json`, `diagnostics.json`, and target code

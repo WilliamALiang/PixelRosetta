@@ -27,6 +27,37 @@ function filePath(result, suffix) {
   return result.files.find((file) => file.path.endsWith(suffix))?.path;
 }
 
+function nestedSpec() {
+  return {
+    metadata: { page: { name: 'Nested React Codegen' } },
+    assets: [],
+    diagnostics: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [{
+        id: 'card',
+        sourceLayerIds: ['card'],
+        type: 'group',
+        geometry: { x: 24, y: 80, width: 327, height: 120 },
+        styles: { fills: ['#ffffff'], radius: 12 },
+        children: [{
+          id: 'card-title',
+          sourceLayerIds: ['card-title'],
+          type: 'text',
+          geometry: { x: 40, y: 104, width: 160, height: 24 },
+          styles: { fills: ['#111827'] },
+          text: { content: 'Account', fontSize: 16 },
+          children: []
+        }]
+      }]
+    }
+  };
+}
+
 test('generateReactUi writes source-traceable React artifacts', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-react-helper-'));
   const spec = await exportPageSpec(fixturePath.pathname, { assetOutDir: outDir });
@@ -42,6 +73,17 @@ test('generateReactUi writes source-traceable React artifacts', async () => {
   assert.match(appCode, /data-source-id=/);
   assert.match(appCode, /PixelRosetta/);
   assert.match(css, /position: absolute/);
+});
+
+test('generateReactUi preserves nested DOM and parent-relative CSS', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-react-structured-'));
+
+  const result = await generateReactUi(nestedSpec(), { outDir });
+  const appCode = await readFile(filePath(result, 'App.jsx'), 'utf8');
+  const css = await readFile(filePath(result, 'styles.css'), 'utf8');
+
+  assert.match(appCode, /data-source-id="card"[\s\S]*data-source-id="card-title"[\s\S]*<\/div>\s*<\/div>/);
+  assert.match(css, /\.pr-card-title \{[\s\S]*left: 16px;[\s\S]*top: 24px;/);
 });
 
 test('CLI generate supports React target', async () => {
