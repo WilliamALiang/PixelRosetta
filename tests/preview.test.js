@@ -301,6 +301,39 @@ test('renderHtmlPreview does not restyle replacement asset images', () => {
   assert.doesNotMatch(html, /data-source="hidden-child"/);
 });
 
+test('renderHtmlPreview does not double-rotate native replacement asset images', () => {
+  const html = renderHtmlPreview({
+    metadata: { page: { width: 100, height: 100 } },
+    assets: [{ id: 'asset-native-gradient', path: 'assets/native/gradient.png', type: 'image' }],
+    layoutTree: {
+      id: 'root',
+      name: 'Root',
+      type: 'artboard',
+      geometry: { x: 0, y: 0, width: 100, height: 100 },
+      children: [
+        {
+          id: 'native-gradient',
+          name: 'Native Gradient',
+          type: 'shape',
+          sourceLayerIds: ['native-gradient'],
+          geometry: { x: 0, y: 0, width: 100, height: 100 },
+          rotation: 180,
+          asset: {
+            id: 'asset-native-gradient',
+            path: 'assets/native/gradient.png',
+            replacement: true,
+            nativeExport: true
+          },
+          children: []
+        }
+      ]
+    }
+  });
+
+  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="native-gradient"/);
+  assert.doesNotMatch(html, /data-source="native-gradient"[^>]*transform:rotate\(180deg\)/);
+});
+
 test('renderHtmlPreview clips masked Sketch bitmap groups', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-mask-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');

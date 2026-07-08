@@ -580,6 +580,16 @@
   `referenceArtboardPath`, emitted empty diagnostics, wrote a native 375x1308
   `reference-artboard.png`, kept `nativeAssetCount: 43`, and had no `<svg>`
   occurrences in `preview.html`; `npm test` PASS with 544/544 tests.
+- Latest native replacement transform verification: `node --test
+  tests/preview.test.js --test-name-pattern "double-rotate native|does not
+  restyle replacement|renders Sketch layer rotation"` first failed because a
+  native replacement PNG still received the original Sketch CSS rotation, then
+  passed after keeping transforms only for non-native replacement images. Real
+  Sketch preview for `docs/公司app.sketch` / `首页备份` wrote
+  `/private/tmp/pixelrosetta-native-transform-check`, emitted five
+  `designExport.emptyRaster` warnings, kept the native background image without
+  `transform:rotate(180deg)`, and produced a browser screenshot with the top
+  blue background direction restored.
 
 ---
 
@@ -3591,6 +3601,57 @@ showed the blue banner again. The local `sketchtool export artboards`
 as a diagnostic artifact but not a trustworthy Lanhu-equivalent ground truth for
 this specific design. `node --check` for the touched source files,
 `git diff --check`, and full `npm test` PASS with 551/551 tests.
+
+---
+
+### Task 25 [P0]: Avoid Double Transform On Native Replacement Assets
+
+**Purpose:** Native PNGs exported by Sketch/sketchtool are already rendered in
+their final visual orientation. When PixelRosetta replaces a DOM subtree with
+that native image, reapplying the original Sketch layer transform in CSS can
+rotate or flip the already-baked pixels a second time. This caused the
+`公司app.sketch` top background layer to be visually reversed in preview even
+though the native PNG itself was correct.
+
+- [x] **Step 1: Add failing preview test**
+
+Coverage:
+
+- a replacement image with `asset.nativeExport: true` and `rotation: 180` does
+  not emit `transform:rotate(180deg)` in generated preview HTML;
+- existing non-native replacement image and Sketch layer rotation behavior stays
+  covered by the same focused test run.
+
+- [x] **Step 2: Keep transforms off baked native PNGs**
+
+Implementation:
+
+- `replacementImageStyle()` still emits parent-relative geometry, opacity, and
+  image fitting for native replacement assets;
+- CSS transform styles are skipped only when `node.asset.nativeExport === true`;
+- generated/vector replacement images keep the existing transform behavior
+  because their pixels are not guaranteed to be pre-baked by a native design
+  renderer.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --test tests/preview.test.js --test-name-pattern "double-rotate native|does not restyle replacement|renders Sketch layer rotation"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-native-transform-check
+rg -n "766FE8F6|transform:rotate" /private/tmp/pixelrosetta-native-transform-check/preview.html
+node src/cli.js screenshot /private/tmp/pixelrosetta-native-transform-check/preview.html --out /private/tmp/pixelrosetta-native-transform-check/screenshot --width 375 --height 1308
+```
+
+Observed: the focused test first failed because the native replacement image
+still included `transform:rotate(180deg)`, then passed. The real Sketch preview
+emitted five `designExport.emptyRaster` warnings for transparent native exports,
+kept `766FE8F6-A17D-4DC9-AF4F-4F16E7027D97` as a native image without a CSS
+rotation, and the generated screenshot showed the top background direction
+restored. Remaining differences against Lanhu-style output are separate
+resource/image fidelity and structure-recognition work, not this double
+transform boundary.
 
 ---
 

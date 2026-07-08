@@ -143,7 +143,9 @@ function visualStyle(node, parent = null) {
 
 function replacementImageStyle(node, parent = null) {
   const styles = [geometryStyle(node, parent), `opacity:${node.opacity ?? 1};`];
-  styles.push(...transformStyles(node));
+  if (node.asset?.nativeExport !== true) {
+    styles.push(...transformStyles(node));
+  }
   return styles.filter(Boolean).join('');
 }
 
