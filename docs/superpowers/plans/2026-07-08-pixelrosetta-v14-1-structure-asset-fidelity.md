@@ -258,6 +258,27 @@
   occurrences in `preview.html`, 64 generated PNG files under
   `assets/generated`, 56 rendered `<img>` nodes, 9 `pr-mask-group` nodes,
   `resourceBindings.renderVector: 0`, and `resourceBindings.unavailable: 0`.
+- Latest vector-path stroke-geometry verification: `node --test
+  tests/sketch.test.js --test-name-pattern
+  "curved vector path commands|counter-clockwise curved"` first failed because
+  counter-clockwise Sketch paths used the wrong `curveFrom`/`curveTo` control
+  direction, then passed after selecting controls by signed path area and
+  tolerating missing handle values. `node --test
+  tests/vector-rasterization.test.js --test-name-pattern
+  "pixel space|stroke-only"` first failed because normalized `0..1` Sketch path
+  coordinates were scaled with SVG `transform`, which also scaled
+  `stroke-width` and turned small line icons into filled-looking black blocks;
+  it then passed after emitting pixel-space path coordinates and `fill="none"`
+  for stroke-only closed paths before PNG generation. `node --test
+  tests/preview.test.js --test-name-pattern
+  "screen pixels|falls back to stroked|falls back to SVG for curved"` first
+  failed because DOM fallback SVG paths lacked `vector-effect`, then passed
+  after adding `vector-effect="non-scaling-stroke"`. Full `npm test` PASS with
+  532/532 tests. Real smoke `node scripts/smoke-real-sketch.mjs` PASS for
+  `docs/公司app.sketch` / `首页备份` with `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.unavailable: 0`,
+  `resourceBindingsSummary.renderVector: 0`, `assetCount: 74`, and
+  `vueGenerationSummary.appAssetImageCount: 51`.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-mask-safe-check`, emitted empty diagnostics, and
   produced image-slice output for safe small page-local vector/shape groups
@@ -342,6 +363,11 @@
   translates Sketch inner shadows into internal SVG inset-shadow filter
   primitives, preserving inner-shadow vector/image-slice output while keeping
   the public preview free of generated SVG nodes.
+- Completed and test-backed in this continuation: vector raster fallback now
+  keeps Sketch path strokes in pixel space by expanding normalized path
+  coordinates before rasterization, uses `fill="none"` for stroke-only closed
+  paths, preserves counter-clockwise curved path handles, and keeps DOM fallback
+  SVG strokes non-scaling.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
