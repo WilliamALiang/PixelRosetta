@@ -495,17 +495,23 @@ function normalizeRasterBytes(result) {
   return null;
 }
 
-async function generatedRasterAssetForMatch(binding, match, provider) {
+async function generatedRasterAssetForLayer({
+  layer,
+  layerId,
+  sourceLayerIds,
+  provider,
+  resourceArtboardId = null
+}) {
   if (!vectorRasterizerAvailable(provider)) {
     return null;
   }
 
   const bytes = normalizeRasterBytes(await provider.rasterize({
-    resourceLayer: match.node,
-    resourceLayerId: match.resourceLayerId,
-    resourceArtboardId: match.resourceArtboardId,
-    width: match.geometry?.width,
-    height: match.geometry?.height
+    resourceLayer: layer,
+    resourceLayerId: layerId,
+    resourceArtboardId,
+    width: layer.geometry?.width,
+    height: layer.geometry?.height
   }));
   if (!bytes) {
     return null;
@@ -513,16 +519,26 @@ async function generatedRasterAssetForMatch(binding, match, provider) {
 
   const hash = createHash('sha1').update(bytes).digest('hex');
   return {
-    id: `asset-generated-${match.resourceLayerId}`,
+    id: `asset-generated-${layerId}`,
     type: 'image',
-    path: generatedRasterAssetPath(match.resourceLayerId),
-    width: match.geometry?.width,
-    height: match.geometry?.height,
+    path: generatedRasterAssetPath(layerId),
+    width: layer.geometry?.width,
+    height: layer.geometry?.height,
     hash,
-    sourceLayerIds: [binding.pageLayerId, match.resourceLayerId],
+    sourceLayerIds,
     generated: true,
     bytes
   };
+}
+
+async function generatedRasterAssetForMatch(binding, match, provider) {
+  return generatedRasterAssetForLayer({
+    layer: match.node,
+    layerId: match.resourceLayerId,
+    sourceLayerIds: [binding.pageLayerId, match.resourceLayerId],
+    provider,
+    resourceArtboardId: match.resourceArtboardId
+  });
 }
 
 function geometryWithinVectorRasterBounds(geometry = {}, options = {}) {
@@ -583,6 +599,13 @@ function isStructuredCompositeNode(node = {}) {
 
 function isDirectVectorPrimitive(node = {}) {
   return node.type === 'shape' || Boolean(node.shape || node.path);
+}
+
+function hasVectorPathNode(node = {}) {
+  if (node.path?.type === 'path') {
+    return true;
+  }
+  return (node.children ?? []).some((child) => hasVectorPathNode(child));
 }
 
 function hasGenericVectorRasterName(node = {}) {
@@ -711,6 +734,66 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
   return matches;
 }
 
+function collectPageVectorRasterNodes(node, nodes = [], isRoot = true) {
+  if (!node || node.visible === false || node.type === 'slice') {
+    return nodes;
+  }
+  if (!isRoot) {
+    nodes.push(node);
+  }
+  if (node.asset?.replacement) {
+    return nodes;
+  }
+  for (const child of node.children ?? []) {
+    collectPageVectorRasterNodes(child, nodes, false);
+  }
+  return nodes;
+}
+
+function shouldRasterizePageVectorNode(node, options = {}) {
+  return !node.asset &&
+    hasVectorPathNode(node) &&
+    geometryWithinVectorRasterBounds(node.geometry, options) &&
+    isSafeVectorResourceForRasterization(node);
+}
+
+async function rasterizePageVectorAssets(layoutTree, assets = [], options = {}) {
+  if (!options.assetOutDir || !vectorRasterizerAvailable(options.vectorRasterizer)) {
+    return [];
+  }
+
+  const generated = [];
+  const maxGeneratedVectorAssets = options.maxGeneratedVectorAssets ?? DEFAULT_MAX_GENERATED_VECTOR_ASSETS;
+  let generatedCount = assets.filter((asset) => asset.generated === true).length;
+  for (const node of collectPageVectorRasterNodes(layoutTree)) {
+    if (generatedCount >= maxGeneratedVectorAssets) {
+      break;
+    }
+    if (!shouldRasterizePageVectorNode(node, options)) {
+      continue;
+    }
+    const pageLayerId = node.sourceLayerIds?.[0] ?? node.id;
+    const generatedAsset = await generatedRasterAssetForLayer({
+      layer: node,
+      layerId: pageLayerId,
+      sourceLayerIds: [pageLayerId],
+      provider: options.vectorRasterizer
+    });
+    if (!generatedAsset) {
+      continue;
+    }
+    assets.push(generatedAsset);
+    generated.push(generatedAsset);
+    generatedCount += 1;
+    node.asset = {
+      ...publicAsset(generatedAsset),
+      replacement: true,
+      sourceLayerIds: [pageLayerId]
+    };
+  }
+  return generated;
+}
+
 function safeRelativeAssetPath(assetPath) {
   return String(assetPath)
     .split(/[\\/]/)
@@ -791,6 +874,12 @@ export async function exportPageSpec(filePath, options = {}) {
   const layoutTree = toLayoutNode(design.root);
   const vectorRasterizer = options.vectorRasterizer ?? await loadDefaultVectorRasterizer();
   const resourceBindings = await bindResourceAssets(layoutTree, design.resourceRoots, design.assets, {
+    vectorRasterizer,
+    maxGeneratedVectorAssets: options.maxGeneratedVectorAssets,
+    maxVectorRasterDimension: options.maxVectorRasterDimension
+  });
+  await rasterizePageVectorAssets(layoutTree, design.assets, {
+    assetOutDir: options.assetOutDir,
     vectorRasterizer,
     maxGeneratedVectorAssets: options.maxGeneratedVectorAssets,
     maxVectorRasterDimension: options.maxVectorRasterDimension

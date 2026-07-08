@@ -160,6 +160,13 @@
   `resourceBindingsSummary.renderVector: 0`, and
   `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
   PASS with 518/518 tests.
+- Latest page-vector image-output verification: `node --test
+  tests/preview.test.js tests/sketch.test.js tests/vector-rasterization.test.js`
+  PASS with 104/104 tests; `node scripts/smoke-real-sketch.mjs` PASS with
+  `assetCount: 71`, `compositionPlanSummary.designAssetCount: 31`,
+  `resourceBindingsSummary.renderVector: 0`,
+  `resourceBindingsSummary.unavailable: 0`, and no `<svg>` occurrences in the
+  generated `preview.html`; `npm test` PASS with 519/519 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -200,6 +207,10 @@
   of public `render-vector` bindings; structured composite parent nodes remain
   structured DOM while their safe vector icon descendants can bind to generated
   image assets.
+- Completed and test-backed in this continuation: standalone page path-vector
+  nodes now rasterize to generated PNG/image assets when an asset output
+  directory and vector rasterizer are available; SVG remains only the fallback
+  preview path when no raster asset can be generated.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned

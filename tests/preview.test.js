@@ -45,6 +45,19 @@ import {
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 
+function findLayoutNodeBySourceLayerId(node, sourceLayerId) {
+  if (node.sourceLayerIds?.includes(sourceLayerId)) {
+    return node;
+  }
+  for (const child of node.children ?? []) {
+    const match = findLayoutNodeBySourceLayerId(child, sourceLayerId);
+    if (match) {
+      return match;
+    }
+  }
+  return null;
+}
+
 test('renderHtmlPreview turns Page Spec layout facts into visible absolute HTML', async () => {
   const spec = await exportPageSpec(fixturePath, { adapter: 'html' });
   const html = renderHtmlPreview(spec);
@@ -457,7 +470,7 @@ test('renderHtmlPreview renders Sketch vector paths as clip-path polygons', asyn
   assert.match(html, /clip-path:polygon\(50% 0%,100% 100%,0% 100%\)/);
 });
 
-test('renderHtmlPreview renders Sketch open vector paths as stroked SVG paths', async () => {
+test('renderHtmlPreview falls back to stroked SVG paths when no raster asset exists', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-open-path-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');
   await writeFile(sketchPath, sketchArchiveWithOpenLinePath());
@@ -469,7 +482,38 @@ test('renderHtmlPreview renders Sketch open vector paths as stroked SVG paths', 
   assert.match(html, /<path d="M 0 0.5 L 1 0.5" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/);
 });
 
-test('renderHtmlPreview renders Sketch vector dash patterns as SVG stroke dasharray', () => {
+test('exportPageSpec rasterizes standalone page vector paths as generated image assets', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-page-vector-image-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOpenLinePath());
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    assetOutDir: sketchDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        calls.push(input);
+        return { bytes: SKETCH_BITMAP_PNG, contentType: 'image/png' };
+      }
+    }
+  });
+  const html = renderHtmlPreview(spec);
+  const vectorNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'open-line-path');
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'open-line-path');
+  assert.equal(vectorNode.asset.generated, true);
+  assert.equal(vectorNode.asset.replacement, true);
+  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="open-line-path"/);
+  assert.match(html, /src="assets\/generated\/open-line-path\.png"/);
+  assert.doesNotMatch(html, /<svg class="pr-node pr-shape"[^>]*data-source="open-line-path"/);
+  assert.deepEqual(await readFile(join(sketchDir, vectorNode.asset.path)), SKETCH_BITMAP_PNG);
+});
+
+test('renderHtmlPreview falls back to SVG stroke dasharray when no raster asset exists', () => {
   const html = renderHtmlPreview({
     metadata: { page: { name: 'Dashed Vector Preview' } },
     assets: [],
@@ -507,7 +551,7 @@ test('renderHtmlPreview renders Sketch vector dash patterns as SVG stroke dashar
   assert.match(html, /stroke-dasharray="6 3"/);
 });
 
-test('renderHtmlPreview renders Sketch curved vector paths as SVG paths', async () => {
+test('renderHtmlPreview falls back to SVG for curved vector paths when no raster asset exists', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-curved-path-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');
   await writeFile(sketchPath, sketchArchiveWithCurvedPathShape());
