@@ -734,22 +734,6 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
   return matches;
 }
 
-function collectPageVectorRasterNodes(node, nodes = [], isRoot = true) {
-  if (!node || node.visible === false || node.type === 'slice') {
-    return nodes;
-  }
-  if (!isRoot) {
-    nodes.push(node);
-  }
-  if (node.asset?.replacement) {
-    return nodes;
-  }
-  for (const child of node.children ?? []) {
-    collectPageVectorRasterNodes(child, nodes, false);
-  }
-  return nodes;
-}
-
 function shouldRasterizePageVectorNode(node, options = {}) {
   return !node.asset &&
     hasVectorPathNode(node) &&
@@ -757,21 +741,12 @@ function shouldRasterizePageVectorNode(node, options = {}) {
     isSafeVectorResourceForRasterization(node);
 }
 
-async function rasterizePageVectorAssets(layoutTree, assets = [], options = {}) {
-  if (!options.assetOutDir || !vectorRasterizerAvailable(options.vectorRasterizer)) {
-    return [];
+async function rasterizePageVectorNode(node, assets, options, state, isRoot = false) {
+  if (!node || node.visible === false || node.type === 'slice' || state.generatedCount >= state.maxGeneratedVectorAssets) {
+    return;
   }
 
-  const generated = [];
-  const maxGeneratedVectorAssets = options.maxGeneratedVectorAssets ?? DEFAULT_MAX_GENERATED_VECTOR_ASSETS;
-  let generatedCount = assets.filter((asset) => asset.generated === true).length;
-  for (const node of collectPageVectorRasterNodes(layoutTree)) {
-    if (generatedCount >= maxGeneratedVectorAssets) {
-      break;
-    }
-    if (!shouldRasterizePageVectorNode(node, options)) {
-      continue;
-    }
+  if (!isRoot && shouldRasterizePageVectorNode(node, options)) {
     const pageLayerId = node.sourceLayerIds?.[0] ?? node.id;
     const generatedAsset = await generatedRasterAssetForLayer({
       layer: node,
@@ -779,19 +754,41 @@ async function rasterizePageVectorAssets(layoutTree, assets = [], options = {}) 
       sourceLayerIds: [pageLayerId],
       provider: options.vectorRasterizer
     });
-    if (!generatedAsset) {
-      continue;
+    if (generatedAsset) {
+      assets.push(generatedAsset);
+      state.generated.push(generatedAsset);
+      state.generatedCount += 1;
+      node.asset = {
+        ...publicAsset(generatedAsset),
+        replacement: true,
+        sourceLayerIds: [pageLayerId]
+      };
+      return;
     }
-    assets.push(generatedAsset);
-    generated.push(generatedAsset);
-    generatedCount += 1;
-    node.asset = {
-      ...publicAsset(generatedAsset),
-      replacement: true,
-      sourceLayerIds: [pageLayerId]
-    };
   }
-  return generated;
+
+  if (node.asset?.replacement) {
+    return;
+  }
+
+  for (const child of node.children ?? []) {
+    await rasterizePageVectorNode(child, assets, options, state);
+  }
+}
+
+async function rasterizePageVectorAssets(layoutTree, assets = [], options = {}) {
+  if (!options.assetOutDir || !vectorRasterizerAvailable(options.vectorRasterizer)) {
+    return [];
+  }
+
+  const maxGeneratedVectorAssets = options.maxGeneratedVectorAssets ?? DEFAULT_MAX_GENERATED_VECTOR_ASSETS;
+  const state = {
+    generated: [],
+    generatedCount: assets.filter((asset) => asset.generated === true).length,
+    maxGeneratedVectorAssets
+  };
+  await rasterizePageVectorNode(layoutTree, assets, options, state, true);
+  return state.generated;
 }
 
 function safeRelativeAssetPath(assetPath) {

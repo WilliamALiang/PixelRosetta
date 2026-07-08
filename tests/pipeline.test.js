@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -8,6 +8,7 @@ import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../src/core/
 import { validatePageSpec } from '../src/schema/validate.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
+const PNG_BYTES = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 function findBySourceId(node, sourceId) {
   if (node.sourceLayerIds?.includes(sourceId)) {
@@ -132,6 +133,75 @@ test('exportPageSpec keeps decorative shape leaves without mapping warnings', as
     diagnostic.code === 'mapping.unmapped' &&
     diagnostic.sourceLayerIds.includes('decorative-shape')
   )), false);
+});
+
+test('exportPageSpec does not duplicate page vector raster assets for replaced descendants', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-vector-dedupe-'));
+  const fixturePath = join(outDir, 'vector-group.json');
+  await writeFile(fixturePath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'vector-group.sketch', digest: 'sha256:vector-group' },
+    page: { id: 'page-vector-group', name: 'Vector Group' },
+    canvas: { width: 120, height: 80 },
+    root: {
+      sourceId: 'artboard-vector-group',
+      type: 'frame',
+      name: 'Vector Group',
+      geometry: { x: 0, y: 0, width: 120, height: 80 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'vector-parent',
+          type: 'group',
+          name: 'Custom Icon',
+          geometry: { x: 16, y: 16, width: 32, height: 16 },
+          children: [
+            {
+              sourceId: 'vector-child-path',
+              type: 'shape',
+              name: 'Custom Icon Path',
+              shape: 'path',
+              geometry: { x: 16, y: 16, width: 32, height: 16 },
+              path: {
+                type: 'path',
+                closed: false,
+                commands: [
+                  { type: 'M', x: 0, y: 0.5 },
+                  { type: 'L', x: 1, y: 0.5 }
+                ]
+              },
+              styles: {
+                borders: [{ color: '#2563eb', width: 2, lineCap: 'round' }]
+              },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+  const calls = [];
+
+  const spec = await exportPageSpec(fixturePath, {
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        calls.push(input);
+        return { bytes: PNG_BYTES, contentType: 'image/png' };
+      }
+    }
+  });
+  const parent = findBySourceId(spec.layoutTree, 'vector-parent');
+  const child = findBySourceId(spec.layoutTree, 'vector-child-path');
+  const generatedAssets = spec.assets.filter((asset) => asset.generated === true);
+
+  assert.deepEqual(calls.map((call) => call.resourceLayerId), ['vector-parent']);
+  assert.equal(generatedAssets.length, 1);
+  assert.equal(parent.asset.path, 'assets/generated/vector-parent.png');
+  assert.equal(child.asset, undefined);
+  assert.deepEqual(await readFile(join(outDir, 'assets/generated/vector-parent.png')), PNG_BYTES);
 });
 
 test('exportPageSpec compacts low-value layout nodes only when requested', async () => {
