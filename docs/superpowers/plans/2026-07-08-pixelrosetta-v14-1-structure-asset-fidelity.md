@@ -28,6 +28,9 @@
 - Latest post-calibration verification: `node --test tests/preview.test.js`
   PASS with 36/36 tests; `node --test tests/dom-fidelity.test.js` PASS with
   3/3 tests; `npm test` PASS with 502/502 tests; `git diff --check HEAD` PASS.
+- Latest fidelity-diagnostics verification: preview/CLI/MCP targeted tests PASS
+  with 82/82 tests; `npm test` PASS with 503/503 tests;
+  `git diff --check HEAD` PASS.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -51,6 +54,15 @@
   image leaves now render with explicit `object-fit:cover` and
   `object-position:center`, and the DOM fidelity matrix records that
   replacement cut assets require both CSS properties.
+- Completed and test-backed in this continuation: preview artifacts, CLI, and
+  MCP now expose `fidelitySummary` and `fidelityDiagnostics` derived from
+  `dom-fidelity-report.json`, so agents cannot mistake an empty import/export
+  `diagnostics` array for full Sketch-to-DOM fidelity.
+- Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
+  `/tmp/pixelrosetta-v14-1-fidelity-diagnostics-preview`; top-level preview
+  output reported `fidelitySummary.totalDiagnostics: 23`,
+  `unsupportedDiagnostics: 23`, and `unsupportedCategories: ["slice-resource"]`
+  while import/export `diagnostics` remained empty.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.

@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { renderFlatDebugPreview, renderHtmlPreview, writeHtmlPreview } from '../src/render/html-preview.js';
+import { writePreviewArtifacts } from '../src/render/preview-artifacts.js';
 import {
   SKETCH_BITMAP_PNG,
   sketchArchiveWithArtboardBackground,
@@ -38,6 +39,7 @@ import {
   sketchArchiveWithSymbolInstance,
   sketchArchiveWithTextDecoration,
   sketchArchiveWithTranslucentGroup,
+  sketchArchiveWithVectorOnlyResource,
   sketchArchiveWithVerticalCenterText
 } from './helpers/sketch-archive.js';
 
@@ -124,6 +126,29 @@ test('writeHtmlPreview can emit a debug-only flat preview beside the structured 
   const debugHtml = await readFile(result.debugFlatPreviewPath, 'utf8');
   assert.match(debugHtml, /data-preview-mode="debug-flat"/);
   assert.equal(debugHtml, renderFlatDebugPreview(spec));
+});
+
+test('writePreviewArtifacts exposes DOM fidelity diagnostics beside preview paths', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-fidelity-diagnostics-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource());
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: sketchDir,
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' }
+  });
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-fidelity-diagnostics-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const domFidelityReport = JSON.parse(await readFile(result.domFidelityReportPath, 'utf8'));
+
+  assert.equal(result.fidelitySummary.totalDiagnostics, 1);
+  assert.equal(result.fidelitySummary.unsupportedDiagnostics, 1);
+  assert.deepEqual(result.fidelitySummary.unsupportedCategories, ['slice-resource']);
+  assert.equal(result.fidelityDiagnostics[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.deepEqual(result.fidelityDiagnostics, domFidelityReport.diagnostics);
 });
 
 test('renderHtmlPreview renders Sketch artboard background color on the canvas', async () => {

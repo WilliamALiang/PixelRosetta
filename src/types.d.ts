@@ -410,6 +410,16 @@ export interface ResourceBindingsReport {
   bindings: ResourceBinding[];
 }
 
+export interface PreviewFidelitySummary {
+  totalDiagnostics: number;
+  unsupportedDiagnostics: number;
+  approximateDiagnostics: number;
+  unsupportedCategories: string[];
+  approximateCategories: string[];
+  coverageStatusCounts: Partial<Record<DomFidelityStatus, number>>;
+  diagnosticStatusCounts: Partial<Record<DomFidelityStatus, number>>;
+}
+
 export interface VectorRasterizerInput {
   resourceLayer?: Record<string, unknown>;
   resourceLayerId?: string;
@@ -524,6 +534,8 @@ export interface WritePreviewArtifactsResult extends WriteHtmlPreviewResult {
   debugFlatPreviewMode?: 'debug-flat';
   domFidelityReportPath: string;
   resourceBindingsReportPath: string;
+  fidelitySummary: PreviewFidelitySummary;
+  fidelityDiagnostics: DomFidelityDiagnostic[];
 }
 
 export interface ValidationOptions {
@@ -1484,6 +1496,7 @@ export function matchResourceCandidates(
 export const FIDELITY_STATUSES: DomFidelityStatus[];
 export const DOM_FIDELITY_MATRIX: DomFidelityMatrixEntry[];
 export function createDomFidelityReport(spec: AgentPageSpec): DomFidelityReport;
+export function summarizeDomFidelityReport(report: DomFidelityReport): PreviewFidelitySummary;
 export function createResourceBindingsReport(spec: AgentPageSpec): ResourceBindingsReport;
 export function renderHtmlPreview(spec: AgentPageSpec): string;
 export function renderFlatDebugPreview(spec: AgentPageSpec): string;

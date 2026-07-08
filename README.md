@@ -225,7 +225,10 @@ diff analysis, source-traceable code generation, and bounded HTML repair.
 MCP or `--debug-flat-preview` through the CLI to also write
 `debug-flat-preview.html`. The main `preview.html` is structured DOM evidence
 and is marked with `data-preview-mode="structured"`; the flat preview is
-debug-only and is marked with `data-preview-mode="debug-flat"`. When the input
+debug-only and is marked with `data-preview-mode="debug-flat"`. Preview command
+results also include `fidelitySummary` and `fidelityDiagnostics`, derived from
+`dom-fidelity-report.json`, so agents can see unsupported or approximate
+Sketch-to-DOM facts even when import/export `diagnostics.json` is empty. When the input
 is a supported binary `.sketch` archive, extractable bitmap images are written
 to `assets/` and referenced from the preview. Hidden layer and group visibility
 is honored, replacement cut assets collapse vector children into image leaves

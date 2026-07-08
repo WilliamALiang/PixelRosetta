@@ -99,6 +99,8 @@ test('preview writes HTML preview artifacts for binary .sketch archives', async 
   assert.equal(output.debugFlatPreviewMode, 'debug-flat');
   assert.equal(output.domFidelityReportPath, join(outDir, 'dom-fidelity-report.json'));
   assert.equal(output.resourceBindingsReportPath, join(outDir, 'resource-bindings-report.json'));
+  assert.equal(output.fidelitySummary.totalDiagnostics, 0);
+  assert.deepEqual(output.fidelityDiagnostics, []);
 
   const html = await readFile(output.previewPath, 'utf8');
   const debugHtml = await readFile(output.debugFlatPreviewPath, 'utf8');

@@ -180,6 +180,8 @@ test('render_ui_preview writes HTML preview artifacts for binary .sketch archive
   assert.equal(result.structuredContent.debugFlatPreviewMode, 'debug-flat');
   assert.equal(result.structuredContent.domFidelityReportPath, join(outDir, 'dom-fidelity-report.json'));
   assert.equal(result.structuredContent.resourceBindingsReportPath, join(outDir, 'resource-bindings-report.json'));
+  assert.equal(result.structuredContent.fidelitySummary.totalDiagnostics, 0);
+  assert.deepEqual(result.structuredContent.fidelityDiagnostics, []);
   const html = await readFile(result.structuredContent.previewPath, 'utf8');
   const debugHtml = await readFile(result.structuredContent.debugFlatPreviewPath, 'utf8');
   const domFidelityReport = JSON.parse(await readFile(result.structuredContent.domFidelityReportPath, 'utf8'));

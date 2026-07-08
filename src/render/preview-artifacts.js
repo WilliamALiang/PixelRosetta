@@ -9,6 +9,35 @@ function countBindings(bindings, decision) {
   return bindings.filter((binding) => binding.decision === decision).length;
 }
 
+function countByStatus(items = []) {
+  return items.reduce((counts, item) => {
+    counts[item.status] = (counts[item.status] ?? 0) + 1;
+    return counts;
+  }, {});
+}
+
+function uniqueCategories(diagnostics = [], status) {
+  return [...new Set(
+    diagnostics
+      .filter((diagnostic) => diagnostic.status === status)
+      .map((diagnostic) => diagnostic.category)
+      .filter(Boolean)
+  )].sort();
+}
+
+export function summarizeDomFidelityReport(report) {
+  const diagnostics = report.diagnostics ?? [];
+  return {
+    totalDiagnostics: diagnostics.length,
+    unsupportedDiagnostics: diagnostics.filter((diagnostic) => diagnostic.status === 'unsupported').length,
+    approximateDiagnostics: diagnostics.filter((diagnostic) => diagnostic.status === 'approximate').length,
+    unsupportedCategories: uniqueCategories(diagnostics, 'unsupported'),
+    approximateCategories: uniqueCategories(diagnostics, 'approximate'),
+    coverageStatusCounts: countByStatus(report.coverage ?? []),
+    diagnosticStatusCounts: countByStatus(diagnostics)
+  };
+}
+
 export function createResourceBindingsReport(spec) {
   const bindings = spec.resourceBindings ?? [];
   return {
@@ -38,9 +67,12 @@ export async function writePreviewArtifacts(spec, outDir, {
   const previewPath = join(outDir, names.preview ?? 'preview.html');
   const domFidelityReportPath = join(outDir, names.domFidelityReport ?? 'dom-fidelity-report.json');
   const resourceBindingsReportPath = join(outDir, names.resourceBindingsReport ?? 'resource-bindings-report.json');
+  const domFidelityReport = createDomFidelityReport(spec);
+  const fidelityDiagnostics = domFidelityReport.diagnostics ?? [];
+  const fidelitySummary = summarizeDomFidelityReport(domFidelityReport);
 
   await writeFile(previewPath, renderHtmlPreview(spec), 'utf8');
-  await writeJsonArtifact(domFidelityReportPath, createDomFidelityReport(spec));
+  await writeJsonArtifact(domFidelityReportPath, domFidelityReport);
   await writeJsonArtifact(resourceBindingsReportPath, createResourceBindingsReport(spec));
 
   if (!includeDebugFlatPreview) {
@@ -48,7 +80,9 @@ export async function writePreviewArtifacts(spec, outDir, {
       previewPath,
       previewMode: 'structured',
       domFidelityReportPath,
-      resourceBindingsReportPath
+      resourceBindingsReportPath,
+      fidelitySummary,
+      fidelityDiagnostics
     };
   }
 
@@ -61,6 +95,8 @@ export async function writePreviewArtifacts(spec, outDir, {
     debugFlatPreviewPath,
     debugFlatPreviewMode: 'debug-flat',
     domFidelityReportPath,
-    resourceBindingsReportPath
+    resourceBindingsReportPath,
+    fidelitySummary,
+    fidelityDiagnostics
   };
 }

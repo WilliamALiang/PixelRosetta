@@ -312,6 +312,10 @@ v14.1 should produce or update these artifacts:
 - `debug-flat-preview.html`: old flat absolute preview, explicitly debug-only.
 - `dom-fidelity-report.json`: per-category DOM/CSS coverage, unsupported
   features, and fallbacks used by structured preview.
+- `fidelitySummary` and `fidelityDiagnostics` in preview CLI/MCP results:
+  compact and detailed views of `dom-fidelity-report.json` diagnostics so agents
+  can see unsupported or approximate DOM fidelity facts without opening every
+  artifact first.
 - `page-spec.json`: unchanged core contract, extended with resource metadata.
 - batch manifests for repeated page exports: one item per generated page
   artboard, with resource artboards linked as assets unless intentionally
