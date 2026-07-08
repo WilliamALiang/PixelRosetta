@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 
 import {
+  AGENT_DECISION_CONTRACT_VERSION,
   COMPOSITION_PLAN_SCHEMA_VERSION,
   createCompositionPlan
 } from '../src/codegen/binding/composition-planner.js';
@@ -247,6 +248,15 @@ test('createCompositionPlan emits agent review guidance for ambiguous structure 
   const review = plan.agentReviewItems.find((item) => item.nodeId === 'service-section');
 
   assert.equal(plan.agentGuidance.processingModel, 'rules-first-agent-review');
+  assert.equal(plan.agentDecisionContract.schemaVersion, AGENT_DECISION_CONTRACT_VERSION);
+  assert.equal(plan.agentDecisionContract.outputKind, 'structured-decision-patch');
+  assert.equal(plan.agentDecisionContract.rendererAuthority, 'rule-compiler-only');
+  assert.ok(plan.agentDecisionContract.allowedActions.includes('override-role'));
+  assert.ok(plan.agentDecisionContract.allowedActions.includes('remap-slots'));
+  assert.ok(plan.agentDecisionContract.requiredFields.includes('evidenceRefs'));
+  assert.ok(plan.agentDecisionContract.immutablePaths.includes('agentReviewItems[].immutableFacts'));
+  assert.ok(plan.agentDecisionContract.prohibitedWrites.includes('dom'));
+  assert.ok(plan.agentDecisionContract.prohibitedWrites.includes('vue-code'));
   assert.ok(plan.agentGuidance.ruleOwned.includes('geometry-and-style-extraction'));
   assert.ok(plan.agentGuidance.agentOwned.includes('container-role-confirmation'));
   assert.ok(plan.summary.agentReviewCount >= 1);
@@ -257,6 +267,8 @@ test('createCompositionPlan emits agent review guidance for ambiguous structure 
   assert.ok(review.agentDecisionSchema.allowedRoles.includes('icon-text'));
   assert.ok(review.agentDecisionSchema.allowedRoles.includes('shortcut'));
   assert.ok(review.agentDecisionSchema.allowedActions.includes('remap-slots'));
+  assert.equal(review.agentDecisionSchema.outputKind, plan.agentDecisionContract.outputKind);
+  assert.deepEqual(review.agentDecisionSchema.requiredFields, plan.agentDecisionContract.requiredFields);
   assert.ok(review.constraints.includes('use-layoutTree-not-debug-flat-preview'));
   assert.ok(review.constraints.includes('preserve-design-asset-leaves'));
   assert.deepEqual(plan.agentGuidance.decisionBoundary.immutableFacts, [
@@ -301,8 +313,11 @@ test('public docs and types mention composition planner', async () => {
 
   assert.match(readme, /createCompositionPlan/);
   assert.match(readme, /pixelrosetta\.composition-plan\.v1/);
+  assert.match(readme, /pixelrosetta\.composition-agent-decision\.v1/);
+  assert.match(readme, /agentDecisionContract/);
   assert.match(readme, /immutableFacts/);
   assert.match(readme, /reviewableDecisions/);
+  assert.match(types, /AGENT_DECISION_CONTRACT_VERSION/);
   assert.match(types, /COMPOSITION_PLAN_SCHEMA_VERSION/);
   assert.match(types, /createCompositionPlan/);
 });

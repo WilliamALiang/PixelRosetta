@@ -761,6 +761,14 @@ covering geometry, styles, text content, asset bindings, source layer ids,
 visibility, paint order, and child order, plus `reviewableDecisions` for bounded
 role, component, slot, and theme-strategy review. Agents must not mutate
 `immutableFacts` when choosing components or slots.
+The same report now includes `agentDecisionContract` with schema
+`pixelrosetta.composition-agent-decision.v1`. Agents may return only a
+`structured-decision-patch` for bounded actions such as confirming a rule
+decision, overriding a role, selecting a component, remapping slots, or keeping a
+DOM fallback. They must provide evidence references and must not write DOM,
+HTML, Vue code, target-project files, `sourceLayerIds`, or `immutableFacts`;
+PixelRosetta's rule compiler remains the only authority that validates the patch
+and generates final DOM/Vue output.
 
 v12.4 adds a theme-first compiler report for project-aware Vue generation.
 `theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and
@@ -890,13 +898,14 @@ under `/tmp/pixelrosetta-real-sketch-smoke-*`: `page-spec.json`,
 `debug-flat-preview.html`, `dom-fidelity-report.json`, and
 `resource-bindings-report.json`. It also writes
 `composition-plan-report.json` and fails if the plan omits the
-rules-first/agent-review decision boundary, `immutableFacts`, or
-`reviewableDecisions`; it also requires non-empty design-asset, slot, text,
-child-order, asset-binding, and slot-candidate coverage in the generated
-composition plan. The smoke also runs Vue component-profile generation from the
-same Page Spec and fails if `App.vue`, `generation-report.json`, or
-`component-bindings-report.json` is missing, if Vue generation reports
-diagnostics, or if replacement design assets are not preserved as image leaves.
+rules-first/agent-review decision boundary, `agentDecisionContract`,
+`immutableFacts`, or `reviewableDecisions`; it also requires non-empty
+design-asset, slot, text, child-order, asset-binding, and slot-candidate
+coverage in the generated composition plan. The smoke also runs Vue
+component-profile generation from the same Page Spec and fails if `App.vue`,
+`generation-report.json`, or `component-bindings-report.json` is missing, if Vue
+generation reports diagnostics, or if replacement design assets are not
+preserved as image leaves.
 When the fixture contains the high-signal `首页备份` artboard, the smoke targets
 it explicitly and fails on unsupported or approximate fidelity diagnostics, or
 on unavailable resource bindings. If the file is absent, the command prints a

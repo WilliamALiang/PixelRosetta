@@ -1475,6 +1475,7 @@ export const ADAPTER_REGISTRY_SUMMARY_SCHEMA_VERSION: 'pixelrosetta.adapter-regi
 export const ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION: 'pixelrosetta.adapter-conformance.v1';
 export const ADAPTER_AUTHORING_KIT_SCHEMA_VERSION: 'pixelrosetta.adapter-authoring-kit.v1';
 export const COMPOSITION_PLAN_SCHEMA_VERSION: 'pixelrosetta.composition-plan.v1';
+export const AGENT_DECISION_CONTRACT_VERSION: 'pixelrosetta.composition-agent-decision.v1';
 export const RESPONSIVE_LAYOUT_SCHEMA_VERSION: 'pixelrosetta.responsive-layout.v1';
 export const RESPONSIVE_CSS_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-css.v1';
 export const RESPONSIVE_BREAKPOINT_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-breakpoints.v1';

@@ -149,6 +149,22 @@ if (!Array.isArray(compositionPlan.agentGuidance?.decisionBoundary?.reviewableDe
   throw new Error('real Sketch smoke expected composition plan reviewable decision boundary');
 }
 
+if (compositionPlan.agentDecisionContract?.schemaVersion !== 'pixelrosetta.composition-agent-decision.v1') {
+  throw new Error('real Sketch smoke expected composition plan agent decision contract schema');
+}
+
+if (compositionPlan.agentDecisionContract?.outputKind !== 'structured-decision-patch') {
+  throw new Error('real Sketch smoke expected agent decisions to be structured-decision-patch output');
+}
+
+if (compositionPlan.agentDecisionContract?.rendererAuthority !== 'rule-compiler-only') {
+  throw new Error('real Sketch smoke expected rule compiler to remain rendererAuthority');
+}
+
+if (!compositionPlan.agentDecisionContract?.prohibitedWrites?.includes('vue-code')) {
+  throw new Error('real Sketch smoke expected agent decision contract to prohibit direct Vue code writes');
+}
+
 if ((compositionPlan.agentReviewItems?.length ?? 0) === 0) {
   throw new Error('real Sketch smoke expected at least one agent review item for the selected page');
 }
@@ -222,6 +238,7 @@ console.log(JSON.stringify({
   selectedArtboardName,
   preview,
   compositionPlanSummary: compositionPlan.summary,
+  agentDecisionContract: compositionPlan.agentDecisionContract,
   compositionPlanFactSummary,
   vueGenerationSummary,
   assetCount: spec.assets.length,

@@ -58,6 +58,17 @@
   scripts/smoke-real-sketch.mjs` now selects `selectedArtboardName: "首页备份"`
   when present and fails on unsupported/approximate fidelity diagnostics or
   unavailable resource bindings.
+- Latest agent-decision-contract verification: `node --test
+  tests/composition-planner.test.js` PASS with 7/7 tests; `node --test
+  tests/quality.test.js` PASS with 50/50 tests; `node
+  scripts/smoke-real-sketch.mjs` PASS with
+  `agentDecisionContract.schemaVersion:
+  "pixelrosetta.composition-agent-decision.v1"`,
+  `outputKind: "structured-decision-patch"`,
+  `rendererAuthority: "rule-compiler-only"`,
+  `fidelitySummary.totalDiagnostics: 0`, and
+  `vueGenerationSummary.appAssetImageCount: 24`; `npm test` PASS with 511/511
+  tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -79,6 +90,11 @@
   style facts, masks, assets, coordinates, and renderer output stay deterministic;
   an agent/model may review semantic grouping, component intent, slot fit,
   naming, and ambiguous decisions only through auditable structured artifacts.
+- Completed and test-backed in this continuation: composition plans now include
+  `agentDecisionContract` (`pixelrosetta.composition-agent-decision.v1`) so
+  agents can only return structured decision patches with evidence refs; direct
+  DOM/HTML/Vue/project-file writes remain prohibited and final rendering stays
+  under the rule compiler.
 - Completed and test-backed in this continuation: Sketch image-fill preview
   backgrounds now render as non-repeating centered cover backgrounds instead of
   browser-default tiled backgrounds.
@@ -1561,6 +1577,11 @@ Observed:
   `首页备份` artboard and fails if the rules-first decision boundary,
   `immutableFacts`, or `reviewableDecisions` are missing from the generated
   agent review artifacts.
+- The composition plan now also emits `agentDecisionContract` with schema
+  `pixelrosetta.composition-agent-decision.v1`; real Sketch smoke fails if the
+  contract is missing, if the output kind is not `structured-decision-patch`, if
+  rendering authority is not `rule-compiler-only`, or if direct Vue code writes
+  are not prohibited.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.

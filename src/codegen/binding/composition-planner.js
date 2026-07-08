@@ -1,7 +1,33 @@
 export const COMPOSITION_PLAN_SCHEMA_VERSION = 'pixelrosetta.composition-plan.v1';
+export const AGENT_DECISION_CONTRACT_VERSION = 'pixelrosetta.composition-agent-decision.v1';
 
 import { semanticNodeFromLayoutNode } from './semantic.js';
 import { assignStructuredSlots } from './slots.js';
+
+const AGENT_ALLOWED_ACTIONS = [
+  'confirm-rule-decision',
+  'override-role',
+  'select-component',
+  'remap-slots',
+  'keep-dom-fallback'
+];
+
+const AGENT_PROHIBITED_ACTIONS = [
+  'use-debug-flat-preview',
+  'drop-sourceLayerIds',
+  'mutate-immutable-facts',
+  'mutate-target-project',
+  'replace-low-confidence-design-icon',
+  'replace-design-asset-with-unverified-icon'
+];
+
+const AGENT_DECISION_REQUIRED_FIELDS = [
+  'nodeId',
+  'action',
+  'confidence',
+  'reasons',
+  'evidenceRefs'
+];
 
 function diagnostic(code, severity, message, details = {}) {
   return { code, severity, message, ...details };
@@ -222,6 +248,45 @@ function agentGuidance() {
   };
 }
 
+function agentDecisionContract() {
+  return {
+    schemaVersion: AGENT_DECISION_CONTRACT_VERSION,
+    appliesTo: 'compositionPlan.agentReviewItems',
+    outputKind: 'structured-decision-patch',
+    rendererAuthority: 'rule-compiler-only',
+    allowedActions: [...AGENT_ALLOWED_ACTIONS],
+    requiredFields: [...AGENT_DECISION_REQUIRED_FIELDS],
+    mutableFields: [
+      'role',
+      'componentSelection',
+      'slotAssignments',
+      'themeStrategy'
+    ],
+    immutablePaths: [
+      'layoutTree',
+      'agentReviewItems[].immutableFacts',
+      'agentReviewItems[].sourceLayerIds',
+      'agentReviewItems[].visualEvidence',
+      'agentReviewItems[].ruleDecision.reasons'
+    ],
+    prohibitedWrites: [
+      'dom',
+      'html',
+      'vue-code',
+      'target-project-files',
+      'sourceLayerIds',
+      'immutableFacts'
+    ],
+    validation: [
+      'nodeId-must-match-agentReviewItems',
+      'action-must-be-allowed',
+      'evidenceRefs-must-reference-immutableFacts-or-reviewableDecisions',
+      'slotAssignments-must-reference-existing-sourceLayerIds',
+      'design-asset-leaves-must-remain-assets'
+    ]
+  };
+}
+
 function confidenceForPlan(plan) {
   if (plan.decision === 'design-asset') {
     return 0.98;
@@ -411,22 +476,11 @@ function agentReviewItem(plan) {
     visualEvidence: plan.visual,
     slotCandidates: slotCandidatesForPlan(plan),
     agentDecisionSchema: {
+      outputKind: agentDecisionContract().outputKind,
       allowedRoles: roleCandidatesForPlan(plan),
-      allowedActions: [
-        'confirm-rule-decision',
-        'override-role',
-        'select-component',
-        'remap-slots',
-        'keep-dom-fallback'
-      ],
-      prohibitedActions: [
-        'use-debug-flat-preview',
-        'drop-sourceLayerIds',
-        'mutate-immutable-facts',
-        'mutate-target-project',
-        'replace-low-confidence-design-icon',
-        'replace-design-asset-with-unverified-icon'
-      ]
+      allowedActions: [...AGENT_ALLOWED_ACTIONS],
+      requiredFields: [...AGENT_DECISION_REQUIRED_FIELDS],
+      prohibitedActions: [...AGENT_PROHIBITED_ACTIONS]
     },
     immutableFacts: immutableFactsForPlan(plan),
     reviewableDecisions: reviewableDecisionsForPlan(plan),
@@ -475,6 +529,7 @@ function createStructuredCompositionPlan(spec, options = {}) {
     source: 'layoutTree',
     componentLibraries,
     agentGuidance: agentGuidance(),
+    agentDecisionContract: agentDecisionContract(),
     roots: roots.map(publicStructuredNode),
     nodes,
     agentReviewItems,
