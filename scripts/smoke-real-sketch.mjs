@@ -5,7 +5,11 @@ import { access, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createCompositionPlan } from '../src/codegen/binding/composition-planner.js';
+import {
+  AGENT_DECISION_CONTRACT_VERSION,
+  createCompositionPlan,
+  validateCompositionAgentDecisionPatch
+} from '../src/codegen/binding/composition-planner.js';
 import { generateVueUi } from '../src/codegen/vue.js';
 import { exportPageSpec, inspectDesignFile } from '../src/core/pipeline.js';
 import { writePreviewArtifacts } from '../src/render/preview-artifacts.js';
@@ -23,6 +27,15 @@ function reviewItemCount(items, predicate) {
 
 function resultFile(result, suffix) {
   return result.files.find((file) => file.path.endsWith(suffix))?.path;
+}
+
+function firstSlotAssignments(item) {
+  return Object.fromEntries(Object.entries(item.reviewableDecisions?.slotCandidates ?? {})
+    .map(([slot, candidates]) => [
+      slot,
+      (candidates ?? []).flatMap((candidate) => candidate.sourceLayerIds ?? []).slice(0, 1)
+    ])
+    .filter(([, sourceLayerIds]) => sourceLayerIds.length > 0));
 }
 
 try {
@@ -85,6 +98,27 @@ const compositionPlanFactSummary = {
   reviewItemsWithSlotCandidates: reviewItemCount(agentReviewItems, (item) => (
     Object.values(item.reviewableDecisions?.slotCandidates ?? {}).some((candidates) => candidates.length > 0)
   ))
+};
+const agentDecisionPatch = {
+  schemaVersion: AGENT_DECISION_CONTRACT_VERSION,
+  outputKind: 'structured-decision-patch',
+  decisions: agentReviewItems.slice(0, 1).map((item) => ({
+    nodeId: item.nodeId,
+    action: 'remap-slots',
+    confidence: 0.82,
+    reasons: ['real-sketch-smoke-validates-agent-decision-contract'],
+    evidenceRefs: [
+      'agentReviewItems[0].immutableFacts.childOrder',
+      'agentReviewItems[0].reviewableDecisions.slotCandidates'
+    ],
+    slotAssignments: firstSlotAssignments(item)
+  }))
+};
+const agentDecisionPatchDiagnostics = validateCompositionAgentDecisionPatch(compositionPlan, agentDecisionPatch);
+const agentDecisionPatchValidationSummary = {
+  decisionCount: agentDecisionPatch.decisions.length,
+  diagnosticCount: agentDecisionPatchDiagnostics.length,
+  blockCount: agentDecisionPatchDiagnostics.filter((diagnostic) => diagnostic.severity === 'block').length
 };
 const vueApp = vueAppPath ? await readFile(vueAppPath, 'utf8') : '';
 const vueGenerationReport = vueGenerationReportPath
@@ -169,6 +203,10 @@ if ((compositionPlan.agentReviewItems?.length ?? 0) === 0) {
   throw new Error('real Sketch smoke expected at least one agent review item for the selected page');
 }
 
+if (agentDecisionPatchValidationSummary.blockCount !== 0) {
+  throw new Error(`real Sketch smoke expected valid agent decision patch diagnostics to be empty: ${JSON.stringify(agentDecisionPatchDiagnostics)}`);
+}
+
 if (!compositionPlan.agentReviewItems?.[0]?.immutableFacts) {
   throw new Error('real Sketch smoke expected review items to expose immutable facts');
 }
@@ -239,6 +277,7 @@ console.log(JSON.stringify({
   preview,
   compositionPlanSummary: compositionPlan.summary,
   agentDecisionContract: compositionPlan.agentDecisionContract,
+  agentDecisionPatchValidationSummary,
   compositionPlanFactSummary,
   vueGenerationSummary,
   assetCount: spec.assets.length,

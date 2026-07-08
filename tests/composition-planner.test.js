@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import {
   AGENT_DECISION_CONTRACT_VERSION,
   COMPOSITION_PLAN_SCHEMA_VERSION,
-  createCompositionPlan
+  createCompositionPlan,
+  validateCompositionAgentDecisionPatch
 } from '../src/codegen/binding/composition-planner.js';
 
 function structuredCardSpec() {
@@ -81,6 +82,55 @@ function structuredCardSpec() {
       ]
     },
     assets: [{ id: 'asset-status-icon', path: 'assets/status-icon.png' }]
+  };
+}
+
+function ambiguousServiceSpec() {
+  return {
+    layoutTree: {
+      id: 'root',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      children: [{
+        id: 'service-section',
+        name: '服务区',
+        sourceLayerIds: ['service-section'],
+        type: 'group',
+        geometry: { x: 16, y: 120, width: 343, height: 180 },
+        styles: { fills: ['#ffffff'], radius: 12 },
+        children: [
+          {
+            id: 'service-title',
+            name: '标题',
+            sourceLayerIds: ['service-title'],
+            type: 'text',
+            geometry: { x: 32, y: 136, width: 120, height: 24 },
+            text: { content: '保障服务' },
+            children: []
+          },
+          {
+            id: 'service-icon',
+            name: '编组 12',
+            sourceLayerIds: ['service-icon'],
+            type: 'group',
+            geometry: { x: 312, y: 136, width: 24, height: 24 },
+            asset: { id: 'asset-service-icon', path: 'assets/service-icon.png', replacement: true },
+            children: []
+          },
+          {
+            id: 'service-body',
+            name: '正文',
+            sourceLayerIds: ['service-body'],
+            type: 'text',
+            geometry: { x: 32, y: 184, width: 260, height: 44 },
+            text: { content: '服务说明' },
+            children: []
+          }
+        ]
+      }]
+    }
   };
 }
 
@@ -196,52 +246,7 @@ test('createCompositionPlan rejects debug flat preview as a composition source',
 });
 
 test('createCompositionPlan emits agent review guidance for ambiguous structure and slots', () => {
-  const plan = createCompositionPlan({
-    layoutTree: {
-      id: 'root',
-      name: 'Root',
-      sourceLayerIds: ['root'],
-      type: 'frame',
-      geometry: { x: 0, y: 0, width: 375, height: 812 },
-      children: [{
-        id: 'service-section',
-        name: '服务区',
-        sourceLayerIds: ['service-section'],
-        type: 'group',
-        geometry: { x: 16, y: 120, width: 343, height: 180 },
-        styles: { fills: ['#ffffff'], radius: 12 },
-        children: [
-          {
-            id: 'service-title',
-            name: '标题',
-            sourceLayerIds: ['service-title'],
-            type: 'text',
-            geometry: { x: 32, y: 136, width: 120, height: 24 },
-            text: { content: '保障服务' },
-            children: []
-          },
-          {
-            id: 'service-icon',
-            name: '编组 12',
-            sourceLayerIds: ['service-icon'],
-            type: 'group',
-            geometry: { x: 312, y: 136, width: 24, height: 24 },
-            asset: { id: 'asset-service-icon', path: 'assets/service-icon.png', replacement: true },
-            children: []
-          },
-          {
-            id: 'service-body',
-            name: '正文',
-            sourceLayerIds: ['service-body'],
-            type: 'text',
-            geometry: { x: 32, y: 184, width: 260, height: 44 },
-            text: { content: '服务说明' },
-            children: []
-          }
-        ]
-      }]
-    }
-  }, {
+  const plan = createCompositionPlan(ambiguousServiceSpec(), {
     componentLibraries: ['ant-design-vue', 'vant']
   });
 
@@ -307,6 +312,65 @@ test('createCompositionPlan emits agent review guidance for ambiguous structure 
   assert.deepEqual(review.slotCandidates.default.map((slot) => slot.sourceLayerIds[0]), ['service-body']);
 });
 
+test('validateCompositionAgentDecisionPatch enforces bounded agent semantic patches', () => {
+  const plan = createCompositionPlan(ambiguousServiceSpec(), {
+    componentLibraries: ['ant-design-vue', 'vant']
+  });
+  const validPatch = {
+    schemaVersion: AGENT_DECISION_CONTRACT_VERSION,
+    outputKind: 'structured-decision-patch',
+    decisions: [{
+      nodeId: 'service-section',
+      action: 'remap-slots',
+      confidence: 0.86,
+      reasons: ['visual header/body/icon grouping is preserved'],
+      evidenceRefs: [
+        'agentReviewItems[0].immutableFacts.childOrder',
+        'agentReviewItems[0].reviewableDecisions.slotCandidates'
+      ],
+      slotAssignments: {
+        header: ['service-title'],
+        icon: ['service-icon'],
+        default: ['service-body']
+      }
+    }]
+  };
+  const invalidPatch = {
+    schemaVersion: 'wrong',
+    outputKind: 'vue-code',
+    decisions: [{
+      nodeId: 'missing-node',
+      action: 'write-vue',
+      confidence: 1.4,
+      reasons: [],
+      evidenceRefs: [],
+      vueCode: '<template><AButton /></template>',
+      immutableFacts: { geometry: { x: 0 } },
+      sourceLayerIds: ['rewritten'],
+      slotAssignments: {
+        icon: ['unknown-layer']
+      }
+    }]
+  };
+
+  assert.deepEqual(validateCompositionAgentDecisionPatch(plan, validPatch), []);
+
+  const diagnostics = validateCompositionAgentDecisionPatch(plan, invalidPatch);
+  const codes = diagnostics.map((diagnostic) => diagnostic.code);
+
+  assert.ok(codes.includes('compositionAgent.patchSchemaInvalid'));
+  assert.ok(codes.includes('compositionAgent.outputKindInvalid'));
+  assert.ok(codes.includes('compositionAgent.nodeMissing'));
+  assert.ok(codes.includes('compositionAgent.actionUnsupported'));
+  assert.ok(codes.includes('compositionAgent.evidenceRefsMissing'));
+  assert.ok(codes.includes('compositionAgent.confidenceInvalid'));
+  assert.ok(codes.includes('compositionAgent.reasonsMissing'));
+  assert.ok(codes.includes('compositionAgent.prohibitedWrite'));
+  assert.ok(codes.includes('compositionAgent.sourceTextRejected'));
+  assert.ok(codes.includes('compositionAgent.slotSourceLayerUnknown'));
+  assert.ok(diagnostics.every((diagnostic) => diagnostic.severity === 'block'));
+});
+
 test('public docs and types mention composition planner', async () => {
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
   const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
@@ -315,9 +379,11 @@ test('public docs and types mention composition planner', async () => {
   assert.match(readme, /pixelrosetta\.composition-plan\.v1/);
   assert.match(readme, /pixelrosetta\.composition-agent-decision\.v1/);
   assert.match(readme, /agentDecisionContract/);
+  assert.match(readme, /validateCompositionAgentDecisionPatch/);
   assert.match(readme, /immutableFacts/);
   assert.match(readme, /reviewableDecisions/);
   assert.match(types, /AGENT_DECISION_CONTRACT_VERSION/);
   assert.match(types, /COMPOSITION_PLAN_SCHEMA_VERSION/);
   assert.match(types, /createCompositionPlan/);
+  assert.match(types, /validateCompositionAgentDecisionPatch/);
 });

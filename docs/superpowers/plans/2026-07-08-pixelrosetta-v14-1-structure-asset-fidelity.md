@@ -69,6 +69,14 @@
   `fidelitySummary.totalDiagnostics: 0`, and
   `vueGenerationSummary.appAssetImageCount: 24`; `npm test` PASS with 511/511
   tests.
+- Latest agent-decision-patch-validator verification: `node --test
+  tests/composition-planner.test.js` PASS with 8/8 tests; `node --test
+  tests/agent-api.test.js` PASS with 3/3 tests; `node --test
+  tests/quality.test.js` PASS with 50/50 tests; `node
+  scripts/smoke-real-sketch.mjs` PASS with
+  `agentDecisionPatchValidationSummary.decisionCount: 1`,
+  `diagnosticCount: 0`, and `blockCount: 0`; `npm test` PASS with 512/512
+  tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -95,6 +103,10 @@
   agents can only return structured decision patches with evidence refs; direct
   DOM/HTML/Vue/project-file writes remain prohibited and final rendering stays
   under the rule compiler.
+- Completed and test-backed in this continuation:
+  `validateCompositionAgentDecisionPatch(plan, patch)` enforces the composition
+  agent contract for model-proposed semantic patches and is exposed through
+  `pixelrosetta/agent-api`.
 - Completed and test-backed in this continuation: Sketch image-fill preview
   backgrounds now render as non-repeating centered cover backgrounds instead of
   browser-default tiled backgrounds.
@@ -1582,6 +1594,9 @@ Observed:
   contract is missing, if the output kind is not `structured-decision-patch`, if
   rendering authority is not `rule-compiler-only`, or if direct Vue code writes
   are not prohibited.
+- Real Sketch smoke now validates a bounded sample agent decision patch against
+  the selected artboard composition plan and fails if the patch validator emits
+  any block diagnostic.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.

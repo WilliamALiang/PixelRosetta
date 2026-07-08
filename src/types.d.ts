@@ -1488,6 +1488,14 @@ export const AGENT_WORKFLOW_REPORT_SCHEMA_VERSION: 'pixelrosetta.agent-workflow.
 export const RESOURCE_BINDINGS_REPORT_SCHEMA_VERSION: 'pixelrosetta.resource-bindings-report.v1';
 export const OPTIONAL_FIDELITY_PROVIDER_PACKAGES: Record<OptionalFidelityProviderName, string>;
 
+export interface CompositionAgentDecisionPatchDiagnostic {
+  code: string;
+  severity: 'block';
+  message: string;
+  path?: string;
+  [key: string]: unknown;
+}
+
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
@@ -1624,6 +1632,10 @@ export function createCompositionPlan(pageSpec: AgentPageSpec, options?: {
 export function createCompositionPlan(options?: {
   bindingReport?: Record<string, unknown>;
 }): Record<string, unknown>;
+export function validateCompositionAgentDecisionPatch(
+  compositionPlan: Record<string, unknown>,
+  patch: Record<string, unknown>
+): CompositionAgentDecisionPatchDiagnostic[];
 export function createThemeGuardedRepairPlan(options?: {
   themeCompilerReport?: Record<string, unknown>;
   targetPath?: string;

@@ -29,8 +29,22 @@ const AGENT_DECISION_REQUIRED_FIELDS = [
   'evidenceRefs'
 ];
 
+const SOURCE_TEXT_PATTERN = /<script\b|<template\b|<\/?[A-Z][A-Za-z0-9]*\b|import\s+.+\s+from\s+/i;
+
 function diagnostic(code, severity, message, details = {}) {
   return { code, severity, message, ...details };
+}
+
+function agentPatchDiagnostic(code, message, details = {}) {
+  return diagnostic(`compositionAgent.${code}`, 'block', message, details);
+}
+
+function validPlainObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizedKey(value) {
+  return String(value ?? '').replace(/[^a-z0-9]/gi, '').toLowerCase();
 }
 
 function propsPlan(props = {}) {
@@ -487,6 +501,251 @@ function agentReviewItem(plan) {
     constraints: agentGuidance().constraints,
     recommendedAction: 'confirm-or-correct-structure-and-slots'
   };
+}
+
+function pushProhibitedPatchWrites(value, diagnostics, contract, path = 'patch') {
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      pushProhibitedPatchWrites(item, diagnostics, contract, `${path}[${index}]`);
+    }
+    return;
+  }
+  if (!validPlainObject(value)) {
+    return;
+  }
+  const prohibited = new Set((contract.prohibitedWrites ?? []).map(normalizedKey));
+  for (const [key, item] of Object.entries(value)) {
+    const normalized = normalizedKey(key);
+    if (prohibited.has(normalized)) {
+      diagnostics.push(agentPatchDiagnostic(
+        'prohibitedWrite',
+        'Composition agent decision patches must not write rule-owned fields or generated code',
+        { path: `${path}.${key}`, field: key }
+      ));
+    }
+    pushProhibitedPatchWrites(item, diagnostics, contract, `${path}.${key}`);
+  }
+}
+
+function pushUnsafePatchText(value, diagnostics, path = 'patch') {
+  if (typeof value === 'string') {
+    if (SOURCE_TEXT_PATTERN.test(value)) {
+      diagnostics.push(agentPatchDiagnostic(
+        'sourceTextRejected',
+        'Composition agent decision patches must not contain DOM, Vue, or import source text',
+        { path }
+      ));
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const [index, item] of value.entries()) {
+      pushUnsafePatchText(item, diagnostics, `${path}[${index}]`);
+    }
+    return;
+  }
+  if (validPlainObject(value)) {
+    for (const [key, item] of Object.entries(value)) {
+      pushUnsafePatchText(item, diagnostics, `${path}.${key}`);
+    }
+  }
+}
+
+function reviewItemsByNodeId(plan = {}) {
+  return new Map((plan.agentReviewItems ?? [])
+    .filter((item) => item?.nodeId)
+    .map((item) => [item.nodeId, item]));
+}
+
+function sourceLayerIdsForReviewItem(item = {}) {
+  const ids = new Set(item.sourceLayerIds ?? []);
+  for (const child of item.immutableFacts?.childOrder ?? []) {
+    for (const id of child.sourceLayerIds ?? []) ids.add(id);
+  }
+  for (const text of item.immutableFacts?.textContent ?? []) {
+    for (const id of text.sourceLayerIds ?? []) ids.add(id);
+  }
+  for (const asset of item.immutableFacts?.assetBindings ?? []) {
+    for (const id of asset.sourceLayerIds ?? []) ids.add(id);
+  }
+  for (const candidates of Object.values(item.reviewableDecisions?.slotCandidates ?? {})) {
+    for (const candidate of candidates ?? []) {
+      for (const id of candidate.sourceLayerIds ?? []) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+function sourceLayerIdsForPlan(plan = {}) {
+  const ids = new Set();
+  for (const item of plan.agentReviewItems ?? []) {
+    for (const id of sourceLayerIdsForReviewItem(item)) ids.add(id);
+  }
+  return ids;
+}
+
+function evidenceRefValid(ref) {
+  return typeof ref === 'string' &&
+    ref.startsWith('agentReviewItems[') &&
+    (ref.includes('.immutableFacts') || ref.includes('.reviewableDecisions'));
+}
+
+function validateDecisionRequiredFields(decision, diagnostics, path) {
+  for (const field of AGENT_DECISION_REQUIRED_FIELDS) {
+    if (decision[field] === undefined || decision[field] === null || decision[field] === '') {
+      diagnostics.push(agentPatchDiagnostic(
+        'requiredFieldMissing',
+        `Composition agent decision is missing required field ${field}`,
+        { path, field }
+      ));
+    }
+  }
+}
+
+function validateDecisionEvidence(decision, diagnostics, path) {
+  if (!Array.isArray(decision.evidenceRefs) || decision.evidenceRefs.length === 0) {
+    diagnostics.push(agentPatchDiagnostic(
+      'evidenceRefsMissing',
+      'Composition agent decision requires evidenceRefs',
+      { path }
+    ));
+    return;
+  }
+  for (const [index, ref] of decision.evidenceRefs.entries()) {
+    if (!evidenceRefValid(ref)) {
+      diagnostics.push(agentPatchDiagnostic(
+        'evidenceRefInvalid',
+        'Composition agent evidenceRefs must reference immutableFacts or reviewableDecisions',
+        { path: `${path}.evidenceRefs[${index}]`, ref }
+      ));
+    }
+  }
+}
+
+function validateDecisionBasics({ decision, diagnostics, contract, reviewItems, index }) {
+  const path = `patch.decisions[${index}]`;
+  if (!validPlainObject(decision)) {
+    diagnostics.push(agentPatchDiagnostic('decisionInvalid', 'Composition agent decision must be an object', { path }));
+    return;
+  }
+  validateDecisionRequiredFields(decision, diagnostics, path);
+  if (!reviewItems.has(decision.nodeId)) {
+    diagnostics.push(agentPatchDiagnostic(
+      'nodeMissing',
+      'Composition agent decision nodeId does not match any agent review item',
+      { path, nodeId: decision.nodeId ?? null }
+    ));
+  }
+  if (!contract.allowedActions?.includes(decision.action)) {
+    diagnostics.push(agentPatchDiagnostic(
+      'actionUnsupported',
+      'Composition agent decision action is not allowed by the contract',
+      { path, action: decision.action ?? null }
+    ));
+  }
+  if (!Number.isFinite(decision.confidence) || decision.confidence < 0 || decision.confidence > 1) {
+    diagnostics.push(agentPatchDiagnostic(
+      'confidenceInvalid',
+      'Composition agent decision confidence must be a number from 0 to 1',
+      { path, confidence: decision.confidence ?? null }
+    ));
+  }
+  if (!Array.isArray(decision.reasons) || decision.reasons.length === 0) {
+    diagnostics.push(agentPatchDiagnostic(
+      'reasonsMissing',
+      'Composition agent decision requires at least one reason',
+      { path }
+    ));
+  }
+  validateDecisionEvidence(decision, diagnostics, path);
+}
+
+function validateRoleOverride(decision, reviewItem, diagnostics, path) {
+  if (decision.action !== 'override-role' || decision.role === undefined || !reviewItem) {
+    return;
+  }
+  const allowedRoles = reviewItem.agentDecisionSchema?.allowedRoles ?? [];
+  if (!allowedRoles.includes(decision.role)) {
+    diagnostics.push(agentPatchDiagnostic(
+      'roleUnsupported',
+      'Composition agent role override must use an allowed role candidate',
+      { path: `${path}.role`, role: decision.role, allowedRoles }
+    ));
+  }
+}
+
+function validateSlotAssignments(decision, reviewItem, diagnostics, globalSourceLayerIds, path) {
+  if (decision.slotAssignments === undefined) {
+    return;
+  }
+  if (!validPlainObject(decision.slotAssignments)) {
+    diagnostics.push(agentPatchDiagnostic(
+      'slotAssignmentsInvalid',
+      'Composition agent slotAssignments must be an object of slot names to sourceLayerId arrays',
+      { path: `${path}.slotAssignments` }
+    ));
+    return;
+  }
+  const allowedIds = reviewItem ? sourceLayerIdsForReviewItem(reviewItem) : globalSourceLayerIds;
+  for (const [slot, sourceLayerIds] of Object.entries(decision.slotAssignments)) {
+    if (!Array.isArray(sourceLayerIds)) {
+      diagnostics.push(agentPatchDiagnostic(
+        'slotAssignmentsInvalid',
+        'Composition agent slot assignment must be an array of sourceLayerIds',
+        { path: `${path}.slotAssignments.${slot}` }
+      ));
+      continue;
+    }
+    for (const sourceLayerId of sourceLayerIds) {
+      if (!allowedIds.has(sourceLayerId)) {
+        diagnostics.push(agentPatchDiagnostic(
+          'slotSourceLayerUnknown',
+          'Composition agent slot assignment must reference existing sourceLayerIds from review facts',
+          { path: `${path}.slotAssignments.${slot}`, sourceLayerId }
+        ));
+      }
+    }
+  }
+}
+
+export function validateCompositionAgentDecisionPatch(plan = {}, patch = {}) {
+  const diagnostics = [];
+  const contract = plan.agentDecisionContract ?? agentDecisionContract();
+  if (patch?.schemaVersion !== AGENT_DECISION_CONTRACT_VERSION) {
+    diagnostics.push(agentPatchDiagnostic(
+      'patchSchemaInvalid',
+      'Composition agent decision patch schemaVersion is invalid'
+    ));
+  }
+  if (patch?.outputKind !== contract.outputKind) {
+    diagnostics.push(agentPatchDiagnostic(
+      'outputKindInvalid',
+      'Composition agent decision patch outputKind is invalid',
+      { outputKind: patch?.outputKind ?? null }
+    ));
+  }
+  if (!Array.isArray(patch?.decisions) || patch.decisions.length === 0) {
+    diagnostics.push(agentPatchDiagnostic(
+      'decisionsMissing',
+      'Composition agent decision patch requires at least one decision'
+    ));
+  }
+  pushProhibitedPatchWrites(patch, diagnostics, contract);
+  pushUnsafePatchText(patch, diagnostics);
+
+  const reviewItems = reviewItemsByNodeId(plan);
+  const globalSourceLayerIds = sourceLayerIdsForPlan(plan);
+  for (const [index, decision] of (patch?.decisions ?? []).entries()) {
+    const path = `patch.decisions[${index}]`;
+    validateDecisionBasics({ decision, diagnostics, contract, reviewItems, index });
+    if (!validPlainObject(decision)) {
+      continue;
+    }
+    const reviewItem = reviewItems.get(decision.nodeId);
+    validateRoleOverride(decision, reviewItem, diagnostics, path);
+    validateSlotAssignments(decision, reviewItem, diagnostics, globalSourceLayerIds, path);
+  }
+  return diagnostics;
 }
 
 function createStructuredCompositionPlan(spec, options = {}) {

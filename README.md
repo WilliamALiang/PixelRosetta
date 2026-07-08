@@ -140,15 +140,17 @@ import {
   buildResponsiveCss,
   createReviewReport,
   summarizeFeedbackMemory,
-  compileThemeStrategy
+  compileThemeStrategy,
+  validateCompositionAgentDecisionPatch
 } from 'pixelrosetta/agent-api';
 ```
 
 The module groups schema versions and JSON-serializable helpers for benchmark
 gates, adapter conformance, responsive layout/CSS reports, review report
-packaging, feedback memory lifecycle, and theme-first strategy reports. It does
-not change the package root export or execute target project code; artifact
-writers still require explicit caller-provided output paths.
+packaging, feedback memory lifecycle, theme-first strategy reports, and bounded
+composition agent decision patch validation. It does not change the package root
+export or execute target project code; artifact writers still require explicit
+caller-provided output paths.
 
 v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
 It orchestrates local Vue generation and `pixelrosetta.review.html` creation
@@ -769,6 +771,11 @@ DOM fallback. They must provide evidence references and must not write DOM,
 HTML, Vue code, target-project files, `sourceLayerIds`, or `immutableFacts`;
 PixelRosetta's rule compiler remains the only authority that validates the patch
 and generates final DOM/Vue output.
+Agents and hosts can call `validateCompositionAgentDecisionPatch(plan, patch)`
+before accepting a model-proposed semantic patch. The validator returns block
+diagnostics for invalid schemas, unsupported actions, missing evidence,
+unknown slot `sourceLayerIds`, direct DOM/Vue source text, or attempts to write
+rule-owned fields.
 
 v12.4 adds a theme-first compiler report for project-aware Vue generation.
 `theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and

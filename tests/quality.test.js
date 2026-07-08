@@ -922,6 +922,8 @@ test('real Sketch smoke targets the high-fidelity artboard and fails on resource
   assert.match(smoke, /composition-plan-report\.json/);
   assert.match(smoke, /agentGuidance\?\.decisionBoundary\?\.immutableFacts/);
   assert.match(smoke, /agentDecisionContract\?\.schemaVersion/);
+  assert.match(smoke, /validateCompositionAgentDecisionPatch/);
+  assert.match(smoke, /agentDecisionPatchValidationSummary/);
   assert.match(smoke, /structured-decision-patch/);
   assert.match(smoke, /rendererAuthority/);
   assert.match(smoke, /agentReviewItems\?\.\[0\]\?\.immutableFacts/);

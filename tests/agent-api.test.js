@@ -13,12 +13,14 @@ test('agent API package export exposes stable schema versions and helpers', () =
   assert.equal(agentApi.REVIEW_REPORT_SCHEMA_VERSION, 'pixelrosetta.review-report.v1');
   assert.equal(agentApi.FEEDBACK_MEMORY_SCHEMA_VERSION, 'pixelrosetta.feedback-memory.v1');
   assert.equal(agentApi.THEME_COMPILER_REPORT_SCHEMA_VERSION, 'pixelrosetta.theme-compiler.v1');
+  assert.equal(agentApi.AGENT_DECISION_CONTRACT_VERSION, 'pixelrosetta.composition-agent-decision.v1');
   assert.equal(typeof agentApi.evaluateBenchmarkGates, 'function');
   assert.equal(typeof agentApi.runAdapterConformance, 'function');
   assert.equal(typeof agentApi.inferPageResponsiveLayout, 'function');
   assert.equal(typeof agentApi.createReviewReport, 'function');
   assert.equal(typeof agentApi.summarizeFeedbackMemory, 'function');
   assert.equal(typeof agentApi.compileThemeStrategy, 'function');
+  assert.equal(typeof agentApi.validateCompositionAgentDecisionPatch, 'function');
 });
 
 test('agent API helpers return JSON-serializable local reports', () => {
@@ -67,7 +69,10 @@ test('README and public types document the v12.7 agent API export', async () => 
 
   assert.match(readme, /pixelrosetta\/agent-api/);
   assert.match(readme, /AGENT_API_SCHEMA_VERSION/);
+  assert.match(readme, /validateCompositionAgentDecisionPatch/);
   assert.match(types, /AGENT_API_SCHEMA_VERSION/);
+  assert.match(types, /AGENT_DECISION_CONTRACT_VERSION/);
   assert.match(types, /runAdapterConformance/);
+  assert.match(types, /validateCompositionAgentDecisionPatch/);
   assert.match(types, /compileThemeStrategy/);
 });

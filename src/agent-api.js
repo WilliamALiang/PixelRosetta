@@ -33,8 +33,10 @@ export {
 } from './codegen/binding/adapter-authoring.js';
 
 export {
+  AGENT_DECISION_CONTRACT_VERSION,
   COMPOSITION_PLAN_SCHEMA_VERSION,
-  createCompositionPlan
+  createCompositionPlan,
+  validateCompositionAgentDecisionPatch
 } from './codegen/binding/composition-planner.js';
 
 export {
