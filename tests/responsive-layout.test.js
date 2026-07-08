@@ -70,6 +70,37 @@ test('inferResponsiveLayout infers flex-column from non-overlapping vertical geo
   assert.ok(result.reasons.includes('geometry.vertical-stack'));
 });
 
+test('inferResponsiveLayout infers flex-row from non-overlapping horizontal geometry', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    children: [
+      child('icon', 16, 20, 32, 32),
+      child('label', 60, 22, 96, 28),
+      child('action', 168, 20, 40, 32)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'flex-row');
+  assert.equal(result.gap, 12);
+  assert.ok(result.reasons.includes('geometry.horizontal-stack'));
+});
+
+test('inferResponsiveLayout prefers safe geometry stacks over generic fixed constraints', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    layoutHints: {
+      constraints: {
+        fixed: { left: true, width: true, right: true, top: true, height: true, bottom: true }
+      }
+    },
+    children: [
+      child('icon', 16, 20, 32, 32),
+      child('label', 60, 22, 96, 28)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'flex-row');
+  assert.ok(result.reasons.includes('geometry.horizontal-stack'));
+});
+
 test('inferResponsiveLayout preserves pinned constraints as constrained-absolute', () => {
   const result = inferResponsiveLayout(layoutNode({
     layoutHints: {

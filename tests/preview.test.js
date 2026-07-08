@@ -191,6 +191,58 @@ test('renderHtmlPreview uses explicit Sketch stack layout hints for semantic fle
   assert.match(html, /data-source="toolbar-label"[^>]*position:relative;left:auto;top:auto;width:120px;height:24px;flex:0 0 auto/);
 });
 
+test('renderHtmlPreview uses safe freeform horizontal geometry for semantic flex rows', () => {
+  const spec = {
+    metadata: { page: { name: 'Freeform Row Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'action-row',
+          sourceLayerIds: ['action-row'],
+          type: 'group',
+          name: 'Action Row',
+          geometry: { x: 24, y: 120, width: 240, height: 40 },
+          children: [
+            {
+              id: 'action-icon',
+              sourceLayerIds: ['action-icon'],
+              type: 'shape',
+              name: 'Icon',
+              shape: 'ellipse',
+              geometry: { x: 24, y: 124, width: 32, height: 32 },
+              styles: { fills: ['#2563eb'] },
+              children: []
+            },
+            {
+              id: 'action-label',
+              sourceLayerIds: ['action-label'],
+              type: 'text',
+              name: 'Label',
+              geometry: { x: 68, y: 126, width: 96, height: 28 },
+              styles: { fills: ['#111827'] },
+              text: { content: 'Details', fontSize: 16 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="action-row"[^>]*data-layout-strategy="flex-row"[^>]*data-layout-source="geometry.horizontal-stack"/);
+  assert.match(html, /data-source="action-row"[^>]*display:flex;flex-direction:row;gap:12px/);
+  assert.match(html, /data-source="action-icon"[^>]*position:relative;left:auto;top:auto;width:32px;height:32px;flex:0 0 auto/);
+  assert.match(html, /data-source="action-label"[^>]*position:relative;left:auto;top:auto;width:96px;height:28px;flex:0 0 auto/);
+});
+
 test('writeHtmlPreview can emit a debug-only flat preview beside the structured preview', async () => {
   const spec = await exportPageSpec(fixturePath, { adapter: 'html' });
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-debug-flat-'));

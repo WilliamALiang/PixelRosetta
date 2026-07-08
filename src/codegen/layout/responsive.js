@@ -60,6 +60,32 @@ function verticalStackGap(children = []) {
   return averageGap(gaps);
 }
 
+function horizontalStackGap(children = []) {
+  if (children.length < 2) {
+    return null;
+  }
+  const sorted = [...children].sort((left, right) => bounds(left).x - bounds(right).x);
+  const heights = sorted.map((node) => bounds(node).height).filter((height) => height > 0);
+  const averageHeight = averageGap(heights);
+  const alignmentTolerance = Math.max(2, averageHeight * 0.25);
+  const firstCenterY = bounds(sorted[0]).y + bounds(sorted[0]).height / 2;
+  const gaps = [];
+  for (let index = 1; index < sorted.length; index += 1) {
+    const previous = bounds(sorted[index - 1]);
+    const current = bounds(sorted[index]);
+    const currentCenterY = current.y + current.height / 2;
+    if (Math.abs(currentCenterY - firstCenterY) > alignmentTolerance) {
+      return null;
+    }
+    const gap = current.x - (previous.x + previous.width);
+    if (gap < 0) {
+      return null;
+    }
+    gaps.push(gap);
+  }
+  return averageGap(gaps);
+}
+
 function stackHintResult(node, children) {
   const autoLayout = node.layoutHints?.autoLayout;
   if (autoLayout?.mode !== 'stack') {
@@ -125,6 +151,17 @@ function geometryResult(node, sourceChildren, childResults) {
       children: childResults
     };
   }
+  const horizontalGap = horizontalStackGap(sourceChildren);
+  if (horizontalGap !== null) {
+    return {
+      strategy: 'flex-row',
+      confidence: 0.72,
+      gap: horizontalGap,
+      reasons: ['geometry.horizontal-stack'],
+      diagnostics: [],
+      children: childResults
+    };
+  }
   return null;
 }
 
@@ -152,8 +189,8 @@ export function inferResponsiveLayout(node = {}) {
 
   const candidates = [
     stackHintResult(node, childResults),
-    constrainedResult(node, childResults),
-    geometryResult(node, sourceChildren, childResults)
+    geometryResult(node, sourceChildren, childResults),
+    constrainedResult(node, childResults)
   ].filter(Boolean);
 
   if (candidates[0]) {

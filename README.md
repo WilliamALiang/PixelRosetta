@@ -388,7 +388,8 @@ is honored, replacement cut assets collapse vector children into image leaves
 with `object-fit:cover` and `object-position:center`, parent-relative geometry
 is preserved for nested DOM, clipping masks remain overflow-hidden containers
 without flattening their visible descendants, and Sketch tree paint order is
-preserved. When imported Sketch stack/autolayout hints are explicit, the
+preserved. When imported Sketch stack/autolayout hints are explicit, or when a
+freeform container has a safe non-overlapping row/column geometry, the
 structured preview marks the container with `data-layout-strategy` and renders
 its direct children as flex items. Ambiguous or overlapping regions keep
 `position:absolute` as parent-relative design coordinates so visual evidence
@@ -970,8 +971,8 @@ Sketch `layoutHints`. Vue generation now embeds
 `generation-report.json.responsiveLayout` with a deterministic
 `pixelrosetta.responsive-layout.v1` report tree.
 
-The analyzer prefers Sketch stack hints, then non-overlapping geometry, then
-pinned constraints. Strategies include `flex-row`, `flex-column`,
+The analyzer prefers Sketch stack hints, then safe non-overlapping horizontal or
+vertical geometry, then pinned constraints. Strategies include `flex-row`, `flex-column`,
 `constrained-absolute`, `absolute`, and `leaf`; ambiguous or overlapping
 layouts degrade to `absolute` with diagnostics. This report is advisory only:
 it does not write to target projects, install packages, run Vite, or change the

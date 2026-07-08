@@ -3940,6 +3940,74 @@ item children. CLI and MCP preview tests remained green.
 
 ---
 
+### Task 30 [P0]: Freeform Geometry Flex Inference For Preview
+
+**Purpose:** Real-world Sketch files often preserve only freeform group layout
+plus constraints, not explicit stack/autolayout metadata. `preview.html` should
+still expose safe semantic row/column evidence when geometry proves a simple
+non-overlapping stack, while leaving ambiguous or overlapping regions on
+parent-relative absolute coordinates.
+
+- [x] **Step 1: Add failing responsive layout tests**
+
+Coverage:
+
+- non-overlapping horizontal geometry without `autoLayout` must infer
+  `flex-row`;
+- safe geometry stacks must outrank generic fixed constraints;
+- pinned single-child constraints remain `constrained-absolute`.
+
+- [x] **Step 2: Add failing preview test**
+
+Coverage:
+
+- a freeform row with horizontally aligned direct children must emit
+  `data-layout-strategy="flex-row"`;
+- the layout source must be `geometry.horizontal-stack`;
+- direct children must render as flex items.
+
+- [x] **Step 3: Implement shared inference and preview reuse**
+
+Implementation:
+
+- added conservative horizontal geometry stack inference to the responsive
+  layout analyzer;
+- changed responsive candidate priority to explicit stack hints, then safe
+  geometry, then constraints;
+- made preview build one responsive layout map from `layoutTree` and reuse it
+  for `flex-row`/`flex-column` containers at confidence `>= 0.7`;
+- kept the root canvas out of flex conversion so page-level coordinates remain
+  stable.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/responsive-layout.test.js tests/preview.test.js
+node --test tests/responsive-layout.test.js tests/responsive-css.test.js tests/vue-codegen.test.js
+node --check src/codegen/layout/responsive.js
+node --check src/render/html-preview.js
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-v14-1-freeform-layout-company-2
+npm test
+node scripts/smoke-real-sketch.mjs
+git diff --check
+```
+
+Observed: the new responsive tests first failed with `absolute` or
+`constrained-absolute`, then passed after geometry row inference and priority
+ordering were added. The preview test first failed because freeform rows stayed
+absolute, then passed after preview reused responsive layout results. The real
+`docs/公司app.sketch` preview stayed `previewMode: "structured"` with zero DOM
+fidelity diagnostics and produced 17 layout strategy markers: 3
+`geometry.horizontal-stack` flex rows and 14 `geometry.vertical-stack` flex
+columns. The remaining CLI diagnostics were the known five
+`designExport.emptyRaster` warnings from native sketchtool export. Full
+repository verification passed with 567/567 tests, `git diff --check`, and the
+real Sketch smoke script.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

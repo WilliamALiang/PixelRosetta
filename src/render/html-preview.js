@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { inferResponsiveLayout } from '../codegen/layout/responsive.js';
 import { optionalFidelityCapabilities } from '../visual/fidelity-providers.js';
 import { resolveTextMetrics } from '../visual/font-metrics.js';
 
@@ -97,19 +98,32 @@ function transformStyles(node) {
     : [];
 }
 
-function stackLayout(node) {
-  const autoLayout = node.layoutHints?.autoLayout;
-  if (autoLayout?.mode !== 'stack') {
+function layoutSource(reasons = []) {
+  if (reasons.some((reason) => String(reason).startsWith('layoutHints.autoLayout'))) {
+    return 'layoutHints.autoLayout';
+  }
+  if (reasons.includes('geometry.horizontal-stack')) {
+    return 'geometry.horizontal-stack';
+  }
+  if (reasons.includes('geometry.vertical-stack')) {
+    return 'geometry.vertical-stack';
+  }
+  return reasons[0] ?? 'unknown';
+}
+
+function layoutFromResponsiveResult(result) {
+  if (!result || (result.strategy !== 'flex-row' && result.strategy !== 'flex-column')) {
     return null;
   }
-  if (autoLayout.axis !== 'horizontal' && autoLayout.axis !== 'vertical') {
+  if (Number(result.confidence ?? 0) < 0.7) {
     return null;
   }
   return {
-    strategy: autoLayout.axis === 'horizontal' ? 'flex-row' : 'flex-column',
-    direction: autoLayout.axis === 'horizontal' ? 'row' : 'column',
-    gap: Number.isFinite(Number(autoLayout.spacing)) ? Number(autoLayout.spacing) : null,
-    padding: autoLayout.padding ?? null
+    strategy: result.strategy,
+    direction: result.strategy === 'flex-row' ? 'row' : 'column',
+    gap: Number.isFinite(Number(result.gap)) ? Number(result.gap) : null,
+    padding: result.padding ?? null,
+    source: layoutSource(result.reasons)
   };
 }
 
@@ -124,8 +138,7 @@ function paddingStyle(padding) {
   return `padding:${px(top)} ${px(right)} ${px(bottom)} ${px(left)};`;
 }
 
-function stackLayoutStyle(node) {
-  const layout = stackLayout(node);
+function stackLayoutStyle(layout) {
   if (!layout) {
     return '';
   }
@@ -137,12 +150,37 @@ function stackLayoutStyle(node) {
   ].filter(Boolean).join('');
 }
 
-function layoutAttributes(node) {
-  const layout = stackLayout(node);
+function layoutAttributes(layout) {
   if (!layout) {
     return '';
   }
-  return ` data-layout-strategy="${escapeHtml(layout.strategy)}" data-layout-source="layoutHints.autoLayout"`;
+  return ` data-layout-strategy="${escapeHtml(layout.strategy)}" data-layout-source="${escapeHtml(layout.source)}"`;
+}
+
+function mapResponsiveLayouts(sourceNode, resultNode, map) {
+  if (!sourceNode || !resultNode) {
+    return;
+  }
+  const layout = layoutFromResponsiveResult(resultNode);
+  if (layout) {
+    map.set(sourceNode.id, layout);
+  }
+  const sourceChildren = sourceNode.children ?? [];
+  const resultChildren = resultNode.children ?? [];
+  for (let index = 0; index < sourceChildren.length; index += 1) {
+    mapResponsiveLayouts(sourceChildren[index], resultChildren[index], map);
+  }
+}
+
+function createPreviewLayoutMap(root) {
+  const map = new Map();
+  mapResponsiveLayouts(root, inferResponsiveLayout(root), map);
+  map.delete(root?.id);
+  return map;
+}
+
+function previewLayout(node, layoutMap) {
+  return layoutMap?.get(node.id) ?? null;
 }
 
 function textVerticalAlignmentStyle(value) {
@@ -188,7 +226,7 @@ function visualStyle(node, parent = null, options = {}) {
   }
   styles.push(borderStyle(node), shadowStyle(node), blurStyle(node), blendModeStyle(node));
   styles.push(clipPathStyle(node));
-  styles.push(stackLayoutStyle(node));
+  styles.push(stackLayoutStyle(options.layout));
   styles.push(...transformStyles(node));
   return styles.filter(Boolean).join('');
 }
@@ -430,13 +468,13 @@ function maskedGroupStyle(node, mask, parent = null, options = {}) {
   return styles.filter(Boolean).join('');
 }
 
-function renderMaskedGroup(node, assetMap, sourceId, parent = null, options = {}) {
+function renderMaskedGroup(node, assetMap, sourceId, parent = null, options = {}, layoutMap = null) {
   const mask = maskChild(node);
   if (!mask) {
     return '';
   }
 
-  const content = renderTreeChildren(maskedContentRoot(node, mask), assetMap);
+  const content = renderTreeChildren(maskedContentRoot(node, mask), assetMap, layoutMap);
 
   return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask, parent, options)}">${content}</div>`;
 }
@@ -477,20 +515,22 @@ function renderFlatNode(node, assetMap) {
   return `<div class="pr-node pr-group" data-source="${sourceId}" style="${visualStyle(node)}pointer-events:none;"></div>`;
 }
 
-function childLayoutOptions(parent) {
-  return stackLayout(parent) ? { positioning: 'flex-item' } : {};
+function childLayoutOptions(parent, layoutMap) {
+  return previewLayout(parent, layoutMap) ? { positioning: 'flex-item' } : {};
 }
 
-function renderTreeChildren(node, assetMap) {
-  const options = childLayoutOptions(node);
+function renderTreeChildren(node, assetMap, layoutMap = null) {
+  const options = childLayoutOptions(node, layoutMap);
   return (node.children ?? [])
     .filter((child) => child.visible !== false)
-    .map((child) => renderTreeNode(child, node, assetMap, options))
+    .map((child) => renderTreeNode(child, node, assetMap, options, layoutMap))
     .join('\n');
 }
 
-function renderTreeNode(node, parent, assetMap, options = {}) {
+function renderTreeNode(node, parent, assetMap, options = {}, layoutMap = null) {
   const sourceId = escapeHtml(node.sourceLayerIds?.[0] ?? node.id);
+  const nodeLayout = previewLayout(node, layoutMap);
+  const nodeOptions = { ...options, layout: nodeLayout };
   if (node.visible === false) {
     return '';
   }
@@ -500,29 +540,29 @@ function renderTreeNode(node, parent, assetMap, options = {}) {
   }
 
   if (isReplacementAssetNode(node)) {
-    return renderImageNode(node, assetMap, sourceId, parent, 'pr-replacement', options);
+    return renderImageNode(node, assetMap, sourceId, parent, 'pr-replacement', nodeOptions);
   }
 
   if (node.type === 'text') {
-    return `<div class="pr-node pr-text" data-source="${sourceId}" ${textMetricsAttributes(node)} style="${textStyle(node, parent, options)}">${renderTextContent(node)}</div>`;
+    return `<div class="pr-node pr-text" data-source="${sourceId}" ${textMetricsAttributes(node)} style="${textStyle(node, parent, nodeOptions)}">${renderTextContent(node)}</div>`;
   }
 
   if (hasMask(node)) {
-    return renderMaskedGroup(node, assetMap, sourceId, parent, options);
+    return renderMaskedGroup(node, assetMap, sourceId, parent, nodeOptions, layoutMap);
   }
 
   if (node.type === 'image') {
-    return renderImageNode(node, assetMap, sourceId, parent, '', options);
+    return renderImageNode(node, assetMap, sourceId, parent, '', nodeOptions);
   }
 
   if (node.type === 'shape') {
     if (node.path?.type === 'path') {
-      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node, parent, options)}"><path d="${escapeHtml(svgPathD(node.path))}" ${svgPathAttributes(node)} /></svg>`;
+      return `<svg class="pr-node pr-shape" data-source="${sourceId}" viewBox="0 0 1 1" preserveAspectRatio="none" style="${svgShapeStyle(node, parent, nodeOptions)}"><path d="${escapeHtml(svgPathD(node.path))}" ${svgPathAttributes(node)} /></svg>`;
     }
-    return `<div class="pr-node pr-shape" data-source="${sourceId}" style="${visualStyle(node, parent, options)}"></div>`;
+    return `<div class="pr-node pr-shape" data-source="${sourceId}" style="${visualStyle(node, parent, nodeOptions)}"></div>`;
   }
 
-  return `<div class="pr-node pr-group" data-source="${sourceId}"${layoutAttributes(node)} style="${visualStyle(node, parent, options)}pointer-events:none;">${renderTreeChildren(node, assetMap)}</div>`;
+  return `<div class="pr-node pr-group" data-source="${sourceId}"${layoutAttributes(nodeLayout)} style="${visualStyle(node, parent, nodeOptions)}pointer-events:none;">${renderTreeChildren(node, assetMap, layoutMap)}</div>`;
 }
 
 function renderHtmlDocument(spec, rootFill, renderedNodes, previewMode) {
@@ -564,7 +604,8 @@ export function renderHtmlPreview(spec) {
   const root = spec.layoutTree;
   const rootFill = firstFill(root) ?? '#ffffff';
   const assetMap = new Map((spec.assets ?? []).map((asset) => [asset.id, asset]));
-  const renderedNodes = renderTreeChildren(root, assetMap);
+  const layoutMap = createPreviewLayoutMap(root);
+  const renderedNodes = renderTreeChildren(root, assetMap, layoutMap);
 
   return renderHtmlDocument(spec, rootFill, renderedNodes, 'structured');
 }
