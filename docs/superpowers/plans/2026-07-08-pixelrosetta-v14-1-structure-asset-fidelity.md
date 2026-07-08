@@ -1521,7 +1521,7 @@ Tracks` section and make sure it contains this table:
 | @sketch-hq/sketch-file-format-ts | TypeScript schema reference | No | Useful for future type generation, but current runtime is plain Node ESM. |
 | rbush | Spatial index for resource matching | No | Strict name and size matching should be measured before adding dependency. |
 | sharp | Bitmap crop, resize, composite | No | Useful after resource binding proves real bitmap bytes are available. |
-| @resvg/resvg-js | Vector slice raster fallback | No | Should be explicit fallback and marked generated, not designer-provided. |
+| @resvg/resvg-js | Vector slice raster fallback | Optional | Used behind a bounded generated-fallback boundary; output is marked generated, not designer-provided. |
 | fontkit | Font metrics | No | Text needs a measured error report before adding font engine weight. |
 | pixelmatch / ssim.js / Resemble.js | Visual similarity metrics | No | Add after structured preview is stable enough for screenshots. |
 | Paper.js | Vector geometry analysis | No | Direct primitive and path import should land first. |
@@ -1973,7 +1973,30 @@ Observed:
   `resource-bindings-report.json` summary `total: 295`, `useAsset: 203`,
   `generatedAssets: 202`, `unavailable: 92`.
 
-- [x] **Step 7: Commit**
+- [x] **Step 7: Preserve generic primitives as DOM/SVG**
+
+Real-file verification then showed small generic shapes such as `矩形`, `路径`,
+`形状`, and `编组` were still being replaced by generated PNGs. That is lower
+fidelity than browser-native DOM/CSS/SVG for simple shapes, gradients, radii, and
+paths.
+
+The vector raster fallback eligibility now rejects direct shape/path nodes and
+generic primitive names on both the page node and the resource node. Generated
+PNG fallback remains available for named non-primitive icon/logo resources.
+
+Observed:
+
+- `node --test tests/sketch.test.js --test-name-pattern "generic primitive"`:
+  PASS.
+- `node --test tests/vector-rasterization.test.js tests/sketch.test.js tests/cli.test.js tests/mcp.test.js`:
+  PASS with 99/99 tests.
+- Real-file preview:
+  `node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --debug-flat-preview --out /tmp/pixelrosetta-v14-1-raster-home-primitive-filter`.
+  Result: success with no diagnostics; `genericGeneratedCount: 0`,
+  `largeGeneratedCount: 0`; `resource-bindings-report.json` summary
+  `total: 295`, `useAsset: 52`, `generatedAssets: 51`, `unavailable: 243`.
+
+- [x] **Step 8: Commit**
 
 ```bash
 git add package.json pnpm-lock.yaml README.md src/visual/vector-rasterization.js src/core/pipeline.js src/types.d.ts tests/vector-rasterization.test.js tests/sketch.test.js tests/helpers/sketch-archive.js docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md docs/superpowers/plans/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity.md
@@ -2296,4 +2319,6 @@ Expected:
 4. Real Sketch smoke stays outside `npm test` and runs as a skip-safe local
    script because `docs/公司app.sketch` is not tracked.
 5. v14.1 implements optional-provider boundaries without installing `sharp`,
-   `rbush`, `fontkit`, visual-diff libraries, or rasterization libraries.
+   `rbush`, `fontkit`, or visual-diff libraries as mandatory runtime
+   dependencies. `@resvg/resvg-js` is optional and used only behind the bounded
+   generated-raster fallback.

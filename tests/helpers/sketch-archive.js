@@ -1440,24 +1440,26 @@ export function sketchArchiveWithPageAndCutResource() {
 
 export function sketchArchiveWithVectorOnlyResource({
   pageLogoFrame = { x: 155, y: 96, width: 64, height: 64 },
-  extraPageLogoFrame = null
+  extraPageLogoFrame = null,
+  pageLogoName = 'LOGO',
+  resourceLogoName = 'LOGO'
 } = {}) {
   const pageLogoLayer = (id, frame) => ({
     _class: 'group',
     do_objectID: id,
-    name: 'LOGO',
+    name: pageLogoName,
     frame,
     layers: [
       {
         _class: 'shapeGroup',
         do_objectID: `${id}-vector`,
-        name: 'LOGO Vector',
+        name: `${pageLogoName} Vector`,
         frame: { x: 0, y: 0, width: 64, height: 64 },
         layers: [
           {
             _class: 'oval',
             do_objectID: `${id}-vector-oval`,
-            name: 'LOGO Vector Oval',
+            name: `${pageLogoName} Vector Oval`,
             layers: []
           }
         ]
@@ -1478,13 +1480,13 @@ export function sketchArchiveWithVectorOnlyResource({
           {
             _class: 'group',
             do_objectID: 'resource-logo-vector-only',
-            name: 'LOGO',
+            name: resourceLogoName,
             frame: { x: 24, y: 24, width: 64, height: 64 },
             layers: [
               {
                 _class: 'shapeGroup',
                 do_objectID: 'resource-logo-vector-circle',
-                name: 'LOGO Vector Circle',
+                name: `${resourceLogoName} Vector Circle`,
                 frame: { x: 0, y: 0, width: 64, height: 64 },
                 style: {
                   fills: [{ isEnabled: true, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } }]

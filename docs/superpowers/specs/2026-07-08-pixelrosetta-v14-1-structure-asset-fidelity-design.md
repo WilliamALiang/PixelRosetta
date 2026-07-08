@@ -26,8 +26,10 @@ This spec is intentionally strict about claims:
   combinations. If the matching resource is vector-only and no designer bitmap
   bytes exist, PixelRosetta may use a bounded generated raster fallback only
   when the optional rasterizer is available and the node is small, text-free,
-  non-symbol-instance, and coordinate-safe. Otherwise it must report
-  `unavailable` instead of silently treating SVG reconstruction as equivalent.
+  non-symbol-instance, coordinate-safe, and not a generic primitive such as
+  `矩形`, `路径`, `形状`, `Vector`, `rectangle`, or `path`. Otherwise it must
+  report `unavailable` instead of silently treating SVG reconstruction as
+  equivalent.
 - Vue/component generation must consume the same replacement-asset decisions as
   the preview. A component-library icon may replace a design icon only when its
   confidence is high enough; otherwise the design asset remains the default.
@@ -289,8 +291,8 @@ For each visual node, choose the first applicable strategy:
 3. Use inline SVG when the shape/path is simple enough to reconstruct with high
    confidence.
 4. Use an optional generated raster fallback only when available, bounded to
-   small safe vector resources, and marked as generated. Do not reuse generated
-   resource images for large page containers.
+   small safe non-primitive vector resources, and marked as generated. Do not
+   reuse generated resource images for large page containers.
 5. Emit a diagnostic and keep the node traceable when no high-fidelity rendering
    is available.
 

@@ -346,6 +346,39 @@ test('exportPageSpec does not reuse cached generated vector assets for large pag
   assert.equal(largeLogo.asset, undefined);
 });
 
+test('exportPageSpec keeps generic primitive vector matches as DOM/SVG instead of generated raster assets', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-generic-primitive-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource({
+    pageLogoName: '矩形',
+    resourceLogoName: '矩形'
+  }));
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Login',
+    assetOutDir: outDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: 'test-rasterizer',
+      async rasterize(input) {
+        calls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const primitive = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo');
+
+  assert.equal(calls.length, 0);
+  assert.equal(spec.resourceBindings[0].decision, 'unavailable');
+  assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.equal(primitive.asset, undefined);
+});
+
 test('exportPageSpecBatch exports all Sketch page artboards without rendering resource sheets as pages', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-batch-'));
   const sketchPath = join(outDir, 'company.sketch');

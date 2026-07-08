@@ -11,6 +11,29 @@ import { isSafeVectorResourceForRasterization, loadDefaultVectorRasterizer } fro
 
 const DEFAULT_MAX_GENERATED_VECTOR_ASSETS = 64;
 const DEFAULT_MAX_VECTOR_RASTER_DIMENSION = 96;
+const GENERIC_VECTOR_RASTER_NAMES = new Set([
+  'bitmap',
+  'combinedshape',
+  'ellipse',
+  'group',
+  'oval',
+  'path',
+  'polygon',
+  'rect',
+  'rectangle',
+  'shape',
+  'shapegroup',
+  'shapepath',
+  'vector',
+  '编组',
+  '多边形',
+  '矩形',
+  '路径',
+  '椭圆形',
+  '形状',
+  '形状结合',
+  '组合'
+].map(normalizeResourceName));
 
 // v1 EN: Core pipeline exports design facts into Agent Page Spec without generating app code.
 // v1 中文：核心管线负责把设计事实导出为 Agent Page Spec，不直接生成应用代码。
@@ -543,11 +566,23 @@ function containsTextNode(node = {}) {
   return (node.children ?? []).some((child) => containsTextNode(child));
 }
 
+function isDirectVectorPrimitive(node = {}) {
+  return node.type === 'shape' || Boolean(node.shape || node.path);
+}
+
+function hasGenericVectorRasterName(node = {}) {
+  return GENERIC_VECTOR_RASTER_NAMES.has(normalizeResourceName(node.name));
+}
+
 function vectorMatchWithinRasterBounds(node, match, options = {}) {
   return geometryWithinVectorRasterBounds(node.geometry, options) &&
     geometryWithinVectorRasterBounds(match.geometry, options) &&
     !containsTextNode(node) &&
     !containsTextNode(match.node) &&
+    !isDirectVectorPrimitive(node) &&
+    !isDirectVectorPrimitive(match.node) &&
+    !hasGenericVectorRasterName(node) &&
+    !hasGenericVectorRasterName(match.node) &&
     isSafeVectorResourceForRasterization(match.node);
 }
 
