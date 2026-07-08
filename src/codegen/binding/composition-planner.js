@@ -295,6 +295,7 @@ function agentDecisionContract() {
       'nodeId-must-match-agentReviewItems',
       'action-must-be-allowed',
       'evidenceRefs-must-reference-immutableFacts-or-reviewableDecisions',
+      'evidenceRefs-must-reference-existing-review-item-paths',
       'slotAssignments-must-reference-existing-sourceLayerIds',
       'design-asset-leaves-must-remain-assets'
     ]
@@ -584,10 +585,41 @@ function sourceLayerIdsForPlan(plan = {}) {
   return ids;
 }
 
-function evidenceRefValid(ref) {
-  return typeof ref === 'string' &&
-    ref.startsWith('agentReviewItems[') &&
-    (ref.includes('.immutableFacts') || ref.includes('.reviewableDecisions'));
+function parseEvidenceRef(ref) {
+  if (typeof ref !== 'string') {
+    return null;
+  }
+  const match = /^agentReviewItems\[(\d+)]\.(immutableFacts|reviewableDecisions)(?:\.(.+))?$/.exec(ref);
+  if (!match) {
+    return null;
+  }
+  return {
+    index: Number(match[1]),
+    section: match[2],
+    path: match[3] ? match[3].split('.').filter(Boolean) : []
+  };
+}
+
+function nestedPathExists(value, path = []) {
+  let current = value;
+  for (const segment of path) {
+    if (current === undefined || current === null) {
+      return false;
+    }
+    if (Array.isArray(current)) {
+      const index = Number(segment);
+      if (!Number.isInteger(index) || index < 0 || index >= current.length) {
+        return false;
+      }
+      current = current[index];
+      continue;
+    }
+    if (!Object.prototype.hasOwnProperty.call(Object(current), segment)) {
+      return false;
+    }
+    current = current[segment];
+  }
+  return current !== undefined;
 }
 
 function validateDecisionRequiredFields(decision, diagnostics, path) {
@@ -602,7 +634,7 @@ function validateDecisionRequiredFields(decision, diagnostics, path) {
   }
 }
 
-function validateDecisionEvidence(decision, diagnostics, path) {
+function validateDecisionEvidence(decision, diagnostics, path, agentReviewItems = []) {
   if (!Array.isArray(decision.evidenceRefs) || decision.evidenceRefs.length === 0) {
     diagnostics.push(agentPatchDiagnostic(
       'evidenceRefsMissing',
@@ -612,17 +644,35 @@ function validateDecisionEvidence(decision, diagnostics, path) {
     return;
   }
   for (const [index, ref] of decision.evidenceRefs.entries()) {
-    if (!evidenceRefValid(ref)) {
+    const parsed = parseEvidenceRef(ref);
+    if (!parsed) {
       diagnostics.push(agentPatchDiagnostic(
         'evidenceRefInvalid',
         'Composition agent evidenceRefs must reference immutableFacts or reviewableDecisions',
         { path: `${path}.evidenceRefs[${index}]`, ref }
       ));
+      continue;
+    }
+    const reviewItem = agentReviewItems[parsed.index];
+    if (!reviewItem) {
+      diagnostics.push(agentPatchDiagnostic(
+        'evidenceReviewItemMissing',
+        'Composition agent evidenceRef points to a missing agent review item',
+        { path: `${path}.evidenceRefs[${index}]`, ref, reviewItemIndex: parsed.index }
+      ));
+      continue;
+    }
+    if (!nestedPathExists(reviewItem[parsed.section], parsed.path)) {
+      diagnostics.push(agentPatchDiagnostic(
+        'evidencePathMissing',
+        'Composition agent evidenceRef points to a missing evidence path',
+        { path: `${path}.evidenceRefs[${index}]`, ref, evidencePath: parsed.path.join('.') }
+      ));
     }
   }
 }
 
-function validateDecisionBasics({ decision, diagnostics, contract, reviewItems, index }) {
+function validateDecisionBasics({ decision, diagnostics, contract, reviewItems, agentReviewItems, index }) {
   const path = `patch.decisions[${index}]`;
   if (!validPlainObject(decision)) {
     diagnostics.push(agentPatchDiagnostic('decisionInvalid', 'Composition agent decision must be an object', { path }));
@@ -657,7 +707,7 @@ function validateDecisionBasics({ decision, diagnostics, contract, reviewItems, 
       { path }
     ));
   }
-  validateDecisionEvidence(decision, diagnostics, path);
+  validateDecisionEvidence(decision, diagnostics, path, agentReviewItems);
 }
 
 function validateRoleOverride(decision, reviewItem, diagnostics, path) {
@@ -734,10 +784,11 @@ export function validateCompositionAgentDecisionPatch(plan = {}, patch = {}) {
   pushUnsafePatchText(patch, diagnostics);
 
   const reviewItems = reviewItemsByNodeId(plan);
+  const agentReviewItems = plan.agentReviewItems ?? [];
   const globalSourceLayerIds = sourceLayerIdsForPlan(plan);
   for (const [index, decision] of (patch?.decisions ?? []).entries()) {
     const path = `patch.decisions[${index}]`;
-    validateDecisionBasics({ decision, diagnostics, contract, reviewItems, index });
+    validateDecisionBasics({ decision, diagnostics, contract, reviewItems, agentReviewItems, index });
     if (!validPlainObject(decision)) {
       continue;
     }

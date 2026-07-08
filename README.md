@@ -773,9 +773,9 @@ PixelRosetta's rule compiler remains the only authority that validates the patch
 and generates final DOM/Vue output.
 Agents and hosts can call `validateCompositionAgentDecisionPatch(plan, patch)`
 before accepting a model-proposed semantic patch. The validator returns block
-diagnostics for invalid schemas, unsupported actions, missing evidence,
-unknown slot `sourceLayerIds`, direct DOM/Vue source text, or attempts to write
-rule-owned fields.
+diagnostics for invalid schemas, unsupported actions, missing or stale evidence
+paths, unknown slot `sourceLayerIds`, direct DOM/Vue source text, or attempts to
+write rule-owned fields.
 
 v12.4 adds a theme-first compiler report for project-aware Vue generation.
 `theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and

@@ -77,6 +77,15 @@
   `agentDecisionPatchValidationSummary.decisionCount: 1`,
   `diagnosticCount: 0`, and `blockCount: 0`; `npm test` PASS with 512/512
   tests.
+- Latest strict-evidence-ref verification: `node --test
+  tests/composition-planner.test.js` PASS with 8/8 tests; `node --test
+  tests/agent-api.test.js` PASS with 3/3 tests; `node --test
+  tests/quality.test.js` PASS with 50/50 tests; `node
+  scripts/smoke-real-sketch.mjs` PASS with
+  `agentDecisionContract.validation` including
+  `evidenceRefs-must-reference-existing-review-item-paths` and
+  `agentDecisionPatchValidationSummary.blockCount: 0`; `npm test` PASS with
+  512/512 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -107,6 +116,10 @@
   `validateCompositionAgentDecisionPatch(plan, patch)` enforces the composition
   agent contract for model-proposed semantic patches and is exposed through
   `pixelrosetta/agent-api`.
+- Completed and test-backed in this continuation: agent patch `evidenceRefs`
+  now must resolve to existing `agentReviewItems[index].immutableFacts...` or
+  `agentReviewItems[index].reviewableDecisions...` paths, preventing stale
+  evidence strings from passing validation.
 - Completed and test-backed in this continuation: Sketch image-fill preview
   backgrounds now render as non-repeating centered cover backgrounds instead of
   browser-default tiled backgrounds.
@@ -1597,6 +1610,9 @@ Observed:
 - Real Sketch smoke now validates a bounded sample agent decision patch against
   the selected artboard composition plan and fails if the patch validator emits
   any block diagnostic.
+- Agent patch validation now checks that `evidenceRefs` point to existing review
+  item evidence paths, not only strings that mention `immutableFacts` or
+  `reviewableDecisions`.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.

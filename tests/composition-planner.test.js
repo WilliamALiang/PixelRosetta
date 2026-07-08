@@ -352,6 +352,24 @@ test('validateCompositionAgentDecisionPatch enforces bounded agent semantic patc
       }
     }]
   };
+  const staleEvidencePatch = {
+    schemaVersion: AGENT_DECISION_CONTRACT_VERSION,
+    outputKind: 'structured-decision-patch',
+    decisions: [{
+      nodeId: 'service-section',
+      action: 'remap-slots',
+      confidence: 0.74,
+      reasons: ['references stale evidence paths'],
+      evidenceRefs: [
+        'agentReviewItems[99].immutableFacts.childOrder',
+        'agentReviewItems[0].immutableFacts.missingFact',
+        'agentReviewItems[0].reviewableDecisions.missingDecision'
+      ],
+      slotAssignments: {
+        header: ['service-title']
+      }
+    }]
+  };
 
   assert.deepEqual(validateCompositionAgentDecisionPatch(plan, validPatch), []);
 
@@ -369,6 +387,13 @@ test('validateCompositionAgentDecisionPatch enforces bounded agent semantic patc
   assert.ok(codes.includes('compositionAgent.sourceTextRejected'));
   assert.ok(codes.includes('compositionAgent.slotSourceLayerUnknown'));
   assert.ok(diagnostics.every((diagnostic) => diagnostic.severity === 'block'));
+
+  const staleEvidenceDiagnostics = validateCompositionAgentDecisionPatch(plan, staleEvidencePatch);
+  const staleCodes = staleEvidenceDiagnostics.map((diagnostic) => diagnostic.code);
+
+  assert.ok(staleCodes.includes('compositionAgent.evidenceReviewItemMissing'));
+  assert.ok(staleCodes.includes('compositionAgent.evidencePathMissing'));
+  assert.equal(staleEvidenceDiagnostics.length, 3);
 });
 
 test('public docs and types mention composition planner', async () => {
