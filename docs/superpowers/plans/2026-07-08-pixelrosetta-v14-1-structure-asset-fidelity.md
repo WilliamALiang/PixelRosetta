@@ -192,10 +192,24 @@
   `preview.html`, 63 generated PNG files under `assets/generated`, 50 rendered
   `<img>` nodes, and 10 remaining `pr-shape` DOM nodes for large
   background/container shapes; `npm test` PASS with 522/522 tests.
+- Latest masked-bitmap raster-safety verification: `node --test
+  tests/vector-rasterization.test.js tests/preview.test.js --test-name-pattern
+  "masked bitmap"` first failed because masked bitmap groups reached the vector
+  rasterizer, then passed after excluding mask, bitmap/image, asset, and image
+  fill subtrees from vector raster eligibility. Broader `node --test
+  tests/vector-rasterization.test.js tests/preview.test.js tests/sketch.test.js
+  tests/pipeline.test.js tests/dom-fidelity.test.js` PASS with 116/116 tests.
+  Real preview command `node src/cli.js preview docs/公司app.sketch --profile
+  default --artboard-name 首页备份 --out /tmp/pixelrosetta-mask-safe-check`
+  emitted empty diagnostics, no `<svg>` occurrences in `preview.html`,
+  64 generated PNG files under `assets/generated`, 56 rendered `<img>` nodes,
+  and 9 `pr-mask-group` nodes preserving original bitmap/photo assets instead
+  of incorrectly replacing them with generated vector PNGs.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
-  `/tmp/pixelrosetta-image-slice-check-v2`, emitted empty diagnostics, and
+  `/tmp/pixelrosetta-mask-safe-check`, emitted empty diagnostics, and
   produced image-slice output for safe small page-local vector/shape groups
-  while preserving large containers as structured DOM.
+  while preserving large containers and raster-dependent mask/photo groups as
+  structured DOM.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
 - Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
@@ -256,6 +270,10 @@
   still blocked from cross-artboard resource matching by name, and large page
   containers remain structured DOM instead of being replaced by small generated
   assets.
+- Completed and test-backed in this continuation: vector raster safety now
+  rejects mask, bitmap/image, asset, and image-fill dependent subtrees before
+  invoking the raster provider, preventing masked photo/content groups from
+  being turned into incomplete generated vector PNGs.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned

@@ -250,7 +250,10 @@ containers, card backgrounds, and unsafe symbol-instance coordinates remain DOM,
 or `unavailable` resource-binding diagnostics rather than being silently
 replaced by generated images. Expanded symbol-instance wrappers may be
 rasterized only when they unwrap to a single same-size, text-free, non-symbol
-inner icon root whose geometry is safe. Unavailable vector-only bindings include a
+inner icon root whose geometry is safe. Nodes that depend on bitmap/image
+children, image fills, or clipping masks remain structured DOM because the vector
+raster provider cannot safely reproduce their raster content. Unavailable
+vector-only bindings include a
 `rasterFallback` decision explaining whether the provider was unavailable, the
 safety policy rejected the resource, the generation limit was reached, or the
 provider returned no bytes. Generic/default layer names such as `矩形`,

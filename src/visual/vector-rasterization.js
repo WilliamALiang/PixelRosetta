@@ -239,6 +239,22 @@ function hasSymbolInstanceNode(node = {}) {
   return (node.children ?? []).some((child) => hasSymbolInstanceNode(child));
 }
 
+function hasRasterDependentNode(node = {}) {
+  if (
+    node.mask === true ||
+    node.asset ||
+    node.type === 'image' ||
+    node.type === 'bitmap'
+  ) {
+    return true;
+  }
+  const fills = node.styles?.fills ?? [];
+  if (fills.some((fill) => String(fill).trim().startsWith('url('))) {
+    return true;
+  }
+  return (node.children ?? []).some((child) => hasRasterDependentNode(child));
+}
+
 function normalizedName(value) {
   return String(value ?? '').trim().toLowerCase().replace(/\s+/g, '').replace(/[-_]/g, '');
 }
@@ -299,6 +315,7 @@ export function isSafeVectorResourceForRasterization(resourceLayer = {}) {
     Boolean(rasterRoot) &&
     hasRenderableVectorNode(rasterRoot) &&
     !hasTextNode(resourceLayer) &&
+    !hasRasterDependentNode(resourceLayer) &&
     !hasSymbolInstanceNode(rasterRoot);
 }
 

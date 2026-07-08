@@ -264,6 +264,35 @@ test('renderHtmlPreview clips masked Sketch bitmap groups', async () => {
   assert.doesNotMatch(html, /data-source="masked-avatar-mask"/);
 });
 
+test('exportPageSpec preserves masked bitmap groups instead of rasterizing them as vector slices', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-mask-raster-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMaskedBitmap());
+  const calls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    assetOutDir: sketchDir,
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        calls.push(input);
+        return { bytes: SKETCH_BITMAP_PNG, contentType: 'image/png' };
+      }
+    }
+  });
+  const html = renderHtmlPreview(spec);
+  const maskedAvatar = findLayoutNodeBySourceLayerId(spec.layoutTree, 'masked-avatar');
+  const photo = findLayoutNodeBySourceLayerId(spec.layoutTree, 'masked-avatar-photo');
+
+  assert.equal(calls.length, 0);
+  assert.equal(maskedAvatar.asset, undefined);
+  assert.equal(photo.asset.path, 'assets/avatar-mask.png');
+  assert.match(html, /class="pr-node pr-mask-group" data-source="masked-avatar"/);
+  assert.match(html, /data-source="masked-avatar-photo"[^>]*src="assets\/avatar-mask\.png"/);
+});
+
 test('renderHtmlPreview renders nested descendants inside masked Sketch groups', () => {
   const spec = {
     metadata: { page: { name: 'Nested Mask Preview' } },

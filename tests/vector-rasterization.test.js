@@ -227,6 +227,45 @@ test('createResvgVectorRasterizer skips unsafe symbol instance resources before 
   assert.equal(constructed, false);
 });
 
+test('createResvgVectorRasterizer skips masked bitmap resources before invoking resvg', async () => {
+  let constructed = false;
+  class FakeResvg {
+    constructor() {
+      constructed = true;
+    }
+  }
+  const maskedBitmapResource = {
+    type: 'group',
+    sketchClass: 'group',
+    name: 'Masked Avatar',
+    geometry: { x: 0, y: 0, width: 72, height: 72 },
+    children: [
+      {
+        type: 'shape',
+        shape: 'ellipse',
+        mask: true,
+        name: 'Mask',
+        geometry: { x: 0, y: 0, width: 72, height: 72 },
+        children: []
+      },
+      {
+        type: 'image',
+        name: 'Avatar Photo',
+        geometry: { x: -12, y: 0, width: 96, height: 72 },
+        asset: { id: 'asset-avatar-photo', path: 'assets/avatar.png' },
+        children: []
+      }
+    ]
+  };
+
+  const provider = createResvgVectorRasterizer(FakeResvg);
+  const result = await provider.rasterize({ resourceLayer: maskedBitmapResource });
+
+  assert.equal(isSafeVectorResourceForRasterization(maskedBitmapResource), false);
+  assert.equal(result, null);
+  assert.equal(constructed, false);
+});
+
 test('isSafeVectorResourceForRasterization rejects resources with out-of-root child geometry', () => {
   const unsafeResource = {
     type: 'group',
