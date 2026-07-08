@@ -553,6 +553,21 @@
   `nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
   `assets/generated`, 51 replacement images, and no `<svg>` occurrences in
   `preview.html`; `npm test` PASS with 542/542 tests.
+- Latest auto design-export provider verification: `node --test
+  tests/cli.test.js --test-name-pattern "auto-select sketchtool"` and
+  `node --test tests/mcp.test.js --test-name-pattern "auto-select sketchtool"`
+  first failed because `designExportProvider: "auto"` was rejected as
+  unsupported, then passed after adding the shared auto provider loader path.
+  Broader targeted `node --test tests/cli.test.js tests/mcp.test.js
+  --test-name-pattern "auto-select sketchtool|sketchtool|design export
+  manifest"` PASS with 51/51 tests. Real auto-provider smoke command `node
+  src/cli.js preview docs/公司app.sketch --profile default --artboard-name
+  首页备份 --design-export-provider auto --out
+  /private/tmp/pixelrosetta-auto-provider-real-check` emitted empty
+  diagnostics, `fidelitySummary.totalDiagnostics: 0`, `assetCount: 64`,
+  `nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
+  `assets/generated`, 51 replacement images, and no `<svg>` occurrences in
+  `preview.html`; `npm test` PASS with 544/544 tests.
 
 ---
 
@@ -3222,6 +3237,65 @@ Sketch smoke emitted empty diagnostics, `fidelitySummary.totalDiagnostics: 0`,
 `nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
 `assets/generated`, 51 replacement images, and no `<svg>` occurrences in
 `preview.html`. Full `npm test` PASS with 542/542 tests.
+
+---
+
+### Task 19 [P2]: Auto Native Export Provider For Agents
+
+**Purpose:** Make high-fidelity native Sketch export easier for agents to use by
+supporting `designExportProvider: "auto"` in CLI and MCP calls. This keeps the
+old default unchanged when the provider is omitted, while giving agents one
+portable value that can use a manifest or safe local `sketchtool` path when
+available.
+
+- [x] **Step 1: Add failing CLI/MCP tests**
+
+Coverage:
+
+- CLI `preview --design-export-provider auto --sketchtool-path <path>` calls a
+  `sketchtool export layers`-compatible executable;
+- MCP `render_ui_preview` with `designExportProvider: "auto"` and
+  `sketchtoolPath` creates native PNG assets;
+- generated resource bindings still report the concrete provider as
+  `sketchtool` so downstream agents can see what actually happened.
+
+- [x] **Step 2: Implement shared auto selection**
+
+Implementation:
+
+- `loadDesignExportProvider()` recognizes `auto`;
+- `designExportManifest` remains first priority when supplied;
+- otherwise `auto` attempts the Sketch.app provider only when a safe path is
+  available from `--sketchtool-path`, `PIXELROSETTA_SKETCHTOOL_PATH`, or a known
+  Sketch.app installation path;
+- explicit `designExportProvider: "sketchtool"` still fails loudly when
+  `sketchtool` is missing;
+- CLI usage, MCP schema descriptions, README, and public types document the
+  `auto` path.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --check src/core/design-export-provider.js
+node --check src/core/sketchtool-export.js
+node --test tests/cli.test.js --test-name-pattern "auto-select sketchtool"
+node --test tests/mcp.test.js --test-name-pattern "auto-select sketchtool"
+node --test tests/cli.test.js tests/mcp.test.js --test-name-pattern "auto-select sketchtool|sketchtool|design export manifest"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --design-export-provider auto --out /private/tmp/pixelrosetta-auto-provider-real-check
+npm test
+```
+
+Observed: focused CLI and MCP tests first failed because `auto` was unsupported,
+then passed. Targeted tests PASS with 51/51 tests. Real Sketch auto-provider
+smoke emitted empty diagnostics, `fidelitySummary.totalDiagnostics: 0`,
+`resourceBindingsReport.summary.nativeExports: 21`,
+`resourceBindingsReport.summary.renderVector: 0`,
+`resourceBindingsReport.summary.unavailable: 0`, `assetCount: 64`,
+`nativeAssetCount: 43`, 43 files under `assets/native`, 11 files under
+`assets/generated`, 51 replacement images, and no `<svg>` occurrences in
+`preview.html`. Full `npm test` PASS with 544/544 tests.
 
 ---
 

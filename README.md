@@ -143,7 +143,8 @@ Sketch App, Lanhu-style, or other design-platform exporters that can render a
 layer by id.
 
 CLI and MCP callers cannot pass JavaScript functions, so they can use either a
-design export manifest or the optional Sketch.app `sketchtool` provider.
+design export manifest, `designExportProvider: "auto"`, or the optional
+Sketch.app `sketchtool` provider.
 
 ```bash
 node src/cli.js preview docs/company.sketch \
@@ -159,15 +160,27 @@ SVG/resvg reconstruction:
 ```bash
 node src/cli.js preview docs/company.sketch \
   --artboard-name "首页备份" \
+  --design-export-provider auto \
+  --out /tmp/pixelrosetta-preview
+```
+
+`auto` first uses an explicit manifest when supplied; otherwise it enables
+`sketchtool` only when a safe local path is available from `--sketchtool-path`,
+`PIXELROSETTA_SKETCHTOOL_PATH`, or a known Sketch.app installation path. To make
+missing `sketchtool` a hard error, require it explicitly:
+
+```bash
+node src/cli.js preview docs/company.sketch \
+  --artboard-name "首页备份" \
   --design-export-provider sketchtool \
   --sketchtool-path /Applications/Sketch.app/Contents/Resources/sketchtool/bin/sketchtool \
   --out /tmp/pixelrosetta-preview
 ```
 
-MCP callers use the same provider through `designExportProvider: "sketchtool"`
-and optional `sketchtoolPath`. This remains optional: CI and normal tests do not
-require Sketch.app, and `designExportManifest` is still the portable path for
-externally generated native PNG assets. PixelRosetta asks `sketchtool` for
+MCP callers use the same provider through `designExportProvider: "auto"` or
+`"sketchtool"` and optional `sketchtoolPath`. This remains optional: CI and
+normal tests do not require Sketch.app, and `designExportManifest` is still the
+portable path for externally generated native PNG assets. PixelRosetta asks `sketchtool` for
 cropped PNG exports so native images align with Page Spec geometry; replacement
 images are not restyled with the source node's DOM/codegen background, border,
 or shadow.
@@ -248,8 +261,8 @@ automatically with selected page artboards unless `resourceArtboardSelection` is
 set to `"none"`. `export_page_spec`, `render_ui_preview`, `generate_ui_code`,
 `convert_design_to_code`, and `convert_design_to_react` accept
 `designExportManifest` to use externally generated native PNG layer exports, or
-`designExportProvider: "sketchtool"` plus optional `sketchtoolPath` to use local
-Sketch.app native layer exports.
+`designExportProvider: "auto"` / `"sketchtool"` plus optional `sketchtoolPath`
+to use local Sketch.app native layer exports.
 
 Available tools:
 

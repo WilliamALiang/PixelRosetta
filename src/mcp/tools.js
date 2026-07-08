@@ -46,11 +46,11 @@ const designExportProviderProperties = {
   designExportManifest: designExportManifestProperty,
   designExportProvider: {
     type: 'string',
-    description: 'Optional native design export provider. Use sketchtool to export Sketch layers as native PNG assets.'
+    description: 'Optional native design export provider. Use auto to pick a safe local provider, or sketchtool to require Sketch layer PNG export.'
   },
   sketchtoolPath: {
     type: 'string',
-    description: 'Optional path to Sketch.app sketchtool when designExportProvider is sketchtool.'
+    description: 'Optional path to Sketch.app sketchtool when designExportProvider is auto or sketchtool.'
   }
 };
 

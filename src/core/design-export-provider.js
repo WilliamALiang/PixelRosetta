@@ -13,6 +13,18 @@ export async function loadDesignExportProvider({
   exportRootDir
 } = {}) {
   const providerName = normalizeProviderName(provider);
+  if (providerName === 'auto') {
+    if (manifestPath) {
+      return loadDesignExportManifestProvider(manifestPath);
+    }
+    return loadSketchtoolDesignExportProvider({
+      designFile,
+      sketchtoolPath,
+      exportRootDir,
+      optional: true,
+      allowBareCommand: Boolean(sketchtoolPath)
+    });
+  }
   if (providerName === 'sketchtool') {
     return loadSketchtoolDesignExportProvider({ designFile, sketchtoolPath, exportRootDir });
   }

@@ -36,8 +36,11 @@ async function canExecute(path) {
   }
 }
 
-async function resolveSketchtoolPath(explicitPath) {
+async function resolveSketchtoolPath(explicitPath, { allowBareCommand = true } = {}) {
   for (const candidate of explicitPath ? [explicitPath] : DEFAULT_SKETCHTOOL_PATHS) {
+    if (candidate === 'sketchtool' && !allowBareCommand) {
+      continue;
+    }
     if (await canExecute(candidate)) {
       return candidate;
     }
@@ -74,13 +77,18 @@ export async function loadSketchtoolDesignExportProvider({
   sketchtoolPath,
   exportRootDir,
   scale = 1,
-  timeoutMs = 30000
+  timeoutMs = 30000,
+  optional = false,
+  allowBareCommand = true
 } = {}) {
   if (!designFile) {
     return null;
   }
-  const resolvedSketchtoolPath = await resolveSketchtoolPath(sketchtoolPath);
+  const resolvedSketchtoolPath = await resolveSketchtoolPath(sketchtoolPath, { allowBareCommand });
   if (!resolvedSketchtoolPath) {
+    if (optional) {
+      return null;
+    }
     throw new Error('Sketchtool design export requested, but sketchtool was not found. Pass --sketchtool-path or set PIXELROSETTA_SKETCHTOOL_PATH.');
   }
   const rootDir = exportRootDir ?? await mkdtemp(join(tmpdir(), 'pixelrosetta-sketchtool-export-'));

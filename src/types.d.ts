@@ -516,6 +516,8 @@ export interface SketchtoolDesignExportProviderOptions {
   exportRootDir?: string;
   scale?: number;
   timeoutMs?: number;
+  optional?: boolean;
+  allowBareCommand?: boolean;
 }
 
 export interface DesignExportProviderLoaderOptions {
