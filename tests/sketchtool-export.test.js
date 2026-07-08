@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+import { loadSketchtoolDesignExportProvider } from '../src/core/sketchtool-export.js';
+import { writeFakeSketchtool } from './helpers/fake-sketchtool.js';
+import { SKETCH_BITMAP_PNG } from './helpers/sketch-archive.js';
+
+test('sketchtool provider falls back from nested symbol ids to the concrete layer id', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketchtool-nested-id-'));
+  const designFile = join(dir, 'company.sketch');
+  await writeFile(designFile, Buffer.from('sketch'));
+  const nestedId = 'symbol-instance:concrete-layer';
+  const { sketchtoolPath, logPath } = await writeFakeSketchtool(dir, {
+    emptyItems: [nestedId]
+  });
+  const provider = await loadSketchtoolDesignExportProvider({
+    designFile,
+    sketchtoolPath,
+    exportRootDir: join(dir, 'exports')
+  });
+
+  const result = await provider.exportLayer({ layerId: nestedId });
+  const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+
+  assert.deepEqual(loggedArgs.map((args) => args.find((arg) => arg.startsWith('--item='))), [
+    '--item=symbol-instance:concrete-layer',
+    '--item=concrete-layer'
+  ]);
+  assert.equal(result.assetPath.endsWith('concrete-layer.png'), true);
+  assert.deepEqual(result.bytes, SKETCH_BITMAP_PNG);
+});

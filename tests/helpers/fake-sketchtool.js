@@ -5,7 +5,8 @@ import { SKETCH_BITMAP_PNG } from './sketch-archive.js';
 
 export async function writeFakeSketchtool(dir, {
   logPath = join(dir, 'sketchtool-args.log'),
-  pngBytes = SKETCH_BITMAP_PNG
+  pngBytes = SKETCH_BITMAP_PNG,
+  emptyItems = []
 } = {}) {
   const sketchtoolPath = join(dir, 'fake-sketchtool.cjs');
   const script = `#!/usr/bin/env node
@@ -27,6 +28,10 @@ function flagValue(name) {
 const outputDir = flagValue('--output') || process.cwd();
 const item = flagValue('--item') || (flagValue('--items') || 'layer').split(',')[0];
 mkdirSync(outputDir, { recursive: true });
+const emptyItems = new Set(${JSON.stringify(emptyItems)});
+if (emptyItems.has(item)) {
+  process.exit(0);
+}
 writeFileSync(join(outputDir, item + '.png'), Buffer.from(${JSON.stringify(Buffer.from(pngBytes).toString('base64'))}, 'base64'));
 `;
   await writeFile(sketchtoolPath, script, 'utf8');

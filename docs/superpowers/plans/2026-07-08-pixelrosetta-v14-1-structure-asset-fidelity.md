@@ -3433,6 +3433,73 @@ tests.
 
 ---
 
+### Task 22 [P1]: Native-First Page Vector And Icon Export
+
+**Purpose:** Reduce remaining visual drift against Sketch/Lanhu-style previews
+by preferring Sketch native PNG export over generated SVG/resvg raster fallback
+for page-level vector primitives and small non-text composite icon groups. This
+keeps structured DOM for text and large containers while preserving designer
+assets for icons, badges, status bar symbols, simple shapes, and other small
+vector details.
+
+- [x] **Step 1: Add failing tests**
+
+Coverage:
+
+- standalone shape primitives with a native design export provider call
+  `exportLayer()` and do not invoke the vector rasterizer;
+- small non-text composite icon groups are exported as one native image leaf,
+  preserving child details instead of re-drawing them as DOM/SVG;
+- `sketchtool` provider retries nested symbol ids by falling back from
+  `symbolInstanceId:layerId` to the concrete `layerId` when the first export
+  produces no PNG.
+
+- [x] **Step 2: Implement native-first rules**
+
+Implementation:
+
+- direct page vector primitives now use native provider export whenever the
+  provider is available and the node is within design export bounds;
+- small non-text composite nodes use native provider export when they are within
+  vector-raster bounds;
+- large composite containers still require native-only features such as masks,
+  paths, blur, blend mode, or shadows before being replaced;
+- `sketchtool` layer export now tries a concrete layer-id fallback for nested
+  Sketch symbol ids.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --check src/core/pipeline.js
+node --check src/core/sketchtool-export.js
+node --test tests/preview.test.js --test-name-pattern "small non-text composite icons|simple standalone shape primitives|standalone page vector paths"
+node --test tests/sketchtool-export.test.js
+node --test tests/sketch.test.js --test-name-pattern "large composite|large page containers|generic page vector primitives|direct vector"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-native-zero-generated-check
+npm test
+git diff --check
+```
+
+Expected:
+
+- focused tests first fail because simple shapes, small icon groups, and nested
+  symbol ids do not use native export, then pass;
+- real Sketch smoke emits no diagnostics, no SVG, and no generated asset leaves
+  for the selected page;
+- full test suite remains green.
+
+Observed: the focused tests failed before implementation for the expected
+reasons, then passed. Real Sketch smoke for `docs/公司app.sketch` and artboard
+`首页备份` returned `referenceArtboardPath`, emitted empty diagnostics, wrote a
+valid 375x1308 `reference-artboard.png`, reported `nativeAssetCount: 57`,
+`generatedAssetCount: 0`, `svgCount: 0`, `nativeImgCount: 54`, and
+`generatedImgCount: 0` in the generated preview. Full `npm test` PASS with
+549/549 tests, and `git diff --check` PASS.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

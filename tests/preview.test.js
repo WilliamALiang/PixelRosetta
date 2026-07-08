@@ -648,6 +648,129 @@ test('exportPageSpec prefers native design export for standalone page vector pat
   assert.deepEqual(await readFile(join(sketchDir, vectorNode.asset.path)), nativeBytes);
 });
 
+test('exportPageSpec prefers native design export for simple standalone shape primitives', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-shape-native-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithOval());
+  const nativeBytes = Buffer.from([...SKETCH_BITMAP_PNG, 3]);
+  const nativeCalls = [];
+  const vectorCalls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    assetOutDir: sketchDir,
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return { bytes: nativeBytes, contentType: 'image/png' };
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        vectorCalls.push(input);
+        return { bytes: SKETCH_BITMAP_PNG, contentType: 'image/png' };
+      }
+    }
+  });
+  const html = renderHtmlPreview(spec);
+  const ovalNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'avatar-oval');
+
+  assert.ok(nativeCalls.some((call) => call.layerId === 'avatar-oval'));
+  assert.ok(nativeCalls.some((call) => call.pageLayerId === 'avatar-oval'));
+  assert.deepEqual(vectorCalls, []);
+  assert.equal(ovalNode.asset.nativeExport, true);
+  assert.equal(ovalNode.asset.designExportProvider, 'sketch-native-export');
+  assert.equal(ovalNode.asset.path, 'assets/native/avatar-oval.png');
+  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="avatar-oval"/);
+  assert.match(html, /src="assets\/native\/avatar-oval\.png"/);
+  assert.deepEqual(await readFile(join(sketchDir, ovalNode.asset.path)), nativeBytes);
+});
+
+test('exportPageSpec prefers native design export for small non-text composite icons', async () => {
+  const fixtureDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-composite-icon-native-source-'));
+  const fixture = join(fixtureDir, 'icon.json');
+  await writeFile(fixture, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    page: { id: 'page-icon', name: 'Icon' },
+    canvas: { width: 80, height: 80 },
+    root: {
+      sourceId: 'root',
+      type: 'frame',
+      name: 'Root',
+      geometry: { x: 0, y: 0, width: 80, height: 80 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'settings-icon',
+          type: 'group',
+          name: 'Settings Icon',
+          geometry: { x: 28, y: 28, width: 24, height: 24 },
+          children: [
+            {
+              sourceId: 'settings-icon-outer',
+              type: 'shape',
+              name: 'Outer',
+              shape: 'rect',
+              geometry: { x: 28, y: 28, width: 24, height: 24 },
+              styles: { fills: ['#2563eb'], radius: 6 },
+              children: []
+            },
+            {
+              sourceId: 'settings-icon-dot',
+              type: 'shape',
+              name: 'Dot',
+              shape: 'ellipse',
+              geometry: { x: 36, y: 36, width: 8, height: 8 },
+              styles: { fills: ['#ffffff'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+  const nativeBytes = Buffer.from([...SKETCH_BITMAP_PNG, 4]);
+  const nativeCalls = [];
+  const vectorCalls = [];
+
+  const spec = await exportPageSpec(fixture, {
+    adapter: 'html',
+    assetOutDir: fixtureDir,
+    designExportProvider: {
+      available: true,
+      packageName: 'native-icon-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return { bytes: nativeBytes, contentType: 'image/png' };
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        vectorCalls.push(input);
+        return { bytes: SKETCH_BITMAP_PNG, contentType: 'image/png' };
+      }
+    }
+  });
+  const html = renderHtmlPreview(spec);
+  const iconNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'settings-icon');
+
+  assert.deepEqual(nativeCalls.map((call) => call.layerId), ['settings-icon']);
+  assert.deepEqual(nativeCalls.map((call) => call.pageLayerId), ['settings-icon']);
+  assert.deepEqual(vectorCalls, []);
+  assert.equal(iconNode.asset.nativeExport, true);
+  assert.equal(iconNode.asset.designExportProvider, 'native-icon-export');
+  assert.equal(iconNode.asset.path, 'assets/native/settings-icon.png');
+  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="settings-icon"/);
+  assert.doesNotMatch(html, /data-source="settings-icon-outer"/);
+  assert.deepEqual(await readFile(join(fixtureDir, iconNode.asset.path)), nativeBytes);
+});
+
 test('renderHtmlPreview falls back to SVG stroke dasharray when no raster asset exists', () => {
   const html = renderHtmlPreview({
     metadata: { page: { name: 'Dashed Vector Preview' } },

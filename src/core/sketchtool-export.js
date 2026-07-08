@@ -24,6 +24,22 @@ function layerExportItemId(input = {}) {
   return input.resourceLayerId ?? input.layerId ?? input.pageLayerId ?? input.sourceLayerIds?.[0] ?? null;
 }
 
+function uniqueValues(values = []) {
+  return [...new Set(values.filter(Boolean))];
+}
+
+function fallbackLayerExportItemIds(input = {}) {
+  const itemId = layerExportItemId(input);
+  if (!itemId) {
+    return [];
+  }
+  const segments = String(itemId).split(':').filter(Boolean);
+  return uniqueValues([
+    itemId,
+    segments.length > 1 ? segments.at(-1) : null
+  ]);
+}
+
 function artboardExportItemId(input = {}) {
   return input.artboardId ?? input.pageArtboardId ?? input.layerId ?? input.sourceLayerIds?.[0] ?? null;
 }
@@ -140,40 +156,57 @@ export async function loadSketchtoolDesignExportProvider({
       };
     },
     async exportLayer(input = {}) {
-      const itemId = layerExportItemId(input);
-      if (!itemId) {
+      const itemIds = fallbackLayerExportItemIds(input);
+      if (itemIds.length === 0) {
         return null;
       }
-      const layerDir = join(rootDir, safeFileSegment(itemId));
-      await mkdir(layerDir, { recursive: true });
-      await execFileAsync(resolvedSketchtoolPath, [
-        'export',
-        'layers',
-        designFile,
-        '--formats=png',
-        `--item=${itemId}`,
-        `--output=${layerDir}`,
-        '--use-id-for-name=YES',
-        '--overwriting=YES',
-        '--trimmed=NO',
-        '--cropped=YES'
-      ], {
-        timeout: timeoutMs,
-        maxBuffer: 1024 * 1024
-      });
 
-      const assetPath = pickExportedPng(await listPngFiles(layerDir), itemId);
-      if (!assetPath) {
-        return null;
+      let lastError = null;
+      for (const itemId of itemIds) {
+        const layerDir = join(rootDir, safeFileSegment(itemId));
+        await mkdir(layerDir, { recursive: true });
+        try {
+          await execFileAsync(resolvedSketchtoolPath, [
+            'export',
+            'layers',
+            designFile,
+            '--formats=png',
+            `--item=${itemId}`,
+            `--output=${layerDir}`,
+            '--use-id-for-name=YES',
+            '--overwriting=YES',
+            '--trimmed=NO',
+            '--cropped=YES'
+          ], {
+            timeout: timeoutMs,
+            maxBuffer: 1024 * 1024
+          });
+        } catch (error) {
+          lastError = error;
+          if (itemId === itemIds.at(-1)) {
+            throw error;
+          }
+          continue;
+        }
+
+        const assetPath = pickExportedPng(await listPngFiles(layerDir), itemId);
+        if (!assetPath) {
+          continue;
+        }
+        const bytes = await readFile(assetPath);
+        return {
+          bytes,
+          contentType: 'image/png',
+          intrinsicSize: pngIntrinsicSize(bytes),
+          scale,
+          assetPath
+        };
       }
-      const bytes = await readFile(assetPath);
-      return {
-        bytes,
-        contentType: 'image/png',
-        intrinsicSize: pngIntrinsicSize(bytes),
-        scale,
-        assetPath
-      };
+
+      if (lastError) {
+        throw lastError;
+      }
+      return null;
     }
   };
 }

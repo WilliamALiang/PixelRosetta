@@ -975,13 +975,15 @@ function hasDesignExportFeature(node = {}) {
 }
 
 function shouldExportPageNodeWithDesignProvider(node, options = {}) {
+  const directVectorPrimitive = isDirectVectorPrimitive(node);
+  const structuredCompositeWithNativeOnlyFeature = isStructuredCompositeNode(node) && hasDesignExportFeature(node);
+  const smallNonTextComposite = isStructuredCompositeNode(node) && geometryWithinVectorRasterBounds(node.geometry, options);
   return designExportProviderAvailable(options.designExportProvider) &&
     !node.asset &&
     node.mask !== true &&
     !containsTextNode(node) &&
     geometryWithinDesignExportBounds(node.geometry, options) &&
-    (isStructuredCompositeNode(node) || isDirectVectorPrimitive(node)) &&
-    hasDesignExportFeature(node);
+    (directVectorPrimitive || structuredCompositeWithNativeOnlyFeature || smallNonTextComposite);
 }
 
 async function rasterizePageVectorNode(node, assets, options, state, isRoot = false) {
