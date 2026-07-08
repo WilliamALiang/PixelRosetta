@@ -1564,6 +1564,10 @@ Observed:
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.
+- Real Sketch smoke now runs Vue component-profile generation from the same
+  Page Spec, requires `App.vue`, `generation-report.json`, and
+  `component-bindings-report.json`, and fails if Vue diagnostics appear or
+  replacement design assets are not preserved as image leaves.
 - Earlier real-file preview smoke after the image-fill CSS change remained
   diagnostic-clean for `docs/公司app.sketch` / `首页备份`; the file has no
   `background:url(...)` image-fill nodes, so resource counts stayed at

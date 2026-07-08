@@ -893,11 +893,15 @@ under `/tmp/pixelrosetta-real-sketch-smoke-*`: `page-spec.json`,
 rules-first/agent-review decision boundary, `immutableFacts`, or
 `reviewableDecisions`; it also requires non-empty design-asset, slot, text,
 child-order, asset-binding, and slot-candidate coverage in the generated
-composition plan. When the fixture contains the high-signal `首页备份` artboard,
-the smoke targets it explicitly and fails on unsupported or approximate fidelity
-diagnostics, or on unavailable resource bindings. If the file is absent, the
-command prints a SKIP message. The fixture remains untracked unless a human
-explicitly decides to commit it.
+composition plan. The smoke also runs Vue component-profile generation from the
+same Page Spec and fails if `App.vue`, `generation-report.json`, or
+`component-bindings-report.json` is missing, if Vue generation reports
+diagnostics, or if replacement design assets are not preserved as image leaves.
+When the fixture contains the high-signal `首页备份` artboard, the smoke targets
+it explicitly and fails on unsupported or approximate fidelity diagnostics, or
+on unavailable resource bindings. If the file is absent, the command prints a
+SKIP message. The fixture remains untracked unless a human explicitly decides to
+commit it.
 
 ## Codex Plugin Packaging
 

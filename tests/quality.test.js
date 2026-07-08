@@ -930,6 +930,12 @@ test('real Sketch smoke targets the high-fidelity artboard and fails on resource
   assert.match(smoke, /immutableFacts\?\.assetBindings/);
   assert.match(smoke, /reviewableDecisions\?\.slotCandidates/);
   assert.match(smoke, /compositionPlanFactSummary/);
+  assert.match(smoke, /generateVueUi/);
+  assert.match(smoke, /App\.vue/);
+  assert.match(smoke, /component-bindings-report\.json/);
+  assert.match(smoke, /<img class=\\"pr-node pr-asset/);
+  assert.match(smoke, /vueGenerationSummary/);
+  assert.match(smoke, /vueGenerationReport\.diagnostics/);
   assert.match(smoke, /selectedArtboardName/);
 });
 

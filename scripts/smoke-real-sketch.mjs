@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { createCompositionPlan } from '../src/codegen/binding/composition-planner.js';
+import { generateVueUi } from '../src/codegen/vue.js';
 import { exportPageSpec, inspectDesignFile } from '../src/core/pipeline.js';
 import { writePreviewArtifacts } from '../src/render/preview-artifacts.js';
 
@@ -18,6 +19,10 @@ async function writeJsonArtifact(filePath, value) {
 
 function reviewItemCount(items, predicate) {
   return items.filter(predicate).length;
+}
+
+function resultFile(result, suffix) {
+  return result.files.find((file) => file.path.endsWith(suffix))?.path;
 }
 
 try {
@@ -48,6 +53,21 @@ const preview = await writePreviewArtifacts(spec, outDir, {
 const compositionPlan = createCompositionPlan(spec, {
   componentLibraries: ['ant-design-vue', 'vant']
 });
+const vueOutDir = join(outDir, 'vue');
+const vueGeneration = await generateVueUi(spec, {
+  outDir: vueOutDir,
+  profile: 'component',
+  componentBindingConfig: {
+    componentLibraries: [
+      { id: 'ant-design-vue', priority: 80 },
+      { id: 'vant', priority: 60 }
+    ],
+    threshold: 0.82
+  }
+});
+const vueAppPath = resultFile(vueGeneration, 'App.vue');
+const vueGenerationReportPath = resultFile(vueGeneration, 'generation-report.json');
+const vueComponentBindingsPath = resultFile(vueGeneration, 'component-bindings-report.json');
 const agentReviewItems = compositionPlan.agentReviewItems ?? [];
 const compositionPlanFactSummary = {
   designAssetCount: compositionPlan.summary?.designAssetCount ?? 0,
@@ -65,6 +85,28 @@ const compositionPlanFactSummary = {
   reviewItemsWithSlotCandidates: reviewItemCount(agentReviewItems, (item) => (
     Object.values(item.reviewableDecisions?.slotCandidates ?? {}).some((candidates) => candidates.length > 0)
   ))
+};
+const vueApp = vueAppPath ? await readFile(vueAppPath, 'utf8') : '';
+const vueGenerationReport = vueGenerationReportPath
+  ? JSON.parse(await readFile(vueGenerationReportPath, 'utf8'))
+  : null;
+const vueComponentBindings = vueComponentBindingsPath
+  ? JSON.parse(await readFile(vueComponentBindingsPath, 'utf8'))
+  : null;
+const vueBindingDecisions = vueComponentBindings?.decisions ?? [];
+const vueGenerationSummary = {
+  outDir: vueOutDir,
+  appPath: vueAppPath ?? null,
+  generationReportPath: vueGenerationReportPath ?? null,
+  componentBindingsPath: vueComponentBindingsPath ?? null,
+  target: vueGeneration.target,
+  profile: vueGeneration.profile,
+  appAssetImageCount: (vueApp.match(/<img class=\"pr-node pr-asset/g) ?? []).length,
+  bindingDecisionCount: vueBindingDecisions.length,
+  designAssetBindingCount: vueBindingDecisions.filter((decision) => (
+    decision.semanticNode?.intent === 'design-asset' || decision.binding?.element === 'img'
+  )).length,
+  diagnosticsCount: (vueGenerationReport?.diagnostics ?? []).length
 };
 const html = await readFile(preview.previewPath, 'utf8');
 const debugHtml = await readFile(preview.debugFlatPreviewPath, 'utf8');
@@ -143,6 +185,30 @@ if (compositionPlanFactSummary.reviewItemsWithSlotCandidates === 0) {
   throw new Error('real Sketch smoke expected review items to include non-empty slot candidates');
 }
 
+if (vueGeneration.target !== 'vue' || vueGeneration.profile !== 'component') {
+  throw new Error(`real Sketch smoke expected Vue component generation, got ${vueGeneration.target}/${vueGeneration.profile}`);
+}
+
+if (!vueAppPath || !vueGenerationReportPath || !vueComponentBindingsPath) {
+  throw new Error('real Sketch smoke expected Vue App.vue, generation-report.json, and component-bindings-report.json');
+}
+
+if (vueGenerationSummary.appAssetImageCount === 0) {
+  throw new Error('real Sketch smoke expected Vue App.vue to preserve replacement design assets as image leaves');
+}
+
+if (vueGenerationSummary.bindingDecisionCount === 0) {
+  throw new Error('real Sketch smoke expected Vue component binding decisions');
+}
+
+if (vueGenerationSummary.designAssetBindingCount === 0) {
+  throw new Error('real Sketch smoke expected Vue binding report to preserve design-asset decisions');
+}
+
+if (vueGenerationReport.diagnostics?.length) {
+  throw new Error(`real Sketch smoke found Vue generation diagnostics: ${vueGenerationReport.diagnostics.length}`);
+}
+
 await writeJsonArtifact(pageSpecPath, spec);
 await writeJsonArtifact(diagnosticsPath, spec.diagnostics ?? []);
 await writeJsonArtifact(compositionPlanPath, compositionPlan);
@@ -157,6 +223,7 @@ console.log(JSON.stringify({
   preview,
   compositionPlanSummary: compositionPlan.summary,
   compositionPlanFactSummary,
+  vueGenerationSummary,
   assetCount: spec.assets.length,
   resourceBindingCount: spec.resourceBindings?.length ?? 0,
   resourceBindingsSummary
