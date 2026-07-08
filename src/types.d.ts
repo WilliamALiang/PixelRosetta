@@ -88,6 +88,8 @@ export interface Asset extends SourceTrace {
   height: number;
   hash: string;
   generated?: boolean;
+  nativeExport?: boolean;
+  designExportProvider?: string;
   displayScale?: number;
   intrinsicSize?: { width: number; height: number };
   exportOptions?: Record<string, unknown>;
@@ -128,6 +130,8 @@ export interface NormalizedAssetRef {
   height?: number;
   replacement?: boolean;
   generated?: boolean;
+  nativeExport?: boolean;
+  designExportProvider?: string;
   sourceLayerIds?: string[];
   displayScale?: number;
   exportOptions?: Record<string, unknown>;
@@ -253,6 +257,8 @@ export interface ResourceBinding {
   exportOptions?: Record<string, unknown>;
   provider?: 'linear' | 'rbush' | string;
   generated?: boolean;
+  nativeExport?: boolean;
+  designExportProvider?: string;
   rasterProvider?: string;
   rasterFallback?: VectorRasterizationDecision;
 }
@@ -310,8 +316,10 @@ export interface ExportPageSpecOptions extends DesignSelectionOptions {
   assetOutDir?: string;
   compactLayoutTree?: boolean;
   vectorRasterizer?: VectorRasterizerProvider;
+  designExportProvider?: DesignExportProvider;
   maxGeneratedVectorAssets?: number;
   maxVectorRasterDimension?: number;
+  maxDesignExportDimension?: number;
 }
 
 export interface ColorToken extends SourceTrace {
@@ -411,10 +419,12 @@ export interface ResourceBindingsReport {
     total: number;
     useAsset: number;
     generatedAssets: number;
+    nativeExports: number;
     unavailable: number;
     renderVector: number;
     renderStructured: number;
     ignoredEmpty: number;
+    coveredByAncestorAsset: number;
     componentLibraryMatches: number;
   };
   bindings: ResourceBinding[];
@@ -449,11 +459,36 @@ export interface VectorRasterizerProvider {
   rasterize?(input: VectorRasterizerInput): VectorRasterizerResult | Uint8Array | Promise<VectorRasterizerResult | Uint8Array>;
 }
 
+export interface DesignExportLayerInput {
+  layer: Record<string, unknown>;
+  layerId: string;
+  pageLayerId?: string;
+  resourceLayer?: Record<string, unknown>;
+  resourceLayerId?: string;
+  resourceArtboardId?: string;
+  sourceLayerIds: string[];
+  width?: number;
+  height?: number;
+  format: 'png' | string;
+}
+
+export interface DesignExportResult {
+  bytes?: Uint8Array;
+  contentType?: string;
+}
+
+export interface DesignExportProvider {
+  available?: boolean;
+  packageName?: string;
+  exportLayer?(input: DesignExportLayerInput): DesignExportResult | Uint8Array | Promise<DesignExportResult | Uint8Array | null> | null;
+}
+
 export type OptionalFidelityProviderName =
   | 'sketchSchema'
   | 'spatialIndex'
   | 'bitmapProcessor'
   | 'vectorRasterizer'
+  | 'designExportProvider'
   | 'fontMetrics'
   | 'pixelDiff'
   | 'perceptualDiff'

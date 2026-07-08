@@ -46,10 +46,12 @@ export function createResourceBindingsReport(spec) {
       total: bindings.length,
       useAsset: countBindings(bindings, 'use-asset'),
       generatedAssets: bindings.filter((binding) => binding.generated === true).length,
+      nativeExports: bindings.filter((binding) => binding.nativeExport === true).length,
       unavailable: countBindings(bindings, 'unavailable'),
       renderVector: countBindings(bindings, 'render-vector'),
       renderStructured: countBindings(bindings, 'render-structured'),
       ignoredEmpty: countBindings(bindings, 'ignore-empty'),
+      coveredByAncestorAsset: countBindings(bindings, 'covered-by-ancestor-asset'),
       componentLibraryMatches: countBindings(bindings, 'component-library')
     },
     bindings

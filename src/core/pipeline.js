@@ -11,6 +11,7 @@ import { isSafeVectorResourceForRasterization, loadDefaultVectorRasterizer } fro
 
 const DEFAULT_MAX_GENERATED_VECTOR_ASSETS = 64;
 const DEFAULT_MAX_VECTOR_RASTER_DIMENSION = 96;
+const DEFAULT_MAX_DESIGN_EXPORT_DIMENSION = 1024;
 
 // v1 EN: Core pipeline exports design facts into Agent Page Spec without generating app code.
 // v1 中文：核心管线负责把设计事实导出为 Agent Page Spec，不直接生成应用代码。
@@ -420,7 +421,9 @@ function publicAsset(asset) {
     height: asset.height,
     hash: asset.hash,
     sourceLayerIds: asset.sourceLayerIds,
-    ...(asset.generated === true ? { generated: true } : {})
+    ...(asset.generated === true ? { generated: true } : {}),
+    ...(asset.nativeExport === true ? { nativeExport: true } : {}),
+    ...(asset.designExportProvider ? { designExportProvider: asset.designExportProvider } : {})
   };
 }
 
@@ -444,6 +447,21 @@ function flattenLayoutNodes(node, nodes = []) {
     flattenLayoutNodes(child, nodes);
   }
   return nodes;
+}
+
+function collectLayoutAncestorLayerIds(node, ancestors = [], map = new Map()) {
+  if (!node) {
+    return map;
+  }
+  const sourceLayerId = node.sourceLayerIds?.[0];
+  if (sourceLayerId) {
+    map.set(sourceLayerId, ancestors);
+  }
+  const nextAncestors = sourceLayerId ? [...ancestors, sourceLayerId] : ancestors;
+  for (const child of node.children ?? []) {
+    collectLayoutAncestorLayerIds(child, nextAncestors, map);
+  }
+  return map;
 }
 
 function collectResourceCandidates(resourceRoots = [], assets = []) {
@@ -475,6 +493,10 @@ function vectorRasterizerAvailable(provider) {
   return provider?.available === true && typeof provider.rasterize === 'function';
 }
 
+function designExportProviderAvailable(provider) {
+  return provider?.available === true && typeof provider.exportLayer === 'function';
+}
+
 function generatedRasterAssetPath(resourceLayerId) {
   const safeId = String(resourceLayerId ?? 'resource')
     .replace(/[^a-z0-9_-]+/gi, '-')
@@ -482,9 +504,19 @@ function generatedRasterAssetPath(resourceLayerId) {
   return `assets/generated/${safeId}.png`;
 }
 
+function nativeExportAssetPath(layerId) {
+  const safeId = String(layerId ?? 'layer')
+    .replace(/[^a-z0-9_-]+/gi, '-')
+    .replace(/^-+|-+$/g, '') || 'layer';
+  return `assets/native/${safeId}.png`;
+}
+
 function normalizeRasterBytes(result) {
   if (Buffer.isBuffer(result)) {
     return result;
+  }
+  if (result instanceof Uint8Array) {
+    return Buffer.from(result);
   }
   if (Buffer.isBuffer(result?.bytes)) {
     return result.bytes;
@@ -493,6 +525,56 @@ function normalizeRasterBytes(result) {
     return Buffer.from(result.bytes);
   }
   return null;
+}
+
+function designExportProviderName(provider) {
+  return provider?.packageName ?? 'design-export-provider';
+}
+
+async function nativeExportAssetForLayer({
+  layer,
+  layerId,
+  sourceLayerIds,
+  provider,
+  resourceLayer = null,
+  resourceLayerId = null,
+  resourceArtboardId = null,
+  pageLayerId = null
+}) {
+  if (!designExportProviderAvailable(provider)) {
+    return null;
+  }
+
+  const bytes = normalizeRasterBytes(await provider.exportLayer({
+    layer,
+    layerId,
+    ...(pageLayerId ? { pageLayerId } : {}),
+    ...(resourceLayer ? { resourceLayer } : {}),
+    ...(resourceLayerId ? { resourceLayerId } : {}),
+    ...(resourceArtboardId ? { resourceArtboardId } : {}),
+    sourceLayerIds,
+    width: layer.geometry?.width,
+    height: layer.geometry?.height,
+    format: 'png'
+  }));
+  if (!bytes) {
+    return null;
+  }
+
+  const hash = createHash('sha1').update(bytes).digest('hex');
+  return {
+    id: `asset-native-${layerId}`,
+    type: 'image',
+    path: nativeExportAssetPath(layerId),
+    width: layer.geometry?.width,
+    height: layer.geometry?.height,
+    hash,
+    sourceLayerIds,
+    generated: true,
+    nativeExport: true,
+    designExportProvider: designExportProviderName(provider),
+    bytes
+  };
 }
 
 async function generatedRasterAssetForLayer({
@@ -541,8 +623,33 @@ async function generatedRasterAssetForMatch(binding, match, provider) {
   });
 }
 
+async function nativeExportAssetForMatch(binding, match, provider) {
+  return nativeExportAssetForLayer({
+    layer: match.node,
+    layerId: match.resourceLayerId,
+    pageLayerId: binding.pageLayerId,
+    sourceLayerIds: [binding.pageLayerId, match.resourceLayerId],
+    provider,
+    resourceLayer: match.node,
+    resourceLayerId: match.resourceLayerId,
+    resourceArtboardId: match.resourceArtboardId
+  });
+}
+
 function geometryWithinVectorRasterBounds(geometry = {}, options = {}) {
   const maxDimension = options.maxVectorRasterDimension ?? DEFAULT_MAX_VECTOR_RASTER_DIMENSION;
+  const width = geometry.width;
+  const height = geometry.height;
+  return Number.isFinite(width) &&
+    Number.isFinite(height) &&
+    width > 0 &&
+    height > 0 &&
+    width <= maxDimension &&
+    height <= maxDimension;
+}
+
+function geometryWithinDesignExportBounds(geometry = {}, options = {}) {
+  const maxDimension = options.maxDesignExportDimension ?? DEFAULT_MAX_DESIGN_EXPORT_DIMENSION;
   const width = geometry.width;
   const height = geometry.height;
   return Number.isFinite(width) &&
@@ -622,6 +729,16 @@ function vectorMatchWithinRasterBounds(node, match, options = {}) {
     isSafeVectorResourceForRasterization(match.node);
 }
 
+function nativeExportMatchAllowed(node, match, options = {}) {
+  return designExportProviderAvailable(options.designExportProvider) &&
+    geometryWithinDesignExportBounds(node.geometry, options) &&
+    geometryWithinDesignExportBounds(match.geometry, options) &&
+    !containsTextNode(node) &&
+    !containsTextNode(match.node) &&
+    !isEmptyResourceNode(node) &&
+    !isEmptyResourceNode(match.node);
+}
+
 function rasterProviderName(provider) {
   return provider?.packageName ?? 'custom-vector-rasterizer';
 }
@@ -652,18 +769,29 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
   const candidates = collectResourceCandidates(resourceRoots, assets)
     .filter((candidate) => candidate.normalizedName);
   const layoutNodes = flattenLayoutNodes(layoutTree);
-  const matches = matchResourceCandidates(layoutNodes, candidates);
+  const ancestorLayerIdsByLayerId = collectLayoutAncestorLayerIds(layoutTree);
+  const matches = matchResourceCandidates(layoutNodes, candidates)
+    .sort((left, right) => {
+      return (ancestorLayerIdsByLayerId.get(left.pageLayerId)?.length ?? 0) -
+        (ancestorLayerIdsByLayerId.get(right.pageLayerId)?.length ?? 0);
+    });
   const candidatesByLayerId = new Map(candidates.map((candidate) => [candidate.resourceLayerId, candidate]));
   const nodesByLayerId = new Map(layoutNodes
     .map((node) => [node.sourceLayerIds?.[0], node])
     .filter(([sourceLayerId]) => Boolean(sourceLayerId)));
   const generatedAssetsByResourceLayerId = new Map();
   const maxGeneratedVectorAssets = options.maxGeneratedVectorAssets ?? DEFAULT_MAX_GENERATED_VECTOR_ASSETS;
+  const replacedPageLayerIds = new Set();
 
   for (const binding of matches) {
     const node = nodesByLayerId.get(binding.pageLayerId);
     const match = candidatesByLayerId.get(binding.resourceLayerId);
     if (!node || !match) {
+      continue;
+    }
+    if ((ancestorLayerIdsByLayerId.get(binding.pageLayerId) ?? []).some((ancestorId) => replacedPageLayerIds.has(ancestorId))) {
+      binding.decision = 'covered-by-ancestor-asset';
+      binding.reason = 'ancestor-replacement-asset-covers-resource';
       continue;
     }
 
@@ -672,6 +800,25 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
         binding.decision = 'render-structured';
         binding.reason = 'text-composite-resource-rendered-as-structured-dom';
         continue;
+      }
+      if (nativeExportMatchAllowed(node, match, options)) {
+        const nativeAsset = await nativeExportAssetForMatch(binding, match, options.designExportProvider);
+        if (nativeAsset) {
+          assets.push(nativeAsset);
+          binding.assetId = nativeAsset.id;
+          binding.decision = 'use-asset';
+          binding.reason = 'native-design-export-from-resource';
+          binding.generated = true;
+          binding.nativeExport = true;
+          binding.designExportProvider = designExportProviderName(options.designExportProvider);
+          node.asset = {
+            ...publicAsset(nativeAsset),
+            replacement: true,
+            sourceLayerIds: [binding.pageLayerId, binding.resourceLayerId]
+          };
+          replacedPageLayerIds.add(binding.pageLayerId);
+          continue;
+        }
       }
       if (!vectorMatchWithinRasterBounds(node, match, options)) {
         if (isEmptyResourceNode(node) && isEmptyResourceNode(match.node)) {
@@ -719,6 +866,7 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
         replacement: true,
         sourceLayerIds: [binding.pageLayerId, binding.resourceLayerId]
       };
+      replacedPageLayerIds.add(binding.pageLayerId);
       continue;
     }
 
@@ -728,6 +876,7 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
         replacement: true,
         sourceLayerIds: [binding.pageLayerId, binding.resourceLayerId]
       };
+      replacedPageLayerIds.add(binding.pageLayerId);
     }
   }
 
@@ -741,9 +890,56 @@ function shouldRasterizePageVectorNode(node, options = {}) {
     isSafeVectorResourceForRasterization(node);
 }
 
+function hasDesignExportFeature(node = {}) {
+  const styles = node.styles ?? {};
+  if (
+    node.mask === true ||
+    styles.blur ||
+    styles.blendMode ||
+    (styles.innerShadows ?? []).length > 0 ||
+    (styles.shadows ?? []).length > 0 ||
+    hasVectorPathNode(node)
+  ) {
+    return true;
+  }
+  return (node.children ?? []).some((child) => hasDesignExportFeature(child));
+}
+
+function shouldExportPageNodeWithDesignProvider(node, options = {}) {
+  return designExportProviderAvailable(options.designExportProvider) &&
+    !node.asset &&
+    node.mask !== true &&
+    !containsTextNode(node) &&
+    geometryWithinDesignExportBounds(node.geometry, options) &&
+    isStructuredCompositeNode(node) &&
+    hasDesignExportFeature(node);
+}
+
 async function rasterizePageVectorNode(node, assets, options, state, isRoot = false) {
   if (!node || node.visible === false || node.type === 'slice' || state.generatedCount >= state.maxGeneratedVectorAssets) {
     return;
+  }
+
+  if (!isRoot && shouldExportPageNodeWithDesignProvider(node, options)) {
+    const pageLayerId = node.sourceLayerIds?.[0] ?? node.id;
+    const nativeAsset = await nativeExportAssetForLayer({
+      layer: node,
+      layerId: pageLayerId,
+      pageLayerId,
+      sourceLayerIds: [pageLayerId],
+      provider: options.designExportProvider
+    });
+    if (nativeAsset) {
+      assets.push(nativeAsset);
+      state.generated.push(nativeAsset);
+      state.generatedCount += 1;
+      node.asset = {
+        ...publicAsset(nativeAsset),
+        replacement: true,
+        sourceLayerIds: [pageLayerId]
+      };
+      return;
+    }
   }
 
   if (!isRoot && shouldRasterizePageVectorNode(node, options)) {
@@ -777,7 +973,10 @@ async function rasterizePageVectorNode(node, assets, options, state, isRoot = fa
 }
 
 async function rasterizePageVectorAssets(layoutTree, assets = [], options = {}) {
-  if (!options.assetOutDir || !vectorRasterizerAvailable(options.vectorRasterizer)) {
+  if (
+    !options.assetOutDir ||
+    (!vectorRasterizerAvailable(options.vectorRasterizer) && !designExportProviderAvailable(options.designExportProvider))
+  ) {
     return [];
   }
 
@@ -872,14 +1071,18 @@ export async function exportPageSpec(filePath, options = {}) {
   const vectorRasterizer = options.vectorRasterizer ?? await loadDefaultVectorRasterizer();
   const resourceBindings = await bindResourceAssets(layoutTree, design.resourceRoots, design.assets, {
     vectorRasterizer,
+    designExportProvider: options.designExportProvider,
     maxGeneratedVectorAssets: options.maxGeneratedVectorAssets,
-    maxVectorRasterDimension: options.maxVectorRasterDimension
+    maxVectorRasterDimension: options.maxVectorRasterDimension,
+    maxDesignExportDimension: options.maxDesignExportDimension
   });
   await rasterizePageVectorAssets(layoutTree, design.assets, {
     assetOutDir: options.assetOutDir,
     vectorRasterizer,
+    designExportProvider: options.designExportProvider,
     maxGeneratedVectorAssets: options.maxGeneratedVectorAssets,
-    maxVectorRasterDimension: options.maxVectorRasterDimension
+    maxVectorRasterDimension: options.maxVectorRasterDimension,
+    maxDesignExportDimension: options.maxDesignExportDimension
   });
   await writeAssetFiles(design.assets, options.assetOutDir);
 

@@ -464,6 +464,58 @@ test('exportPageSpec keeps large renderable composite resource matches as struct
   assert.deepEqual(await readFile(join(outDir, iconNode.asset.path)), SKETCH_BITMAP_PNG);
 });
 
+test('exportPageSpec prefers design export provider for large composite resource matches', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-native-resource-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLargeCompositeVectorResource());
+  const nativeBytes = Buffer.from([...SKETCH_BITMAP_PNG, 1]);
+  const nativeCalls = [];
+  const vectorCalls = [];
+
+  const spec = await exportPageSpec(sketchPath, {
+    adapter: 'html',
+    artboardName: 'Large Composite',
+    assetOutDir: outDir,
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return {
+          bytes: nativeBytes,
+          contentType: 'image/png'
+        };
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        vectorCalls.push(input);
+        return {
+          bytes: SKETCH_BITMAP_PNG,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
+  const cardNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-product-card');
+
+  assert.deepEqual(nativeCalls.map((call) => call.resourceLayerId), ['resource-product-card']);
+  assert.deepEqual(nativeCalls.map((call) => call.pageLayerId), ['page-product-card']);
+  assert.deepEqual(nativeCalls.map((call) => call.layerId), ['resource-product-card']);
+  assert.deepEqual(vectorCalls, []);
+  assert.ok(binding);
+  assert.equal(binding.decision, 'use-asset');
+  assert.equal(binding.reason, 'native-design-export-from-resource');
+  assert.equal(binding.nativeExport, true);
+  assert.equal(binding.designExportProvider, 'sketch-native-export');
+  assert.equal(cardNode.asset.path, 'assets/native/resource-product-card.png');
+  assert.equal(cardNode.asset.nativeExport, true);
+  assert.deepEqual(await readFile(join(outDir, cardNode.asset.path)), nativeBytes);
+});
+
 test('exportPageSpec does not replace large page containers with small generated vector assets', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-large-page-node-'));
   const sketchPath = join(outDir, 'company.sketch');

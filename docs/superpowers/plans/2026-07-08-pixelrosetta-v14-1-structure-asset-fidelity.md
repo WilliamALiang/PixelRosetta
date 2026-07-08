@@ -277,6 +277,24 @@
   `resourceBindingsSummary.unavailable: 0`, and no `<svg>` occurrences in
   `preview.html`. The remaining `renderStructured` bindings are
   text-composite resources, not pure visual icon/image assets.
+- Latest native-design-export provider verification: targeted `node --test`
+  over `tests/pipeline.test.js`, `tests/sketch.test.js`, and
+  `tests/preview.test.js` PASS with 103/103 tests. The new provider boundary
+  lets callers supply native PNG bytes for complex page visual groups and
+  matched resource/cut layers before PixelRosetta falls back to SVG/resvg
+  reconstruction. `ResourceBindingsReport.summary` now distinguishes
+  `nativeExports` from generated raster fallbacks and records
+  `coveredByAncestorAsset` bindings skipped because a parent replacement image
+  already covers them.
+- Latest full verification after native-design-export provider work:
+  `npm test` PASS with 535/535 tests; `node scripts/smoke-real-sketch.mjs`
+  PASS for `docs/公司app.sketch` / `首页备份`, writing
+  `/var/folders/yq/_p1rzhbd58d1tg_kjtynr0gh0000gn/T/pixelrosetta-real-sketch-smoke-xOw86r`.
+  The smoke run had `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.nativeExports: 0` because no native provider was
+  supplied, `resourceBindingsSummary.coveredByAncestorAsset: 25`,
+  `resourceBindingsSummary.unavailable: 0`, and
+  `vueGenerationSummary.appAssetImageCount: 47`.
 - Open-source library calibration for the current fidelity issue: no mature
   drop-in Sketch-to-DOM library was found that would replace PixelRosetta's
   conversion strategy. Useful reference categories remain
@@ -2818,6 +2836,66 @@ git commit -m "docs: expand v14.1 open-source fidelity upgrade plan"
 
 ---
 
+### Task 14 [P2]: Native Design Export Provider Boundary
+
+**Purpose:** Close the fidelity gap that rule-based SVG reconstruction cannot
+fully solve by allowing a host agent or plugin to provide native design-tool PNG
+exports for selected layers.
+
+- [x] **Step 1: Add failing tests for provider priority**
+
+Coverage:
+
+- resource/cut layer matches prefer `designExportProvider.exportLayer()` over
+  vector rasterization;
+- complex page visual groups prefer the provider over generated SVG/resvg
+  fallback;
+- page-level provider inputs carry `pageLayerId` without pretending to be
+  resource layers;
+- resource-match provider inputs carry both `pageLayerId` and
+  `resourceLayerId`;
+- descendant resource bindings covered by a parent replacement image are marked
+  `covered-by-ancestor-asset`.
+
+- [x] **Step 2: Implement provider seam**
+
+Implementation:
+
+- add `designExportProvider` and `maxDesignExportDimension` to
+  `exportPageSpec()` options;
+- write provider bytes under `assets/native/*.png`;
+- mark Page Spec assets and resource bindings with `nativeExport` and
+  `designExportProvider`;
+- keep text-bearing groups structured DOM, because text should remain editable;
+- keep SVG/resvg vector rasterization as fallback, not the first choice when a
+  native provider exists.
+
+- [x] **Step 3: Expose API contract and diagnostics**
+
+Implementation:
+
+- document `designExportProvider` in README;
+- expose `DesignExportProvider`, `DesignExportLayerInput`, and
+  `DesignExportResult` in `src/types.d.ts`;
+- add `nativeExports` and `coveredByAncestorAsset` summary fields to
+  `resource-bindings-report.json`.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/pipeline.test.js --test-name-pattern "design export provider"
+node --test tests/sketch.test.js --test-name-pattern "design export provider"
+node --test tests/preview.test.js --test-name-pattern "ResourceBindingsReport"
+```
+
+Observed: PASS with 103/103 targeted tests. Broader verification: `npm test`
+PASS with 535/535 tests; `node scripts/smoke-real-sketch.mjs` PASS with
+`resourceBindingsSummary.nativeExports: 0` on the default no-provider path.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:
@@ -2859,3 +2937,7 @@ Expected:
    `rbush`, `fontkit`, or visual-diff libraries as mandatory runtime
    dependencies. `@resvg/resvg-js` is optional and used only behind the bounded
    generated-raster fallback.
+6. Lanhu-style asset fidelity should come from a host-supplied native design
+   export provider when available. PixelRosetta's SVG/resvg rendering is a
+   deterministic fallback, not the authoritative renderer for complex Sketch
+   vectors, masks, blurs, and icon composites.

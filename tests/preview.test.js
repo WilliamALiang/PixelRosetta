@@ -170,7 +170,8 @@ test('createResourceBindingsReport summarizes structured DOM resource bindings',
       { decision: 'render-structured' },
       { decision: 'ignore-empty' },
       { decision: 'render-vector' },
-      { decision: 'use-asset', generated: true }
+      { decision: 'covered-by-ancestor-asset' },
+      { decision: 'use-asset', generated: true, nativeExport: true }
     ]
   });
 
@@ -178,6 +179,8 @@ test('createResourceBindingsReport summarizes structured DOM resource bindings',
   assert.equal(report.summary.ignoredEmpty, 1);
   assert.equal(report.summary.renderVector, 1);
   assert.equal(report.summary.generatedAssets, 1);
+  assert.equal(report.summary.nativeExports, 1);
+  assert.equal(report.summary.coveredByAncestorAsset, 1);
 });
 
 test('renderHtmlPreview renders Sketch artboard background color on the canvas', async () => {

@@ -204,6 +204,103 @@ test('exportPageSpec does not duplicate page vector raster assets for replaced d
   assert.deepEqual(await readFile(join(outDir, 'assets/generated/vector-parent.png')), PNG_BYTES);
 });
 
+test('exportPageSpec prefers design export provider for complex page visual groups', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-export-'));
+  const fixturePath = join(outDir, 'native-visual.json');
+  const nativeBytes = Buffer.from([...PNG_BYTES, 2]);
+  await writeFile(fixturePath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'native-visual.sketch', digest: 'sha256:native-visual' },
+    page: { id: 'page-native-visual', name: 'Native Visual' },
+    canvas: { width: 160, height: 120 },
+    root: {
+      sourceId: 'artboard-native-visual',
+      type: 'frame',
+      name: 'Native Visual',
+      geometry: { x: 0, y: 0, width: 160, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'complex-visual',
+          type: 'group',
+          name: 'Complex Visual',
+          geometry: { x: 16, y: 16, width: 88, height: 44 },
+          children: [
+            {
+              sourceId: 'complex-visual-bg',
+              type: 'shape',
+              name: 'Complex Visual Background',
+              shape: 'rectangle',
+              geometry: { x: 16, y: 16, width: 88, height: 44 },
+              styles: {
+                fills: ['linear-gradient(90deg,#1677ff 0%,#31c081 100%)'],
+                shadows: [{ x: 0, y: 4, blur: 12, spread: 0, color: '#00000033' }],
+                radius: 12
+              },
+              children: []
+            },
+            {
+              sourceId: 'complex-visual-path',
+              type: 'shape',
+              name: 'Complex Visual Path',
+              shape: 'path',
+              geometry: { x: 28, y: 28, width: 24, height: 16 },
+              path: {
+                type: 'path',
+                closed: false,
+                commands: [
+                  { type: 'M', x: 0, y: 0.5 },
+                  { type: 'L', x: 1, y: 0.5 }
+                ]
+              },
+              styles: {
+                borders: [{ color: '#ffffff', width: 3, lineCap: 'round' }]
+              },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+  const nativeCalls = [];
+  const vectorCalls = [];
+
+  const spec = await exportPageSpec(fixturePath, {
+    assetOutDir: outDir,
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return new Uint8Array(nativeBytes);
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize(input) {
+        vectorCalls.push(input);
+        return {
+          bytes: PNG_BYTES,
+          contentType: 'image/png'
+        };
+      }
+    }
+  });
+  const nativeNode = findBySourceId(spec.layoutTree, 'complex-visual');
+  const child = findBySourceId(spec.layoutTree, 'complex-visual-path');
+
+  assert.deepEqual(nativeCalls.map((call) => call.layerId), ['complex-visual']);
+  assert.deepEqual(nativeCalls.map((call) => call.pageLayerId), ['complex-visual']);
+  assert.equal(nativeCalls[0].resourceLayerId, undefined);
+  assert.deepEqual(vectorCalls, []);
+  assert.equal(nativeNode.asset.path, 'assets/native/complex-visual.png');
+  assert.equal(nativeNode.asset.nativeExport, true);
+  assert.equal(child.asset, undefined);
+  assert.deepEqual(await readFile(join(outDir, nativeNode.asset.path)), nativeBytes);
+});
+
 test('exportPageSpec compacts low-value layout nodes only when requested', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-compact-layout-'));
   const compactFixture = join(outDir, 'compact.json');

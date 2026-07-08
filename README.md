@@ -121,12 +121,26 @@ const ast = await parseDesignFile('fixtures/normalized/home.json');
 const spec = await exportPageSpec('fixtures/normalized/home.json', {
   adapter: 'html',
   assetOutDir: '/tmp/pixelrosetta-export',
+  designExportProvider: {
+    available: true,
+    packageName: 'sketch-native-export',
+    async exportLayer(input) {
+      // Return PNG bytes from a native design-tool export path for input.layerId.
+      return { bytes: await exportLayerPng(input), contentType: 'image/png' };
+    }
+  },
   config: {
     confidenceThreshold: 0.8,
     rules: []
   }
 });
 ```
+
+`designExportProvider` is optional. When supplied, PixelRosetta prefers native
+PNG exports for complex visual groups and matched cut-resource layers before
+falling back to SVG/resvg vector reconstruction. This is the intended seam for
+Sketch App, Lanhu-style, or other design-platform exporters that can render a
+layer by id.
 
 ### Agent API
 
