@@ -219,6 +219,29 @@ test('renderVectorResourceSvg converts Sketch Gaussian blur effects into SVG fil
   assert.match(svg, /<ellipse[^>]*filter="url\(#pr-filter-1\)"/);
 });
 
+test('renderVectorResourceSvg converts Sketch outer shadows into SVG drop-shadow filters', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Shadowed Card',
+    geometry: { x: 0, y: 0, width: 96, height: 64 },
+    children: [{
+      type: 'shape',
+      shape: 'rectangle',
+      name: 'Shadow Shape',
+      geometry: { x: 8, y: 8, width: 80, height: 48 },
+      styles: {
+        fills: ['#ffffff'],
+        radius: 10,
+        shadows: [{ x: 0, y: 8, blur: 20, spread: 0, color: '#1d4ed833' }]
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<filter id="pr-filter-1" x="-50%" y="-50%" width="200%" height="200%">/);
+  assert.match(svg, /<feDropShadow dx="0" dy="8" stdDeviation="20" flood-color="#1d4ed8" flood-opacity="0\.2"\/>/);
+  assert.match(svg, /<rect[^>]*filter="url\(#pr-filter-1\)"/);
+});
+
 test('createResvgVectorRasterizer skips unsafe symbol instance resources before invoking resvg', async () => {
   let constructed = false;
   class FakeResvg {

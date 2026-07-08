@@ -170,21 +170,40 @@ function svgFillPaints(node, context, fallback = 'transparent') {
     .map((fill) => svgPaintForFill(fill, context, fallback));
 }
 
-function svgFilterAttribute(node, context) {
-  const blur = node.styles?.blur;
-  if (!blur || !context) {
-    return '';
+function svgDropShadowEffect(shadow = {}) {
+  if (!shadow.color) {
+    return null;
   }
+  const paint = normalizeStopColor(shadow.color);
+  const opacity = paint.opacity === undefined ? '' : ` flood-opacity="${escapeXml(paint.opacity)}"`;
+  return `<feDropShadow dx="${number(shadow.x, 0)}" dy="${number(shadow.y, 0)}" stdDeviation="${number(shadow.blur, 0)}" flood-color="${escapeXml(paint.color)}"${opacity}/>`;
+}
+
+function svgBlurEffect(blur = {}) {
   const blurType = String(blur.type ?? 'gaussian').toLowerCase();
   if (blurType === 'background' || blurType === 'none') {
-    return '';
+    return null;
   }
   const radius = Number(blur.radius ?? blur.value ?? blur.amount);
   if (!Number.isFinite(radius) || radius <= 0) {
+    return null;
+  }
+  return `<feGaussianBlur stdDeviation="${number(radius)}"/>`;
+}
+
+function svgFilterAttribute(node, context) {
+  if (!context) {
+    return '';
+  }
+  const effects = [
+    ...(node.styles?.shadows ?? []).map(svgDropShadowEffect),
+    svgBlurEffect(node.styles?.blur)
+  ].filter(Boolean);
+  if (effects.length === 0) {
     return '';
   }
   const id = `pr-filter-${context.filterCount += 1}`;
-  context.defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${number(radius)}"/></filter>`);
+  context.defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%">${effects.join('')}</filter>`);
   return ` filter="url(#${id})"`;
 }
 

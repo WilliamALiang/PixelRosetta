@@ -218,6 +218,20 @@
   occurrences in `preview.html`, 64 generated PNG files under
   `assets/generated`, 56 rendered `<img>` nodes, 9 `pr-mask-group` nodes,
   `resourceBindings.renderVector: 0`, and `resourceBindings.unavailable: 0`.
+- Latest vector-raster outer-shadow verification: `node --test
+  tests/vector-rasterization.test.js --test-name-pattern "outer shadows"` first
+  failed because the intermediate raster SVG did not emit any shadow filter,
+  then passed after translating Sketch outer shadows into
+  `<feDropShadow .../>` with alpha colors split into `flood-color` plus
+  `flood-opacity`. Broader `node --test tests/vector-rasterization.test.js
+  tests/preview.test.js tests/sketch.test.js tests/pipeline.test.js
+  tests/dom-fidelity.test.js` PASS with 118/118 tests. Real preview command
+  `node src/cli.js preview docs/公司app.sketch --profile default
+  --artboard-name 首页备份 --out /tmp/pixelrosetta-shadow-filter-check` emitted
+  empty diagnostics, no `<svg>` occurrences in `preview.html`, 64 generated PNG
+  files under `assets/generated`, 56 rendered `<img>` nodes, 9 `pr-mask-group`
+  nodes, `resourceBindings.renderVector: 0`, and
+  `resourceBindings.unavailable: 0`.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-mask-safe-check`, emitted empty diagnostics, and
   produced image-slice output for safe small page-local vector/shape groups
@@ -291,6 +305,10 @@
   translates Sketch Gaussian blur into SVG filter defs in the intermediate
   raster input, preserving blurred vector/image-slice output while keeping the
   public preview free of generated SVG nodes.
+- Completed and test-backed in this continuation: vector raster fallback now
+  translates Sketch outer shadows into SVG drop-shadow filter defs in the
+  intermediate raster input, preserving shadowed vector/image-slice output
+  while keeping the public preview free of generated SVG nodes.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -1830,6 +1848,10 @@ Observed:
 - Vector raster fallback now translates Sketch Gaussian blur into internal SVG
   filter defs before rasterization, preserving blurred vector slices while the
   public preview remains PNG/image output instead of generated SVG.
+- Vector raster fallback now translates Sketch outer shadows into internal SVG
+  drop-shadow filter defs before rasterization, preserving shadowed vector
+  slices while the public preview remains PNG/image output instead of generated
+  SVG.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.
