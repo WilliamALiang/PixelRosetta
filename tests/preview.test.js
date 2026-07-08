@@ -397,6 +397,9 @@ test('renderHtmlPreview renders Sketch image fills as background images', async 
 
   assert.match(html, /data-source="image-fill-card"/);
   assert.match(html, /background:url\(assets\/card-texture\.png\)/);
+  assert.match(html, /background-size:cover/);
+  assert.match(html, /background-position:center/);
+  assert.match(html, /background-repeat:no-repeat/);
   assert.deepEqual(await readFile(join(outDir, 'assets/card-texture.png')), SKETCH_BITMAP_PNG);
 });
 

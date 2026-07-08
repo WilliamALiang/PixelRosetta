@@ -46,7 +46,7 @@ agent can implement.
   - supported shape fills preserve multiple enabled fill layers in the static
     preview.
   - supported shape image fills are exported as assets and rendered in the
-    static preview.
+    static preview with non-repeating centered cover backgrounds.
   - supported shape borders preserve multiple enabled border layers in the
     static preview.
   - supported shape borders preserve dashed border style in the static preview.
@@ -228,7 +228,9 @@ is a supported binary `.sketch` archive, extractable bitmap images are written
 to `assets/` and referenced from the preview. Hidden layer and group visibility
 is honored, replacement cut assets collapse vector children into image leaves,
 parent-relative geometry is preserved for nested DOM, and Sketch tree paint
-order is preserved.
+order is preserved. Shape image fills render with `background-size:cover`,
+`background-position:center`, and `background-repeat:no-repeat` so imported
+texture/photo fills do not fall back to the browser's default tiling behavior.
 
 When the optional `@resvg/resvg-js` package is available, vector-only resource
 matches may be emitted as generated PNG fallback assets under

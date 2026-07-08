@@ -25,7 +25,14 @@ function firstFill(node) {
 
 function backgroundStyle(node) {
   const fills = node.styles?.fills ?? [];
-  return fills.length > 0 ? `background:${fills.join(',')};` : '';
+  if (fills.length === 0) {
+    return '';
+  }
+  const styles = [`background:${fills.join(',')};`];
+  if (fills.some((fill) => String(fill).trim().startsWith('url('))) {
+    styles.push('background-size:cover;', 'background-position:center;', 'background-repeat:no-repeat;');
+  }
+  return styles.join('');
 }
 
 function borderStyle(node) {

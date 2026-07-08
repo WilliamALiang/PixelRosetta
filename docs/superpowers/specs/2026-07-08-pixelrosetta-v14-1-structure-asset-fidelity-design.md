@@ -209,7 +209,7 @@ the report taxonomy instead of ignoring them.
 | export options | asset metadata | preserve scale, format, suffix, and intended output role for cut/resource matching |
 | solid fill color | CSS `background` or `color` | sRGB/alpha preserved, no unexpected token conversion in preview |
 | multiple fills | ordered CSS backgrounds when representable | preserve top-to-bottom paint order or report unsupported fill stack |
-| image fill | CSS background image or asset-backed image | preserve fill mode, crop/fit intent, intrinsic dimensions |
+| image fill | CSS background image or asset-backed image | preserve fill mode, crop/fit intent, intrinsic dimensions; default preview uses non-repeating centered cover backgrounds when detailed Sketch fill metadata is unavailable |
 | linear/radial gradient | CSS `linear-gradient` / `radial-gradient` | stops, alpha, direction, and order preserved; unsupported gradient types reported |
 | unsupported gradient/effect type | diagnostic | never pretend exact fidelity when browser CSS cannot represent it |
 | borders | CSS border or inset shadow stack | width, color, style, dashed pattern, multiple borders where representable |
