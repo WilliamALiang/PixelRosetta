@@ -46,6 +46,9 @@ function strokeAttributes(node) {
   if (border.lineJoin) {
     attrs.push(`stroke-linejoin="${escapeXml(border.lineJoin)}"`);
   }
+  if (Array.isArray(border.dashPattern) && border.dashPattern.length > 0) {
+    attrs.push(`stroke-dasharray="${escapeXml(border.dashPattern.join(' '))}"`);
+  }
   return attrs.join(' ');
 }
 

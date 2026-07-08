@@ -99,6 +99,16 @@
   `fidelitySummary.totalDiagnostics: 0` and
   `resourceBindingsSummary.unavailable: 0`; `npm test` PASS with 514/514
   tests.
+- Latest vector-raster dash verification: `node --test
+  tests/vector-rasterization.test.js` PASS with 9/9 tests; `node --test
+  tests/preview.test.js` PASS with 39/39 tests; `node --test
+  tests/sketch.test.js` PASS with 52/52 tests; `node
+  scripts/smoke-real-sketch.mjs` PASS with
+  `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.generatedAssets: 45`,
+  `resourceBindingsSummary.renderVector: 0`, and
+  `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
+  PASS with 515/515 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -114,6 +124,10 @@
 - Completed and test-backed in this continuation: SVG vector path preview now
   preserves Sketch border `dashPattern` as `stroke-dasharray`, and the DOM
   fidelity matrix records `stroke-dasharray` under `vector-path` support.
+- Completed and test-backed in this continuation: vector raster fallback SVG
+  generation now preserves Sketch border `dashPattern` as `stroke-dasharray`,
+  so generated raster assets and structured previews share dashed-stroke
+  semantics.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -1635,6 +1649,9 @@ Observed:
 - SVG vector preview now emits `stroke-dasharray` from Sketch border
   `dashPattern`, keeping dashed vector paths deterministic instead of relying
   on a generic solid stroke.
+- Vector raster fallback now emits the same `stroke-dasharray` in its
+  intermediate SVG before optional PNG generation, so design-provided dashed
+  paths keep their dash pattern when the renderer chooses generated assets.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.

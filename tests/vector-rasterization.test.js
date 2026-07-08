@@ -102,6 +102,34 @@ test('createResvgVectorRasterizer renders vector resource layers into PNG bytes'
   assert.match(capturedSvg, /fill="#2563eb"/);
 });
 
+test('renderVectorResourceSvg preserves Sketch vector dash patterns', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Dashed Line',
+    geometry: { x: 0, y: 0, width: 48, height: 12 },
+    children: [{
+      type: 'shape',
+      shape: 'path',
+      name: 'Dashed Path',
+      geometry: { x: 0, y: 0, width: 48, height: 12 },
+      path: {
+        type: 'path',
+        closed: false,
+        commands: [
+          { type: 'M', x: 0, y: 0.5 },
+          { type: 'L', x: 1, y: 0.5 }
+        ]
+      },
+      styles: {
+        borders: [{ color: '#2563eb', width: 2, dashPattern: [6, 3], lineCap: 'round' }]
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /stroke="#2563eb"/);
+  assert.match(svg, /stroke-dasharray="6 3"/);
+});
+
 test('createResvgVectorRasterizer skips unsafe symbol instance resources before invoking resvg', async () => {
   let constructed = false;
   class FakeResvg {
