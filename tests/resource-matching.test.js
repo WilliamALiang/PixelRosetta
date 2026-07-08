@@ -56,6 +56,20 @@ test('matchResourceCandidates ignores generic primitive resource names', () => {
   assert.deepEqual(matches, []);
 });
 
+test('matchResourceCandidates ignores Sketch auto-numbered primitive names', () => {
+  const matches = matchResourceCandidates([
+    { sourceId: 'page-path', type: 'shape', name: '路径 5', geometry: { width: 4.8, height: 2.4 } }
+  ], [{
+    resourceLayerId: 'resource-path',
+    resourceArtboardId: 'cut-board',
+    name: '路径 5',
+    normalizedName: '路径5',
+    geometry: { width: 4.8, height: 2.4 }
+  }]);
+
+  assert.deepEqual(matches, []);
+});
+
 test('matchResourceCandidates ignores Sketch default group resource names', () => {
   const matches = matchResourceCandidates([
     { sourceId: 'page-group', type: 'group', name: '编组', geometry: { width: 24, height: 12 } }

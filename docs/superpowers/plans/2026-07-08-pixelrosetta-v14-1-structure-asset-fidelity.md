@@ -86,6 +86,13 @@
   `evidenceRefs-must-reference-existing-review-item-paths` and
   `agentDecisionPatchValidationSummary.blockCount: 0`; `npm test` PASS with
   512/512 tests.
+- Latest auto-numbered-primitive resource-filter verification: `node --test
+  tests/resource-matching.test.js` PASS with 8/8 tests; `node --test
+  tests/sketch.test.js` PASS with 52/52 tests; `node
+  scripts/smoke-real-sketch.mjs` PASS with
+  `resourceBindingsSummary.total: 49`, `useAsset: 46`, `generatedAssets: 45`,
+  `renderVector: 0`, `renderStructured: 2`, `ignoredEmpty: 1`, and
+  `unavailable: 0`; `npm test` PASS with 513/513 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -96,8 +103,8 @@
 - Completed and test-backed in this continuation: Task 9 optional bitmap processing boundary.
 - Completed and test-backed in this continuation: Task 10 optional vector raster fallback boundary.
 - Completed and test-backed in this continuation: resource-binding noise filter
-  for generic/default Sketch names, text layers, and non-close vector-only
-  exact-name matches.
+  for generic/default Sketch names, Sketch auto-numbered primitive names such as
+  `路径 5`, text layers, and non-close vector-only exact-name matches.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -1613,6 +1620,9 @@ Observed:
 - Agent patch validation now checks that `evidenceRefs` point to existing review
   item evidence paths, not only strings that mention `immutableFacts` or
   `reviewableDecisions`.
+- Resource matching now treats Sketch auto-numbered primitive layer names such
+  as `路径 5` as generic names, so individual vector paths no longer create
+  misleading `render-vector` resource bindings.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.

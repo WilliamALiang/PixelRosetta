@@ -30,7 +30,12 @@ const GENERIC_RESOURCE_NAMES = new Set([
 ].map(normalizeResourceName));
 
 export function isGenericResourceName(value) {
-  return GENERIC_RESOURCE_NAMES.has(normalizeResourceName(value));
+  const normalized = normalizeResourceName(value);
+  if (GENERIC_RESOURCE_NAMES.has(normalized)) {
+    return true;
+  }
+  const withoutTrailingNumber = normalized.replace(/\d+$/, '');
+  return withoutTrailingNumber !== normalized && GENERIC_RESOURCE_NAMES.has(withoutTrailingNumber);
 }
 
 export function resourceSizeRatioClose(left = {}, right = {}) {
