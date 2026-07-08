@@ -47,6 +47,20 @@ function findManifestAsset(assets, input) {
     .sort((left, right) => matchScore(right) - matchScore(left))[0] ?? null;
 }
 
+function pngIntrinsicSize(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 24) {
+    return null;
+  }
+  const signature = '89504e470d0a1a0a';
+  if (bytes.subarray(0, 8).toString('hex') !== signature || bytes.subarray(12, 16).toString('ascii') !== 'IHDR') {
+    return null;
+  }
+  return {
+    width: bytes.readUInt32BE(16),
+    height: bytes.readUInt32BE(20)
+  };
+}
+
 export async function loadDesignExportManifestProvider(manifestPath) {
   if (!manifestPath) {
     return null;
@@ -66,9 +80,14 @@ export async function loadDesignExportManifestProvider(manifestPath) {
       if (!asset) {
         return null;
       }
+      const bytes = await readFile(asset.path);
       return {
-        bytes: await readFile(asset.path),
-        contentType: asset.contentType ?? 'image/png'
+        bytes,
+        contentType: asset.contentType ?? 'image/png',
+        intrinsicSize: pngIntrinsicSize(bytes),
+        scale: Number.isFinite(Number(asset.scale)) ? Number(asset.scale) : 1,
+        manifestPath,
+        assetPath: asset.path
       };
     }
   };

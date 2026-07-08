@@ -239,6 +239,12 @@ test('render_ui_preview uses a design export manifest for native resource assets
 
   assert.equal(binding.nativeExport, true);
   assert.equal(binding.designExportProvider, 'fixture-native-export');
+  assert.equal(spec.diagnostics.some((diagnostic) =>
+    diagnostic.code === 'designExport.dimensionMismatch' &&
+    diagnostic.layerId === 'resource-product-card' &&
+    diagnostic.actual?.width === 1 &&
+    diagnostic.actual?.height === 1
+  ), true);
   assert.equal(report.summary.nativeExports, 1);
   assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 });

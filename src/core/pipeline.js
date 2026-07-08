@@ -427,7 +427,9 @@ function publicAsset(asset) {
     sourceLayerIds: asset.sourceLayerIds,
     ...(asset.generated === true ? { generated: true } : {}),
     ...(asset.nativeExport === true ? { nativeExport: true } : {}),
-    ...(asset.designExportProvider ? { designExportProvider: asset.designExportProvider } : {})
+    ...(asset.designExportProvider ? { designExportProvider: asset.designExportProvider } : {}),
+    ...(asset.displayScale ? { displayScale: asset.displayScale } : {}),
+    ...(asset.intrinsicSize ? { intrinsicSize: asset.intrinsicSize } : {})
   };
 }
 
@@ -531,6 +533,50 @@ function normalizeRasterBytes(result) {
   return null;
 }
 
+function normalizedIntrinsicSize(result = {}) {
+  const intrinsicSize = result?.intrinsicSize;
+  const width = intrinsicSize?.width ?? result?.intrinsicWidth ?? result?.width;
+  const height = intrinsicSize?.height ?? result?.intrinsicHeight ?? result?.height;
+  if (!Number.isFinite(Number(width)) || !Number.isFinite(Number(height))) {
+    return null;
+  }
+  return { width: Number(width), height: Number(height) };
+}
+
+function recordDesignExportDimensionDiagnostic({ diagnostics, result, layer, layerId, pageLayerId, resourceLayerId, provider }) {
+  const intrinsicSize = normalizedIntrinsicSize(result);
+  const expectedWidth = layer?.geometry?.width;
+  const expectedHeight = layer?.geometry?.height;
+  if (!diagnostics || !intrinsicSize || !Number.isFinite(expectedWidth) || !Number.isFinite(expectedHeight)) {
+    return;
+  }
+  const scale = Number.isFinite(Number(result?.scale ?? result?.displayScale))
+    ? Number(result.scale ?? result.displayScale)
+    : 1;
+  const displayedWidth = intrinsicSize.width / scale;
+  const displayedHeight = intrinsicSize.height / scale;
+  const widthDelta = Math.abs(displayedWidth - expectedWidth);
+  const heightDelta = Math.abs(displayedHeight - expectedHeight);
+  if (widthDelta <= 0.5 && heightDelta <= 0.5) {
+    return;
+  }
+  diagnostics.push({
+    code: 'designExport.dimensionMismatch',
+    severity: 'warning',
+    message: `Native design export dimensions do not match layer geometry for ${layerId}.`,
+    provider: designExportProviderName(provider),
+    layerId,
+    ...(pageLayerId ? { pageLayerId } : {}),
+    ...(resourceLayerId ? { resourceLayerId } : {}),
+    expected: { width: expectedWidth, height: expectedHeight },
+    actual: { width: intrinsicSize.width, height: intrinsicSize.height },
+    displayed: { width: displayedWidth, height: displayedHeight },
+    scale,
+    ...(result?.manifestPath ? { manifestPath: result.manifestPath } : {}),
+    ...(result?.assetPath ? { assetPath: result.assetPath } : {})
+  });
+}
+
 function designExportProviderName(provider) {
   return provider?.packageName ?? 'design-export-provider';
 }
@@ -543,13 +589,14 @@ async function nativeExportAssetForLayer({
   resourceLayer = null,
   resourceLayerId = null,
   resourceArtboardId = null,
-  pageLayerId = null
+  pageLayerId = null,
+  diagnostics = null
 }) {
   if (!designExportProviderAvailable(provider)) {
     return null;
   }
 
-  const bytes = normalizeRasterBytes(await provider.exportLayer({
+  const result = await provider.exportLayer({
     layer,
     layerId,
     ...(pageLayerId ? { pageLayerId } : {}),
@@ -560,10 +607,12 @@ async function nativeExportAssetForLayer({
     width: layer.geometry?.width,
     height: layer.geometry?.height,
     format: 'png'
-  }));
+  });
+  const bytes = normalizeRasterBytes(result);
   if (!bytes) {
     return null;
   }
+  recordDesignExportDimensionDiagnostic({ diagnostics, result, layer, layerId, pageLayerId, resourceLayerId, provider });
 
   const hash = createHash('sha1').update(bytes).digest('hex');
   return {
@@ -577,6 +626,8 @@ async function nativeExportAssetForLayer({
     generated: true,
     nativeExport: true,
     designExportProvider: designExportProviderName(provider),
+    ...(normalizedIntrinsicSize(result) ? { intrinsicSize: normalizedIntrinsicSize(result) } : {}),
+    ...(Number.isFinite(Number(result?.scale ?? result?.displayScale)) ? { displayScale: Number(result.scale ?? result.displayScale) } : {}),
     bytes
   };
 }
@@ -627,7 +678,7 @@ async function generatedRasterAssetForMatch(binding, match, provider) {
   });
 }
 
-async function nativeExportAssetForMatch(binding, match, provider) {
+async function nativeExportAssetForMatch(binding, match, provider, diagnostics = null) {
   return nativeExportAssetForLayer({
     layer: match.node,
     layerId: match.resourceLayerId,
@@ -636,7 +687,8 @@ async function nativeExportAssetForMatch(binding, match, provider) {
     provider,
     resourceLayer: match.node,
     resourceLayerId: match.resourceLayerId,
-    resourceArtboardId: match.resourceArtboardId
+    resourceArtboardId: match.resourceArtboardId,
+    diagnostics
   });
 }
 
@@ -806,7 +858,7 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
         continue;
       }
       if (nativeExportMatchAllowed(node, match, options)) {
-        const nativeAsset = await nativeExportAssetForMatch(binding, match, options.designExportProvider);
+        const nativeAsset = await nativeExportAssetForMatch(binding, match, options.designExportProvider, options.diagnostics);
         if (nativeAsset) {
           assets.push(nativeAsset);
           binding.assetId = nativeAsset.id;
@@ -931,7 +983,8 @@ async function rasterizePageVectorNode(node, assets, options, state, isRoot = fa
       layerId: pageLayerId,
       pageLayerId,
       sourceLayerIds: [pageLayerId],
-      provider: options.designExportProvider
+      provider: options.designExportProvider,
+      diagnostics: options.diagnostics
     });
     if (nativeAsset) {
       assets.push(nativeAsset);
@@ -1076,6 +1129,7 @@ export async function exportPageSpec(filePath, options = {}) {
   const resourceBindings = await bindResourceAssets(layoutTree, design.resourceRoots, design.assets, {
     vectorRasterizer,
     designExportProvider: options.designExportProvider,
+    diagnostics,
     maxGeneratedVectorAssets: options.maxGeneratedVectorAssets,
     maxVectorRasterDimension: options.maxVectorRasterDimension,
     maxDesignExportDimension: options.maxDesignExportDimension
@@ -1084,6 +1138,7 @@ export async function exportPageSpec(filePath, options = {}) {
     assetOutDir: options.assetOutDir,
     vectorRasterizer,
     designExportProvider: options.designExportProvider,
+    diagnostics,
     maxGeneratedVectorAssets: options.maxGeneratedVectorAssets,
     maxVectorRasterDimension: options.maxVectorRasterDimension,
     maxDesignExportDimension: options.maxDesignExportDimension

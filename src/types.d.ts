@@ -475,6 +475,15 @@ export interface DesignExportLayerInput {
 export interface DesignExportResult {
   bytes?: Uint8Array;
   contentType?: string;
+  intrinsicSize?: { width: number; height: number };
+  intrinsicWidth?: number;
+  intrinsicHeight?: number;
+  width?: number;
+  height?: number;
+  scale?: number;
+  displayScale?: number;
+  manifestPath?: string;
+  assetPath?: string;
 }
 
 export interface DesignExportProvider {
@@ -490,6 +499,7 @@ export interface DesignExportManifestAsset {
   layerId?: string;
   sourceLayerIds?: string[];
   contentType?: string;
+  scale?: number;
 }
 
 export interface DesignExportManifest {

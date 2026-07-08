@@ -163,7 +163,8 @@ design-tool exporter:
     {
       "pageLayerId": "page-product-card",
       "resourceLayerId": "resource-product-card",
-      "path": "native/product-card.png"
+      "path": "native/product-card.png",
+      "scale": 1
     }
   ]
 }
@@ -171,7 +172,10 @@ design-tool exporter:
 
 Relative `path` values are resolved from the manifest file. Matching prefers
 entries with both `pageLayerId` and `resourceLayerId`, then falls back to
-`layerId` or `sourceLayerIds`.
+`layerId` or `sourceLayerIds`. PixelRosetta reads PNG dimensions from the file
+header; if the rendered size after `scale` does not match the target layer
+geometry, Page Spec diagnostics include `designExport.dimensionMismatch` while
+still preserving the native asset for review.
 
 ### Agent API
 

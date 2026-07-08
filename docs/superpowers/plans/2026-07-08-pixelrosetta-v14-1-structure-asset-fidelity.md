@@ -312,6 +312,23 @@
   The no-manifest smoke path kept `resourceBindingsSummary.nativeExports: 0`,
   `resourceBindingsSummary.unavailable: 0`, and
   `vueGenerationSummary.appAssetImageCount: 47`.
+- Latest design-export-manifest diagnostics verification: CLI test first failed
+  because a 1x1 PNG mapped to a large Sketch resource layer produced no warning,
+  then passed after reading PNG IHDR dimensions and recording
+  `designExport.dimensionMismatch` diagnostics. `node --check
+  src/core/design-export-manifest.js` PASS; `node --check src/core/pipeline.js`
+  PASS; `node --test tests/cli.test.js --test-name-pattern
+  "design export manifest"` PASS with 16/16 tests; `node --test
+  tests/mcp.test.js --test-name-pattern "design export manifest"` PASS with
+  31/31 tests.
+- Latest full verification after design-export-manifest diagnostics work:
+  `npm test` PASS with 537/537 tests; `node scripts/smoke-real-sketch.mjs`
+  PASS for `docs/公司app.sketch` / `首页备份`, writing
+  `/var/folders/yq/_p1rzhbd58d1tg_kjtynr0gh0000gn/T/pixelrosetta-real-sketch-smoke-AyKqp6`.
+  The no-manifest smoke path kept `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.nativeExports: 0`,
+  `resourceBindingsSummary.unavailable: 0`, and
+  `vueGenerationSummary.appAssetImageCount: 47`.
 - Open-source library calibration for the current fidelity issue: no mature
   drop-in Sketch-to-DOM library was found that would replace PixelRosetta's
   conversion strategy. Useful reference categories remain
@@ -2977,6 +2994,71 @@ PASS with 537/537 tests; `node scripts/smoke-real-sketch.mjs` PASS for
 `/var/folders/yq/_p1rzhbd58d1tg_kjtynr0gh0000gn/T/pixelrosetta-real-sketch-smoke-sd3kEz`.
 The default no-manifest smoke path kept `resourceBindingsSummary.nativeExports:
 0`, `resourceBindingsSummary.unavailable: 0`, and
+`vueGenerationSummary.appAssetImageCount: 47`.
+
+---
+
+### Task 16 [P2]: Design Export Manifest Quality Diagnostics
+
+**Purpose:** Make external native PNG inputs auditable so wrong-layer or
+wrong-size manifest entries do not silently degrade preview/codegen fidelity.
+
+- [x] **Step 1: Add failing manifest mismatch test**
+
+Coverage:
+
+- CLI `preview --design-export-manifest` maps a 1x1 PNG to a large resource
+  layer and expects a `designExport.dimensionMismatch` warning in Page Spec
+  diagnostics.
+
+- [x] **Step 2: Parse PNG dimensions from manifest assets**
+
+Implementation:
+
+- read PNG IHDR width/height from manifest asset bytes;
+- return `intrinsicSize`, `scale`, `manifestPath`, and `assetPath` from the
+  file-backed provider;
+- keep non-manifest programmatic providers compatible.
+
+- [x] **Step 3: Record diagnostics in core export path**
+
+Implementation:
+
+- compare `intrinsicSize / scale` with target layer geometry;
+- emit `designExport.dimensionMismatch` as a warning with provider, layer ids,
+  expected size, actual PNG size, displayed size, scale, and manifest asset
+  path;
+- preserve the native asset for visual review instead of discarding it.
+
+- [x] **Step 4: Expose metadata**
+
+Implementation:
+
+- Page Spec public assets include `intrinsicSize` and `displayScale` when
+  known;
+- `DesignExportResult` and `DesignExportManifestAsset` types document
+  `intrinsicSize`, `scale`, `manifestPath`, and `assetPath`;
+- README documents manifest `scale` and mismatch diagnostics.
+
+- [x] **Step 5: Verify**
+
+Run:
+
+```bash
+node --check src/core/design-export-manifest.js
+node --check src/core/pipeline.js
+node --test tests/cli.test.js --test-name-pattern "design export manifest"
+node --test tests/mcp.test.js --test-name-pattern "design export manifest"
+```
+
+Observed: PASS with 47/47 targeted tests.
+Broader verification: `npm test` PASS with 537/537 tests; `node
+scripts/smoke-real-sketch.mjs` PASS for `docs/公司app.sketch` / `首页备份`,
+writing
+`/var/folders/yq/_p1rzhbd58d1tg_kjtynr0gh0000gn/T/pixelrosetta-real-sketch-smoke-AyKqp6`.
+The no-manifest smoke path kept `fidelitySummary.totalDiagnostics: 0`,
+`resourceBindingsSummary.nativeExports: 0`,
+`resourceBindingsSummary.unavailable: 0`, and
 `vueGenerationSummary.appAssetImageCount: 47`.
 
 ---
