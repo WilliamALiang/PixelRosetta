@@ -97,6 +97,7 @@ test('createResvgVectorRasterizer renders vector resource layers into PNG bytes'
   assert.equal(provider.available, true);
   assert.equal(provider.packageName, '@resvg/resvg-js');
   assert.deepEqual(result.bytes, PNG_BYTES);
+  assert.equal(result.contentType, 'image/png');
   assert.match(capturedSvg, /<svg/);
   assert.match(capturedSvg, /<ellipse/);
   assert.match(capturedSvg, /fill="#2563eb"/);
@@ -151,6 +152,27 @@ test('renderVectorResourceSvg converts Sketch linear gradient fills into SVG def
   assert.match(svg, /<stop offset="0%" stop-color="#2563eb"\/>/);
   assert.match(svg, /<stop offset="100%" stop-color="#7e3aed"\/>/);
   assert.match(svg, /fill="url\(#pr-gradient-1\)"/);
+});
+
+test('renderVectorResourceSvg preserves layered Sketch fills in paint order', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Layered Fill Badge',
+    geometry: { x: 0, y: 0, width: 80, height: 32 },
+    children: [{
+      type: 'shape',
+      shape: 'rectangle',
+      name: 'Layered Fill',
+      geometry: { x: 0, y: 0, width: 80, height: 32 },
+      styles: {
+        fills: ['linear-gradient(180deg,#ffffff73 0%,#ffffff00 100%)', '#2563eb'],
+        radius: 8
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<linearGradient id="pr-gradient-1"/);
+  assert.match(svg, /fill="#2563eb"[\s\S]*fill="url\(#pr-gradient-1\)"/);
 });
 
 test('renderVectorResourceSvg converts Sketch radial gradient fills into SVG defs', () => {

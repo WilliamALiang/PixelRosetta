@@ -143,8 +143,7 @@ function registerRadialGradient(fill, context) {
   return `url(#${id})`;
 }
 
-function svgFillPaint(node, context, fallback = 'transparent') {
-  const fill = node.styles?.fills?.[0];
+function svgPaintForFill(fill, context, fallback = 'transparent') {
   if (typeof fill !== 'string') {
     return fallback;
   }
@@ -158,6 +157,17 @@ function svgFillPaint(node, context, fallback = 'transparent') {
     return registerRadialGradient(fill, context) ?? fallback;
   }
   return fallback;
+}
+
+function svgFillPaints(node, context, fallback = 'transparent') {
+  const fills = node.styles?.fills;
+  if (!Array.isArray(fills) || fills.length === 0) {
+    return [fallback];
+  }
+  return fills
+    .slice()
+    .reverse()
+    .map((fill) => svgPaintForFill(fill, context, fallback));
 }
 
 function strokeAttributes(node) {
@@ -294,11 +304,19 @@ export function isSafeVectorResourceForRasterization(resourceLayer = {}) {
 
 function renderPathNode(node, root, context) {
   const { x, y, width, height } = geometryRelativeTo(node, root);
-  const fill = node.path?.closed === false ? 'none' : svgFillPaint(node, context);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
   const transform = `translate(${x} ${y}) scale(${width} ${height})`;
-  return `<path d="${escapeXml(svgPathD(node.path))}" fill="${escapeXml(fill)}" ${stroke} transform="${transform}"${opacity}/>`;
+  if (node.path?.closed === false) {
+    return `<path d="${escapeXml(svgPathD(node.path))}" fill="none" ${stroke} transform="${transform}"${opacity}/>`;
+  }
+  const paints = svgFillPaints(node, context);
+  return paints
+    .map((fill, index) => {
+      const pathStroke = index === paints.length - 1 ? stroke : '';
+      return `<path d="${escapeXml(svgPathD(node.path))}" fill="${escapeXml(fill)}" ${pathStroke} transform="${transform}"${opacity}/>`;
+    })
+    .join('');
 }
 
 function renderPolygonNode(node, root, context) {
@@ -306,10 +324,15 @@ function renderPolygonNode(node, root, context) {
   const points = (node.path?.points ?? [])
     .map((point) => `${number(x + (point.x * width))},${number(y + (point.y * height))}`)
     .join(' ');
-  const fill = svgFillPaint(node, context);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
-  return `<polygon points="${escapeXml(points)}" fill="${escapeXml(fill)}" ${stroke}${opacity}/>`;
+  const paints = svgFillPaints(node, context);
+  return paints
+    .map((fill, index) => {
+      const polygonStroke = index === paints.length - 1 ? stroke : '';
+      return `<polygon points="${escapeXml(points)}" fill="${escapeXml(fill)}" ${polygonStroke}${opacity}/>`;
+    })
+    .join('');
 }
 
 function renderShapeNode(node, root, context) {
@@ -321,14 +344,24 @@ function renderShapeNode(node, root, context) {
   }
 
   const { x, y, width, height } = geometryRelativeTo(node, root);
-  const fill = svgFillPaint(node, context);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
+  const paints = svgFillPaints(node, context);
   if (node.shape === 'ellipse') {
-    return `<ellipse cx="${number(x + width / 2)}" cy="${number(y + height / 2)}" rx="${number(width / 2)}" ry="${number(height / 2)}" fill="${escapeXml(fill)}" ${stroke}${opacity}/>`;
+    return paints
+      .map((fill, index) => {
+        const ellipseStroke = index === paints.length - 1 ? stroke : '';
+        return `<ellipse cx="${number(x + width / 2)}" cy="${number(y + height / 2)}" rx="${number(width / 2)}" ry="${number(height / 2)}" fill="${escapeXml(fill)}" ${ellipseStroke}${opacity}/>`;
+      })
+      .join('');
   }
   const radius = number(node.styles?.radius, 0);
-  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" ry="${radius}" fill="${escapeXml(fill)}" ${stroke}${opacity}/>`;
+  return paints
+    .map((fill, index) => {
+      const rectStroke = index === paints.length - 1 ? stroke : '';
+      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" ry="${radius}" fill="${escapeXml(fill)}" ${rectStroke}${opacity}/>`;
+    })
+    .join('');
 }
 
 function renderTextNode(node, root) {

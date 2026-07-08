@@ -139,6 +139,17 @@
   `resourceBindingsSummary.renderVector: 0`, and
   `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
   PASS with 517/517 tests.
+- Latest vector-raster layered-fill image-output verification: `node --test
+  tests/vector-rasterization.test.js` PASS with 12/12 tests, including
+  `createResvgVectorRasterizer(...).rasterize()` returning
+  `contentType: "image/png"`; `node --test tests/preview.test.js` PASS with
+  39/39 tests; `node --test tests/sketch.test.js` PASS with 52/52 tests;
+  `node scripts/smoke-real-sketch.mjs` PASS with
+  `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.generatedAssets: 45`,
+  `resourceBindingsSummary.renderVector: 0`, and
+  `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
+  PASS with 518/518 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -170,6 +181,10 @@
   generation now splits 8-digit hex gradient stops into six-digit
   `stop-color` plus `stop-opacity`, preserving Sketch alpha stops while keeping
   generated SVG compatible for optional PNG rasterization.
+- Completed and test-backed in this continuation: vector raster fallback now
+  preserves layered Sketch fills by painting bottom fills first and top fills
+  last in the intermediate SVG, while the public fallback artifact remains a
+  generated PNG/image asset rather than final DOM SVG.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -1703,6 +1718,9 @@ Observed:
 - Vector raster fallback now emits alpha gradient stops as `stop-color` plus
   `stop-opacity` instead of relying on eight-digit hex support inside SVG
   rasterizers.
+- Vector raster fallback now preserves multiple Sketch fills in paint order in
+  its internal SVG input, then returns `image/png` bytes from the rasterizer so
+  the preview/codegen resource path remains image-slice output.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.
