@@ -331,7 +331,7 @@ test('exportPageSpec rasterizes same-size offset wrapper vector resources from i
   assert.deepEqual(await readFile(join(outDir, logo.asset.path)), SKETCH_BITMAP_PNG);
 });
 
-test('exportPageSpec marks direct vector resource matches as render-vector instead of unavailable', async () => {
+test('exportPageSpec rasterizes direct vector resource matches as generated image assets', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-direct-vector-resource-'));
   const sketchPath = join(outDir, 'company.sketch');
   await writeFile(sketchPath, sketchArchiveWithDirectVectorResource());
@@ -356,10 +356,14 @@ test('exportPageSpec marks direct vector resource matches as render-vector inste
   const binding = spec.resourceBindings[0];
   const vectorNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-direct-vector');
 
-  assert.equal(calls.length, 0);
-  assert.equal(binding.decision, 'render-vector');
-  assert.equal(binding.reason, 'direct-vector-resource-rendered-as-dom');
-  assert.equal(vectorNode.asset, undefined);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'resource-direct-vector');
+  assert.equal(binding.decision, 'use-asset');
+  assert.equal(binding.generated, true);
+  assert.equal(binding.reason, 'generated-raster-fallback-from-vector-resource');
+  assert.equal(vectorNode.asset.replacement, true);
+  assert.equal(vectorNode.asset.generated, true);
+  assert.deepEqual(await readFile(join(outDir, vectorNode.asset.path)), SKETCH_BITMAP_PNG);
 });
 
 test('exportPageSpec keeps text composite resource matches as structured DOM instead of unavailable', async () => {
@@ -387,12 +391,17 @@ test('exportPageSpec keeps text composite resource matches as structured DOM ins
   const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-feature-item');
   const featureNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-feature-item');
 
-  assert.equal(calls.length, 0);
+  const iconNode = findLayoutNodeBySourceLayerId(featureNode, 'page-feature-icon');
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'resource-feature-icon');
   assert.ok(binding);
   assert.equal(binding.decision, 'render-structured');
   assert.equal(binding.reason, 'text-composite-resource-rendered-as-structured-dom');
   assert.equal(binding.rasterFallback, undefined);
   assert.equal(featureNode.asset, undefined);
+  assert.equal(iconNode.asset.generated, true);
+  assert.deepEqual(await readFile(join(outDir, iconNode.asset.path)), SKETCH_BITMAP_PNG);
   assert.ok(findLayoutNodeBySourceLayerId(featureNode, 'page-feature-label'));
 });
 
@@ -440,14 +449,18 @@ test('exportPageSpec keeps large renderable composite resource matches as struct
   const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
   const cardNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-product-card');
 
-  assert.equal(calls.length, 0);
+  const iconNode = findLayoutNodeBySourceLayerId(cardNode, 'page-product-card-icon');
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'resource-product-card-icon');
   assert.ok(binding);
   assert.equal(binding.decision, 'render-structured');
   assert.equal(binding.reason, 'composite-resource-rendered-as-structured-dom');
   assert.equal(binding.rasterFallback, undefined);
   assert.equal(cardNode.asset, undefined);
   assert.ok(findLayoutNodeBySourceLayerId(cardNode, 'page-product-card-background'));
-  assert.ok(findLayoutNodeBySourceLayerId(cardNode, 'page-product-card-icon'));
+  assert.equal(iconNode.asset.generated, true);
+  assert.deepEqual(await readFile(join(outDir, iconNode.asset.path)), SKETCH_BITMAP_PNG);
 });
 
 test('exportPageSpec does not replace large page containers with small generated vector assets', async () => {

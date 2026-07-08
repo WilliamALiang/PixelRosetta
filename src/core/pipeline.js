@@ -594,8 +594,6 @@ function vectorMatchWithinRasterBounds(node, match, options = {}) {
     geometryWithinVectorRasterBounds(match.geometry, options) &&
     !containsTextNode(node) &&
     !containsTextNode(match.node) &&
-    !isDirectVectorPrimitive(node) &&
-    !isDirectVectorPrimitive(match.node) &&
     !hasGenericVectorRasterName(node) &&
     !hasGenericVectorRasterName(match.node) &&
     isSafeVectorResourceForRasterization(match.node);
@@ -650,11 +648,6 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
       if (containsTextNode(node)) {
         binding.decision = 'render-structured';
         binding.reason = 'text-composite-resource-rendered-as-structured-dom';
-        continue;
-      }
-      if (isDirectVectorPrimitive(node) && isDirectVectorPrimitive(match.node)) {
-        binding.decision = 'render-vector';
-        binding.reason = 'direct-vector-resource-rendered-as-dom';
         continue;
       }
       if (!vectorMatchWithinRasterBounds(node, match, options)) {

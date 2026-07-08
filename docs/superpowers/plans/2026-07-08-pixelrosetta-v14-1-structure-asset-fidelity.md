@@ -150,6 +150,16 @@
   `resourceBindingsSummary.renderVector: 0`, and
   `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
   PASS with 518/518 tests.
+- Latest direct-vector image-output verification: `node --test
+  tests/sketch.test.js` PASS with 52/52 tests; `node --test
+  tests/vector-rasterization.test.js` PASS with 12/12 tests; `node --test
+  tests/preview.test.js` PASS with 39/39 tests; `node
+  scripts/smoke-real-sketch.mjs` PASS with
+  `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.generatedAssets: 45`,
+  `resourceBindingsSummary.renderVector: 0`, and
+  `resourceBindingsSummary.unavailable: 0`; full `node --test tests/*.test.js`
+  PASS with 518/518 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -185,6 +195,11 @@
   preserves layered Sketch fills by painting bottom fills first and top fills
   last in the intermediate SVG, while the public fallback artifact remains a
   generated PNG/image asset rather than final DOM SVG.
+- Completed and test-backed in this continuation: safe non-generic direct
+  vector resource matches now rasterize to generated PNG/image assets instead
+  of public `render-vector` bindings; structured composite parent nodes remain
+  structured DOM while their safe vector icon descendants can bind to generated
+  image assets.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
