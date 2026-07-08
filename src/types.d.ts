@@ -430,6 +430,31 @@ export interface ResourceBindingsReport {
   bindings: ResourceBinding[];
 }
 
+export type PreviewLayoutStrategy = 'flex-row' | 'flex-column';
+
+export interface PreviewLayoutReportEntry {
+  nodeId: string;
+  sourceLayerIds: string[];
+  name: string | null;
+  strategy: PreviewLayoutStrategy;
+  source: string;
+  confidence: number;
+  gap?: number;
+  childCount: number;
+}
+
+export interface PreviewLayoutReport {
+  schemaVersion: 'pixelrosetta.preview-layout-report.v1';
+  summary: {
+    total: number;
+    flexRowCount: number;
+    flexColumnCount: number;
+    geometryInferredCount: number;
+    autoLayoutHintCount: number;
+  };
+  layouts: PreviewLayoutReportEntry[];
+}
+
 export interface PreviewFidelitySummary {
   totalDiagnostics: number;
   unsupportedDiagnostics: number;
@@ -628,6 +653,7 @@ export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
     debugFlatPreview?: string;
     domFidelityReport?: string;
     resourceBindingsReport?: string;
+    previewLayoutReport?: string;
     designExportManifest?: string;
     referenceArtboard?: string;
   };
@@ -639,6 +665,7 @@ export interface WritePreviewArtifactsResult extends WriteHtmlPreviewResult {
   debugFlatPreviewMode?: 'debug-flat';
   domFidelityReportPath: string;
   resourceBindingsReportPath: string;
+  previewLayoutReportPath: string;
   designExportManifestPath?: string;
   referenceArtboardPath?: string;
   fidelitySummary: PreviewFidelitySummary;
@@ -1616,9 +1643,11 @@ export function matchResourceCandidates(
 ): ResourceBinding[];
 export const FIDELITY_STATUSES: DomFidelityStatus[];
 export const DOM_FIDELITY_MATRIX: DomFidelityMatrixEntry[];
+export const PREVIEW_LAYOUT_REPORT_SCHEMA_VERSION: 'pixelrosetta.preview-layout-report.v1';
 export function createDomFidelityReport(spec: AgentPageSpec): DomFidelityReport;
 export function summarizeDomFidelityReport(report: DomFidelityReport): PreviewFidelitySummary;
 export function createResourceBindingsReport(spec: AgentPageSpec): ResourceBindingsReport;
+export function createPreviewLayoutReport(spec: AgentPageSpec): PreviewLayoutReport;
 export function createDesignExportManifest(spec: AgentPageSpec): DesignExportManifest | null;
 export function renderHtmlPreview(spec: AgentPageSpec): string;
 export function renderFlatDebugPreview(spec: AgentPageSpec): string;

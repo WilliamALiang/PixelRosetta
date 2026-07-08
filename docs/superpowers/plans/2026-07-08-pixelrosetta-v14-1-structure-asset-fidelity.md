@@ -4008,6 +4008,87 @@ real Sketch smoke script.
 
 ---
 
+### Task 31 [P0]: Structured Preview Layout Report
+
+**Purpose:** `preview.html` is no longer intended to be a silent flat evidence
+file, but agents should not have to scrape HTML attributes to know which
+containers were safely promoted to semantic layout. Add a first-class
+`preview-layout-report.json` artifact that records each preview flex promotion,
+its source evidence, confidence, child count, and summary counts. Regions not
+listed in this report should be treated as parent-relative absolute positioning
+that still needs future DOM-structure work.
+
+- [x] **Step 1: Add failing preview artifact test**
+
+Coverage:
+
+- `writePreviewArtifacts()` must return `previewLayoutReportPath`;
+- `preview-layout-report.json` must use schema
+  `pixelrosetta.preview-layout-report.v1`;
+- a safe freeform row must be reported as `flex-row` from
+  `geometry.horizontal-stack`;
+- summary counts must separate geometry-inferred and explicit autolayout
+  sources.
+
+- [x] **Step 2: Implement shared preview layout report**
+
+Implementation:
+
+- extracted preview flex promotion discovery into
+  `src/render/preview-layout-report.js`;
+- made `renderHtmlPreview()` consume the same preview layout map that the report
+  writes;
+- kept the confidence threshold at `>= 0.7` and continued excluding the root
+  canvas from flex conversion;
+- wrote `preview-layout-report.json` beside `preview.html`,
+  `dom-fidelity-report.json`, and `resource-bindings-report.json`;
+- exposed `PREVIEW_LAYOUT_REPORT_SCHEMA_VERSION` and
+  `createPreviewLayoutReport()` through the public pipeline/types surface.
+
+- [x] **Step 3: Wire CLI/MCP contract and docs**
+
+Coverage:
+
+- CLI preview output must return `previewLayoutReportPath`;
+- MCP `render_ui_preview` output must return `previewLayoutReportPath`;
+- JSON-RPC MCP server smoke must expose the same path;
+- README must describe the new artifact and clarify that unreported regions
+  still use parent-relative absolute layout for visual stability.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/preview.test.js tests/cli.test.js tests/mcp.test.js tests/mcp-server.test.js
+node --check src/render/preview-layout-report.js src/render/html-preview.js src/render/preview-artifacts.js src/core/pipeline.js
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-preview-layout-report-company
+npm test
+node scripts/smoke-real-sketch.mjs
+git diff --check
+```
+
+Expected:
+
+- the real Sketch run writes `preview-layout-report.json`;
+- the report count matches the structured preview `data-layout-strategy`
+  markers;
+- DOM fidelity remains clean for the real Sketch preview except the known native
+  export diagnostics when sketchtool returns empty rasters.
+
+Observed: the report artifact test first failed because replacement image
+subtrees still contributed an internal `inner-row` layout even though
+`preview.html` rendered the replacement as a single image leaf. After aligning
+the report traversal with structured preview rendering rules, the targeted test
+passed. The real `docs/公司app.sketch` run wrote
+`preview-layout-report.json` with 17 total promoted containers: 3
+`flex-row`, 14 `flex-column`, all geometry-inferred. This matched the 17
+`data-layout-strategy` attributes in `preview.html`. CLI/MCP contract tests
+returned `previewLayoutReportPath`, full `npm test` passed 569/569 tests,
+`node scripts/smoke-real-sketch.mjs` passed, and `git diff --check` passed.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:
@@ -4027,6 +4108,8 @@ Expected:
 - real Sketch smoke passes or skips only when the local file is absent;
 - `preview.html` is structured;
 - `debug-flat-preview.html` is explicitly debug-only;
+- `preview-layout-report.json` records every preview flex promotion and leaves
+  unreported regions as explicit future structure work;
 - `dom-fidelity-report.json` explains tag, image, color, background, size,
   radius, shadow, position, gradient, shape, mask, opacity, blend, and cut asset
   coverage;

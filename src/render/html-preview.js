@@ -1,9 +1,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { inferResponsiveLayout } from '../codegen/layout/responsive.js';
 import { optionalFidelityCapabilities } from '../visual/fidelity-providers.js';
 import { resolveTextMetrics } from '../visual/font-metrics.js';
+import { createPreviewLayoutMap } from './preview-layout-report.js';
 
 export { createDomFidelityReport } from './dom-fidelity.js';
 
@@ -98,35 +98,6 @@ function transformStyles(node) {
     : [];
 }
 
-function layoutSource(reasons = []) {
-  if (reasons.some((reason) => String(reason).startsWith('layoutHints.autoLayout'))) {
-    return 'layoutHints.autoLayout';
-  }
-  if (reasons.includes('geometry.horizontal-stack')) {
-    return 'geometry.horizontal-stack';
-  }
-  if (reasons.includes('geometry.vertical-stack')) {
-    return 'geometry.vertical-stack';
-  }
-  return reasons[0] ?? 'unknown';
-}
-
-function layoutFromResponsiveResult(result) {
-  if (!result || (result.strategy !== 'flex-row' && result.strategy !== 'flex-column')) {
-    return null;
-  }
-  if (Number(result.confidence ?? 0) < 0.7) {
-    return null;
-  }
-  return {
-    strategy: result.strategy,
-    direction: result.strategy === 'flex-row' ? 'row' : 'column',
-    gap: Number.isFinite(Number(result.gap)) ? Number(result.gap) : null,
-    padding: result.padding ?? null,
-    source: layoutSource(result.reasons)
-  };
-}
-
 function paddingStyle(padding) {
   if (!padding) {
     return '';
@@ -155,28 +126,6 @@ function layoutAttributes(layout) {
     return '';
   }
   return ` data-layout-strategy="${escapeHtml(layout.strategy)}" data-layout-source="${escapeHtml(layout.source)}"`;
-}
-
-function mapResponsiveLayouts(sourceNode, resultNode, map) {
-  if (!sourceNode || !resultNode) {
-    return;
-  }
-  const layout = layoutFromResponsiveResult(resultNode);
-  if (layout) {
-    map.set(sourceNode.id, layout);
-  }
-  const sourceChildren = sourceNode.children ?? [];
-  const resultChildren = resultNode.children ?? [];
-  for (let index = 0; index < sourceChildren.length; index += 1) {
-    mapResponsiveLayouts(sourceChildren[index], resultChildren[index], map);
-  }
-}
-
-function createPreviewLayoutMap(root) {
-  const map = new Map();
-  mapResponsiveLayouts(root, inferResponsiveLayout(root), map);
-  map.delete(root?.id);
-  return map;
 }
 
 function previewLayout(node, layoutMap) {

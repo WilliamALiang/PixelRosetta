@@ -101,6 +101,7 @@ test('preview writes HTML preview artifacts for binary .sketch archives', async 
   assert.equal(output.debugFlatPreviewMode, 'debug-flat');
   assert.equal(output.domFidelityReportPath, join(outDir, 'dom-fidelity-report.json'));
   assert.equal(output.resourceBindingsReportPath, join(outDir, 'resource-bindings-report.json'));
+  assert.equal(output.previewLayoutReportPath, join(outDir, 'preview-layout-report.json'));
   assert.equal(output.fidelitySummary.totalDiagnostics, 0);
   assert.deepEqual(output.fidelityDiagnostics, []);
 
@@ -108,6 +109,7 @@ test('preview writes HTML preview artifacts for binary .sketch archives', async 
   const debugHtml = await readFile(output.debugFlatPreviewPath, 'utf8');
   const domFidelityReport = JSON.parse(await readFile(output.domFidelityReportPath, 'utf8'));
   const resourceBindingsReport = JSON.parse(await readFile(output.resourceBindingsReportPath, 'utf8'));
+  const previewLayoutReport = JSON.parse(await readFile(output.previewLayoutReportPath, 'utf8'));
 
   assert.match(html, /PixelRosetta/);
   assert.match(html, /data-preview-mode="structured"/);
@@ -116,6 +118,7 @@ test('preview writes HTML preview artifacts for binary .sketch archives', async 
   assert.match(html, /src="assets\/logo\.png"/);
   assert.equal(domFidelityReport.schemaVersion, 'pixelrosetta.dom-fidelity.v1');
   assert.equal(resourceBindingsReport.schemaVersion, 'pixelrosetta.resource-bindings-report.v1');
+  assert.equal(previewLayoutReport.schemaVersion, 'pixelrosetta.preview-layout-report.v1');
   assert.equal(resourceBindingsReport.summary.total, 0);
   assert.equal(resourceBindingsReport.summary.componentLibraryMatches, 0);
   assert.equal(Object.prototype.hasOwnProperty.call(resourceBindingsReport.summary, 'componentLibrary'), false);

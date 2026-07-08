@@ -369,8 +369,9 @@ Agent Page Spec export, static preview rendering, screenshot capture, visual
 diff analysis, source-traceable code generation, and bounded HTML repair.
 
 `render_ui_preview` writes `page-spec.json`, `diagnostics.json`, structured
-`preview.html`, `dom-fidelity-report.json`, and
-`resource-bindings-report.json`. When the default `.sketch` native export path,
+`preview.html`, `dom-fidelity-report.json`,
+`resource-bindings-report.json`, and `preview-layout-report.json`. When the
+default `.sketch` native export path,
 `designExportProvider: "auto"`, or `"sketchtool"` can export the selected
 artboard, it also writes `reference-artboard.png` and returns
 `referenceArtboardPath`. Pass
@@ -381,12 +382,16 @@ and is marked with `data-preview-mode="structured"`; the flat preview is
 debug-only and is marked with `data-preview-mode="debug-flat"`. Preview command
 results also include `fidelitySummary` and `fidelityDiagnostics`, derived from
 `dom-fidelity-report.json`, so agents can see unsupported or approximate
-Sketch-to-DOM facts even when import/export `diagnostics.json` is empty. When the input
-is a supported binary `.sketch` archive, extractable bitmap images are written
-to `assets/` and referenced from the preview. Hidden layer and group visibility
-is honored, replacement cut assets collapse vector children into image leaves
-with `object-fit:cover` and `object-position:center`, parent-relative geometry
-is preserved for nested DOM, clipping masks remain overflow-hidden containers
+Sketch-to-DOM facts even when import/export `diagnostics.json` is empty.
+`preview-layout-report.json` records the exact preview containers promoted to
+`flex-row` or `flex-column`, including the source evidence and confidence, so
+agents can distinguish structured preview layout from regions that remain
+parent-relative absolute positioning. When the input is a supported binary
+`.sketch` archive, extractable bitmap images are written to `assets/` and
+referenced from the preview. Hidden layer and group visibility is honored,
+replacement cut assets collapse vector children into image leaves with
+`object-fit:cover` and `object-position:center`, parent-relative geometry is
+preserved for nested DOM, clipping masks remain overflow-hidden containers
 without flattening their visible descendants, and Sketch tree paint order is
 preserved. When imported Sketch stack/autolayout hints are explicit, or when a
 freeform container has a safe non-overlapping row/column geometry, the

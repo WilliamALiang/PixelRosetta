@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { DESIGN_EXPORT_MANIFEST_SCHEMA_VERSION } from '../core/design-export-manifest.js';
 import { createDomFidelityReport, renderFlatDebugPreview, renderHtmlPreview } from './html-preview.js';
+import { createPreviewLayoutReport } from './preview-layout-report.js';
 
 export const RESOURCE_BINDINGS_REPORT_SCHEMA_VERSION = 'pixelrosetta.resource-bindings-report.v1';
 
@@ -194,8 +195,10 @@ export async function writePreviewArtifacts(spec, outDir, {
   const previewPath = join(outDir, names.preview ?? 'preview.html');
   const domFidelityReportPath = join(outDir, names.domFidelityReport ?? 'dom-fidelity-report.json');
   const resourceBindingsReportPath = join(outDir, names.resourceBindingsReport ?? 'resource-bindings-report.json');
+  const previewLayoutReportPath = join(outDir, names.previewLayoutReport ?? 'preview-layout-report.json');
   const designExportManifestPath = join(outDir, names.designExportManifest ?? 'design-export-manifest.json');
   const domFidelityReport = createDomFidelityReport(spec);
+  const previewLayoutReport = createPreviewLayoutReport(spec);
   const designExportManifest = createDesignExportManifest(spec);
   const fidelityDiagnostics = domFidelityReport.diagnostics ?? [];
   const fidelitySummary = summarizeDomFidelityReport(domFidelityReport);
@@ -203,6 +206,7 @@ export async function writePreviewArtifacts(spec, outDir, {
   await writeFile(previewPath, renderHtmlPreview(spec), 'utf8');
   await writeJsonArtifact(domFidelityReportPath, domFidelityReport);
   await writeJsonArtifact(resourceBindingsReportPath, createResourceBindingsReport(spec));
+  await writeJsonArtifact(previewLayoutReportPath, previewLayoutReport);
   if (designExportManifest) {
     await writeJsonArtifact(designExportManifestPath, designExportManifest);
   }
@@ -214,6 +218,7 @@ export async function writePreviewArtifacts(spec, outDir, {
       previewMode: 'structured',
       domFidelityReportPath,
       resourceBindingsReportPath,
+      previewLayoutReportPath,
       ...(designExportManifest ? { designExportManifestPath } : {}),
       ...(referenceArtboardPath ? { referenceArtboardPath } : {}),
       fidelitySummary,
@@ -231,6 +236,7 @@ export async function writePreviewArtifacts(spec, outDir, {
     debugFlatPreviewMode: 'debug-flat',
     domFidelityReportPath,
     resourceBindingsReportPath,
+    previewLayoutReportPath,
     ...(designExportManifest ? { designExportManifestPath } : {}),
     ...(referenceArtboardPath ? { referenceArtboardPath } : {}),
     fidelitySummary,

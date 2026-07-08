@@ -28,6 +28,10 @@ export { createReviewReport } from '../codegen/review/report.js';
 export { DOM_FIDELITY_MATRIX, FIDELITY_STATUSES, createDomFidelityReport } from '../render/dom-fidelity.js';
 export { renderFlatDebugPreview, renderHtmlPreview, writeHtmlPreview } from '../render/html-preview.js';
 export {
+  PREVIEW_LAYOUT_REPORT_SCHEMA_VERSION,
+  createPreviewLayoutReport
+} from '../render/preview-layout-report.js';
+export {
   RESOURCE_BINDINGS_REPORT_SCHEMA_VERSION,
   createDesignExportManifest,
   createResourceBindingsReport,

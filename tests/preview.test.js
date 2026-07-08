@@ -280,6 +280,160 @@ test('writePreviewArtifacts exposes DOM fidelity diagnostics beside preview path
   assert.deepEqual(result.fidelityDiagnostics, domFidelityReport.diagnostics);
 });
 
+test('writePreviewArtifacts writes a structured preview layout report', async () => {
+  const spec = {
+    metadata: { page: { name: 'Preview Layout Report' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'action-row',
+          sourceLayerIds: ['action-row'],
+          type: 'group',
+          name: 'Action Row',
+          geometry: { x: 24, y: 120, width: 240, height: 40 },
+          children: [
+            {
+              id: 'action-icon',
+              sourceLayerIds: ['action-icon'],
+              type: 'shape',
+              geometry: { x: 24, y: 124, width: 32, height: 32 },
+              styles: { fills: ['#2563eb'] },
+              children: []
+            },
+            {
+              id: 'action-label',
+              sourceLayerIds: ['action-label'],
+              type: 'text',
+              geometry: { x: 68, y: 126, width: 96, height: 28 },
+              text: { content: 'Details', fontSize: 16 },
+              styles: { fills: ['#111827'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-layout-report-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
+
+  assert.equal(result.previewLayoutReportPath, join(outDir, 'preview-layout-report.json'));
+  assert.equal(report.schemaVersion, 'pixelrosetta.preview-layout-report.v1');
+  assert.deepEqual(report.summary, {
+    total: 1,
+    flexRowCount: 1,
+    flexColumnCount: 0,
+    geometryInferredCount: 1,
+    autoLayoutHintCount: 0
+  });
+  assert.deepEqual(report.layouts[0], {
+    nodeId: 'action-row',
+    sourceLayerIds: ['action-row'],
+    name: 'Action Row',
+    strategy: 'flex-row',
+    source: 'geometry.horizontal-stack',
+    confidence: 0.72,
+    gap: 12,
+    childCount: 2
+  });
+});
+
+test('preview layout report only records containers rendered in structured preview', async () => {
+  const spec = {
+    metadata: { page: { name: 'Rendered Preview Layout Report' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'replacement-card',
+          sourceLayerIds: ['replacement-card'],
+          type: 'group',
+          name: 'Replacement Card',
+          geometry: { x: 24, y: 80, width: 240, height: 80 },
+          asset: { id: 'card-asset', path: 'assets/card.png', replacement: true },
+          children: [
+            {
+              id: 'inner-row',
+              sourceLayerIds: ['inner-row'],
+              type: 'group',
+              name: 'Inner Row',
+              geometry: { x: 32, y: 96, width: 120, height: 32 },
+              children: [
+                {
+                  id: 'inner-icon',
+                  sourceLayerIds: ['inner-icon'],
+                  type: 'shape',
+                  geometry: { x: 32, y: 96, width: 32, height: 32 },
+                  styles: { fills: ['#2563eb'] },
+                  children: []
+                },
+                {
+                  id: 'inner-label',
+                  sourceLayerIds: ['inner-label'],
+                  type: 'text',
+                  geometry: { x: 76, y: 98, width: 72, height: 24 },
+                  text: { content: 'Hidden', fontSize: 14 },
+                  styles: { fills: ['#111827'] },
+                  children: []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'action-row',
+          sourceLayerIds: ['action-row'],
+          type: 'group',
+          name: 'Action Row',
+          geometry: { x: 24, y: 180, width: 160, height: 32 },
+          children: [
+            {
+              id: 'action-icon',
+              sourceLayerIds: ['action-icon'],
+              type: 'shape',
+              geometry: { x: 24, y: 180, width: 32, height: 32 },
+              styles: { fills: ['#16a34a'] },
+              children: []
+            },
+            {
+              id: 'action-label',
+              sourceLayerIds: ['action-label'],
+              type: 'text',
+              geometry: { x: 68, y: 184, width: 80, height: 24 },
+              text: { content: 'Visible', fontSize: 14 },
+              styles: { fills: ['#111827'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-rendered-preview-layout-report-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
+  const html = await readFile(result.previewPath, 'utf8');
+
+  assert.deepEqual(report.layouts.map((layout) => layout.nodeId), ['action-row']);
+  assert.equal(report.summary.total, 1);
+  assert.match(html, /data-source="action-row"[^>]*data-layout-strategy="flex-row"/);
+  assert.doesNotMatch(html, /data-source="inner-row"/);
+});
+
 test('createResourceBindingsReport summarizes structured DOM resource bindings', () => {
   const report = createResourceBindingsReport({
     resourceBindings: [
