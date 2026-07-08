@@ -736,6 +736,7 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
 
 function shouldRasterizePageVectorNode(node, options = {}) {
   return !node.asset &&
+    node.mask !== true &&
     geometryWithinVectorRasterBounds(node.geometry, options) &&
     isSafeVectorResourceForRasterization(node);
 }

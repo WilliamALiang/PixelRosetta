@@ -298,7 +298,6 @@ function hasSymbolInstanceNode(node = {}) {
 
 function hasRasterDependentNode(node = {}) {
   if (
-    node.mask === true ||
     node.asset ||
     node.type === 'image' ||
     node.type === 'bitmap'
@@ -310,6 +309,23 @@ function hasRasterDependentNode(node = {}) {
     return true;
   }
   return (node.children ?? []).some((child) => hasRasterDependentNode(child));
+}
+
+function hasRenderableClipMaskNode(node = {}) {
+  if (node.visible === false) {
+    return false;
+  }
+  if (node.type === 'shape' || node.shape || node.path) {
+    return true;
+  }
+  return (node.children ?? []).some((child) => hasRenderableClipMaskNode(child));
+}
+
+function hasUnsupportedMaskNode(node = {}) {
+  if (node.mask === true) {
+    return !hasRenderableClipMaskNode(node);
+  }
+  return (node.children ?? []).some((child) => hasUnsupportedMaskNode(child));
 }
 
 function normalizedName(value) {
@@ -373,6 +389,7 @@ export function isSafeVectorResourceForRasterization(resourceLayer = {}) {
     hasRenderableVectorNode(rasterRoot) &&
     !hasTextNode(resourceLayer) &&
     !hasRasterDependentNode(resourceLayer) &&
+    !hasUnsupportedMaskNode(rasterRoot) &&
     !hasSymbolInstanceNode(rasterRoot);
 }
 
@@ -451,9 +468,67 @@ function renderTextNode(node, root) {
   return `<text x="${x}" y="${number(y + fontSize)}" fill="${escapeXml(fill)}" font-family="${fontFamily}" font-size="${fontSize}"${opacity}>${escapeXml(text.content ?? node.name)}</text>`;
 }
 
-function renderSvgNode(node, root, context) {
-  if (node.visible === false || node.type === 'slice') {
+function renderClipPathShapeNode(node, root) {
+  if (node.path?.type === 'path') {
+    return `<path d="${escapeXml(svgPathD(node.path, geometryRelativeTo(node, root)))}"/>`;
+  }
+  if (node.path?.type === 'polygon') {
+    const { x, y, width, height } = geometryRelativeTo(node, root);
+    const points = (node.path?.points ?? [])
+      .map((point) => `${number(x + (point.x * width))},${number(y + (point.y * height))}`)
+      .join(' ');
+    return `<polygon points="${escapeXml(points)}"/>`;
+  }
+
+  const { x, y, width, height } = geometryRelativeTo(node, root);
+  if (node.shape === 'ellipse') {
+    return `<ellipse cx="${number(x + width / 2)}" cy="${number(y + height / 2)}" rx="${number(width / 2)}" ry="${number(height / 2)}"/>`;
+  }
+  const radius = number(node.styles?.radius, 0);
+  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" ry="${radius}"/>`;
+}
+
+function renderClipPathNode(node, root) {
+  if (node.visible === false) {
     return '';
+  }
+  if (node.type === 'shape' || node.shape || node.path) {
+    return renderClipPathShapeNode(node, root);
+  }
+  return (node.children ?? [])
+    .map((child) => renderClipPathNode(child, root))
+    .join('');
+}
+
+function maskChild(node = {}) {
+  return (node.children ?? []).find((child) => child.mask === true && child.visible !== false);
+}
+
+function renderMaskedSvgNode(node, root, context) {
+  const mask = maskChild(node);
+  const clipContent = renderClipPathNode(mask, root);
+  const content = (node.children ?? [])
+    .filter((child) => child.visible !== false && child.mask !== true)
+    .map((child) => renderSvgNode(child, root, context))
+    .join('');
+  if (!clipContent || !content) {
+    return content;
+  }
+  const clipId = `pr-clip-${context.clipPathCount += 1}`;
+  context.defs.push(`<clipPath id="${clipId}">${clipContent}</clipPath>`);
+  const clipped = `<g clip-path="url(#${clipId})">${content}</g>`;
+  if (node.opacity !== undefined) {
+    return `<g opacity="${number(node.opacity, 1)}">${clipped}</g>`;
+  }
+  return clipped;
+}
+
+function renderSvgNode(node, root, context) {
+  if (node.visible === false || node.type === 'slice' || node.mask === true) {
+    return '';
+  }
+  if (maskChild(node)) {
+    return renderMaskedSvgNode(node, root, context);
   }
   const children = (node.children ?? []).map((child) => renderSvgNode(child, root, context)).join('');
   if (node.type === 'shape') {
@@ -472,7 +547,7 @@ export function renderVectorResourceSvg(resourceLayer = {}) {
   const rasterRoot = vectorRasterRoot(resourceLayer) ?? resourceLayer;
   const width = Math.max(1, number(rasterRoot.geometry?.width, 1));
   const height = Math.max(1, number(rasterRoot.geometry?.height, 1));
-  const context = { defs: [], filterCount: 0, gradientCount: 0 };
+  const context = { defs: [], filterCount: 0, gradientCount: 0, clipPathCount: 0 };
   const content = renderSvgNode(rasterRoot, rasterRoot, context);
   const defs = context.defs.length > 0 ? `<defs>${context.defs.join('')}</defs>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs}${content}</svg>`;

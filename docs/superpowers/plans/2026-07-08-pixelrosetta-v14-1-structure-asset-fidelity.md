@@ -258,6 +258,34 @@
   occurrences in `preview.html`, 64 generated PNG files under
   `assets/generated`, 56 rendered `<img>` nodes, 9 `pr-mask-group` nodes,
   `resourceBindings.renderVector: 0`, and `resourceBindings.unavailable: 0`.
+- Latest vector-mask raster verification: `node --test
+  tests/vector-rasterization.test.js` first failed because
+  `mask: true` made vector-only mask resources unsafe and visible mask layers
+  were rendered as ordinary SVG shapes, then passed after treating pure vector
+  masks as SVG `clipPath` definitions during PNG generation. The existing
+  masked-bitmap regression first failed because page-level rasterization tried
+  to cut the mask shape itself, then passed after excluding `mask: true` nodes
+  as independent raster targets. `node --test tests/preview.test.js` PASS with
+  42/42 tests; `node --test tests/vector-rasterization.test.js` PASS with
+  20/20 tests; `npm test` PASS with 533/533 tests. `node
+  scripts/smoke-real-sketch.mjs` PASS with `selectedArtboardName: "首页备份"`,
+  `fidelitySummary.totalDiagnostics: 0`,
+  `resourceBindingsSummary.useAsset: 46`,
+  `resourceBindingsSummary.generatedAssets: 45`,
+  `resourceBindingsSummary.renderVector: 0`,
+  `resourceBindingsSummary.renderStructured: 2`,
+  `resourceBindingsSummary.unavailable: 0`, and no `<svg>` occurrences in
+  `preview.html`. The remaining `renderStructured` bindings are
+  text-composite resources, not pure visual icon/image assets.
+- Open-source library calibration for the current fidelity issue: no mature
+  drop-in Sketch-to-DOM library was found that would replace PixelRosetta's
+  conversion strategy. Useful reference categories remain
+  `@sketch-hq/sketch-file-format` for Sketch JSON schemas,
+  `sketch-constructor`/`sketch-json` for Sketch archive reading/writing ideas,
+  and `@resvg/resvg-js` for SVG-to-PNG rasterization. Libraries such as
+  `@brainly/html-sketchapp` and `react-sketchapp` go in the opposite direction
+  (HTML/React to Sketch), so they are not direct fixes for Sketch-to-DOM
+  fidelity.
 - Latest vector-path stroke-geometry verification: `node --test
   tests/sketch.test.js --test-name-pattern
   "curved vector path commands|counter-clockwise curved"` first failed because

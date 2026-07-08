@@ -420,6 +420,82 @@ test('createResvgVectorRasterizer skips masked bitmap resources before invoking 
   assert.equal(constructed, false);
 });
 
+test('createResvgVectorRasterizer rasterizes vector-only masked resources as clipped PNGs', async () => {
+  let capturedSvg = '';
+  class FakeResvg {
+    constructor(svg) {
+      capturedSvg = svg;
+    }
+
+    render() {
+      return {
+        asPng() {
+          return PNG_BYTES;
+        }
+      };
+    }
+  }
+  const maskedVectorResource = {
+    type: 'group',
+    sketchClass: 'group',
+    name: 'Masked Heart',
+    geometry: { x: 10, y: 20, width: 40, height: 36 },
+    children: [
+      {
+        type: 'shape',
+        shape: 'path',
+        mask: true,
+        name: 'Mask',
+        geometry: { x: 14, y: 20, width: 32, height: 30 },
+        styles: { fills: ['#abcdef'] },
+        path: {
+          type: 'path',
+          closed: true,
+          commands: [
+            { type: 'M', x: 0, y: 0 },
+            { type: 'L', x: 1, y: 0 },
+            { type: 'L', x: 1, y: 1 },
+            { type: 'L', x: 0, y: 1 },
+            { type: 'Z' }
+          ]
+        },
+        children: []
+      },
+      {
+        type: 'shape',
+        shape: 'path',
+        name: 'Glow',
+        geometry: { x: 10, y: 24, width: 34, height: 31 },
+        styles: {
+          fills: ['linear-gradient(59deg,#31c081 0%,#4edc97 100%)'],
+          blur: { type: 'gaussian', radius: 9 }
+        },
+        path: {
+          type: 'path',
+          closed: true,
+          commands: [
+            { type: 'M', x: 0, y: 0 },
+            { type: 'L', x: 1, y: 0 },
+            { type: 'L', x: 1, y: 1 },
+            { type: 'L', x: 0, y: 1 },
+            { type: 'Z' }
+          ]
+        },
+        children: []
+      }
+    ]
+  };
+
+  const provider = createResvgVectorRasterizer(FakeResvg);
+  const result = await provider.rasterize({ resourceLayer: maskedVectorResource });
+
+  assert.equal(isSafeVectorResourceForRasterization(maskedVectorResource), true);
+  assert.deepEqual(result.bytes, PNG_BYTES);
+  assert.match(capturedSvg, /<clipPath id="pr-clip-1"/);
+  assert.match(capturedSvg, /clip-path="url\(#pr-clip-1\)"/);
+  assert.doesNotMatch(capturedSvg, /fill="#abcdef"/);
+});
+
 test('isSafeVectorResourceForRasterization rejects resources with out-of-root child geometry', () => {
   const unsafeResource = {
     type: 'group',
