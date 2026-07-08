@@ -197,6 +197,28 @@ test('renderVectorResourceSvg converts Sketch radial gradient fills into SVG def
   assert.match(svg, /fill="url\(#pr-gradient-1\)"/);
 });
 
+test('renderVectorResourceSvg converts Sketch Gaussian blur effects into SVG filters', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Blurred Glow',
+    geometry: { x: 0, y: 0, width: 80, height: 80 },
+    children: [{
+      type: 'shape',
+      shape: 'ellipse',
+      name: 'Glow Shape',
+      geometry: { x: 16, y: 16, width: 48, height: 48 },
+      styles: {
+        fills: ['#2563eb'],
+        blur: { type: 'gaussian', radius: 6 }
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<filter id="pr-filter-1" x="-50%" y="-50%" width="200%" height="200%">/);
+  assert.match(svg, /<feGaussianBlur stdDeviation="6"\/>/);
+  assert.match(svg, /<ellipse[^>]*filter="url\(#pr-filter-1\)"/);
+});
+
 test('createResvgVectorRasterizer skips unsafe symbol instance resources before invoking resvg', async () => {
   let constructed = false;
   class FakeResvg {

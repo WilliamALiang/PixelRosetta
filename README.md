@@ -266,8 +266,10 @@ rasterized to generated PNG image assets when the provider is available rather
 than being redrawn as public SVG output. Standalone page path-vector nodes are
 also deduplicated during rasterization: once a safe parent vector group is
 replaced by an image asset, its descendant paths are not generated as duplicate
-cut assets. Page groups that
-already contain live text or other renderable descendants are recorded as
+cut assets. During this internal SVG-to-PNG pass, supported Sketch Gaussian blur
+effects are translated into SVG filters before rasterization so generated image
+slices preserve blurred glows without exposing SVG in the public preview. Page
+groups that already contain live text or other renderable descendants are recorded as
 `render-structured` bindings, so agents know the DOM subtree is the intended
 fallback instead of a missing cut image. Empty transparent resource matches are
 recorded as `ignore-empty`. Text layers and vector-only exact-name matches with

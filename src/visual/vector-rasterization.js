@@ -170,6 +170,24 @@ function svgFillPaints(node, context, fallback = 'transparent') {
     .map((fill) => svgPaintForFill(fill, context, fallback));
 }
 
+function svgFilterAttribute(node, context) {
+  const blur = node.styles?.blur;
+  if (!blur || !context) {
+    return '';
+  }
+  const blurType = String(blur.type ?? 'gaussian').toLowerCase();
+  if (blurType === 'background' || blurType === 'none') {
+    return '';
+  }
+  const radius = Number(blur.radius ?? blur.value ?? blur.amount);
+  if (!Number.isFinite(radius) || radius <= 0) {
+    return '';
+  }
+  const id = `pr-filter-${context.filterCount += 1}`;
+  context.defs.push(`<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${number(radius)}"/></filter>`);
+  return ` filter="url(#${id})"`;
+}
+
 function strokeAttributes(node) {
   const border = node.styles?.borders?.[0];
   if (!border) {
@@ -323,15 +341,16 @@ function renderPathNode(node, root, context) {
   const { x, y, width, height } = geometryRelativeTo(node, root);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
+  const filter = svgFilterAttribute(node, context);
   const transform = `translate(${x} ${y}) scale(${width} ${height})`;
   if (node.path?.closed === false) {
-    return `<path d="${escapeXml(svgPathD(node.path))}" fill="none" ${stroke} transform="${transform}"${opacity}/>`;
+    return `<path d="${escapeXml(svgPathD(node.path))}" fill="none" ${stroke} transform="${transform}"${opacity}${filter}/>`;
   }
   const paints = svgFillPaints(node, context);
   return paints
     .map((fill, index) => {
       const pathStroke = index === paints.length - 1 ? stroke : '';
-      return `<path d="${escapeXml(svgPathD(node.path))}" fill="${escapeXml(fill)}" ${pathStroke} transform="${transform}"${opacity}/>`;
+      return `<path d="${escapeXml(svgPathD(node.path))}" fill="${escapeXml(fill)}" ${pathStroke} transform="${transform}"${opacity}${filter}/>`;
     })
     .join('');
 }
@@ -343,11 +362,12 @@ function renderPolygonNode(node, root, context) {
     .join(' ');
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
+  const filter = svgFilterAttribute(node, context);
   const paints = svgFillPaints(node, context);
   return paints
     .map((fill, index) => {
       const polygonStroke = index === paints.length - 1 ? stroke : '';
-      return `<polygon points="${escapeXml(points)}" fill="${escapeXml(fill)}" ${polygonStroke}${opacity}/>`;
+      return `<polygon points="${escapeXml(points)}" fill="${escapeXml(fill)}" ${polygonStroke}${opacity}${filter}/>`;
     })
     .join('');
 }
@@ -363,12 +383,13 @@ function renderShapeNode(node, root, context) {
   const { x, y, width, height } = geometryRelativeTo(node, root);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
+  const filter = svgFilterAttribute(node, context);
   const paints = svgFillPaints(node, context);
   if (node.shape === 'ellipse') {
     return paints
       .map((fill, index) => {
         const ellipseStroke = index === paints.length - 1 ? stroke : '';
-        return `<ellipse cx="${number(x + width / 2)}" cy="${number(y + height / 2)}" rx="${number(width / 2)}" ry="${number(height / 2)}" fill="${escapeXml(fill)}" ${ellipseStroke}${opacity}/>`;
+        return `<ellipse cx="${number(x + width / 2)}" cy="${number(y + height / 2)}" rx="${number(width / 2)}" ry="${number(height / 2)}" fill="${escapeXml(fill)}" ${ellipseStroke}${opacity}${filter}/>`;
       })
       .join('');
   }
@@ -376,7 +397,7 @@ function renderShapeNode(node, root, context) {
   return paints
     .map((fill, index) => {
       const rectStroke = index === paints.length - 1 ? stroke : '';
-      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" ry="${radius}" fill="${escapeXml(fill)}" ${rectStroke}${opacity}/>`;
+      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="${radius}" ry="${radius}" fill="${escapeXml(fill)}" ${rectStroke}${opacity}${filter}/>`;
     })
     .join('');
 }
@@ -409,7 +430,7 @@ export function renderVectorResourceSvg(resourceLayer = {}) {
   const rasterRoot = vectorRasterRoot(resourceLayer) ?? resourceLayer;
   const width = Math.max(1, number(rasterRoot.geometry?.width, 1));
   const height = Math.max(1, number(rasterRoot.geometry?.height, 1));
-  const context = { defs: [], gradientCount: 0 };
+  const context = { defs: [], filterCount: 0, gradientCount: 0 };
   const content = renderSvgNode(rasterRoot, rasterRoot, context);
   const defs = context.defs.length > 0 ? `<defs>${context.defs.join('')}</defs>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs}${content}</svg>`;
