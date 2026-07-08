@@ -26,7 +26,7 @@ export const DOM_FIDELITY_MATRIX = [
   matrixEntry('rectangle', ['rectangle'], { domTag: 'div', cssProperties: ['background', 'border', 'box-shadow'] }, 'exact'),
   matrixEntry('rounded-rectangle', ['rectangle.fixedRadius'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border', 'box-shadow'] }, 'exact'),
   matrixEntry('oval', ['oval'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border'] }, 'exact'),
-  matrixEntry('vector-path', ['shapePath'], { domTag: 'svg', cssProperties: ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin'] }, 'exact'),
+  matrixEntry('vector-path', ['shapePath'], { domTag: 'svg', cssProperties: ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray'] }, 'exact'),
   matrixEntry('boolean-vector-combine', ['shapeGroup.booleanOperation'], { domTag: 'svg', cssProperties: ['fill-rule', 'clip-rule'] }, 'approximate'),
   matrixEntry('slice-resource', ['slice'], { metadata: true }, 'semantic-equivalent'),
   matrixEntry('export-options', ['exportOptions'], { metadata: true }, 'exact'),

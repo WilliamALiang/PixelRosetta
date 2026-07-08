@@ -279,6 +279,9 @@ function svgPathAttributes(node) {
     if (stroke.lineJoin) {
       attributes.push(`stroke-linejoin="${escapeHtml(stroke.lineJoin)}"`);
     }
+    if (Array.isArray(stroke.dashPattern) && stroke.dashPattern.length > 0) {
+      attributes.push(`stroke-dasharray="${escapeHtml(stroke.dashPattern.join(' '))}"`);
+    }
   }
   return attributes.join(' ');
 }

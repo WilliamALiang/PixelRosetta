@@ -469,6 +469,44 @@ test('renderHtmlPreview renders Sketch open vector paths as stroked SVG paths', 
   assert.match(html, /<path d="M 0 0.5 L 1 0.5" fill="none" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/);
 });
 
+test('renderHtmlPreview renders Sketch vector dash patterns as SVG stroke dasharray', () => {
+  const html = renderHtmlPreview({
+    metadata: { page: { name: 'Dashed Vector Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 120, height: 80 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'dashed-vector-line',
+          sourceLayerIds: ['dashed-vector-line'],
+          type: 'shape',
+          shape: 'path',
+          geometry: { x: 16, y: 24, width: 88, height: 8 },
+          path: {
+            type: 'path',
+            closed: false,
+            commands: [
+              { type: 'M', x: 0, y: 0.5 },
+              { type: 'L', x: 1, y: 0.5 }
+            ]
+          },
+          styles: {
+            borders: [{ color: '#2563eb', width: 2, dashPattern: [6, 3], lineCap: 'round' }]
+          },
+          children: []
+        }
+      ]
+    }
+  });
+
+  assert.match(html, /data-source="dashed-vector-line"/);
+  assert.match(html, /stroke-dasharray="6 3"/);
+});
+
 test('renderHtmlPreview renders Sketch curved vector paths as SVG paths', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-curved-path-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');

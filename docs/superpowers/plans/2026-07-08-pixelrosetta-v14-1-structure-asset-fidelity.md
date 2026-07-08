@@ -93,6 +93,12 @@
   `resourceBindingsSummary.total: 49`, `useAsset: 46`, `generatedAssets: 45`,
   `renderVector: 0`, `renderStructured: 2`, `ignoredEmpty: 1`, and
   `unavailable: 0`; `npm test` PASS with 513/513 tests.
+- Latest SVG vector dash verification: `node --test tests/preview.test.js`
+  PASS with 39/39 tests; `node --test tests/dom-fidelity.test.js` PASS with
+  3/3 tests; `node scripts/smoke-real-sketch.mjs` PASS with
+  `fidelitySummary.totalDiagnostics: 0` and
+  `resourceBindingsSummary.unavailable: 0`; `npm test` PASS with 514/514
+  tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -105,6 +111,9 @@
 - Completed and test-backed in this continuation: resource-binding noise filter
   for generic/default Sketch names, Sketch auto-numbered primitive names such as
   `路径 5`, text layers, and non-close vector-only exact-name matches.
+- Completed and test-backed in this continuation: SVG vector path preview now
+  preserves Sketch border `dashPattern` as `stroke-dasharray`, and the DOM
+  fidelity matrix records `stroke-dasharray` under `vector-path` support.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -1623,6 +1632,9 @@ Observed:
 - Resource matching now treats Sketch auto-numbered primitive layer names such
   as `路径 5` as generic names, so individual vector paths no longer create
   misleading `render-vector` resource bindings.
+- SVG vector preview now emits `stroke-dasharray` from Sketch border
+  `dashPattern`, keeping dashed vector paths deterministic instead of relying
+  on a generic solid stroke.
 - The same smoke now also fails if composition planning produces empty
   design-asset, slot, text-fact, child-order, asset-binding, or slot-candidate
   coverage, and reports these counts as `compositionPlanFactSummary`.

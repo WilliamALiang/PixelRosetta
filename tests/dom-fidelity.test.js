@@ -57,6 +57,9 @@ test('DOM_FIDELITY_MATRIX covers high-impact Sketch to DOM facts', () => {
     assert.ok(entry.target, `${entry.category} must name a DOM/CSS/SVG target`);
     assert.ok(FIDELITY_STATUSES.includes(entry.defaultStatus), `${entry.category} must use a valid status`);
   }
+
+  const vectorPath = DOM_FIDELITY_MATRIX.find((entry) => entry.category === 'vector-path');
+  assert.ok(vectorPath.target.cssProperties.includes('stroke-dasharray'));
 });
 
 test('createDomFidelityReport records DOM tags, CSS targets, statuses, and unsupported facts', () => {
