@@ -65,6 +65,29 @@ test('buildResponsiveCss renders flex row CSS from horizontal stack hints', () =
   assert.match(result.cssBlocks.join('\n'), /gap: 10px;/);
 });
 
+test('buildResponsiveCss does not flex ignored decorative background children', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 220, height: 48 }, {
+    children: [
+      node('background', { x: 0, y: 0, width: 220, height: 48 }, {
+        type: 'shape',
+        shape: 'rounded-rect',
+        styles: { fills: ['#ffffff'], radius: 8 }
+      }),
+      node('icon', { x: 12, y: 8, width: 32, height: 32 }),
+      node('label', { x: 56, y: 10, width: 96, height: 28 }),
+      node('action', { x: 172, y: 8, width: 32, height: 32 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+  const css = result.cssBlocks.join('\n');
+
+  assert.match(css, /\.pr-page \{/);
+  assert.match(css, /display: flex;/);
+  assert.doesNotMatch(css, /\.pr-background \{[^}]*flex: 0 0 auto;/s);
+  assert.match(css, /\.pr-icon \{[^}]*flex: 0 0 auto;/s);
+});
+
 test('buildResponsiveCss renders grid CSS from complete multi-row geometry', () => {
   const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 96, height: 80 }, {
     children: [

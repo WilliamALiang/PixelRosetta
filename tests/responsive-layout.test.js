@@ -84,6 +84,29 @@ test('inferResponsiveLayout infers flex-row from non-overlapping horizontal geom
   assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
 
+test('inferResponsiveLayout ignores full-cover decorative background children for row inference', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    geometry: { x: 0, y: 0, width: 220, height: 48 },
+    children: [
+      {
+        ...child('background', 0, 0, 220, 48),
+        type: 'shape',
+        shape: 'rounded-rect',
+        styles: { fills: ['#ffffff'], radius: 8 }
+      },
+      child('icon', 12, 8, 32, 32),
+      child('label', 56, 10, 96, 28),
+      child('action', 172, 8, 32, 32)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'flex-row');
+  assert.deepEqual(result.ignoredChildNodeIds, ['background']);
+  assert.equal(result.gap, 16);
+  assert.ok(result.reasons.includes('geometry.decorative-background'));
+  assert.ok(result.reasons.includes('geometry.horizontal-stack'));
+});
+
 test('inferResponsiveLayout infers grid from complete multi-row geometry', () => {
   const result = inferResponsiveLayout(layoutNode({
     children: [

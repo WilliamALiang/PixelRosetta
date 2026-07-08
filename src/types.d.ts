@@ -442,6 +442,8 @@ export interface PreviewLayoutReportEntry {
   gap?: number;
   rowCount?: number;
   columnCount?: number;
+  ignoredChildNodeIds?: string[];
+  ignoredChildCount?: number;
   childCount: number;
 }
 
@@ -452,6 +454,7 @@ export interface PreviewLayoutReport {
     flexRowCount: number;
     flexColumnCount: number;
     gridCount: number;
+    ignoredChildCount: number;
     geometryInferredCount: number;
     autoLayoutHintCount: number;
   };
@@ -768,6 +771,7 @@ export interface ResponsiveLayoutNode {
       marginTop: number;
     }>;
   };
+  ignoredChildNodeIds?: string[];
   constraints?: Record<string, unknown>;
   reasons: string[];
   diagnostics: Array<Diagnostic | Record<string, unknown>>;

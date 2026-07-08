@@ -243,6 +243,82 @@ test('renderHtmlPreview uses safe freeform horizontal geometry for semantic flex
   assert.match(html, /data-source="action-label"[^>]*position:relative;left:auto;top:auto;width:96px;height:28px;flex:0 0 auto/);
 });
 
+test('renderHtmlPreview keeps full-cover backgrounds absolute while flexing content', async () => {
+  const spec = {
+    metadata: { page: { name: 'Background Row Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'notice-row',
+          sourceLayerIds: ['notice-row'],
+          type: 'group',
+          name: 'Notice Row',
+          geometry: { x: 20, y: 120, width: 220, height: 48 },
+          children: [
+            {
+              id: 'notice-bg',
+              sourceLayerIds: ['notice-bg'],
+              type: 'shape',
+              name: 'Background',
+              shape: 'rounded-rect',
+              geometry: { x: 20, y: 120, width: 220, height: 48 },
+              styles: { fills: ['#ffffff'], radius: 8 },
+              children: []
+            },
+            {
+              id: 'notice-icon',
+              sourceLayerIds: ['notice-icon'],
+              type: 'shape',
+              name: 'Icon',
+              shape: 'ellipse',
+              geometry: { x: 32, y: 128, width: 32, height: 32 },
+              styles: { fills: ['#2563eb'] },
+              children: []
+            },
+            {
+              id: 'notice-label',
+              sourceLayerIds: ['notice-label'],
+              type: 'text',
+              name: 'Label',
+              geometry: { x: 76, y: 130, width: 96, height: 28 },
+              styles: { fills: ['#111827'] },
+              text: { content: 'Notice', fontSize: 16 },
+              children: []
+            },
+            {
+              id: 'notice-action',
+              sourceLayerIds: ['notice-action'],
+              type: 'shape',
+              name: 'Action',
+              geometry: { x: 192, y: 128, width: 32, height: 32 },
+              styles: { fills: ['#16a34a'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-background-row-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const html = await readFile(result.previewPath, 'utf8');
+  const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
+
+  assert.match(html, /data-source="notice-row"[^>]*data-layout-strategy="flex-row"[^>]*data-layout-source="geometry.horizontal-stack"/);
+  assert.match(html, /data-source="notice-bg"[^>]*position:absolute;left:0px;top:0px;width:220px;height:48px/);
+  assert.match(html, /data-source="notice-icon"[^>]*position:relative;left:auto;top:auto;width:32px;height:32px;flex:0 0 auto/);
+  assert.match(html, /data-source="notice-label"[^>]*position:relative;left:auto;top:auto;width:96px;height:28px;flex:0 0 auto/);
+  assert.deepEqual(report.layouts[0].ignoredChildNodeIds, ['notice-bg']);
+  assert.equal(report.layouts[0].ignoredChildCount, 1);
+});
+
 test('renderHtmlPreview uses safe freeform grid geometry for semantic grid containers', async () => {
   const spec = {
     metadata: { page: { name: 'Freeform Grid Preview' } },
@@ -404,6 +480,7 @@ test('writePreviewArtifacts writes a structured preview layout report', async ()
     flexRowCount: 1,
     flexColumnCount: 0,
     gridCount: 0,
+    ignoredChildCount: 0,
     geometryInferredCount: 1,
     autoLayoutHintCount: 0
   });

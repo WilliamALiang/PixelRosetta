@@ -15,6 +15,10 @@ function bounds(node = {}) {
   };
 }
 
+function nodeId(node) {
+  return String(node.id ?? node.sourceId ?? 'unknown');
+}
+
 function overlaps(left, right) {
   const a = bounds(left);
   const b = bounds(right);
@@ -22,6 +26,38 @@ function overlaps(left, right) {
     a.x + a.width > b.x &&
     a.y < b.y + b.height &&
     a.y + a.height > b.y;
+}
+
+function coversParent(child, parent) {
+  const childBounds = bounds(child);
+  const parentBounds = bounds(parent);
+  const tolerance = 0.75;
+  return Math.abs(childBounds.x - parentBounds.x) <= tolerance &&
+    Math.abs(childBounds.y - parentBounds.y) <= tolerance &&
+    Math.abs(childBounds.width - parentBounds.width) <= tolerance &&
+    Math.abs(childBounds.height - parentBounds.height) <= tolerance;
+}
+
+function isDecorativeBackgroundChild(child, parent) {
+  if (!child || child.visible === false || child.mask === true || child.type === 'slice' || child.type === 'text') {
+    return false;
+  }
+  if (!coversParent(child, parent)) {
+    return false;
+  }
+  return child.type === 'shape' || child.type === 'image' || child.asset?.replacement === true;
+}
+
+function layoutChildrenForGeometry(node, children = []) {
+  const ignoredChildren = children.filter((child) => isDecorativeBackgroundChild(child, node));
+  if (ignoredChildren.length === 0) {
+    return { layoutChildren: children, ignoredChildNodeIds: [] };
+  }
+  const ignoredIds = new Set(ignoredChildren.map(nodeId));
+  return {
+    layoutChildren: children.filter((child) => !ignoredIds.has(nodeId(child))),
+    ignoredChildNodeIds: [...ignoredIds]
+  };
 }
 
 function hasOverlaps(children = []) {
@@ -253,53 +289,60 @@ function constrainedResult(node, children) {
 }
 
 function geometryResult(node, sourceChildren, childResults) {
-  if (sourceChildren.length < 2) {
+  const { layoutChildren, ignoredChildNodeIds } = layoutChildrenForGeometry(node, sourceChildren);
+  if (layoutChildren.length < 2) {
     return null;
   }
-  if (hasOverlaps(sourceChildren)) {
+  const backgroundReasons = ignoredChildNodeIds.length > 0 ? ['geometry.decorative-background'] : [];
+  const backgroundMetadata = ignoredChildNodeIds.length > 0 ? { ignoredChildNodeIds } : {};
+  if (hasOverlaps(layoutChildren)) {
     return {
       strategy: 'absolute',
       confidence: 0.35,
-      reasons: ['geometry.overlap'],
+      reasons: [...backgroundReasons, 'geometry.overlap'],
       diagnostics: [{
         code: 'layout.responsive.overlap',
         severity: 'warning',
         message: `Overlapping children prevent safe responsive stack inference`,
         nodeId: node.id ?? null
       }],
+      ...backgroundMetadata,
       children: childResults
     };
   }
-  const grid = gridGeometry(sourceChildren);
+  const grid = gridGeometry(layoutChildren);
   if (grid) {
     return {
       strategy: 'grid',
       confidence: 0.78,
       grid,
-      reasons: ['geometry.grid'],
+      reasons: [...backgroundReasons, 'geometry.grid'],
       diagnostics: [],
+      ...backgroundMetadata,
       children: childResults
     };
   }
-  const gap = verticalStackGap(sourceChildren);
+  const gap = verticalStackGap(layoutChildren);
   if (gap !== null) {
     return {
       strategy: 'flex-column',
       confidence: 0.74,
       gap,
-      reasons: ['geometry.vertical-stack'],
+      reasons: [...backgroundReasons, 'geometry.vertical-stack'],
       diagnostics: [],
+      ...backgroundMetadata,
       children: childResults
     };
   }
-  const horizontalGap = horizontalStackGap(sourceChildren);
+  const horizontalGap = horizontalStackGap(layoutChildren);
   if (horizontalGap !== null) {
     return {
       strategy: 'flex-row',
       confidence: 0.72,
       gap: horizontalGap,
-      reasons: ['geometry.horizontal-stack'],
+      reasons: [...backgroundReasons, 'geometry.horizontal-stack'],
       diagnostics: [],
+      ...backgroundMetadata,
       children: childResults
     };
   }

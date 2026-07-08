@@ -4161,6 +4161,82 @@ Full verification passed with `npm test` at 572/572 tests,
 
 ---
 
+### Task 33 [P0]: Decorative Background Layer Filtering
+
+**Purpose:** Many Sketch groups are visually structured, but include a full-size
+background rectangle/image as the first child. That child overlaps every content
+layer and currently forces the parent back to `absolute`. Treat a full-cover,
+non-text decorative child as a background layer for layout inference so the
+remaining content can still become flex or grid, while rendering the background
+as an absolute layer inside the structured parent.
+
+- [x] **Step 1: Add failing responsive layout tests**
+
+Coverage:
+
+- a row with one full-cover background child plus three non-overlapping content
+  children must infer `flex-row`;
+- the result must record the ignored background child id so downstream preview
+  and responsive CSS do not turn it into a flex/grid item;
+- overlapping content children must still fall back to `absolute`.
+
+- [x] **Step 2: Add failing preview tests**
+
+Coverage:
+
+- `renderHtmlPreview()` must render the parent as `flex-row`;
+- the full-cover background child must remain absolute;
+- content children must render as flex items;
+- `preview-layout-report.json` must expose the ignored background count.
+
+- [x] **Step 3: Implement shared background filtering**
+
+Implementation:
+
+- detect full-cover, non-text decorative children during responsive geometry
+  inference;
+- run stack/grid inference on the remaining layout children only;
+- pass ignored child ids through preview layout maps, preview reports, and
+  responsive CSS generation.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/responsive-layout.test.js tests/responsive-css.test.js tests/preview.test.js
+node --check src/codegen/layout/responsive.js src/codegen/layout/responsive-css.js src/render/html-preview.js src/render/preview-layout-report.js
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-preview-background-filter-company
+npm test
+node scripts/smoke-real-sketch.mjs
+git diff --check
+```
+
+Expected:
+
+- the synthetic notice-row test promotes to flex while preserving the background
+  as absolute;
+- real Sketch gains additional safe flex/grid promotions in containers with
+  decorative full-cover backgrounds;
+- full suite and real Sketch smoke remain green.
+
+Observed 2026-07-09:
+
+- targeted layout/preview tests passed at 70/70;
+- syntax checks passed for the changed JavaScript render/layout modules;
+- real `首页备份` preview wrote
+  `/private/tmp/pixelrosetta-preview-background-filter-company/preview-layout-report.json`
+  with 21 promoted containers: 4 flex rows, 16 flex columns, 1 grid, and 3
+  ignored decorative background children;
+- the real Sketch preview also reported 5 `designExport.emptyRaster` warnings
+  from `sketchtool`, so those layers still rely on fallback behavior rather than
+  native exact cutouts;
+- full suite passed at 575/575 tests;
+- `node scripts/smoke-real-sketch.mjs` passed;
+- `git diff --check` passed.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

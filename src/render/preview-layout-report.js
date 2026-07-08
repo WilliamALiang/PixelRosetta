@@ -35,7 +35,8 @@ function previewLayoutFromResponsiveResult(result) {
     padding: result.padding ?? null,
     source: layoutSource(result.reasons),
     confidence,
-    grid: result.grid ?? null
+    grid: result.grid ?? null,
+    ignoredChildNodeIds: result.ignoredChildNodeIds ?? []
   };
 }
 
@@ -88,6 +89,10 @@ function reportEntryForNode(node, layout) {
       rowCount: layout.grid.rowCount,
       columnCount: layout.grid.columnCount
     } : {}),
+    ...(layout.ignoredChildNodeIds.length > 0 ? {
+      ignoredChildNodeIds: layout.ignoredChildNodeIds,
+      ignoredChildCount: layout.ignoredChildNodeIds.length
+    } : {}),
     childCount: renderedChildCount(node)
   };
 }
@@ -131,6 +136,7 @@ function summarizePreviewLayouts(layouts) {
     flexRowCount: layouts.filter((layout) => layout.strategy === 'flex-row').length,
     flexColumnCount: layouts.filter((layout) => layout.strategy === 'flex-column').length,
     gridCount: layouts.filter((layout) => layout.strategy === 'grid').length,
+    ignoredChildCount: layouts.reduce((count, layout) => count + (layout.ignoredChildNodeIds?.length ?? 0), 0),
     geometryInferredCount: layouts.filter((layout) => String(layout.source).startsWith('geometry.')).length,
     autoLayoutHintCount: layouts.filter((layout) => layout.source === 'layoutHints.autoLayout').length
   };

@@ -33,8 +33,10 @@ function flexBlock(node, selector) {
 }
 
 function flexChildrenBlocks(node) {
+  const ignoredIds = new Set(node.ignoredChildNodeIds ?? []);
   return (node.children ?? [])
     .filter((child) => child.strategy !== 'absolute')
+    .filter((child) => !ignoredIds.has(child.nodeId))
     .map((child) => cssBlock(selectorFor(child), [
       'position: relative;',
       'left: auto;',
@@ -62,7 +64,9 @@ function gridItemFor(node, child) {
 }
 
 function gridChildrenBlocks(node) {
+  const ignoredIds = new Set(node.ignoredChildNodeIds ?? []);
   return (node.children ?? [])
+    .filter((child) => !ignoredIds.has(child.nodeId))
     .map((child) => ({ child, item: gridItemFor(node, child) }))
     .filter(({ item }) => item)
     .map(({ child, item }) => cssBlock(selectorFor(child), [

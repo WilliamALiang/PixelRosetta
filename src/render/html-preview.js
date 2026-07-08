@@ -497,6 +497,9 @@ function childLayoutOptions(parent, child, layoutMap) {
   if (!layout) {
     return {};
   }
+  if ((layout.ignoredChildNodeIds ?? []).includes(child.id)) {
+    return {};
+  }
   if (layout.strategy === 'grid') {
     return { positioning: 'grid-item', gridItem: gridItemFor(layout, child) };
   }
