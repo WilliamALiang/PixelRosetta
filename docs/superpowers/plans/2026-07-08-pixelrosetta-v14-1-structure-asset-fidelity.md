@@ -31,7 +31,7 @@
 - Completed and test-backed in this continuation: Task 10 optional vector raster fallback boundary.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
-- Not completed: Task 13 final documentation sanity check.
+- Completed in this continuation: Task 13 final documentation sanity check.
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
@@ -2191,7 +2191,7 @@ Run: `git diff --check HEAD`
 
 Expected: no trailing whitespace or patch formatting warnings.
 
-- [ ] **Step 1: Verify all v14.1 documents mention open-source upgrade tracks**
+- [x] **Step 1: Verify all v14.1 documents mention open-source upgrade tracks**
 
 Run:
 
@@ -2201,13 +2201,17 @@ rg -n "rbush|sharp|resvg|fontkit|pixelmatch|ssim|Resemble|Paper|Yoga|OpenCV|imag
 
 Expected: every listed library appears in the v14.1 planning documents.
 
-- [ ] **Step 2: Run documentation sanity check**
+Observed: every listed library appears in the v14.1 spec and implementation plan.
+
+- [x] **Step 2: Run documentation sanity check**
 
 Run: `git diff --check HEAD`
 
 Expected: no trailing whitespace or patch formatting warnings.
 
-- [ ] **Step 3: Commit**
+Observed: `git diff --check HEAD` passed.
+
+- [x] **Step 3: Commit**
 
 ```bash
 git add docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md docs/superpowers/plans/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity.md
@@ -2221,7 +2225,7 @@ git commit -m "docs: expand v14.1 open-source fidelity upgrade plan"
 After all tasks are complete, run:
 
 ```bash
-pnpm test
+npm test
 node scripts/smoke-real-sketch.mjs
 node --test tests/dom-fidelity.test.js
 node --test tests/resource-matching.test.js tests/bitmap-processing.test.js tests/vector-rasterization.test.js tests/font-metrics.test.js tests/visual-similarity.test.js
@@ -2251,7 +2255,7 @@ Expected:
    justifies it.
 3. Vector-only resource slices emit unavailable diagnostics by default.
    `@resvg/resvg-js` remains an optional generated-raster boundary.
-4. Real Sketch smoke stays outside `pnpm test` and runs as a skip-safe local
+4. Real Sketch smoke stays outside `npm test` and runs as a skip-safe local
    script because `docs/公司app.sketch` is not tracked.
 5. v14.1 implements optional-provider boundaries without installing `sharp`,
    `rbush`, `fontkit`, visual-diff libraries, or rasterization libraries.
