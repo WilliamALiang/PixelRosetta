@@ -291,7 +291,7 @@ function renderImageNode(node, assetMap, sourceId, parent = null, extraClass = '
   const asset = assetMap.get(node.asset?.id);
   const src = escapeHtml(asset?.path ?? node.asset?.path ?? '');
   const className = ['pr-node', 'pr-image', extraClass].filter(Boolean).join(' ');
-  return `<img class="${className}" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${visualStyle(node, parent)}object-fit:cover;" />`;
+  return `<img class="${className}" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${visualStyle(node, parent)}object-fit:cover;object-position:center;" />`;
 }
 
 function maskChild(node) {

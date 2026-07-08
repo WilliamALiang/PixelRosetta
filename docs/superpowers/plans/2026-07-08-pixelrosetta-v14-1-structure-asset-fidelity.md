@@ -24,7 +24,14 @@
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
 - Historical P0 per-task commit boxes are status-calibrated as superseded by aggregate commit `8b25870`.
 - Task 4 Step 3 remains documented as missing separately captured RED-run evidence; no implementation work remains for that historical step.
-- Full verification observed for this continuation: `npm test` PASS with 490/490 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Earlier full verification observed in this continuation: `npm test` PASS with 490/490 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Latest post-calibration verification: `node --test tests/preview.test.js`
+  PASS with 36/36 tests; `node --test tests/dom-fidelity.test.js` PASS with
+  3/3 tests; `npm test` PASS with 502/502 tests; `git diff --check HEAD` PASS.
+- Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
+  `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
+  diagnostics, and produced 29 preview `<img>` nodes with 29
+  `object-fit:cover` and 29 `object-position:center` declarations.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
 - Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
@@ -40,6 +47,10 @@
 - Completed and test-backed in this continuation: Sketch image-fill preview
   backgrounds now render as non-repeating centered cover backgrounds instead of
   browser-default tiled backgrounds.
+- Completed and test-backed in this continuation: preview bitmap/replacement
+  image leaves now render with explicit `object-fit:cover` and
+  `object-position:center`, and the DOM fidelity matrix records that
+  replacement cut assets require both CSS properties.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.
@@ -337,7 +348,7 @@ export const DOM_FIDELITY_MATRIX = [
   matrixEntry('rich-text-runs', ['attributedString.attributes'], { domTag: 'span', cssProperties: ['font-family', 'font-size', 'font-weight', 'color'] }, 'exact'),
   matrixEntry('bitmap-image', ['bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit', 'object-position'] }, 'asset-exact'),
   matrixEntry('bitmap-density', ['image._ref', 'exportOptions.scale'], { metadata: true, cssProperties: ['width', 'height'] }, 'exact'),
-  matrixEntry('replacement-cut-asset', ['slice', 'exportable resource bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit'] }, 'asset-exact'),
+  matrixEntry('replacement-cut-asset', ['slice', 'exportable resource bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit', 'object-position'] }, 'asset-exact'),
   matrixEntry('rectangle', ['rectangle'], { domTag: 'div', cssProperties: ['background', 'border', 'box-shadow'] }, 'exact'),
   matrixEntry('rounded-rectangle', ['rectangle.fixedRadius'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border', 'box-shadow'] }, 'exact'),
   matrixEntry('oval', ['oval'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border'] }, 'exact'),

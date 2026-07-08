@@ -22,7 +22,7 @@ export const DOM_FIDELITY_MATRIX = [
   matrixEntry('rich-text-runs', ['attributedString.attributes'], { domTag: 'span', cssProperties: ['font-family', 'font-size', 'font-weight', 'color'] }, 'exact'),
   matrixEntry('bitmap-image', ['bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit', 'object-position'] }, 'asset-exact'),
   matrixEntry('bitmap-density', ['image._ref', 'exportOptions.scale'], { metadata: true, cssProperties: ['width', 'height'] }, 'exact'),
-  matrixEntry('replacement-cut-asset', ['slice', 'exportable resource bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit'] }, 'asset-exact'),
+  matrixEntry('replacement-cut-asset', ['slice', 'exportable resource bitmap'], { domTag: 'img', cssProperties: ['width', 'height', 'object-fit', 'object-position'] }, 'asset-exact'),
   matrixEntry('rectangle', ['rectangle'], { domTag: 'div', cssProperties: ['background', 'border', 'box-shadow'] }, 'exact'),
   matrixEntry('rounded-rectangle', ['rectangle.fixedRadius'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border', 'box-shadow'] }, 'exact'),
   matrixEntry('oval', ['oval'], { domTag: 'div', cssProperties: ['border-radius', 'background', 'border'] }, 'exact'),

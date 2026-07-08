@@ -47,6 +47,8 @@ agent can implement.
     preview.
   - supported shape image fills are exported as assets and rendered in the
     static preview with non-repeating centered cover backgrounds.
+  - supported bitmap and replacement cut assets render as centered cover image
+    leaves in the static preview.
   - supported shape borders preserve multiple enabled border layers in the
     static preview.
   - supported shape borders preserve dashed border style in the static preview.
@@ -226,9 +228,10 @@ and is marked with `data-preview-mode="structured"`; the flat preview is
 debug-only and is marked with `data-preview-mode="debug-flat"`. When the input
 is a supported binary `.sketch` archive, extractable bitmap images are written
 to `assets/` and referenced from the preview. Hidden layer and group visibility
-is honored, replacement cut assets collapse vector children into image leaves,
-parent-relative geometry is preserved for nested DOM, and Sketch tree paint
-order is preserved. Shape image fills render with `background-size:cover`,
+is honored, replacement cut assets collapse vector children into image leaves
+with `object-fit:cover` and `object-position:center`, parent-relative geometry
+is preserved for nested DOM, and Sketch tree paint order is preserved. Shape
+image fills render with `background-size:cover`,
 `background-position:center`, and `background-repeat:no-repeat` so imported
 texture/photo fills do not fall back to the browser's default tiling behavior.
 

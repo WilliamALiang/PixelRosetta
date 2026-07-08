@@ -209,6 +209,7 @@ test('createDomFidelityReport records DOM tags, CSS targets, statuses, and unsup
   assert.ok(byCategory.get('rounded-rectangle').target.cssProperties.includes('border-radius'));
   assert.ok(byCategory.get('linear-gradient').target.cssProperties.includes('background'));
   assert.equal(byCategory.get('replacement-cut-asset').target.domTag, 'img');
+  assert.ok(byCategory.get('replacement-cut-asset').target.cssProperties.includes('object-position'));
   assert.equal(byCategory.get('replacement-cut-asset').status, 'asset-exact');
   assert.equal(byCategory.get('bitmap-density').status, 'exact');
   assert.equal(byCategory.get('image-fill').status, 'exact');

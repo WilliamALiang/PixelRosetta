@@ -199,7 +199,7 @@ the report taxonomy instead of ignoring them.
 | rich text runs | nested `<span>` runs | per-run typography and color preserved without losing full text content |
 | bitmap layer | `<img class="pr-node pr-image">` | design asset path, intrinsic/display dimensions, object-fit/object-position, no accidental SVG redraw |
 | bitmap scale/density | asset metadata and CSS sizing | preserve intrinsic size, display size, and 1x/2x/3x export intent |
-| replacement cut asset | `<img class="pr-node pr-image pr-replacement">` | collapse vector children, preserve source trace, use cut/resource bitmap when available |
+| replacement cut asset | `<img class="pr-node pr-image pr-replacement">` | collapse vector children, preserve source trace, use cut/resource bitmap when available, render with explicit `object-fit` and `object-position` |
 | rectangle | `<div class="pr-node pr-shape">` | width/height, background/fills, border, radius, shadows |
 | rounded rectangle | `<div class="pr-node pr-shape">` | exact `border-radius` from Sketch radius fields |
 | oval/circle | `<div>` for simple fills or `<svg>` when path/stroke requires it | `border-radius:50%` for simple ovals; SVG only when CSS cannot represent the shape |

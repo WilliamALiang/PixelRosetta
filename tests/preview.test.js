@@ -191,6 +191,7 @@ test('renderHtmlPreview collapses replacement asset nodes into image leaves', as
 
   assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="page-logo"/);
   assert.match(html, /src="assets\/logo-cut\.png"/);
+  assert.match(html, /data-source="page-logo"[^>]*object-fit:cover;object-position:center;/);
   assert.doesNotMatch(html, /data-source="page-logo-vector"/);
   assert.doesNotMatch(html, /data-source="page-logo-vector-oval"/);
 });
