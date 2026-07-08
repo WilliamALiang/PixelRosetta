@@ -100,6 +100,7 @@ export async function loadSketchtoolDesignExportProvider({
 
   return {
     available: true,
+    optional: Boolean(optional),
     packageName: 'sketchtool',
     sketchtoolPath: resolvedSketchtoolPath,
     async exportArtboard(input = {}) {

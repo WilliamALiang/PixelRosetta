@@ -46,7 +46,7 @@ const designExportProviderProperties = {
   designExportManifest: designExportManifestProperty,
   designExportProvider: {
     type: 'string',
-    description: 'Optional native design export provider. Use auto to pick a safe local provider, or sketchtool to require Sketch layer PNG export.'
+    description: 'Optional native design export provider. Binary .sketch inputs default to safe auto export when available; use auto explicitly for the same behavior or sketchtool to require Sketch layer PNG export.'
   },
   sketchtoolPath: {
     type: 'string',

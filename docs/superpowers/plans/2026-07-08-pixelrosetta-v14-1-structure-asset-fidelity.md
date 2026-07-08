@@ -3255,10 +3255,9 @@ Sketch smoke emitted empty diagnostics, `fidelitySummary.totalDiagnostics: 0`,
 ### Task 19 [P2]: Auto Native Export Provider For Agents
 
 **Purpose:** Make high-fidelity native Sketch export easier for agents to use by
-supporting `designExportProvider: "auto"` in CLI and MCP calls. This keeps the
-old default unchanged when the provider is omitted, while giving agents one
-portable value that can use a manifest or safe local `sketchtool` path when
-available.
+supporting `designExportProvider: "auto"` in CLI and MCP calls. Later Task 21
+promotes the same safe auto behavior to the default for binary `.sketch` inputs
+when a native provider is available.
 
 - [x] **Step 1: Add failing CLI/MCP tests**
 
@@ -3367,6 +3366,70 @@ returned `referenceArtboardPath`, wrote a valid native PNG at
 `resourceBindingsReport.summary.unavailable: 0`, kept `nativeAssetCount: 43`,
 and had no `<svg>` occurrences in `preview.html`. Full `npm test` PASS with
 544/544 tests.
+
+---
+
+### Task 21 [P1]: Default Native Export For Sketch Agent Calls
+
+**Purpose:** Prevent agents from accidentally producing old SVG/resvg fallback
+previews for `.sketch` files by omitting `designExportProvider: "auto"`. Binary
+Sketch inputs now attempt the same safe native export provider by default while
+still falling back deterministically when Sketch/sketchtool is unavailable.
+
+- [x] **Step 1: Add failing CLI/MCP tests**
+
+Coverage:
+
+- CLI `preview <file.sketch> --sketchtool-path <path>` calls the native
+  `sketchtool export layers`-compatible executable even without
+  `--design-export-provider auto`;
+- MCP `render_ui_preview` behaves the same when the agent passes `sketchtoolPath`
+  but omits `designExportProvider`;
+- generated bindings record the concrete provider as `sketchtool`;
+- `referenceArtboardPath` is returned when artboard export is available.
+
+- [x] **Step 2: Implement default provider selection**
+
+Implementation:
+
+- `loadDesignExportProvider()` now treats omitted provider on `.sketch` files as
+  safe `auto`;
+- `designExportManifest` remains the first default provider when supplied;
+- non-Sketch inputs do not implicitly invoke Sketch tooling;
+- missing optional Sketch/sketchtool still degrades to the existing deterministic
+  import/SVG fallback;
+- README and MCP schema descriptions document the new default.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --check src/core/design-export-provider.js
+node --check src/mcp/tools.js
+node --test tests/cli.test.js tests/mcp.test.js --test-name-pattern "defaults \\.sketch files to native sketchtool export"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-default-native-real-check
+npm test
+```
+
+Expected:
+
+- focused tests first fail because fake sketchtool is not called, then pass;
+- real Sketch smoke emits `referenceArtboardPath`, `nativeExports > 0`, and
+  `renderVector: 0`;
+- full test suite remains green.
+
+Observed: focused CLI/MCP tests first failed because fake sketchtool was not
+called when `designExportProvider` was omitted, then passed. Full CLI/MCP
+coverage also confirmed optional auto fallback does not let a locally installed
+Sketch.app break synthetic `.sketch` fixtures. Real Sketch smoke without
+`--design-export-provider auto` returned `referenceArtboardPath`, wrote a valid
+native PNG at `reference-artboard.png` with size 375x1308, emitted empty
+diagnostics, reported `resourceBindingsReport.summary.nativeExports: 21`,
+`resourceBindingsReport.summary.renderVector: 0`,
+`resourceBindingsReport.summary.unavailable: 0`, kept `nativeAssetCount: 43`,
+and had `svgCount: 0` in `preview.html`. Full `npm test` PASS with 546/546
+tests.
 
 ---
 

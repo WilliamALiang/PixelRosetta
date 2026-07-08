@@ -307,6 +307,31 @@ test('render_ui_preview can auto-select sketchtool as the native design export p
   assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 });
 
+test('render_ui_preview defaults .sketch files to native sketchtool export when sketchtool is available', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-default-sketchtool-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLargeCompositeVectorResource());
+  const { sketchtoolPath, logPath } = await writeFakeSketchtool(sketchDir);
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-default-sketchtool-preview-'));
+  const result = await callPixelRosettaTool('render_ui_preview', {
+    designFile: sketchPath,
+    artboardName: 'Large Composite',
+    sketchtoolPath,
+    outDir
+  });
+  const spec = JSON.parse(await readFile(result.structuredContent.pageSpecPath, 'utf8'));
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
+  const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+  const artboardExport = loggedArgs.find((args) => args[0] === 'export' && args[1] === 'artboards');
+
+  assert.equal(binding.nativeExport, true);
+  assert.equal(binding.designExportProvider, 'sketchtool');
+  assert.equal(result.structuredContent.referenceArtboardPath, join(outDir, 'reference-artboard.png'));
+  assert.ok(artboardExport.includes(`--item=${spec.metadata.page.artboardId}`));
+  assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
+});
+
 test('render_ui_preview selects Sketch artboards by name and export_page_spec can batch all pages', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-preview-select-source-'));
   const sketchPath = join(sketchDir, 'company.sketch');

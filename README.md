@@ -143,8 +143,8 @@ Sketch App, Lanhu-style, or other design-platform exporters that can render a
 layer by id.
 
 CLI and MCP callers cannot pass JavaScript functions, so they can use either a
-design export manifest, `designExportProvider: "auto"`, or the optional
-Sketch.app `sketchtool` provider.
+design export manifest, the automatic `.sketch` native export path, or the
+optional Sketch.app `sketchtool` provider.
 
 ```bash
 node src/cli.js preview docs/company.sketch \
@@ -153,21 +153,21 @@ node src/cli.js preview docs/company.sketch \
   --out /tmp/pixelrosetta-preview
 ```
 
-When Sketch.app is available locally, the CLI can ask PixelRosetta to export
-matched Sketch layers through `sketchtool export layers` before falling back to
-SVG/resvg reconstruction:
+When Sketch.app is available locally, PixelRosetta defaults binary `.sketch`
+previews, exports, and codegen to safe native layer export. The CLI can use a
+known Sketch.app installation, `PIXELROSETTA_SKETCHTOOL_PATH`, or an explicit
+`--sketchtool-path`:
 
 ```bash
 node src/cli.js preview docs/company.sketch \
   --artboard-name "首页备份" \
-  --design-export-provider auto \
   --out /tmp/pixelrosetta-preview
 ```
 
-`auto` first uses an explicit manifest when supplied; otherwise it enables
-`sketchtool` only when a safe local path is available from `--sketchtool-path`,
-`PIXELROSETTA_SKETCHTOOL_PATH`, or a known Sketch.app installation path. To make
-missing `sketchtool` a hard error, require it explicitly:
+For non-default flows, `designExportProvider: "auto"` keeps the same behavior:
+it first uses an explicit manifest when supplied; otherwise it enables
+`sketchtool` only when a safe local path is available. To make missing
+`sketchtool` a hard error, require it explicitly:
 
 ```bash
 node src/cli.js preview docs/company.sketch \
@@ -177,13 +177,14 @@ node src/cli.js preview docs/company.sketch \
   --out /tmp/pixelrosetta-preview
 ```
 
-MCP callers use the same provider through `designExportProvider: "auto"` or
-`"sketchtool"` and optional `sketchtoolPath`. This remains optional: CI and
-normal tests do not require Sketch.app, and `designExportManifest` is still the
-portable path for externally generated native PNG assets. PixelRosetta asks
-`sketchtool` for cropped PNG exports so native images align with Page Spec
-geometry; replacement images are not restyled with the source node's DOM/codegen
-background, border, or shadow.
+MCP callers get the same `.sketch` default. They may still pass
+`designExportProvider: "auto"` or `"sketchtool"` and optional `sketchtoolPath`
+when they need explicit control. This remains optional: CI and normal tests do
+not require Sketch.app, and `designExportManifest` is still the portable path
+for externally generated native PNG assets. PixelRosetta asks `sketchtool` for
+cropped PNG exports so native images align with Page Spec geometry; replacement
+images are not restyled with the source node's DOM/codegen background, border,
+or shadow.
 
 When the selected provider can export the whole artboard, `preview` and
 `render_ui_preview` also return `referenceArtboardPath`. This is a native PNG
@@ -265,9 +266,11 @@ needs all page artboards in one manifest. Resource/cut artboards are associated
 automatically with selected page artboards unless `resourceArtboardSelection` is
 set to `"none"`. `export_page_spec`, `render_ui_preview`, `generate_ui_code`,
 `convert_design_to_code`, and `convert_design_to_react` accept
-`designExportManifest` to use externally generated native PNG layer exports, or
-`designExportProvider: "auto"` / `"sketchtool"` plus optional `sketchtoolPath`
-to use local Sketch.app native layer exports.
+`designExportManifest` to use externally generated native PNG layer exports.
+For binary `.sketch` files, these tools automatically try local Sketch.app
+native layer exports before falling back to SVG/resvg reconstruction. Agents can
+still pass `designExportProvider: "auto"` / `"sketchtool"` plus optional
+`sketchtoolPath` for explicit control.
 
 Available tools:
 
@@ -316,9 +319,10 @@ diff analysis, source-traceable code generation, and bounded HTML repair.
 
 `render_ui_preview` writes `page-spec.json`, `diagnostics.json`, structured
 `preview.html`, `dom-fidelity-report.json`, and
-`resource-bindings-report.json`. When `designExportProvider: "auto"` or
-`"sketchtool"` can export the selected artboard, it also writes
-`reference-artboard.png` and returns `referenceArtboardPath`. Pass
+`resource-bindings-report.json`. When the default `.sketch` native export path,
+`designExportProvider: "auto"`, or `"sketchtool"` can export the selected
+artboard, it also writes `reference-artboard.png` and returns
+`referenceArtboardPath`. Pass
 `includeDebugFlatPreview: true` through
 MCP or `--debug-flat-preview` through the CLI to also write
 `debug-flat-preview.html`. The main `preview.html` is structured DOM evidence

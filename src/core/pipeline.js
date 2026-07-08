@@ -583,6 +583,17 @@ function designExportProviderName(provider) {
   return provider?.packageName ?? 'design-export-provider';
 }
 
+async function tryOptionalDesignExport(provider, operation) {
+  try {
+    return await operation();
+  } catch (error) {
+    if (provider?.optional === true) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function nativeExportAssetForLayer({
   layer,
   layerId,
@@ -598,7 +609,7 @@ async function nativeExportAssetForLayer({
     return null;
   }
 
-  const result = await provider.exportLayer({
+  const result = await tryOptionalDesignExport(provider, () => provider.exportLayer({
     layer,
     layerId,
     ...(pageLayerId ? { pageLayerId } : {}),
@@ -609,7 +620,7 @@ async function nativeExportAssetForLayer({
     width: layer.geometry?.width,
     height: layer.geometry?.height,
     format: 'png'
-  });
+  }));
   const bytes = normalizeRasterBytes(result);
   if (!bytes) {
     return null;

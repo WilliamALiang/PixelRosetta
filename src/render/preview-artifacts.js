@@ -103,7 +103,16 @@ async function writeReferenceArtboard(spec, outDir, provider, names = {}) {
   if (!input) {
     return null;
   }
-  const bytes = normalizeBytes(await provider.exportArtboard(input));
+  let result = null;
+  try {
+    result = await provider.exportArtboard(input);
+  } catch (error) {
+    if (provider?.optional === true) {
+      return null;
+    }
+    throw error;
+  }
+  const bytes = normalizeBytes(result);
   if (!bytes) {
     return null;
   }

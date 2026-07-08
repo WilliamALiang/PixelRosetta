@@ -5,6 +5,17 @@ function normalizeProviderName(value) {
   return String(value ?? '').trim().toLowerCase();
 }
 
+function isSketchDesignFile(value) {
+  return String(value ?? '').toLowerCase().endsWith('.sketch');
+}
+
+function defaultProviderName({ designFile, manifestPath }) {
+  if (manifestPath) {
+    return 'manifest';
+  }
+  return isSketchDesignFile(designFile) ? 'auto' : '';
+}
+
 export async function loadDesignExportProvider({
   designFile,
   manifestPath,
@@ -12,7 +23,7 @@ export async function loadDesignExportProvider({
   sketchtoolPath,
   exportRootDir
 } = {}) {
-  const providerName = normalizeProviderName(provider);
+  const providerName = normalizeProviderName(provider) || defaultProviderName({ designFile, manifestPath });
   if (providerName === 'auto') {
     if (manifestPath) {
       return loadDesignExportManifestProvider(manifestPath);
