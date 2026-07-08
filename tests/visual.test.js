@@ -9,11 +9,30 @@ import { test } from 'node:test';
 import { exportPageSpec } from '../src/core/pipeline.js';
 import { callPixelRosettaTool } from '../src/mcp/tools.js';
 import { writeHtmlPreview } from '../src/render/html-preview.js';
+import { optionalFidelityCapabilities } from '../src/visual/fidelity-providers.js';
 import { compareScreenshots } from '../src/visual/diff.js';
 import { capturePreviewScreenshot } from '../src/visual/screenshot.js';
 
 const cliPath = new URL('../src/cli.js', import.meta.url);
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
+
+test('optional fidelity providers default to unavailable without crashing', () => {
+  const capabilities = optionalFidelityCapabilities();
+
+  assert.deepEqual(capabilities, {
+    sketchSchema: { available: false, packageName: '@sketch-hq/sketch-file-format' },
+    spatialIndex: { available: false, packageName: 'rbush' },
+    bitmapProcessor: { available: false, packageName: 'sharp' },
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' },
+    fontMetrics: { available: false, packageName: 'fontkit' },
+    pixelDiff: { available: false, packageName: 'pixelmatch' },
+    perceptualDiff: { available: false, packageName: 'ssim.js' },
+    reviewDiff: { available: false, packageName: 'resemblejs' },
+    vectorGeometry: { available: false, packageName: 'paper' },
+    layoutEngine: { available: false, packageName: 'yoga-layout' },
+    computerVision: { available: false, packageName: 'image-js' }
+  });
+});
 
 function runCli(args) {
   return spawnSync(process.execPath, [cliPath.pathname, ...args], {

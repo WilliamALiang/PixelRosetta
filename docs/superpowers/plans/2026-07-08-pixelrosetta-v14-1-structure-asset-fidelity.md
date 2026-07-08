@@ -23,9 +23,10 @@
 
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
 - Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
-- Full verification observed for this continuation: `npm test` PASS with 468/468 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Full verification observed for this continuation: `npm test` PASS with 469/469 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
-- Not completed: P2 optional provider boundaries.
+- Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
+- Not completed: Task 8 through Task 13 optional provider follow-up boundaries.
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
@@ -1439,7 +1440,7 @@ must remain untracked.
 - Produces: dependency decision records for later v14.1.x or v15 work.
 - Produces: stable optional-provider capability names for later tasks.
 
-- [ ] **Step 1: Write the failing provider capability test**
+- [x] **Step 1: Write the failing provider capability test**
 
 Add to `tests/visual.test.js`:
 
@@ -1465,13 +1466,13 @@ test('optional fidelity providers default to unavailable without crashing', () =
 });
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 Run: `node --test tests/visual.test.js`
 
 Expected: FAIL because `src/visual/fidelity-providers.js` does not exist.
 
-- [ ] **Step 3: Implement provider capability registry**
+- [x] **Step 3: Implement provider capability registry**
 
 Create `src/visual/fidelity-providers.js`:
 
@@ -1493,7 +1494,7 @@ export function optionalFidelityCapabilities() {
 }
 ```
 
-- [ ] **Step 4: Update the existing dependency decision record**
+- [x] **Step 4: Update the existing dependency decision record**
 
 In `docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md`,
 keep the dependency decision record in the existing `Open-Source Library Upgrade
@@ -1514,7 +1515,7 @@ Tracks` section and make sure it contains this table:
 | OpenCV.js / image-js | Computer vision fallback | No | Too heavy for default path; keep as last-resort metadata recovery. |
 ```
 
-- [ ] **Step 5: Add promotion criteria**
+- [x] **Step 5: Add promotion criteria**
 
 For each library, document the exact condition that would justify adding it. For
 example:
@@ -1525,7 +1526,7 @@ cropped or resized to match a page node and the operation cannot be represented
 as CSS `object-fit` without visible loss.
 ```
 
-- [ ] **Step 6: Run focused tests and documentation sanity check**
+- [x] **Step 6: Run focused tests and documentation sanity check**
 
 Run:
 
@@ -1536,7 +1537,12 @@ git diff --check HEAD
 
 Expected: test PASS and no trailing whitespace or patch formatting warnings.
 
-- [ ] **Step 7: Commit**
+Observed:
+
+- `node --test tests/visual.test.js`: PASS with 9/9 tests.
+- `git diff --check HEAD`: PASS.
+
+- [x] **Step 7: Commit**
 
 ```bash
 git add docs/superpowers/specs/2026-07-08-pixelrosetta-v14-1-structure-asset-fidelity-design.md src/visual/fidelity-providers.js src/types.d.ts tests/visual.test.js

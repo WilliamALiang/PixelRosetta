@@ -364,6 +364,54 @@ implementation to be added without changing Page Spec semantics.
 | `Yoga` | Layout sanity | Flex-like layout inference checks | Keep responsive inference separate | Add only for responsive layout planning, not Sketch drawing fidelity |
 | `OpenCV.js` / `image-js` | Computer vision fallback | Detect visual elements when Sketch metadata is insufficient | Out of v14.1 default path | Add only if metadata-based resource binding fails on a measured corpus |
 
+### Dependency Decision Record
+
+| Library | Possible Role | Add In v14.1? | Reason |
+| --- | --- | --- | --- |
+| @sketch-hq/sketch-file-format | Schema reference | No | Existing importer already reads required JSON. Use as reference first. |
+| @sketch-hq/sketch-file-format-ts | TypeScript schema reference | No | Useful for future type generation, but current runtime is plain Node ESM. |
+| rbush | Spatial index for resource matching | No | Strict name and size matching should be measured before adding dependency. |
+| sharp | Bitmap crop, resize, composite | No | Useful after resource binding proves real bitmap bytes are available. |
+| @resvg/resvg-js | Vector slice raster fallback | No | Should be explicit fallback and marked generated, not designer-provided. |
+| fontkit | Font metrics | No | Text needs a measured error report before adding font engine weight. |
+| pixelmatch / ssim.js / Resemble.js | Visual similarity metrics | No | Add after structured preview is stable enough for screenshots. |
+| Paper.js | Vector geometry analysis | No | Direct primitive and path import should land first. |
+| Yoga | Layout inference sanity checks | No | Useful for responsive inference, not for Sketch drawing fidelity. |
+| OpenCV.js / image-js | Computer vision fallback | No | Too heavy for default path; keep as last-resort metadata recovery. |
+
+### Promotion Criteria
+
+- Add `@sketch-hq/sketch-file-format` only when importer failures trace to
+  Sketch schema drift that local fixtures and explicit parser tests cannot
+  guard clearly.
+- Add `@sketch-hq/sketch-file-format-ts` only when generated TypeScript schema
+  types would remove duplicated local type definitions without changing the
+  runtime importer path.
+- Add `rbush` only when `resource-bindings-report.json` from measured real files
+  shows enough candidates or ambiguity that deterministic linear matching is
+  either too slow or produces unstable matches.
+- Add `sharp` only when at least one test fixture proves a resource bitmap must
+  be cropped, resized, or composited to match a page node and CSS
+  `object-fit`/sizing cannot reproduce it without visible loss.
+- Add `@resvg/resvg-js` only when vector-only slices block real icon fidelity
+  and generated raster fallback is explicitly accepted as generated,
+  non-designer-provided output.
+- Add `fontkit` only after text mismatch reports identify font metrics, glyph
+  bounds, or line-height correction as a top source of visual error.
+- Add `pixelmatch` only after structured preview screenshot capture is stable
+  enough for deterministic pixel-level regression gates.
+- Add `ssim.js` only if pixel-level diffs over-report harmless anti-aliasing or
+  device-rendering noise in otherwise acceptable previews.
+- Add `Resemble.js` only if human review needs richer visual diff reporting
+  such as mismatch bounding boxes and review-friendly summaries.
+- Add `Paper.js` only if combined-vector bounds or boolean-like path analysis
+  remain inaccurate after direct primitive and path import fixes.
+- Add `Yoga` only for responsive layout planning validation; it must not become
+  part of fixed Sketch drawing fidelity.
+- Add `OpenCV.js` or `image-js` only if metadata-based resource binding fails on
+  a measured corpus and computer-vision fallback is the last viable recovery
+  path.
+
 ### Provider Boundary Requirements
 
 - Optional dependencies must be isolated behind small modules with stable

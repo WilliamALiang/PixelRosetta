@@ -24,6 +24,10 @@ export {
   createResourceBindingsReport,
   writePreviewArtifacts
 } from '../render/preview-artifacts.js';
+export {
+  OPTIONAL_FIDELITY_PROVIDER_PACKAGES,
+  optionalFidelityCapabilities
+} from '../visual/fidelity-providers.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;

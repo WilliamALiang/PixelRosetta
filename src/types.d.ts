@@ -401,6 +401,26 @@ export interface ResourceBindingsReport {
   bindings: ResourceBinding[];
 }
 
+export type OptionalFidelityProviderName =
+  | 'sketchSchema'
+  | 'spatialIndex'
+  | 'bitmapProcessor'
+  | 'vectorRasterizer'
+  | 'fontMetrics'
+  | 'pixelDiff'
+  | 'perceptualDiff'
+  | 'reviewDiff'
+  | 'vectorGeometry'
+  | 'layoutEngine'
+  | 'computerVision';
+
+export interface OptionalFidelityCapability {
+  available: false;
+  packageName: string;
+}
+
+export type OptionalFidelityCapabilityMap = Record<OptionalFidelityProviderName, OptionalFidelityCapability>;
+
 export interface WritePreviewArtifactsOptions extends WriteHtmlPreviewOptions {
   names?: {
     preview?: string;
@@ -1351,6 +1371,7 @@ export const FEEDBACK_MEMORY_SCHEMA_VERSION: 'pixelrosetta.feedback-memory.v1';
 export const THEME_COMPILER_REPORT_SCHEMA_VERSION: 'pixelrosetta.theme-compiler.v1';
 export const AGENT_WORKFLOW_REPORT_SCHEMA_VERSION: 'pixelrosetta.agent-workflow.v1';
 export const RESOURCE_BINDINGS_REPORT_SCHEMA_VERSION: 'pixelrosetta.resource-bindings-report.v1';
+export const OPTIONAL_FIDELITY_PROVIDER_PACKAGES: Record<OptionalFidelityProviderName, string>;
 
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
 
@@ -1374,6 +1395,7 @@ export function writePreviewArtifacts(
   outDir: string,
   options?: WritePreviewArtifactsOptions
 ): Promise<WritePreviewArtifactsResult>;
+export function optionalFidelityCapabilities(): OptionalFidelityCapabilityMap;
 export function generateHtmlUi(spec: AgentPageSpec, options: GenerateHtmlUiOptions): Promise<GenerateHtmlUiResult>;
 export function generateReactUi(spec: AgentPageSpec, options: GenerateReactUiOptions): Promise<GenerateReactUiResult>;
 export function generateVueUi(spec: AgentPageSpec, options: GenerateVueUiOptions): Promise<GenerateVueUiResult>;
