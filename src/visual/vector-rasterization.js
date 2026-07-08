@@ -91,6 +91,23 @@ function parseGradientStops(value) {
   return splitCssList(value).map(parseGradientStop).filter(Boolean);
 }
 
+function normalizeStopColor(color) {
+  const match = String(color ?? '').match(/^(#[\da-fA-F]{6})([\da-fA-F]{2})$/);
+  if (!match) {
+    return { color };
+  }
+  return {
+    color: match[1],
+    opacity: number(parseInt(match[2], 16) / 255, 1)
+  };
+}
+
+function renderGradientStop(stop) {
+  const paint = normalizeStopColor(stop.color);
+  const opacity = paint.opacity === undefined ? '' : ` stop-opacity="${escapeXml(paint.opacity)}"`;
+  return `<stop offset="${escapeXml(stop.offset)}" stop-color="${escapeXml(paint.color)}"${opacity}/>`;
+}
+
 function registerLinearGradient(fill, context) {
   const match = String(fill ?? '').match(/^linear-gradient\(([-\d.]+)deg,(.*)\)$/);
   if (!match || !context) {
@@ -103,7 +120,7 @@ function registerLinearGradient(fill, context) {
   const id = `pr-gradient-${context.gradientCount += 1}`;
   const vector = gradientVector(match[1]);
   const stopNodes = stops
-    .map((stop) => `<stop offset="${escapeXml(stop.offset)}" stop-color="${escapeXml(stop.color)}"/>`)
+    .map(renderGradientStop)
     .join('');
   context.defs.push(`<linearGradient id="${id}" x1="${vector.x1}" y1="${vector.y1}" x2="${vector.x2}" y2="${vector.y2}">${stopNodes}</linearGradient>`);
   return `url(#${id})`;
@@ -120,7 +137,7 @@ function registerRadialGradient(fill, context) {
   }
   const id = `pr-gradient-${context.gradientCount += 1}`;
   const stopNodes = stops
-    .map((stop) => `<stop offset="${escapeXml(stop.offset)}" stop-color="${escapeXml(stop.color)}"/>`)
+    .map(renderGradientStop)
     .join('');
   context.defs.push(`<radialGradient id="${id}" cx="${escapeXml(match[1])}" cy="${escapeXml(match[2])}" r="50%">${stopNodes}</radialGradient>`);
   return `url(#${id})`;

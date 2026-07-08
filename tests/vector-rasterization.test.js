@@ -170,8 +170,8 @@ test('renderVectorResourceSvg converts Sketch radial gradient fills into SVG def
   });
 
   assert.match(svg, /<defs><radialGradient id="pr-gradient-1" cx="50%" cy="50%" r="50%"/);
-  assert.match(svg, /<stop offset="0%" stop-color="#2563ebd9"\/>/);
-  assert.match(svg, /<stop offset="100%" stop-color="#2563eb00"\/>/);
+  assert.match(svg, /<stop offset="0%" stop-color="#2563eb" stop-opacity="0\.851"/);
+  assert.match(svg, /<stop offset="100%" stop-color="#2563eb" stop-opacity="0"/);
   assert.match(svg, /fill="url\(#pr-gradient-1\)"/);
 });
 
