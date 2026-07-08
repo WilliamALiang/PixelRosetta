@@ -31,6 +31,94 @@ function firstSvgColor(node, fallback = 'none') {
   return typeof fill === 'string' && fill.startsWith('#') ? fill : fallback;
 }
 
+function splitCssList(value) {
+  const parts = [];
+  let current = '';
+  let depth = 0;
+  for (const char of String(value ?? '')) {
+    if (char === '(') {
+      depth += 1;
+    } else if (char === ')') {
+      depth = Math.max(0, depth - 1);
+    }
+    if (char === ',' && depth === 0) {
+      parts.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  if (current.trim()) {
+    parts.push(current.trim());
+  }
+  return parts;
+}
+
+function gradientVector(angle) {
+  const normalized = ((Number(angle) % 360) + 360) % 360;
+  if (normalized === 0) {
+    return { x1: '0%', y1: '100%', x2: '0%', y2: '0%' };
+  }
+  if (normalized === 90) {
+    return { x1: '0%', y1: '0%', x2: '100%', y2: '0%' };
+  }
+  if (normalized === 180) {
+    return { x1: '0%', y1: '0%', x2: '0%', y2: '100%' };
+  }
+  if (normalized === 270) {
+    return { x1: '100%', y1: '0%', x2: '0%', y2: '0%' };
+  }
+  const radians = (normalized - 90) * (Math.PI / 180);
+  const x = Math.cos(radians);
+  const y = Math.sin(radians);
+  return {
+    x1: `${number(50 - x * 50)}%`,
+    y1: `${number(50 - y * 50)}%`,
+    x2: `${number(50 + x * 50)}%`,
+    y2: `${number(50 + y * 50)}%`
+  };
+}
+
+function parseGradientStop(stop) {
+  const [color, offset = '0%'] = String(stop).trim().split(/\s+/);
+  if (!color?.startsWith('#')) {
+    return null;
+  }
+  return { color, offset };
+}
+
+function registerLinearGradient(fill, context) {
+  const match = String(fill ?? '').match(/^linear-gradient\(([-\d.]+)deg,(.*)\)$/);
+  if (!match || !context) {
+    return null;
+  }
+  const stops = splitCssList(match[2]).map(parseGradientStop).filter(Boolean);
+  if (stops.length < 2) {
+    return null;
+  }
+  const id = `pr-gradient-${context.gradientCount += 1}`;
+  const vector = gradientVector(match[1]);
+  const stopNodes = stops
+    .map((stop) => `<stop offset="${escapeXml(stop.offset)}" stop-color="${escapeXml(stop.color)}"/>`)
+    .join('');
+  context.defs.push(`<linearGradient id="${id}" x1="${vector.x1}" y1="${vector.y1}" x2="${vector.x2}" y2="${vector.y2}">${stopNodes}</linearGradient>`);
+  return `url(#${id})`;
+}
+
+function svgFillPaint(node, context, fallback = 'transparent') {
+  const fill = node.styles?.fills?.[0];
+  if (typeof fill !== 'string') {
+    return fallback;
+  }
+  if (fill.startsWith('#')) {
+    return fill;
+  }
+  if (fill.startsWith('linear-gradient(')) {
+    return registerLinearGradient(fill, context) ?? fallback;
+  }
+  return fallback;
+}
+
 function strokeAttributes(node) {
   const border = node.styles?.borders?.[0];
   if (!border) {
@@ -163,36 +251,36 @@ export function isSafeVectorResourceForRasterization(resourceLayer = {}) {
     !hasSymbolInstanceNode(rasterRoot);
 }
 
-function renderPathNode(node, root) {
+function renderPathNode(node, root, context) {
   const { x, y, width, height } = geometryRelativeTo(node, root);
-  const fill = node.path?.closed === false ? 'none' : firstSvgColor(node, 'transparent');
+  const fill = node.path?.closed === false ? 'none' : svgFillPaint(node, context);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
   const transform = `translate(${x} ${y}) scale(${width} ${height})`;
   return `<path d="${escapeXml(svgPathD(node.path))}" fill="${escapeXml(fill)}" ${stroke} transform="${transform}"${opacity}/>`;
 }
 
-function renderPolygonNode(node, root) {
+function renderPolygonNode(node, root, context) {
   const { x, y, width, height } = geometryRelativeTo(node, root);
   const points = (node.path?.points ?? [])
     .map((point) => `${number(x + (point.x * width))},${number(y + (point.y * height))}`)
     .join(' ');
-  const fill = firstSvgColor(node, 'transparent');
+  const fill = svgFillPaint(node, context);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
   return `<polygon points="${escapeXml(points)}" fill="${escapeXml(fill)}" ${stroke}${opacity}/>`;
 }
 
-function renderShapeNode(node, root) {
+function renderShapeNode(node, root, context) {
   if (node.path?.type === 'path') {
-    return renderPathNode(node, root);
+    return renderPathNode(node, root, context);
   }
   if (node.path?.type === 'polygon') {
-    return renderPolygonNode(node, root);
+    return renderPolygonNode(node, root, context);
   }
 
   const { x, y, width, height } = geometryRelativeTo(node, root);
-  const fill = firstSvgColor(node, 'transparent');
+  const fill = svgFillPaint(node, context);
   const stroke = strokeAttributes(node);
   const opacity = node.opacity !== undefined ? ` opacity="${number(node.opacity, 1)}"` : '';
   if (node.shape === 'ellipse') {
@@ -212,13 +300,13 @@ function renderTextNode(node, root) {
   return `<text x="${x}" y="${number(y + fontSize)}" fill="${escapeXml(fill)}" font-family="${fontFamily}" font-size="${fontSize}"${opacity}>${escapeXml(text.content ?? node.name)}</text>`;
 }
 
-function renderSvgNode(node, root) {
+function renderSvgNode(node, root, context) {
   if (node.visible === false || node.type === 'slice') {
     return '';
   }
-  const children = (node.children ?? []).map((child) => renderSvgNode(child, root)).join('');
+  const children = (node.children ?? []).map((child) => renderSvgNode(child, root, context)).join('');
   if (node.type === 'shape') {
-    return `${renderShapeNode(node, root)}${children}`;
+    return `${renderShapeNode(node, root, context)}${children}`;
   }
   if (node.type === 'text') {
     return `${renderTextNode(node, root)}${children}`;
@@ -230,8 +318,10 @@ export function renderVectorResourceSvg(resourceLayer = {}) {
   const rasterRoot = vectorRasterRoot(resourceLayer) ?? resourceLayer;
   const width = Math.max(1, number(rasterRoot.geometry?.width, 1));
   const height = Math.max(1, number(rasterRoot.geometry?.height, 1));
-  const content = renderSvgNode(rasterRoot, rasterRoot);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${content}</svg>`;
+  const context = { defs: [], gradientCount: 0 };
+  const content = renderSvgNode(rasterRoot, rasterRoot, context);
+  const defs = context.defs.length > 0 ? `<defs>${context.defs.join('')}</defs>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${defs}${content}</svg>`;
 }
 
 export function createResvgVectorRasterizer(Resvg) {

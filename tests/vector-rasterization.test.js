@@ -130,6 +130,29 @@ test('renderVectorResourceSvg preserves Sketch vector dash patterns', () => {
   assert.match(svg, /stroke-dasharray="6 3"/);
 });
 
+test('renderVectorResourceSvg converts Sketch linear gradient fills into SVG defs', () => {
+  const svg = renderVectorResourceSvg({
+    name: 'Gradient Badge',
+    geometry: { x: 0, y: 0, width: 80, height: 32 },
+    children: [{
+      type: 'shape',
+      shape: 'rectangle',
+      name: 'Gradient Fill',
+      geometry: { x: 0, y: 0, width: 80, height: 32 },
+      styles: {
+        fills: ['linear-gradient(180deg,#2563eb 0%,#7e3aed 100%)'],
+        radius: 8
+      },
+      children: []
+    }]
+  });
+
+  assert.match(svg, /<defs><linearGradient id="pr-gradient-1"/);
+  assert.match(svg, /<stop offset="0%" stop-color="#2563eb"\/>/);
+  assert.match(svg, /<stop offset="100%" stop-color="#7e3aed"\/>/);
+  assert.match(svg, /fill="url\(#pr-gradient-1\)"/);
+});
+
 test('createResvgVectorRasterizer skips unsafe symbol instance resources before invoking resvg', async () => {
   let constructed = false;
   class FakeResvg {
