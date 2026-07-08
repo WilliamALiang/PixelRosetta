@@ -9,6 +9,10 @@ import { validatePageSpec } from '../src/schema/validate.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 const PNG_BYTES = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const TRANSPARENT_RGBA_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAC0lEQVR4nGNgQAcAABIAAXfx+gAAAAAASUVORK5CYII=',
+  'base64'
+);
 
 function findBySourceId(node, sourceId) {
   if (node.sourceLayerIds?.includes(sourceId)) {
@@ -305,6 +309,75 @@ test('exportPageSpec prefers design export provider for complex page visual grou
   assert.equal(child.asset, undefined);
   assert.equal(spec.diagnostics.some((diagnostic) => diagnostic.code === 'designExport.dimensionMismatch'), false);
   assert.deepEqual(await readFile(join(outDir, nativeNode.asset.path)), nativeBytes);
+});
+
+test('exportPageSpec ignores fully transparent native design exports', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-transparent-export-'));
+  const fixturePath = join(outDir, 'transparent-native-visual.json');
+  await writeFile(fixturePath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'transparent-native-visual.sketch', digest: 'sha256:transparent-native-visual' },
+    page: { id: 'page-transparent-native-visual', name: 'Transparent Native Visual' },
+    canvas: { width: 160, height: 120 },
+    root: {
+      sourceId: 'artboard-transparent-native-visual',
+      type: 'frame',
+      name: 'Transparent Native Visual',
+      geometry: { x: 0, y: 0, width: 160, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'complex-visual',
+          type: 'group',
+          name: 'Complex Visual',
+          geometry: { x: 16, y: 16, width: 88, height: 44 },
+          children: [
+            {
+              sourceId: 'complex-visual-bg',
+              type: 'shape',
+              name: 'Complex Visual Background',
+              shape: 'rectangle',
+              geometry: { x: 16, y: 16, width: 88, height: 44 },
+              styles: {
+                fills: ['linear-gradient(90deg,#1677ff 0%,#31c081 100%)'],
+                shadows: [{ x: 0, y: 4, blur: 12, spread: 0, color: '#00000033' }],
+                radius: 12
+              },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+  const nativeCalls = [];
+
+  const spec = await exportPageSpec(fixturePath, {
+    assetOutDir: outDir,
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return {
+          bytes: TRANSPARENT_RGBA_PNG,
+          contentType: 'image/png',
+          intrinsicSize: { width: 2, height: 2 },
+          scale: 1
+        };
+      }
+    },
+    vectorRasterizer: { available: false, packageName: '@resvg/resvg-js' }
+  });
+  const nativeNode = findBySourceId(spec.layoutTree, 'complex-visual');
+  const child = findBySourceId(spec.layoutTree, 'complex-visual-bg');
+  const nativeAssets = spec.assets.filter((asset) => asset.nativeExport === true);
+
+  assert.ok(nativeCalls.some((call) => call.layerId === 'complex-visual'));
+  assert.equal(nativeNode.asset, undefined);
+  assert.equal(child.asset, undefined);
+  assert.deepEqual(nativeAssets, []);
+  assert.equal(spec.diagnostics.some((diagnostic) => diagnostic.code === 'designExport.emptyRaster'), true);
 });
 
 test('exportPageSpec compacts low-value layout nodes only when requested', async () => {

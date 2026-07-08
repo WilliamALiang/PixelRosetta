@@ -3500,6 +3500,100 @@ valid 375x1308 `reference-artboard.png`, reported `nativeAssetCount: 57`,
 
 ---
 
+### Task 23 [P0]: Robust Large Visual Diff Analysis
+
+**Purpose:** Keep the visual validation loop usable on real mobile artboards
+where a bad export or global layout drift can change hundreds of thousands of
+pixels. The diff analyzer must report those changes instead of crashing before
+it can identify the next fidelity problem.
+
+- [x] **Step 1: Add failing test**
+
+Coverage:
+
+- a 375x1308 contiguous changed-pixel cluster can be analyzed without exceeding
+  the JavaScript call stack;
+- the cluster keeps the expected full-artboard bounds and global
+  classification.
+
+- [x] **Step 2: Implement bounded cluster bounds calculation**
+
+Implementation:
+
+- replace `Math.min(...points)` / `Math.max(...points)` array spreading with a
+  single-pass bounds accumulator;
+- keep the existing cluster classification and report shape unchanged.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --test tests/visual.test.js --test-name-pattern "large contiguous changed-pixel"
+node --test tests/visual.test.js
+node src/cli.js analyze-diff /private/tmp/pixelrosetta-native-zero-generated-check/screenshot/preview.png /private/tmp/pixelrosetta-native-zero-generated-check/reference-artboard.png --out /private/tmp/pixelrosetta-native-zero-generated-check/diff --threshold 0.01
+```
+
+Observed: the new focused test first failed with `Maximum call stack size
+exceeded`, then passed after implementation. The full visual test file passed.
+The real `analyze-diff` command completed and produced a structured global diff
+report instead of crashing.
+
+---
+
+### Task 24 [P0]: Reject Fully Transparent Native Export Replacements
+
+**Purpose:** Prevent `sketchtool export layers` or any future native design
+provider from replacing structured DOM with a PNG that has valid dimensions but
+no visible pixels. This directly addresses the `公司app.sketch` case where the
+top promotional banner layer exported as a fully transparent PNG and erased the
+visible banner in preview.
+
+- [x] **Step 1: Add failing test**
+
+Coverage:
+
+- a native design provider returning a fully transparent RGBA PNG does not mark
+  the page node as a native replacement asset;
+- child DOM stays available for rendering;
+- a `designExport.emptyRaster` diagnostic is emitted for traceability.
+
+- [x] **Step 2: Implement native raster visibility guard**
+
+Implementation:
+
+- add lightweight PNG alpha inspection for 8-bit grayscale-alpha and RGBA PNGs;
+- reject confirmed fully transparent native exports before asset creation;
+- keep non-PNG, malformed PNG, RGB PNG, and unsupported PNG variants as visible
+  to avoid false rejection;
+- emit `designExport.emptyRaster` warnings with provider, layer id, and source
+  asset path when available.
+
+- [x] **Step 3: Verify**
+
+Run:
+
+```bash
+node --test tests/pipeline.test.js --test-name-pattern "fully transparent native"
+node --test tests/pipeline.test.js tests/preview.test.js tests/sketchtool-export.test.js --test-name-pattern "native|sketchtool|vector|transparent"
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-transparent-native-check
+node src/cli.js screenshot /private/tmp/pixelrosetta-transparent-native-check/preview.html --out /private/tmp/pixelrosetta-transparent-native-check/screenshot --width 375 --height 1308
+```
+
+Observed: the focused transparent-native test first failed because
+`complex-visual` was replaced by a transparent native asset, then passed. The
+related native/vector/sketchtool tests passed with 55/55 tests. The real Sketch
+preview emitted `designExport.emptyRaster` warnings for five transparent native
+exports, including `BC03B16F-9030-49B9-B752-0C1622060070`; the generated
+`preview.html` kept that banner as structured DOM and the browser screenshot
+showed the blue banner again. The local `sketchtool export artboards`
+`reference-artboard.png` for this file still omitted the banner, so it is useful
+as a diagnostic artifact but not a trustworthy Lanhu-equivalent ground truth for
+this specific design. `node --check` for the touched source files,
+`git diff --check`, and full `npm test` PASS with 551/551 tests.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

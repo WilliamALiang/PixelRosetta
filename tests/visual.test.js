@@ -10,6 +10,7 @@ import { exportPageSpec } from '../src/core/pipeline.js';
 import { callPixelRosettaTool } from '../src/mcp/tools.js';
 import { writeHtmlPreview } from '../src/render/html-preview.js';
 import { optionalFidelityCapabilities } from '../src/visual/fidelity-providers.js';
+import { analyzeChangedPixels } from '../src/visual/analyze-diff.js';
 import { compareScreenshots } from '../src/visual/diff.js';
 import { capturePreviewScreenshot } from '../src/visual/screenshot.js';
 
@@ -224,6 +225,24 @@ test('compareScreenshots analyzes localized changed-pixel clusters', async () =>
   assert.equal(report.analysis.clusters.length, 1);
   assert.deepEqual(report.analysis.clusters[0].bounds, { x: 1, y: 0, width: 2, height: 2 });
   assert.equal(report.analysis.classification, 'localized');
+});
+
+test('analyzeChangedPixels handles large contiguous changed-pixel clusters', () => {
+  const width = 375;
+  const height = 1308;
+  const changedPixels = [];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      changedPixels.push({ x, y });
+    }
+  }
+
+  const analysis = analyzeChangedPixels({ width, height, changedPixels });
+
+  assert.equal(analysis.classification, 'global');
+  assert.equal(analysis.clusters.length, 1);
+  assert.deepEqual(analysis.clusters[0].bounds, { x: 0, y: 0, width, height });
+  assert.equal(analysis.clusters[0].changedPixels, width * height);
 });
 
 test('analyze-diff CLI and MCP classify widespread changes as global', async () => {

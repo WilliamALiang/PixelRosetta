@@ -8,6 +8,7 @@ import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
 import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js';
 import { isSafeVectorResourceForRasterization, loadDefaultVectorRasterizer } from '../visual/vector-rasterization.js';
+import { pngHasVisiblePixels } from './design-export-manifest.js';
 
 const DEFAULT_MAX_GENERATED_VECTOR_ASSETS = 64;
 const DEFAULT_MAX_VECTOR_RASTER_DIMENSION = 96;
@@ -579,6 +580,20 @@ function recordDesignExportDimensionDiagnostic({ diagnostics, result, layer, lay
   });
 }
 
+function recordEmptyDesignExportDiagnostic({ diagnostics, result, layerId, pageLayerId, resourceLayerId, provider }) {
+  diagnostics?.push({
+    code: 'designExport.emptyRaster',
+    severity: 'warning',
+    message: `Native design export returned a fully transparent raster for ${layerId}.`,
+    provider: designExportProviderName(provider),
+    layerId,
+    ...(pageLayerId ? { pageLayerId } : {}),
+    ...(resourceLayerId ? { resourceLayerId } : {}),
+    ...(result?.assetPath ? { assetPath: result.assetPath } : {}),
+    ...(result?.manifestPath ? { manifestPath: result.manifestPath } : {})
+  });
+}
+
 function designExportProviderName(provider) {
   return provider?.packageName ?? 'design-export-provider';
 }
@@ -623,6 +638,10 @@ async function nativeExportAssetForLayer({
   }));
   const bytes = normalizeRasterBytes(result);
   if (!bytes) {
+    return null;
+  }
+  if (!pngHasVisiblePixels(bytes)) {
+    recordEmptyDesignExportDiagnostic({ diagnostics, result, layerId, pageLayerId, resourceLayerId, provider });
     return null;
   }
   recordDesignExportDimensionDiagnostic({ diagnostics, result, layer, layerId, pageLayerId, resourceLayerId, provider });
