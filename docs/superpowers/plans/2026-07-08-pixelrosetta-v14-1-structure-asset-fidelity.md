@@ -33,6 +33,10 @@
 - Completed and test-backed in this continuation: resource-binding noise filter
   for generic/default Sketch names, text layers, and non-close vector-only
   exact-name matches.
+- Completed and test-backed in this continuation: rules-first agent review
+  guidance in `composition-plan-report.json`, including low-confidence
+  structure/slot review items and explicit rule-owned versus agent-owned
+  responsibilities.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.
@@ -1438,6 +1442,12 @@ Observed:
   replacements, and 0 generated replacements larger than 96 px. Remaining
   `unavailable` bindings are explicit fidelity limitations for same-name,
   close-size vector-only resources with no designer-provided bitmap bytes.
+- Latest composition-plan smoke for the same file emits
+  `agentGuidance.processingModel: rules-first-agent-review` and bounded
+  `agentReviewItems` so agents can review ambiguous container roles and slots
+  without using the debug-flat preview or mutating target projects. Observed
+  `nodeCount: 211`, `agentReviewCount: 50`, and
+  `iconTextCandidateCount: 24` for shortcut/menu/tabbar-like structures.
 
 - [x] **Step 6: Aggregate commit**
 

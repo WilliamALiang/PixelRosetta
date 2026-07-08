@@ -194,6 +194,76 @@ test('createCompositionPlan rejects debug flat preview as a composition source',
   assert.ok(plan.diagnostics.some((diagnostic) => diagnostic.code === 'compositionPlan.debugFlatPreviewRejected'));
 });
 
+test('createCompositionPlan emits agent review guidance for ambiguous structure and slots', () => {
+  const plan = createCompositionPlan({
+    layoutTree: {
+      id: 'root',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      children: [{
+        id: 'service-section',
+        name: '服务区',
+        sourceLayerIds: ['service-section'],
+        type: 'group',
+        geometry: { x: 16, y: 120, width: 343, height: 180 },
+        styles: { fills: ['#ffffff'], radius: 12 },
+        children: [
+          {
+            id: 'service-title',
+            name: '标题',
+            sourceLayerIds: ['service-title'],
+            type: 'text',
+            geometry: { x: 32, y: 136, width: 120, height: 24 },
+            text: { content: '保障服务' },
+            children: []
+          },
+          {
+            id: 'service-icon',
+            name: '编组 12',
+            sourceLayerIds: ['service-icon'],
+            type: 'group',
+            geometry: { x: 312, y: 136, width: 24, height: 24 },
+            asset: { id: 'asset-service-icon', path: 'assets/service-icon.png', replacement: true },
+            children: []
+          },
+          {
+            id: 'service-body',
+            name: '正文',
+            sourceLayerIds: ['service-body'],
+            type: 'text',
+            geometry: { x: 32, y: 184, width: 260, height: 44 },
+            text: { content: '服务说明' },
+            children: []
+          }
+        ]
+      }]
+    }
+  }, {
+    componentLibraries: ['ant-design-vue', 'vant']
+  });
+
+  const review = plan.agentReviewItems.find((item) => item.nodeId === 'service-section');
+
+  assert.equal(plan.agentGuidance.processingModel, 'rules-first-agent-review');
+  assert.ok(plan.agentGuidance.ruleOwned.includes('geometry-and-style-extraction'));
+  assert.ok(plan.agentGuidance.agentOwned.includes('container-role-confirmation'));
+  assert.ok(plan.summary.agentReviewCount >= 1);
+  assert.equal(review.reviewType, 'structure-semantics');
+  assert.equal(review.ruleDecision.role, 'container');
+  assert.ok(review.ruleDecision.confidence < 0.8);
+  assert.ok(review.agentDecisionSchema.allowedRoles.includes('card'));
+  assert.ok(review.agentDecisionSchema.allowedRoles.includes('icon-text'));
+  assert.ok(review.agentDecisionSchema.allowedRoles.includes('shortcut'));
+  assert.ok(review.agentDecisionSchema.allowedActions.includes('remap-slots'));
+  assert.ok(review.constraints.includes('use-layoutTree-not-debug-flat-preview'));
+  assert.ok(review.constraints.includes('preserve-design-asset-leaves'));
+  assert.deepEqual(review.slotCandidates.header.map((slot) => slot.sourceLayerIds[0]), ['service-title']);
+  assert.deepEqual(review.slotCandidates.icon.map((slot) => slot.sourceLayerIds[0]), ['service-icon']);
+  assert.deepEqual(review.slotCandidates.default.map((slot) => slot.sourceLayerIds[0]), ['service-body']);
+});
+
 test('public docs and types mention composition planner', async () => {
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
   const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');

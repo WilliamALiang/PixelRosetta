@@ -153,6 +153,7 @@ function publicStructuredNode(plan) {
     role: plan.role,
     intent: plan.intent,
     decision: plan.decision,
+    agentReviewRequired: Boolean(plan.agentReviewRequired),
     sourceLayerIds: plan.sourceLayerIds,
     visual: plan.visual,
     slots: plan.slots,
@@ -169,12 +170,150 @@ function structuredSummary(nodes = [], diagnostics = [], entries = []) {
     nodeCount: nodes.length,
     designAssetCount: nodes.filter((node) => node.decision === 'design-asset').length,
     slotCount: nodes.reduce((sum, node) => sum + slotCountForNode(node), 0),
+    agentReviewCount: nodes.filter((node) => node.agentReviewRequired).length,
     entryCount: entries.length,
     boundCount: entries.filter((entry) => entry.status === 'bound').length,
     fallbackCount: entries.filter((entry) => entry.status === 'fallback').length,
     propCount: entries.reduce((sum, entry) => sum + entry.props.length, 0),
     bindingSlotCount: entries.reduce((sum, entry) => sum + entry.slots.length, 0),
     diagnosticCount: diagnostics.length
+  };
+}
+
+function agentGuidance() {
+  return {
+    processingModel: 'rules-first-agent-review',
+    ruleOwned: [
+      'sketch-import',
+      'geometry-and-style-extraction',
+      'resource-binding',
+      'design-asset-preservation',
+      'deterministic-preview-rendering'
+    ],
+    agentOwned: [
+      'container-role-confirmation',
+      'component-candidate-selection',
+      'slot-fit-confirmation',
+      'theme-vs-shared-style-judgment'
+    ],
+    constraints: [
+      'use-layoutTree-not-debug-flat-preview',
+      'preserve-sourceLayerIds',
+      'preserve-design-asset-leaves',
+      'prefer-theme-before-style-overrides'
+    ]
+  };
+}
+
+function confidenceForPlan(plan) {
+  if (plan.decision === 'design-asset') {
+    return 0.98;
+  }
+  if (plan.role === 'text' || plan.role === 'image' || plan.role === 'icon') {
+    return 0.92;
+  }
+  if (plan.role === 'button') {
+    return 0.86;
+  }
+  if (plan.role === 'card' || plan.role === 'panel') {
+    return 0.78;
+  }
+  if (plan.role === 'container' && plan.children.length >= 2) {
+    return 0.62;
+  }
+  return 0.72;
+}
+
+function roleCandidatesForPlan(plan) {
+  if (looksLikeIconTextGroup(plan)) {
+    return ['icon-text', 'shortcut', 'menu-item', 'tabbar-item', 'container', 'card', 'navigation'];
+  }
+  if (plan.role === 'container' && plan.children.length >= 2) {
+    return ['container', 'card', 'list', 'form', 'tabbar', 'navbar'];
+  }
+  if (plan.role === 'card' || plan.role === 'panel') {
+    return [plan.role, 'card', 'container', 'list'];
+  }
+  return [plan.role].filter(Boolean);
+}
+
+function looksLikeIconTextGroup(plan) {
+  const slots = plan.slots ?? {};
+  const hasIcon = (slots.icon?.length ?? 0) > 0;
+  const hasTextLikeSlot = (
+    (slots.header?.length ?? 0) +
+    (slots.default?.length ?? 0) +
+    (slots.footer?.length ?? 0)
+  ) > 0;
+  return plan.role === 'container' && hasIcon && hasTextLikeSlot;
+}
+
+function reasonsForPlan(plan, confidence) {
+  const reasons = [`rule.role.${plan.role}`, `children.${plan.children.length}`];
+  if (slotCountForNode(plan) > 0) {
+    reasons.push('structured-slots.inferred');
+  }
+  if (looksLikeIconTextGroup(plan)) {
+    reasons.push('pattern.icon-text');
+  }
+  if (confidence < 0.8) {
+    reasons.push('agent-review.low-confidence');
+  }
+  return reasons;
+}
+
+function slotCandidatesForPlan(plan) {
+  return Object.fromEntries(Object.entries(plan.slots ?? {})
+    .map(([slot, values]) => [slot, values.map((value) => ({
+      id: value.id,
+      name: value.name,
+      role: value.role,
+      decision: value.decision,
+      sourceLayerIds: value.sourceLayerIds ?? []
+    }))]));
+}
+
+function agentReviewRequired(plan, confidence) {
+  if (plan.decision === 'design-asset') {
+    return false;
+  }
+  return confidence < 0.8 && plan.children.length >= 2 && slotCountForNode(plan) > 0;
+}
+
+function agentReviewItem(plan) {
+  const confidence = confidenceForPlan(plan);
+  return {
+    reviewType: 'structure-semantics',
+    nodeId: plan.id,
+    name: plan.name,
+    sourceLayerIds: plan.sourceLayerIds,
+    ruleDecision: {
+      role: plan.role,
+      intent: plan.intent,
+      decision: plan.decision,
+      confidence,
+      reasons: reasonsForPlan(plan, confidence)
+    },
+    visualEvidence: plan.visual,
+    slotCandidates: slotCandidatesForPlan(plan),
+    agentDecisionSchema: {
+      allowedRoles: roleCandidatesForPlan(plan),
+      allowedActions: [
+        'confirm-rule-decision',
+        'override-role',
+        'select-component',
+        'remap-slots',
+        'keep-dom-fallback'
+      ],
+      prohibitedActions: [
+        'use-debug-flat-preview',
+        'drop-sourceLayerIds',
+        'mutate-target-project',
+        'replace-low-confidence-design-icon'
+      ]
+    },
+    constraints: agentGuidance().constraints,
+    recommendedAction: 'confirm-or-correct-structure-and-slots'
   };
 }
 
@@ -204,14 +343,23 @@ function createStructuredCompositionPlan(spec, options = {}) {
   diagnostics.push(...(bindingReport?.diagnostics ?? []));
   const flatNodes = [];
   const roots = visibleChildren(spec.layoutTree).map((node) => structuredPlanForNode(node, { flatNodes }));
+  for (const node of flatNodes) {
+    const confidence = confidenceForPlan(node);
+    node.agentReviewRequired = agentReviewRequired(node, confidence);
+  }
   const nodes = flatNodes.map(publicStructuredNode);
+  const agentReviewItems = flatNodes
+    .filter((node) => node.agentReviewRequired)
+    .map(agentReviewItem);
 
   return {
     schemaVersion: COMPOSITION_PLAN_SCHEMA_VERSION,
     source: 'layoutTree',
     componentLibraries,
+    agentGuidance: agentGuidance(),
     roots: roots.map(publicStructuredNode),
     nodes,
+    agentReviewItems,
     entries,
     summary: structuredSummary(nodes, diagnostics, entries),
     styleStrategy: createStyleStrategy({

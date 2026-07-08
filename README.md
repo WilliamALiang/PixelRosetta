@@ -732,6 +732,11 @@ by `preview.html`. `createCompositionPlan(pageSpec, options)` marks
 `design-asset` leaves, and assigns conservative `header`, `default`, `footer`,
 and `icon` slots from structured child names and vertical order. Debug flat
 preview artifacts are never accepted as a component composition source.
+The report also includes `agentGuidance` and `agentReviewItems` so coding agents
+can apply a rules-first workflow: PixelRosetta owns deterministic Sketch import,
+geometry, style, resource binding, and asset preservation; the agent reviews
+low-confidence container roles, component candidates, and slot fit without
+flattening the DOM or dropping source traceability.
 
 v12.4 adds a theme-first compiler report for project-aware Vue generation.
 `theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and

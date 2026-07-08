@@ -107,7 +107,8 @@ function inferRole(node) {
   const rounded = node.styles?.radius != null || visualChild?.styles?.radius != null || visualChild?.shape === 'rounded-rect';
   const hasLabel = hasTextDescendant(node);
   const hasBackground = Boolean(firstFill(node) || visualChild);
-  const hasButtonGeometry = (node.geometry?.width ?? 0) > (node.geometry?.height ?? 0) && (node.geometry?.height ?? 0) > 0;
+  const height = node.geometry?.height ?? 0;
+  const hasButtonGeometry = (node.geometry?.width ?? 0) > height && height > 0 && height <= 72;
   if (buttonLikeName || (hasLabel && hasBackground && rounded && hasButtonGeometry)) {
     return 'button';
   }

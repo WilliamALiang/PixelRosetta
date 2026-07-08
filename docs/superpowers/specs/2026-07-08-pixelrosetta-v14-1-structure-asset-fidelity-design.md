@@ -128,6 +128,14 @@ fallback decisions, slot planning, `componentLibraries`, Ant Design Vue, Vant,
 and theme-first style policy must all use the same P0 `layoutTree` and resource
 binding decisions.
 
+P1 is also where rule-based conversion and agent/model judgment meet. The
+deterministic engine owns Sketch import, geometry, style extraction, resource
+binding, design-asset preservation, and preview rendering. It should emit
+`agentGuidance` and `agentReviewItems` for low-confidence structure decisions so
+an agent or model can confirm container roles, component choices, and slot fit
+without inventing geometry, flattening the DOM, or replacing preserved design
+assets.
+
 ### P2: Optional Fidelity Providers
 
 P2 adds or prepares optional provider boundaries for `rbush`, `sharp`,
@@ -315,6 +323,9 @@ v14.1 should produce or update these artifacts:
   provider work needs a larger per-node report.
 - Vue generation reports: must reference the same resource-binding and structure
   decisions used by the preview.
+- `composition-plan-report.json`: deterministic structured nodes, slots,
+  style strategy, and `agentGuidance` / `agentReviewItems` for low-confidence
+  container-role, component, and slot decisions.
 
 ## Resource Binding Model
 
