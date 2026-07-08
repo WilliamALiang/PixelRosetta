@@ -888,8 +888,11 @@ This reads `docs/公司app.sketch` when it exists locally and writes artifacts
 under `/tmp/pixelrosetta-real-sketch-smoke-*`: `page-spec.json`,
 `diagnostics.json`, structured `preview.html`, debug-only
 `debug-flat-preview.html`, `dom-fidelity-report.json`, and
-`resource-bindings-report.json`. When the fixture contains the high-signal
-`首页备份` artboard, the smoke targets it explicitly and fails on unsupported or
+`resource-bindings-report.json`. It also writes
+`composition-plan-report.json` and fails if the plan omits the
+rules-first/agent-review decision boundary, `immutableFacts`, or
+`reviewableDecisions`. When the fixture contains the high-signal `首页备份`
+artboard, the smoke targets it explicitly and fails on unsupported or
 approximate fidelity diagnostics, or on unavailable resource bindings. If the
 file is absent, the command prints a SKIP message. The fixture remains
 untracked unless a human explicitly decides to commit it.

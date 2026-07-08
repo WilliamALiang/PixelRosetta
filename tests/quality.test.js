@@ -918,6 +918,11 @@ test('real Sketch smoke targets the high-fidelity artboard and fails on resource
   assert.match(smoke, /fidelitySummary\.approximateDiagnostics/);
   assert.match(smoke, /resourceBindingsReportPath/);
   assert.match(smoke, /resourceBindingsSummary\.unavailable/);
+  assert.match(smoke, /createCompositionPlan/);
+  assert.match(smoke, /composition-plan-report\.json/);
+  assert.match(smoke, /agentGuidance\?\.decisionBoundary\?\.immutableFacts/);
+  assert.match(smoke, /agentReviewItems\?\.\[0\]\?\.immutableFacts/);
+  assert.match(smoke, /agentReviewItems\?\.\[0\]\?\.reviewableDecisions/);
   assert.match(smoke, /selectedArtboardName/);
 });
 

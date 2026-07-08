@@ -5,6 +5,7 @@ import { access, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { createCompositionPlan } from '../src/codegen/binding/composition-planner.js';
 import { exportPageSpec, inspectDesignFile } from '../src/core/pipeline.js';
 import { writePreviewArtifacts } from '../src/render/preview-artifacts.js';
 
@@ -36,8 +37,12 @@ const spec = await exportPageSpec(sketchPath, {
 });
 const pageSpecPath = join(outDir, 'page-spec.json');
 const diagnosticsPath = join(outDir, 'diagnostics.json');
+const compositionPlanPath = join(outDir, 'composition-plan-report.json');
 const preview = await writePreviewArtifacts(spec, outDir, {
   includeDebugFlatPreview: true
+});
+const compositionPlan = createCompositionPlan(spec, {
+  componentLibraries: ['ant-design-vue', 'vant']
 });
 const html = await readFile(preview.previewPath, 'utf8');
 const debugHtml = await readFile(preview.debugFlatPreviewPath, 'utf8');
@@ -72,16 +77,39 @@ if ((resourceBindingsSummary.unavailable ?? 0) !== 0) {
   throw new Error(`real Sketch smoke found unavailable resource bindings: ${resourceBindingsSummary.unavailable}`);
 }
 
+if (!Array.isArray(compositionPlan.agentGuidance?.decisionBoundary?.immutableFacts)) {
+  throw new Error('real Sketch smoke expected composition plan immutable fact boundary');
+}
+
+if (!Array.isArray(compositionPlan.agentGuidance?.decisionBoundary?.reviewableDecisions)) {
+  throw new Error('real Sketch smoke expected composition plan reviewable decision boundary');
+}
+
+if ((compositionPlan.agentReviewItems?.length ?? 0) === 0) {
+  throw new Error('real Sketch smoke expected at least one agent review item for the selected page');
+}
+
+if (!compositionPlan.agentReviewItems?.[0]?.immutableFacts) {
+  throw new Error('real Sketch smoke expected review items to expose immutable facts');
+}
+
+if (!compositionPlan.agentReviewItems?.[0]?.reviewableDecisions) {
+  throw new Error('real Sketch smoke expected review items to expose reviewable decisions');
+}
+
 await writeJsonArtifact(pageSpecPath, spec);
 await writeJsonArtifact(diagnosticsPath, spec.diagnostics ?? []);
+await writeJsonArtifact(compositionPlanPath, compositionPlan);
 
 console.log(JSON.stringify({
   status: 'pass',
   outDir,
   pageSpecPath,
   diagnosticsPath,
+  compositionPlanPath,
   selectedArtboardName,
   preview,
+  compositionPlanSummary: compositionPlan.summary,
   assetCount: spec.assets.length,
   resourceBindingCount: spec.resourceBindings?.length ?? 0,
   resourceBindingsSummary

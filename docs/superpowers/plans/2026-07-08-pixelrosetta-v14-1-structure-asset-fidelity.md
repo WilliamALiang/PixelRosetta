@@ -1557,6 +1557,10 @@ Observed:
   `agentReviewItems[].reviewableDecisions`, making the rule-owned facts
   (geometry, styles, text, asset bindings, source ids, visibility, paint order)
   distinct from the agent-owned semantic review choices.
+- Real Sketch smoke now writes `composition-plan-report.json` for the selected
+  `首页备份` artboard and fails if the rules-first decision boundary,
+  `immutableFacts`, or `reviewableDecisions` are missing from the generated
+  agent review artifacts.
 - Earlier real-file preview smoke after the image-fill CSS change remained
   diagnostic-clean for `docs/公司app.sketch` / `首页备份`; the file has no
   `background:url(...)` image-fill nodes, so resource counts stayed at
