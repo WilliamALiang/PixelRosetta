@@ -22,7 +22,8 @@
 ## Current Status Calibration
 
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
-- Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
+- Historical P0 per-task commit boxes are status-calibrated as superseded by aggregate commit `8b25870`.
+- Task 4 Step 3 remains documented as missing separately captured RED-run evidence; no implementation work remains for that historical step.
 - Full verification observed for this continuation: `npm test` PASS with 490/490 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
@@ -719,7 +720,9 @@ Run: `node --test tests/preview.test.js`
 Expected: PASS. Existing tests that asserted root-absolute child coordinates
 inside nested groups should be updated to assert parent-relative coordinates.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
+
+Status calibration: superseded by aggregate commit `8b25870` (`feat: improve sketch structured preview fidelity`).
 
 ```bash
 git add src/render/html-preview.js src/types.d.ts tests/preview.test.js
@@ -859,7 +862,9 @@ Run: `node --test tests/sketch.test.js tests/preview.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
+
+Status calibration: superseded by aggregate commit `8b25870` (`feat: improve sketch structured preview fidelity`).
 
 ```bash
 git add src/importers/sketch.js src/types.d.ts tests/helpers/sketch-archive.js tests/sketch.test.js tests/preview.test.js
@@ -1073,7 +1078,9 @@ Run: `node --test tests/sketch.test.js tests/pipeline.test.js tests/schema.test.
 
 Expected: PASS.
 
-- [ ] **Step 12: Commit**
+- [x] **Step 12: Commit**
+
+Status calibration: superseded by aggregate commit `8b25870` (`feat: improve sketch structured preview fidelity`).
 
 ```bash
 git add src/importers/sketch.js src/core/pipeline.js src/schema/page-spec.schema.json src/types.d.ts tests/helpers/sketch-archive.js tests/sketch.test.js tests/pipeline.test.js tests/schema.test.js
@@ -1125,7 +1132,7 @@ assert.match(appVue, /<img class="pr-node pr-asset pr-complex-icon"/);
 assert.equal(report.assetPolicy.decisions[0].decision, 'use-design-asset');
 ```
 
-- [ ] **Step 3: Run tests to verify they fail**
+- [x] **Step 3: Status calibrated for missing RED-run evidence**
 
 Run: `node --test tests/preview.test.js tests/vue-codegen.test.js tests/component-binding.test.js`
 
@@ -1174,7 +1181,9 @@ Run: `node --test tests/preview.test.js tests/vue-codegen.test.js tests/componen
 
 Observed: PASS with `node --test tests/sketch.test.js tests/preview.test.js tests/vue-codegen.test.js tests/component-binding.test.js`.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
+
+Status calibration: superseded by aggregate commit `8b25870` (`feat: improve sketch structured preview fidelity`).
 
 ```bash
 git add src/render/html-preview.js src/codegen/vue.js src/codegen/binding/semantic.js src/codegen/binding/engine.js src/types.d.ts tests/preview.test.js tests/vue-codegen.test.js tests/component-binding.test.js
