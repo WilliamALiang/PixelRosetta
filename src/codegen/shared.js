@@ -53,6 +53,9 @@ export function firstFill(node) {
 }
 
 export function flattenNodes(node) {
+  if (node.asset?.replacement) {
+    return [node];
+  }
   return [node, ...(node.children ?? []).flatMap(flattenNodes)];
 }
 

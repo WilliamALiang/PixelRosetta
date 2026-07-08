@@ -177,10 +177,25 @@
   `fidelitySummary.coverageStatusCounts.asset-exact: 2`, `assetCount: 56`,
   and `resourceBindingsSummary.renderVector: 0`; `npm test` PASS with
   521/521 tests.
+- Latest replacement-asset codegen verification: `node --test
+  tests/codegen-shared.test.js tests/codegen.test.js tests/react-codegen.test.js
+  tests/vue-codegen.test.js tests/dom-fidelity.test.js` PASS with 46/46 tests.
+- Latest page-local image-slice verification: `node --test
+  tests/sketch.test.js tests/preview.test.js tests/vector-rasterization.test.js
+  tests/pipeline.test.js tests/codegen-shared.test.js tests/codegen.test.js
+  tests/react-codegen.test.js tests/vue-codegen.test.js
+  tests/dom-fidelity.test.js` PASS with 156/156 tests. Real preview command
+  `node src/cli.js preview docs/公司app.sketch --profile default
+  --artboard-name 首页备份 --out /tmp/pixelrosetta-image-slice-check-v2`
+  emitted empty diagnostics, `resourceBindingsSummary.renderVector: 0`,
+  `resourceBindingsSummary.unavailable: 0`, no `<svg>` occurrences in
+  `preview.html`, 63 generated PNG files under `assets/generated`, 50 rendered
+  `<img>` nodes, and 10 remaining `pr-shape` DOM nodes for large
+  background/container shapes; `npm test` PASS with 522/522 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
-  `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
-  diagnostics, and produced 29 preview `<img>` nodes with 29
-  `object-fit:cover` and 29 `object-position:center` declarations.
+  `/tmp/pixelrosetta-image-slice-check-v2`, emitted empty diagnostics, and
+  produced image-slice output for safe small page-local vector/shape groups
+  while preserving large containers as structured DOM.
 - Completed and test-backed in this continuation: Task 5 component composition from structured tree.
 - Completed and test-backed in this continuation: Task 7 optional fidelity provider boundary registry.
 - Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
@@ -229,6 +244,18 @@
   treats replacement image assets as rendered leaf nodes, matching preview/code
   generation behavior and preventing hidden vector descendants from being
   counted as visible DOM/SVG coverage.
+- Completed and test-backed in this continuation: shared HTML/React codegen
+  flattening now treats replacement image assets as rendered leaves, preventing
+  hidden vector descendants from being emitted as duplicate DOM/CSS after
+  preview/fidelity has already collapsed them into image assets. Vue codegen
+  already had an equivalent replacement-asset leaf boundary and remains covered
+  by the targeted verification.
+- Completed and test-backed in this continuation: safe small page-local
+  vector/shape groups now self-rasterize into generated PNG image leaves when a
+  rasterizer and asset output directory are available. Generic/default names are
+  still blocked from cross-artboard resource matching by name, and large page
+  containers remain structured DOM instead of being replaced by small generated
+  assets.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned
@@ -2317,28 +2344,40 @@ Observed:
   `resource-bindings-report.json` summary `total: 295`, `useAsset: 203`,
   `generatedAssets: 202`, `unavailable: 92`.
 
-- [x] **Step 7: Preserve generic primitives as DOM/SVG**
+- [x] **Step 7: Preserve generic resource matching boundary while slicing page primitives**
 
-Real-file verification then showed small generic shapes such as `矩形`, `路径`,
-`形状`, and `编组` were still being replaced by generated PNGs. That is lower
-fidelity than browser-native DOM/CSS/SVG for simple shapes, gradients, radii, and
-paths.
+Real-file verification initially showed generic names such as `矩形`, `路径`,
+`形状`, and `编组` could be over-associated through resource matching. The
+correct boundary is not "never image-slice generic primitives"; it is "never use
+generic names to steal a resource artboard image." When a generic page-local
+vector/shape group is small, text-free, and safe for deterministic
+rasterization, it should be sliced from the page node itself into a generated PNG
+image leaf. Large backgrounds, card containers, and unsafe coordinates remain
+structured DOM.
 
-The vector raster fallback eligibility now rejects direct shape/path nodes and
-generic primitive names on both the page node and the resource node. Generated
-PNG fallback remains available for named non-primitive icon/logo resources.
+The vector raster fallback eligibility rejects generic-name cross-artboard
+resource matches while allowing safe page-local vector/shape groups to
+self-rasterize. Generated PNG fallback remains available for named non-primitive
+icon/logo resources and for safe page-local primitives when an output directory
+and rasterizer are available.
 
 Observed:
 
-- `node --test tests/sketch.test.js --test-name-pattern "generic primitive"`:
+- `node --test tests/sketch.test.js --test-name-pattern "generic page vector primitives"`:
   PASS.
-- `node --test tests/vector-rasterization.test.js tests/sketch.test.js tests/cli.test.js tests/mcp.test.js`:
-  PASS with 99/99 tests.
+- `node --test tests/sketch.test.js tests/preview.test.js
+  tests/vector-rasterization.test.js tests/pipeline.test.js
+  tests/codegen-shared.test.js tests/codegen.test.js tests/react-codegen.test.js
+  tests/vue-codegen.test.js tests/dom-fidelity.test.js`:
+  PASS with 156/156 tests.
 - Real-file preview:
-  `node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --debug-flat-preview --out /tmp/pixelrosetta-v14-1-raster-home-primitive-filter`.
-  Result: success with no diagnostics; `genericGeneratedCount: 0`,
-  `largeGeneratedCount: 0`; `resource-bindings-report.json` summary
-  `total: 295`, `useAsset: 52`, `generatedAssets: 51`, `unavailable: 243`.
+  `node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /tmp/pixelrosetta-image-slice-check-v2`.
+  Result: success with no diagnostics; no `<svg>` occurrences in
+  `preview.html`; 63 generated PNG files under `assets/generated`; 50 rendered
+  `<img>` nodes; 10 remaining `pr-shape` nodes are large background/container
+  shapes; `resourceBindingsSummary.renderVector: 0` and
+  `resourceBindingsSummary.unavailable: 0`; `npm test` PASS with 522/522
+  tests.
 
 - [x] **Step 8: Commit**
 

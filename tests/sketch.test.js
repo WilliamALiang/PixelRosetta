@@ -488,10 +488,14 @@ test('exportPageSpec does not replace large page containers with small generated
     }
   });
   const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
+  const logoVector = findLayoutNodeBySourceLayerId(logo, 'page-logo-vector');
 
-  assert.equal(calls.length, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'page-logo-vector');
   assert.deepEqual(spec.resourceBindings, []);
   assert.equal(logo.asset, undefined);
+  assert.equal(logoVector.asset.generated, true);
+  assert.equal(logoVector.asset.replacement, true);
 });
 
 test('exportPageSpec does not reuse cached generated vector assets for large page containers', async () => {
@@ -521,15 +525,21 @@ test('exportPageSpec does not reuse cached generated vector assets for large pag
 
   const smallLogo = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo');
   const largeLogo = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo-large');
+  const largeLogoVector = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo-large-vector');
   const largeBinding = spec.resourceBindings.find((binding) => binding.pageLayerId === 'page-logo-large');
 
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map((call) => call.resourceLayerId), [
+    'resource-logo-vector-only',
+    'page-logo-large-vector'
+  ]);
   assert.equal(smallLogo.asset.generated, true);
   assert.equal(largeBinding, undefined);
   assert.equal(largeLogo.asset, undefined);
+  assert.equal(largeLogoVector.asset.generated, true);
 });
 
-test('exportPageSpec keeps generic primitive vector matches as DOM/SVG instead of generated raster assets', async () => {
+test('exportPageSpec rasterizes generic page vector primitives without generic resource matching', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-vector-raster-generic-primitive-'));
   const sketchPath = join(outDir, 'company.sketch');
   await writeFile(sketchPath, sketchArchiveWithVectorOnlyResource({
@@ -556,9 +566,13 @@ test('exportPageSpec keeps generic primitive vector matches as DOM/SVG instead o
   });
   const primitive = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo');
 
-  assert.equal(calls.length, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].resourceLayerId, 'page-logo');
   assert.deepEqual(spec.resourceBindings, []);
-  assert.equal(primitive.asset, undefined);
+  assert.equal(primitive.asset.generated, true);
+  assert.equal(primitive.asset.replacement, true);
+  assert.equal(primitive.asset.path, 'assets/generated/page-logo.png');
+  assert.deepEqual(await readFile(join(outDir, primitive.asset.path)), SKETCH_BITMAP_PNG);
 });
 
 test('exportPageSpecBatch exports all Sketch page artboards without rendering resource sheets as pages', async () => {

@@ -57,3 +57,30 @@ test('shared codegen helpers flatten nodes and serialize CSS facts', () => {
   assert.match(css, /border-radius: 8px;/);
   assert.match(css, /border: 1px solid #1d4ed8;/);
 });
+
+test('shared codegen flattenNodes treats replacement assets as leaves', () => {
+  const replacementNode = {
+    id: 'layout-vector-icon',
+    sourceLayerIds: ['vector-icon'],
+    geometry: { x: 12, y: 16, width: 32, height: 16 },
+    asset: {
+      id: 'asset-generated-vector-icon',
+      path: 'assets/generated/vector-icon.png',
+      replacement: true,
+      generated: true
+    },
+    children: [
+      {
+        id: 'layout-hidden-vector-path',
+        sourceLayerIds: ['hidden-vector-path'],
+        geometry: { x: 12, y: 16, width: 32, height: 16 },
+        shape: 'path',
+        path: { type: 'path', commands: [] },
+        styles: {},
+        children: []
+      }
+    ]
+  };
+
+  assert.deepEqual(flattenNodes(replacementNode).map(sourceId), ['vector-icon']);
+});

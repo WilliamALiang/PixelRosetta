@@ -26,9 +26,10 @@ agent can implement.
     oval/ellipse shape groups; rounded rectangle radius is preserved from either
     `shapeGroup.fixedRadius` or an inner `rectangle.fixedRadius`.
   - supported `shapeGroup` vector paths preserve simple closed straight paths as
-    polygon clips; page/resource path vectors are emitted as generated PNG image
-    assets when an asset output directory and vector rasterizer are available,
-    with SVG kept only as a no-asset fallback preview path.
+    polygon clips; page/resource path vectors and safe small page-local
+    vector/shape groups are emitted as generated PNG image assets when an asset
+    output directory and vector rasterizer are available, with SVG kept only as a
+    no-asset fallback preview path.
   - supported clipping masks preserve simple ellipse and rounded-rectangle masks
     for direct child content in the static preview.
   - supported artboards preserve explicit Sketch background colors in the static
@@ -253,14 +254,16 @@ inner icon root whose geometry is safe. Unavailable vector-only bindings include
 `rasterFallback` decision explaining whether the provider was unavailable, the
 safety policy rejected the resource, the generation limit was reached, or the
 provider returned no bytes. Generic/default layer names such as `矩形`,
-`路径`, `形状`, `编组`, `Vector`, `rectangle`, `group`, or `path` also remain
-DOM/CSS/SVG so simple browser-renderable facts are not degraded into image
-leaves. Direct page/resource vector primitive matches are rasterized to
-generated PNG image assets when the provider is available rather than being
-redrawn as public SVG output. Standalone page path-vector nodes are also
-deduplicated during rasterization: once a safe parent vector group is replaced
-by an image asset, its descendant paths are not generated as duplicate cut
-assets. Page groups that
+`路径`, `形状`, `编组`, `Vector`, `rectangle`, `group`, or `path` are not used
+for cross-artboard resource matching by name. When such nodes are safe
+page-local vector/shape groups and the provider is available, they are sliced
+from the page node itself into generated PNG image leaves; otherwise they remain
+DOM/CSS/SVG fallback output. Direct page/resource vector primitive matches are
+rasterized to generated PNG image assets when the provider is available rather
+than being redrawn as public SVG output. Standalone page path-vector nodes are
+also deduplicated during rasterization: once a safe parent vector group is
+replaced by an image asset, its descendant paths are not generated as duplicate
+cut assets. Page groups that
 already contain live text or other renderable descendants are recorded as
 `render-structured` bindings, so agents know the DOM subtree is the intended
 fallback instead of a missing cut image. Empty transparent resource matches are
