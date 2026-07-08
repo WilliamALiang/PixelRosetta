@@ -190,6 +190,25 @@ test('createDomFidelityReport records DOM tags, CSS targets, statuses, and unsup
           children: []
         },
         {
+          id: 'visible-boolean-vector',
+          sourceLayerIds: ['visible-boolean-vector'],
+          type: 'shape',
+          shape: 'path',
+          geometry: { x: 220, y: 316, width: 32, height: 32 },
+          path: {
+            type: 'path',
+            booleanOperation: 'union',
+            commands: [
+              { type: 'M', x: 0, y: 0 },
+              { type: 'L', x: 1, y: 0 },
+              { type: 'L', x: 1, y: 1 },
+              { type: 'Z' }
+            ]
+          },
+          styles: { fills: ['#2563eb'] },
+          children: []
+        },
+        {
           id: 'locked-hidden-guide',
           sourceLayerIds: ['locked-hidden-guide'],
           type: 'group',
@@ -260,4 +279,66 @@ test('createDomFidelityReport does not overclaim missing image fill assets', () 
       && diagnostic.reason === 'image-fill-asset-not-found'
       && diagnostic.sourceLayerIds.includes('missing-texture');
   }));
+});
+
+test('createDomFidelityReport ignores vector descendants hidden by replacement image assets', () => {
+  const spec = {
+    assets: [
+      {
+        id: 'asset-generated-icon',
+        path: 'assets/generated/icon.png',
+        generated: true,
+        sourceLayerIds: ['vector-icon']
+      }
+    ],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 120, height: 80 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'vector-icon',
+          sourceLayerIds: ['vector-icon'],
+          type: 'group',
+          geometry: { x: 16, y: 16, width: 32, height: 16 },
+          asset: {
+            id: 'asset-generated-icon',
+            path: 'assets/generated/icon.png',
+            replacement: true,
+            generated: true
+          },
+          children: [
+            {
+              id: 'hidden-vector-path',
+              sourceLayerIds: ['hidden-vector-path'],
+              type: 'shape',
+              shape: 'path',
+              geometry: { x: 16, y: 16, width: 32, height: 16 },
+              path: {
+                type: 'path',
+                closed: false,
+                commands: [
+                  { type: 'M', x: 0, y: 0.5 },
+                  { type: 'L', x: 1, y: 0.5 }
+                ]
+              },
+              styles: {
+                borders: [{ color: '#2563eb', width: 2 }]
+              },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const report = createDomFidelityReport(spec);
+  const byCategory = new Map(report.coverage.map((entry) => [entry.category, entry]));
+
+  assert.equal(byCategory.get('replacement-cut-asset').status, 'asset-exact');
+  assert.equal(byCategory.has('vector-path'), false);
+  assert.equal(byCategory.has('border'), false);
 });

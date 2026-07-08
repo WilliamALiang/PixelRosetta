@@ -169,6 +169,14 @@
   `resourceBindingsSummary.unavailable: 0`, and no `<svg>` occurrences in the
   generated `preview.html`; generated PNG count under `assets/generated` is 46
   after parent/child vector deduplication; `npm test` PASS with 520/520 tests.
+- Latest replacement-asset fidelity verification: `node --test
+  tests/dom-fidelity.test.js tests/preview.test.js tests/pipeline.test.js` PASS
+  with 50/50 tests; `node scripts/smoke-real-sketch.mjs` PASS with
+  `fidelitySummary.totalDiagnostics: 0`,
+  `fidelitySummary.coverageStatusCounts.exact: 17`,
+  `fidelitySummary.coverageStatusCounts.asset-exact: 2`, `assetCount: 56`,
+  and `resourceBindingsSummary.renderVector: 0`; `npm test` PASS with
+  521/521 tests.
 - Latest real Sketch smoke for `docs/公司app.sketch` / `首页备份` wrote
   `/tmp/pixelrosetta-v14-1-object-position-preview`, emitted empty
   diagnostics, and produced 29 preview `<img>` nodes with 29
@@ -217,6 +225,10 @@
   processes the layout tree recursively and stops at the first generated parent
   image asset, preventing duplicate PNG cut assets for descendants hidden by a
   replaced vector group.
+- Completed and test-backed in this continuation: DOM fidelity reporting now
+  treats replacement image assets as rendered leaf nodes, matching preview/code
+  generation behavior and preventing hidden vector descendants from being
+  counted as visible DOM/SVG coverage.
 - Completed and test-backed in this continuation: rules-first agent review
   guidance in `composition-plan-report.json`, including low-confidence
   structure/slot review items and explicit rule-owned versus agent-owned

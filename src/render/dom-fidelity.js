@@ -60,7 +60,9 @@ function walk(node, visit) {
   if (!node) {
     return;
   }
-  visit(node);
+  if (visit(node) === false) {
+    return;
+  }
   for (const child of node.children ?? []) {
     walk(child, visit);
   }
@@ -280,6 +282,7 @@ export function createDomFidelityReport(spec) {
       if (hasDensityMetadata(node, assetsById)) {
         usedCategories.add('bitmap-density');
       }
+      return false;
     }
     if (node.type === 'shape') {
       if (node.shape === 'ellipse') {
