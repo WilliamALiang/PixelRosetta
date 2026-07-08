@@ -3063,6 +3063,96 @@ The no-manifest smoke path kept `fidelitySummary.totalDiagnostics: 0`,
 
 ---
 
+### Task 17 [P2]: Optional Sketchtool Native Export Provider
+
+**Purpose:** Close the fidelity gap observed against Lanhu/Sketch previews by
+letting local agents use Sketch.app's native renderer for matched layer PNGs
+instead of relying only on PixelRosetta's SVG/resvg fallback.
+
+- [x] **Step 1: Add failing CLI/MCP tests**
+
+Coverage:
+
+- CLI `preview --design-export-provider sketchtool --sketchtool-path <path>`
+  calls a `sketchtool export layers`-compatible executable;
+- MCP `render_ui_preview` accepts `designExportProvider: "sketchtool"` and
+  `sketchtoolPath`;
+- generated resource bindings mark native PNGs with
+  `designExportProvider: "sketchtool"`;
+- MCP schemas expose `designExportProvider` and `sketchtoolPath` for export,
+  preview, generate, and convert tools.
+
+- [x] **Step 2: Implement sketchtool provider**
+
+Implementation:
+
+- add `src/core/sketchtool-export.js`;
+- resolve explicit `sketchtoolPath`, `PIXELROSETTA_SKETCHTOOL_PATH`, or common
+  Sketch.app locations;
+- call `sketchtool export layers <design-file> --formats=png --item=<layer-id>`
+  into an isolated export directory;
+- use `--cropped=YES` so exported PNG dimensions align with Page Spec layer
+  geometry rather than including out-of-bounds shadow padding;
+- read the emitted PNG back through the existing `designExportProvider`
+  contract with `intrinsicSize`, `scale`, and `assetPath`;
+- keep manifest-based native exports unchanged.
+
+- [x] **Step 3: Wire CLI/MCP entry points**
+
+Implementation:
+
+- add `src/core/design-export-provider.js` as the shared loader;
+- CLI `export`, `preview`, `generate`, and `convert` accept
+  `--design-export-provider sketchtool` and `--sketchtool-path`;
+- MCP `export_page_spec`, `render_ui_preview`, `generate_ui_code`,
+  `convert_design_to_code`, and `convert_design_to_react` accept
+  `designExportProvider` and `sketchtoolPath`;
+- README documents both manifest and local `sketchtool` usage.
+- structured preview and Vue/codegen replacement images no longer reapply DOM
+  or generated CSS background, border, or shadow over design-exported PNGs.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --check src/core/sketchtool-export.js
+node --check src/core/design-export-provider.js
+node --check src/cli.js
+node --check src/mcp/tools.js
+node --test tests/cli.test.js --test-name-pattern "sketchtool"
+node --test tests/mcp.test.js --test-name-pattern "sketchtool|artboard selection fields"
+node --test tests/preview.test.js --test-name-pattern "replacement asset|does not restyle replacement"
+node --test tests/vue-codegen.test.js --test-name-pattern "replacement design image leaves|replacement assets|preserves replacement"
+```
+
+Observed: PASS with targeted CLI/MCP/preview tests after first observing
+failures where the fake sketchtool executable was not called, MCP schemas did
+not expose the new fields, replacement images were restyled, and sketchtool
+exports used `--cropped=NO`. Local real-file smoke:
+
+```bash
+node src/cli.js preview docs/公司app.sketch --profile default \
+  --artboard-name 首页备份 \
+  --design-export-provider sketchtool \
+  --sketchtool-path /Applications/Sketch.app/Contents/Resources/sketchtool/bin/sketchtool \
+  --out /private/tmp/pixelrosetta-sketchtool-final-real-check-YJspH1
+```
+
+Observed: PASS with `diagnostics: []`, `fidelitySummary.totalDiagnostics: 0`,
+`resourceBindingsReport.summary.nativeExports: 21`,
+`resourceBindingsReport.summary.renderVector: 0`, and
+`resourceBindingsReport.summary.unavailable: 0`. Broader verification:
+`npm test` PASS with 540/540 tests; default no-sketchtool
+`node scripts/smoke-real-sketch.mjs` PASS with
+`resourceBindingsSummary.nativeExports: 0`,
+`resourceBindingsSummary.renderVector: 0`,
+`resourceBindingsSummary.unavailable: 0`,
+`vueGenerationSummary.appAssetImageCount: 47`, and
+`fidelitySummary.totalDiagnostics: 0`; `git diff --check` PASS.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

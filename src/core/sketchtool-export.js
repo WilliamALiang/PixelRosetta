@@ -1,0 +1,130 @@
+import { execFile } from 'node:child_process';
+import { access, mkdir, mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { promisify } from 'node:util';
+
+import { pngIntrinsicSize } from './design-export-manifest.js';
+
+const execFileAsync = promisify(execFile);
+const DEFAULT_SKETCHTOOL_PATHS = [
+  process.env.PIXELROSETTA_SKETCHTOOL_PATH,
+  '/Applications/Sketch.app/Contents/Resources/sketchtool/bin/sketchtool',
+  '/Applications/Sketch.app/Contents/MacOS/sketchtool',
+  'sketchtool'
+].filter(Boolean);
+
+function safeFileSegment(value) {
+  return String(value ?? 'layer')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'layer';
+}
+
+function layerExportItemId(input = {}) {
+  return input.resourceLayerId ?? input.layerId ?? input.pageLayerId ?? input.sourceLayerIds?.[0] ?? null;
+}
+
+async function canExecute(path) {
+  if (path === 'sketchtool') {
+    return true;
+  }
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveSketchtoolPath(explicitPath) {
+  for (const candidate of explicitPath ? [explicitPath] : DEFAULT_SKETCHTOOL_PATHS) {
+    if (await canExecute(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+async function listPngFiles(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...await listPngFiles(path));
+    } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.png')) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
+function pickExportedPng(files, itemId) {
+  if (files.length === 0) {
+    return null;
+  }
+  const expectedName = `${itemId}.png`;
+  return files.find((file) => basename(file) === expectedName) ??
+    files.find((file) => basename(file).startsWith(itemId)) ??
+    files.sort()[0];
+}
+
+export async function loadSketchtoolDesignExportProvider({
+  designFile,
+  sketchtoolPath,
+  exportRootDir,
+  scale = 1,
+  timeoutMs = 30000
+} = {}) {
+  if (!designFile) {
+    return null;
+  }
+  const resolvedSketchtoolPath = await resolveSketchtoolPath(sketchtoolPath);
+  if (!resolvedSketchtoolPath) {
+    throw new Error('Sketchtool design export requested, but sketchtool was not found. Pass --sketchtool-path or set PIXELROSETTA_SKETCHTOOL_PATH.');
+  }
+  const rootDir = exportRootDir ?? await mkdtemp(join(tmpdir(), 'pixelrosetta-sketchtool-export-'));
+  await mkdir(rootDir, { recursive: true });
+
+  return {
+    available: true,
+    packageName: 'sketchtool',
+    sketchtoolPath: resolvedSketchtoolPath,
+    async exportLayer(input = {}) {
+      const itemId = layerExportItemId(input);
+      if (!itemId) {
+        return null;
+      }
+      const layerDir = join(rootDir, safeFileSegment(itemId));
+      await mkdir(layerDir, { recursive: true });
+      await execFileAsync(resolvedSketchtoolPath, [
+        'export',
+        'layers',
+        designFile,
+        '--formats=png',
+        `--item=${itemId}`,
+        `--output=${layerDir}`,
+        '--use-id-for-name=YES',
+        '--overwriting=YES',
+        '--trimmed=NO',
+        '--cropped=YES'
+      ], {
+        timeout: timeoutMs,
+        maxBuffer: 1024 * 1024
+      });
+
+      const assetPath = pickExportedPng(await listPngFiles(layerDir), itemId);
+      if (!assetPath) {
+        return null;
+      }
+      const bytes = await readFile(assetPath);
+      return {
+        bytes,
+        contentType: 'image/png',
+        intrinsicSize: pngIntrinsicSize(bytes),
+        scale,
+        assetPath
+      };
+    }
+  };
+}

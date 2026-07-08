@@ -273,7 +273,12 @@ test('exportPageSpec prefers design export provider for complex page visual grou
       packageName: 'sketch-native-export',
       async exportLayer(input) {
         nativeCalls.push(input);
-        return new Uint8Array(nativeBytes);
+        return {
+          bytes: new Uint8Array(nativeBytes),
+          contentType: 'image/png',
+          intrinsicSize: { width: 89, height: 45 },
+          scale: 1
+        };
       }
     },
     vectorRasterizer: {
@@ -298,6 +303,7 @@ test('exportPageSpec prefers design export provider for complex page visual grou
   assert.equal(nativeNode.asset.path, 'assets/native/complex-visual.png');
   assert.equal(nativeNode.asset.nativeExport, true);
   assert.equal(child.asset, undefined);
+  assert.equal(spec.diagnostics.some((diagnostic) => diagnostic.code === 'designExport.dimensionMismatch'), false);
   assert.deepEqual(await readFile(join(outDir, nativeNode.asset.path)), nativeBytes);
 });
 

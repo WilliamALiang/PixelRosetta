@@ -194,6 +194,49 @@ test('generateVueUi preserves replacement assets as design image leaves', async 
   assert.equal(report.assetPolicy.decisions[0].bitmapProcessing.reason, 'css-object-fit-sufficient');
 });
 
+test('generateVueUi does not restyle replacement design image leaves', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-native-asset-style-'));
+  const spec = {
+    metadata: { page: { width: 120, height: 80 } },
+    assets: [{ id: 'asset-native-card', path: 'assets/native/card.png', type: 'image' }],
+    layoutTree: {
+      id: 'layout-root',
+      type: 'artboard',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 120, height: 80 },
+      children: [
+        {
+          id: 'layout-native-card',
+          type: 'group',
+          name: 'Native Card',
+          sourceLayerIds: ['native-card'],
+          geometry: { x: 8, y: 12, width: 64, height: 32 },
+          styles: {
+            fills: ['#ffffff'],
+            borders: [{ width: 1, color: '#000000', style: 'solid' }]
+          },
+          asset: {
+            id: 'asset-native-card',
+            path: 'assets/native/card.png',
+            replacement: true
+          },
+          children: []
+        }
+      ]
+    },
+    resourceBindings: [],
+    diagnostics: []
+  };
+
+  const result = await generateVueUi(spec, { outDir });
+  const appVue = await readFile(filePath(result, 'App.vue'), 'utf8');
+
+  assert.match(appVue, /<img class="pr-node pr-asset pr-native-card"/);
+  assert.doesNotMatch(appVue, /\.pr-native-card \{[^}]*background:/s);
+  assert.doesNotMatch(appVue, /\.pr-native-card \{[^}]*border:/s);
+});
+
 test('generateVueUi writes responsive layout inference into generation report', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-vue-responsive-report-'));
   const spec = await exportPageSpec(fixturePath.pathname, {

@@ -55,6 +55,8 @@ export {
   DESIGN_EXPORT_MANIFEST_SCHEMA_VERSION,
   loadDesignExportManifestProvider
 } from './design-export-manifest.js';
+export { loadDesignExportProvider } from './design-export-provider.js';
+export { loadSketchtoolDesignExportProvider } from './sketchtool-export.js';
 
 function colorTokenId(value) {
   return `color-${value.replace('#', '').toLowerCase()}`;
@@ -557,7 +559,7 @@ function recordDesignExportDimensionDiagnostic({ diagnostics, result, layer, lay
   const displayedHeight = intrinsicSize.height / scale;
   const widthDelta = Math.abs(displayedWidth - expectedWidth);
   const heightDelta = Math.abs(displayedHeight - expectedHeight);
-  if (widthDelta <= 0.5 && heightDelta <= 0.5) {
+  if (widthDelta <= 1 && heightDelta <= 1) {
     return;
   }
   diagnostics.push({

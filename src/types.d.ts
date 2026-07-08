@@ -510,6 +510,22 @@ export interface DesignExportManifest {
   exports?: DesignExportManifestAsset[];
 }
 
+export interface SketchtoolDesignExportProviderOptions {
+  designFile: string;
+  sketchtoolPath?: string;
+  exportRootDir?: string;
+  scale?: number;
+  timeoutMs?: number;
+}
+
+export interface DesignExportProviderLoaderOptions {
+  designFile?: string;
+  manifestPath?: string;
+  provider?: string;
+  sketchtoolPath?: string;
+  exportRootDir?: string;
+}
+
 export type OptionalFidelityProviderName =
   | 'sketchSchema'
   | 'spatialIndex'
@@ -1565,7 +1581,10 @@ export function parseDesignFile(filePath: string | URL, options?: DesignSelectio
 export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
 export function exportPageSpecBatch(filePath: string | URL, options?: ExportPageSpecOptions): Promise<PageSpecBatch>;
 export const DESIGN_EXPORT_MANIFEST_SCHEMA_VERSION: 'pixelrosetta.design-export-manifest.v1';
+export function pngIntrinsicSize(bytes: Uint8Array): { width: number; height: number } | null;
 export function loadDesignExportManifestProvider(manifestPath?: string | null): Promise<DesignExportProvider | null>;
+export function loadSketchtoolDesignExportProvider(options?: SketchtoolDesignExportProviderOptions): Promise<DesignExportProvider | null>;
+export function loadDesignExportProvider(options?: DesignExportProviderLoaderOptions): Promise<DesignExportProvider | null>;
 export function normalizeResourceName(value: unknown): string;
 export function resourceSizeRatioClose(
   left?: { width?: number; height?: number },

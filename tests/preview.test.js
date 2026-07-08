@@ -253,6 +253,54 @@ test('renderHtmlPreview collapses replacement asset nodes into image leaves', as
   assert.doesNotMatch(html, /data-source="page-logo-vector-oval"/);
 });
 
+test('renderHtmlPreview does not restyle replacement asset images', () => {
+  const html = renderHtmlPreview({
+    metadata: { page: { width: 100, height: 100 } },
+    assets: [{ id: 'asset-native-card', path: 'assets/native/card.png', type: 'image' }],
+    layoutTree: {
+      id: 'root',
+      name: 'Root',
+      type: 'artboard',
+      geometry: { x: 0, y: 0, width: 100, height: 100 },
+      children: [
+        {
+          id: 'native-card',
+          name: 'Native Card',
+          type: 'group',
+          sourceLayerIds: ['native-card'],
+          geometry: { x: 8, y: 12, width: 64, height: 32 },
+          styles: {
+            fills: ['#ffffff'],
+            borders: [{ width: 1, color: '#000000', style: 'solid' }],
+            shadows: [{ x: 0, y: 8, blur: 20, spread: 0, color: '#00000033' }]
+          },
+          asset: {
+            id: 'asset-native-card',
+            path: 'assets/native/card.png',
+            replacement: true
+          },
+          children: [
+            {
+              id: 'hidden-child',
+              name: 'Hidden child',
+              type: 'shape',
+              sourceLayerIds: ['hidden-child'],
+              geometry: { x: 8, y: 12, width: 12, height: 12 },
+              styles: { fills: ['#ff0000'] }
+            }
+          ]
+        }
+      ]
+    }
+  });
+
+  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="native-card"/);
+  assert.doesNotMatch(html, /data-source="native-card"[^>]*background:#ffffff/);
+  assert.doesNotMatch(html, /data-source="native-card"[^>]*border:1px solid #000000/);
+  assert.doesNotMatch(html, /data-source="native-card"[^>]*box-shadow:/);
+  assert.doesNotMatch(html, /data-source="hidden-child"/);
+});
+
 test('renderHtmlPreview clips masked Sketch bitmap groups', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-mask-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');

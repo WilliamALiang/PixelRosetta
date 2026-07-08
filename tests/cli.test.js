@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
+import { writeFakeSketchtool } from './helpers/fake-sketchtool.js';
 import {
   SKETCH_BITMAP_PNG,
   minimalSketchArchive,
@@ -186,6 +187,41 @@ test('preview uses a design export manifest for native resource assets', async (
     diagnostic.actual?.height === 1
   ), true);
   assert.equal(report.summary.nativeExports, 1);
+  assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
+});
+
+test('preview can use sketchtool as the native design export provider', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-sketchtool-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLargeCompositeVectorResource());
+  const { sketchtoolPath, logPath } = await writeFakeSketchtool(sketchDir);
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-sketchtool-preview-'));
+  const result = runCli([
+    'preview',
+    sketchPath,
+    '--artboard-name',
+    'Large Composite',
+    '--design-export-provider',
+    'sketchtool',
+    '--sketchtool-path',
+    sketchtoolPath,
+    '--out',
+    outDir
+  ]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  const spec = JSON.parse(await readFile(output.pageSpecPath, 'utf8'));
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
+  const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+
+  assert.equal(binding.nativeExport, true);
+  assert.equal(binding.designExportProvider, 'sketchtool');
+  assert.deepEqual(loggedArgs[0].slice(0, 3), ['export', 'layers', sketchPath]);
+  assert.ok(loggedArgs[0].includes('--item=resource-product-card'));
+  assert.ok(loggedArgs[0].includes('--formats=png'));
+  assert.ok(loggedArgs[0].includes('--cropped=YES'));
   assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 });
 

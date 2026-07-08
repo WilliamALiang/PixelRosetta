@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { callPixelRosettaTool, pixelRosettaTools } from '../src/mcp/tools.js';
 import { scanVueProject } from '../src/codegen/binding/project-scan.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
+import { writeFakeSketchtool } from './helpers/fake-sketchtool.js';
 import {
   QUALITY_REPAIR_PLAN_SCHEMA_VERSION,
   QUALITY_REPORT_SCHEMA_VERSION
@@ -93,6 +94,9 @@ test('MCP design tools expose Sketch artboard selection fields', () => {
     assert.ok(tool);
     assert.equal(tool.inputSchema.properties.designExportManifest.type, 'string');
     assert.match(tool.inputSchema.properties.designExportManifest.description, /native PNG/i);
+    assert.equal(tool.inputSchema.properties.designExportProvider.type, 'string');
+    assert.match(tool.inputSchema.properties.designExportProvider.description, /sketchtool/i);
+    assert.equal(tool.inputSchema.properties.sketchtoolPath.type, 'string');
   }
   const previewTool = pixelRosettaTools.find((candidate) => candidate.name === 'render_ui_preview');
   assert.equal(previewTool.inputSchema.properties.includeDebugFlatPreview.type, 'boolean');
@@ -246,6 +250,32 @@ test('render_ui_preview uses a design export manifest for native resource assets
     diagnostic.actual?.height === 1
   ), true);
   assert.equal(report.summary.nativeExports, 1);
+  assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
+});
+
+test('render_ui_preview can use sketchtool as the native design export provider', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-sketchtool-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithLargeCompositeVectorResource());
+  const { sketchtoolPath, logPath } = await writeFakeSketchtool(sketchDir);
+
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-sketchtool-preview-'));
+  const result = await callPixelRosettaTool('render_ui_preview', {
+    designFile: sketchPath,
+    artboardName: 'Large Composite',
+    designExportProvider: 'sketchtool',
+    sketchtoolPath,
+    outDir
+  });
+  const spec = JSON.parse(await readFile(result.structuredContent.pageSpecPath, 'utf8'));
+  const binding = spec.resourceBindings.find((candidate) => candidate.pageLayerId === 'page-product-card');
+  const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+
+  assert.equal(binding.nativeExport, true);
+  assert.equal(binding.designExportProvider, 'sketchtool');
+  assert.deepEqual(loggedArgs[0].slice(0, 3), ['export', 'layers', sketchPath]);
+  assert.ok(loggedArgs[0].includes('--item=resource-product-card'));
+  assert.ok(loggedArgs[0].includes('--cropped=YES'));
   assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 });
 

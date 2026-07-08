@@ -141,6 +141,12 @@ function visualStyle(node, parent = null) {
   return styles.filter(Boolean).join('');
 }
 
+function replacementImageStyle(node, parent = null) {
+  const styles = [geometryStyle(node, parent), `opacity:${node.opacity ?? 1};`];
+  styles.push(...transformStyles(node));
+  return styles.filter(Boolean).join('');
+}
+
 function svgShapeStyle(node, parent = null) {
   return [
     geometryStyle(node, parent),
@@ -295,7 +301,10 @@ function renderImageNode(node, assetMap, sourceId, parent = null, extraClass = '
   const asset = assetMap.get(node.asset?.id);
   const src = escapeHtml(asset?.path ?? node.asset?.path ?? '');
   const className = ['pr-node', 'pr-image', extraClass].filter(Boolean).join(' ');
-  return `<img class="${className}" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${visualStyle(node, parent)}object-fit:cover;object-position:center;" />`;
+  const style = node.asset?.replacement
+    ? replacementImageStyle(node, parent)
+    : visualStyle(node, parent);
+  return `<img class="${className}" data-source="${sourceId}" alt="${escapeHtml(node.name)}" src="${src}" style="${style}object-fit:cover;object-position:center;" />`;
 }
 
 function maskChild(node) {

@@ -47,7 +47,7 @@ function findManifestAsset(assets, input) {
     .sort((left, right) => matchScore(right) - matchScore(left))[0] ?? null;
 }
 
-function pngIntrinsicSize(bytes) {
+export function pngIntrinsicSize(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length < 24) {
     return null;
   }

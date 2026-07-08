@@ -1,0 +1,23 @@
+import { loadDesignExportManifestProvider } from './design-export-manifest.js';
+import { loadSketchtoolDesignExportProvider } from './sketchtool-export.js';
+
+function normalizeProviderName(value) {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+export async function loadDesignExportProvider({
+  designFile,
+  manifestPath,
+  provider,
+  sketchtoolPath,
+  exportRootDir
+} = {}) {
+  const providerName = normalizeProviderName(provider);
+  if (providerName === 'sketchtool') {
+    return loadSketchtoolDesignExportProvider({ designFile, sketchtoolPath, exportRootDir });
+  }
+  if (providerName && !['manifest', 'design-export-manifest'].includes(providerName)) {
+    throw new Error(`Unsupported design export provider: ${provider}`);
+  }
+  return loadDesignExportManifestProvider(manifestPath);
+}

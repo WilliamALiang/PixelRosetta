@@ -100,6 +100,22 @@ export function visualDeclarations(node) {
   return declarations;
 }
 
+export function replacementAssetDeclarations(node) {
+  const declarations = [
+    ...geometryDeclarations(node),
+    'object-fit: cover;',
+    'object-position: center;'
+  ];
+  if (typeof node.opacity === 'number') {
+    declarations.push(`opacity: ${node.opacity};`);
+  }
+  if (typeof node.rotation === 'number' && node.rotation !== 0) {
+    declarations.push(`transform: rotate(${node.rotation}deg);`);
+    declarations.push('transform-origin: center center;');
+  }
+  return declarations;
+}
+
 export function textDeclarations(node) {
   const text = node.text ?? {};
   const declarations = [...visualDeclarations(node), 'overflow: hidden;'];
@@ -127,7 +143,9 @@ export function textDeclarations(node) {
 }
 
 export function nodeCss(node) {
-  const declarations = node.text ? textDeclarations(node) : visualDeclarations(node);
+  const declarations = node.asset?.replacement
+    ? replacementAssetDeclarations(node)
+    : node.text ? textDeclarations(node) : visualDeclarations(node);
   return cssBlock(`.${className(node)}`, declarations);
 }
 

@@ -14,7 +14,7 @@ import {
   exportPageSpec,
   exportPageSpecBatch,
   inspectDesignFile,
-  loadDesignExportManifestProvider,
+  loadDesignExportProvider,
   parseDesignFile
 } from '../core/pipeline.js';
 import { applyHtmlRepairPlan } from '../repair/apply-html.js';
@@ -40,6 +40,18 @@ const outDirProperty = {
 const designExportManifestProperty = {
   type: 'string',
   description: 'Optional path to a PixelRosetta design export manifest that maps Sketch layer ids to native PNG assets.'
+};
+
+const designExportProviderProperties = {
+  designExportManifest: designExportManifestProperty,
+  designExportProvider: {
+    type: 'string',
+    description: 'Optional native design export provider. Use sketchtool to export Sketch layers as native PNG assets.'
+  },
+  sketchtoolPath: {
+    type: 'string',
+    description: 'Optional path to Sketch.app sketchtool when designExportProvider is sketchtool.'
+  }
 };
 
 const designSelectionProperties = {
@@ -98,7 +110,7 @@ export const pixelRosettaTools = [
         designFile: designFileProperty,
         outDir: outDirProperty,
         profile: { type: 'string', description: 'Optional project profile name.' },
-        designExportManifest: designExportManifestProperty,
+        ...designExportProviderProperties,
         ...designSelectionProperties
       }
     }
@@ -113,7 +125,7 @@ export const pixelRosettaTools = [
         designFile: designFileProperty,
         outDir: outDirProperty,
         profile: { type: 'string', description: 'Optional project profile name.' },
-        designExportManifest: designExportManifestProperty,
+        ...designExportProviderProperties,
         includeDebugFlatPreview: { type: 'boolean', description: 'When true, also write debug-flat-preview.html as a debug-only flat preview.' },
         ...designSelectionProperties
       }
@@ -178,7 +190,7 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         target: { type: 'string', description: 'Code generation target. Supports html, react, or vue.' },
         profile: { type: 'string', description: 'Optional project profile name.' },
-        designExportManifest: designExportManifestProperty,
+        ...designExportProviderProperties,
         ...designSelectionProperties,
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
@@ -253,7 +265,7 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         target: { type: 'string', description: 'Code generation target: html, react, or vue.' },
         profile: { type: 'string' },
-        designExportManifest: designExportManifestProperty,
+        ...designExportProviderProperties,
         ...designSelectionProperties,
         reactProfile: { type: 'string' },
         vueProfile: { type: 'string' },
@@ -277,7 +289,7 @@ export const pixelRosettaTools = [
         designFile: designFileProperty,
         outDir: outDirProperty,
         profile: { type: 'string' },
-        designExportManifest: designExportManifestProperty,
+        ...designExportProviderProperties,
         ...designSelectionProperties,
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' }
       }
@@ -435,7 +447,13 @@ function designSelectionOptions(args = {}) {
 }
 
 async function designExportOptions(args = {}) {
-  const designExportProvider = await loadDesignExportManifestProvider(args.designExportManifest);
+  const designExportProvider = await loadDesignExportProvider({
+    designFile: args.designFile,
+    manifestPath: args.designExportManifest,
+    provider: args.designExportProvider,
+    sketchtoolPath: args.sketchtoolPath,
+    exportRootDir: args.outDir ? join(args.outDir, '.pixelrosetta-sketchtool-export') : undefined
+  });
   return designExportProvider ? { designExportProvider } : {};
 }
 
