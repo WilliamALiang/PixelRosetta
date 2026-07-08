@@ -236,9 +236,12 @@ matches may be emitted as generated PNG fallback assets under
 node must be small, text-free, and safe for deterministic rasterization. Large
 containers, card backgrounds, and unsafe symbol-instance coordinates remain DOM,
 SVG, or `unavailable` resource-binding diagnostics rather than being silently
-replaced by generated images. Generic primitives such as `矩形`, `路径`,
-`形状`, `Vector`, `rectangle`, or `path` also remain DOM/CSS/SVG so simple
-browser-renderable facts are not degraded into image leaves.
+replaced by generated images. Generic/default layer names such as `矩形`,
+`路径`, `形状`, `编组`, `Vector`, `rectangle`, `group`, or `path` also remain
+DOM/CSS/SVG so simple browser-renderable facts are not degraded into image
+leaves. Text layers and vector-only exact-name matches with mismatched geometry
+are ignored as resource bindings instead of being reported as missing cut
+assets.
 
 For icon mapping, component-library icons are only appropriate when an adapter
 selects them with high confidence. Low-confidence icon bindings carry an

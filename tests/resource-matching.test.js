@@ -42,6 +42,62 @@ test('matchResourceCandidates reports unavailable vector-only resources', () => 
   assert.equal(matches[0].reason, 'matched-resource-slice-without-bitmap-bytes');
 });
 
+test('matchResourceCandidates ignores generic primitive resource names', () => {
+  const matches = matchResourceCandidates([
+    { sourceId: 'page-rect', type: 'shape', name: '矩形', geometry: { width: 40, height: 40 } }
+  ], [{
+    resourceLayerId: 'resource-rect',
+    resourceArtboardId: 'cut-board',
+    name: '矩形',
+    normalizedName: '矩形',
+    geometry: { width: 40, height: 40 }
+  }]);
+
+  assert.deepEqual(matches, []);
+});
+
+test('matchResourceCandidates ignores Sketch default group resource names', () => {
+  const matches = matchResourceCandidates([
+    { sourceId: 'page-group', type: 'group', name: '编组', geometry: { width: 24, height: 12 } }
+  ], [{
+    resourceLayerId: 'resource-group',
+    resourceArtboardId: 'cut-board',
+    name: '编组',
+    normalizedName: '编组',
+    geometry: { width: 24, height: 12 }
+  }]);
+
+  assert.deepEqual(matches, []);
+});
+
+test('matchResourceCandidates ignores page text layers', () => {
+  const matches = matchResourceCandidates([
+    { sourceId: 'page-label', type: 'text', name: '更多', geometry: { width: 24, height: 17 } }
+  ], [{
+    resourceLayerId: 'resource-label',
+    resourceArtboardId: 'cut-board',
+    name: '更多',
+    normalizedName: '更多',
+    geometry: { width: 24, height: 17 }
+  }]);
+
+  assert.deepEqual(matches, []);
+});
+
+test('matchResourceCandidates ignores vector-only exact-name matches when size is not close', () => {
+  const matches = matchResourceCandidates([
+    { sourceId: 'page-logo', name: 'Logo', geometry: { width: 375, height: 812 } }
+  ], [{
+    resourceLayerId: 'resource-logo',
+    resourceArtboardId: 'cut-board',
+    name: 'Logo',
+    normalizedName: 'logo',
+    geometry: { width: 64, height: 64 }
+  }]);
+
+  assert.deepEqual(matches, []);
+});
+
 test('matchResourceCandidates marks rbush provider only when explicitly available', () => {
   const matches = matchResourceCandidates([
     { sourceId: 'page-logo', name: 'Logo', geometry: { width: 57, height: 62 } }

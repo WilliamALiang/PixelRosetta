@@ -27,9 +27,9 @@ This spec is intentionally strict about claims:
   bytes exist, PixelRosetta may use a bounded generated raster fallback only
   when the optional rasterizer is available and the node is small, text-free,
   non-symbol-instance, coordinate-safe, and not a generic primitive such as
-  `矩形`, `路径`, `形状`, `Vector`, `rectangle`, or `path`. Otherwise it must
-  report `unavailable` instead of silently treating SVG reconstruction as
-  equivalent.
+  `矩形`, `路径`, `形状`, `编组`, `Vector`, `rectangle`, `group`, or `path`.
+  Otherwise it must report `unavailable` instead of silently treating SVG
+  reconstruction as equivalent.
 - Vue/component generation must consume the same replacement-asset decisions as
   the preview. A component-library icon may replace a design icon only when its
   confidence is high enough; otherwise the design asset remains the default.
@@ -329,6 +329,14 @@ Each candidate resource binding should include:
 - `decision`: `use-asset`, `render-vector`, `component-library`, or
   `unavailable`.
 - `reason`: short deterministic reason, suitable for agent display.
+
+Resource matching is strict by design. Text layers, frame/slice/image page
+nodes, generic/default Sketch names such as `矩形`, `路径`, `形状`, `编组`,
+`Vector`, `rectangle`, `group`, and `path`, and vector-only exact-name matches
+whose geometry is not close enough are not candidate resource bindings. This
+keeps `resource-bindings-report.json` focused on stable resource relationships
+instead of reporting normal DOM/CSS/SVG-renderable primitives as missing cut
+assets.
 
 ## Dependency Policy
 

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { readNormalizedDesign } from '../importers/normalized.js';
-import { matchResourceCandidates, normalizeResourceName } from '../importers/resource-matching.js';
+import { isGenericResourceName, matchResourceCandidates, normalizeResourceName } from '../importers/resource-matching.js';
 import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
 import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js';
@@ -11,29 +11,6 @@ import { isSafeVectorResourceForRasterization, loadDefaultVectorRasterizer } fro
 
 const DEFAULT_MAX_GENERATED_VECTOR_ASSETS = 64;
 const DEFAULT_MAX_VECTOR_RASTER_DIMENSION = 96;
-const GENERIC_VECTOR_RASTER_NAMES = new Set([
-  'bitmap',
-  'combinedshape',
-  'ellipse',
-  'group',
-  'oval',
-  'path',
-  'polygon',
-  'rect',
-  'rectangle',
-  'shape',
-  'shapegroup',
-  'shapepath',
-  'vector',
-  '编组',
-  '多边形',
-  '矩形',
-  '路径',
-  '椭圆形',
-  '形状',
-  '形状结合',
-  '组合'
-].map(normalizeResourceName));
 
 // v1 EN: Core pipeline exports design facts into Agent Page Spec without generating app code.
 // v1 中文：核心管线负责把设计事实导出为 Agent Page Spec，不直接生成应用代码。
@@ -68,6 +45,7 @@ export {
 } from '../visual/vector-rasterization.js';
 export { planVisualSimilarity } from '../visual/similarity-providers.js';
 export {
+  isGenericResourceName,
   matchResourceCandidates,
   normalizeResourceName,
   resourceSizeRatioClose
@@ -571,7 +549,7 @@ function isDirectVectorPrimitive(node = {}) {
 }
 
 function hasGenericVectorRasterName(node = {}) {
-  return GENERIC_VECTOR_RASTER_NAMES.has(normalizeResourceName(node.name));
+  return isGenericResourceName(node.name);
 }
 
 function vectorMatchWithinRasterBounds(node, match, options = {}) {

@@ -30,6 +30,9 @@
 - Completed and test-backed in this continuation: Task 8 optional spatial resource matching boundary.
 - Completed and test-backed in this continuation: Task 9 optional bitmap processing boundary.
 - Completed and test-backed in this continuation: Task 10 optional vector raster fallback boundary.
+- Completed and test-backed in this continuation: resource-binding noise filter
+  for generic/default Sketch names, text layers, and non-close vector-only
+  exact-name matches.
 - Completed and test-backed in this continuation: Task 11 optional font metrics boundary.
 - Completed and test-backed in this continuation: Task 12 optional visual similarity metrics boundary.
 - Completed in this continuation: Task 13 final documentation sanity check.
@@ -1426,12 +1429,15 @@ Observed:
 - `node --test tests/cli.test.js tests/mcp.test.js tests/mcp-server.test.js`: PASS.
 - `node scripts/smoke-real-sketch.mjs`: PASS locally with
   `assetCount: 6` and `resourceBindingCount: 23`.
-- Latest local real-file smoke on `docs/公司app.sketch`: `resource-bindings-report.json`
-  reports `total: 23`, `useAsset: 0`, `unavailable: 23`,
-  `componentLibraryMatches: 0`. This is an explicit fidelity limitation, not a
-  success claim for cut-asset replacement. The matched resources are currently
-  vector-only without designer-provided bitmap bytes, so later vector
-  rasterization or bitmap extraction work must keep them diagnostic-backed.
+- Latest local real-file preview smoke on `docs/公司app.sketch` for artboard
+  `首页备份` after resource-binding noise filtering:
+  `resource-bindings-report.json` reports `total: 74`, `useAsset: 51`,
+  `generatedAssets: 50`, `unavailable: 23`, and
+  `componentLibraryMatches: 0`. The generated preview contains 24 replacement
+  image leaves from `assets/generated/`, 0 bare generic/default-name generated
+  replacements, and 0 generated replacements larger than 96 px. Remaining
+  `unavailable` bindings are explicit fidelity limitations for same-name,
+  close-size vector-only resources with no designer-provided bitmap bytes.
 
 - [x] **Step 6: Aggregate commit**
 

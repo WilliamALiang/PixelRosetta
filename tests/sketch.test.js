@@ -306,8 +306,7 @@ test('exportPageSpec does not replace large page containers with small generated
   const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
 
   assert.equal(calls.length, 0);
-  assert.equal(spec.resourceBindings[0].decision, 'unavailable');
-  assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.deepEqual(spec.resourceBindings, []);
   assert.equal(logo.asset, undefined);
 });
 
@@ -342,7 +341,7 @@ test('exportPageSpec does not reuse cached generated vector assets for large pag
 
   assert.equal(calls.length, 1);
   assert.equal(smallLogo.asset.generated, true);
-  assert.equal(largeBinding.decision, 'unavailable');
+  assert.equal(largeBinding, undefined);
   assert.equal(largeLogo.asset, undefined);
 });
 
@@ -374,8 +373,7 @@ test('exportPageSpec keeps generic primitive vector matches as DOM/SVG instead o
   const primitive = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo');
 
   assert.equal(calls.length, 0);
-  assert.equal(spec.resourceBindings[0].decision, 'unavailable');
-  assert.equal(spec.resourceBindings[0].reason, 'matched-resource-slice-without-bitmap-bytes');
+  assert.deepEqual(spec.resourceBindings, []);
   assert.equal(primitive.asset, undefined);
 });
 
