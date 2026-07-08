@@ -7,6 +7,82 @@ import {
   createCompositionPlan
 } from '../src/codegen/binding/composition-planner.js';
 
+function structuredCardSpec() {
+  return {
+    layoutTree: {
+      id: 'root',
+      name: 'Root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      children: [
+        {
+          id: 'card',
+          name: 'Card',
+          sourceLayerIds: ['card'],
+          type: 'group',
+          geometry: { x: 24, y: 96, width: 327, height: 240 },
+          styles: { fills: ['#ffffff'], radius: 12 },
+          children: [
+            {
+              id: 'card-header',
+              name: 'Card Header',
+              sourceLayerIds: ['card-header'],
+              type: 'text',
+              geometry: { x: 40, y: 112, width: 200, height: 24 },
+              text: { content: 'Account' },
+              children: []
+            },
+            {
+              id: 'status-icon',
+              name: 'Status Icon',
+              sourceLayerIds: ['status-icon'],
+              type: 'group',
+              geometry: { x: 304, y: 112, width: 24, height: 24 },
+              asset: { id: 'asset-status-icon', path: 'assets/status-icon.png', replacement: true },
+              children: [{
+                id: 'status-vector-child',
+                name: 'Vector',
+                sourceLayerIds: ['status-vector-child'],
+                type: 'shape',
+                geometry: { x: 304, y: 112, width: 24, height: 24 },
+                children: []
+              }]
+            },
+            {
+              id: 'card-body',
+              name: 'Card Body',
+              sourceLayerIds: ['card-body'],
+              type: 'text',
+              geometry: { x: 40, y: 168, width: 240, height: 60 },
+              text: { content: 'Balance details' },
+              children: []
+            },
+            {
+              id: 'primary-button',
+              name: 'Primary Button',
+              sourceLayerIds: ['primary-button'],
+              type: 'group',
+              geometry: { x: 40, y: 284, width: 120, height: 36 },
+              styles: { fills: ['#1677ff'], radius: 18 },
+              children: [{
+                id: 'button-label',
+                name: 'Button Label',
+                sourceLayerIds: ['button-label'],
+                type: 'text',
+                geometry: { x: 72, y: 292, width: 56, height: 20 },
+                text: { content: 'Pay' },
+                children: []
+              }]
+            }
+          ]
+        }
+      ]
+    },
+    assets: [{ id: 'asset-status-icon', path: 'assets/status-icon.png' }]
+  };
+}
+
 test('createCompositionPlan summarizes selected component props and slots', () => {
   const plan = createCompositionPlan({
     bindingReport: {
@@ -62,6 +138,60 @@ test('createCompositionPlan records fallback entries and invalid input diagnosti
   assert.equal(fallback.entries[0].status, 'fallback');
   assert.equal(fallback.summary.fallbackCount, 1);
   assert.equal(invalid.diagnostics[0].code, 'compositionPlan.bindingReportInvalid');
+});
+
+test('createCompositionPlan builds slots and asset leaves from the structured layout tree', () => {
+  const plan = createCompositionPlan(structuredCardSpec(), {
+    componentLibraries: ['ant-design-vue', 'vant']
+  });
+
+  const card = plan.nodes.find((node) => node.name === 'Card');
+  const icon = plan.nodes.find((node) => node.name === 'Status Icon');
+
+  assert.equal(plan.source, 'layoutTree');
+  assert.deepEqual(plan.componentLibraries, ['ant-design-vue', 'vant']);
+  assert.equal(card.slots.header.length, 1);
+  assert.equal(card.slots.default.length, 1);
+  assert.equal(card.slots.footer.length, 1);
+  assert.equal(card.slots.icon.length, 1);
+  assert.equal(icon.decision, 'design-asset');
+  assert.deepEqual(icon.children, []);
+});
+
+test('createCompositionPlan ignores singular componentLibrary and keeps theme decisions first', () => {
+  const plan = createCompositionPlan(structuredCardSpec(), {
+    componentLibraries: ['ant-design-vue', 'vant'],
+    componentLibrary: 'ant-design-vue',
+    themeResults: {
+      'ant-design-vue': {
+        themeDelta: {
+          controlHeight: {
+            target: 28,
+            strategy: 'theme-token',
+            path: 'theme.token.controlHeight'
+          }
+        }
+      }
+    },
+    sharedOverrides: {
+      borderRadius: 10
+    }
+  });
+
+  assert.deepEqual(plan.componentLibraries, ['ant-design-vue', 'vant']);
+  assert.ok(plan.diagnostics.some((diagnostic) => diagnostic.code === 'componentLibrary.singularIgnored'));
+  assert.equal(plan.styleStrategy.themeFirst, true);
+  assert.equal(plan.styleStrategy.decisions[0].strategy, 'theme-token');
+  assert.equal(plan.styleStrategy.decisions[1].strategy, 'shared-override');
+});
+
+test('createCompositionPlan rejects debug flat preview as a composition source', () => {
+  const plan = createCompositionPlan(structuredCardSpec(), {
+    source: 'debug-flat-preview'
+  });
+
+  assert.equal(plan.source, 'layoutTree');
+  assert.ok(plan.diagnostics.some((diagnostic) => diagnostic.code === 'compositionPlan.debugFlatPreviewRejected'));
 });
 
 test('public docs and types mention composition planner', async () => {

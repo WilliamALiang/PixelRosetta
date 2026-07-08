@@ -23,8 +23,9 @@
 
 - Implementation completed and test-backed: Task 0, Task 1, Task 2, Task 3, Task 4, and Task 6.
 - Remaining unchecked boxes inside those P0 tasks are not hidden implementation work: Task 4 Step 3 lacks separately captured red-run evidence, and the per-task commit steps are being superseded by a single aggregate commit for this continuation.
-- Full verification observed for this continuation: `npm test` PASS with 464/464 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
-- Not completed: Task 5 component composition from structured tree and P2 optional provider boundaries.
+- Full verification observed for this continuation: `npm test` PASS with 468/468 tests, `git diff --check` PASS, and `node scripts/smoke-real-sketch.mjs` PASS locally.
+- Completed and test-backed in this continuation: Task 5 component composition from structured tree.
+- Not completed: P2 optional provider boundaries.
 - Important correction: optional open-source libraries are provider tracks, not active accuracy improvements until their task-specific tests and fallback reports exist.
 - Important correction: fidelity reports must describe observed Page Spec facts and renderer decisions. They must not be used as blanket production-readiness claims when a category is approximate, unsupported, or absent from the current artifact.
 - Important correction: DOM fidelity statuses must be evidence-based. A category such as image fill, multiple fill, or gradient must not be reported as `exact` unless the current renderer and asset set can actually support the observed input form.
@@ -1194,7 +1195,7 @@ git commit -m "feat: prefer design assets over unsafe vector reconstruction"
 - Produces: style decisions that keep theme tokens and safe props ahead of shared or component overrides.
 - Produces: no component plan derived from `debug-flat-preview.html`.
 
-- [ ] **Step 1: Write the failing structured composition test**
+- [x] **Step 1: Write the failing structured composition test**
 
 Add a Page Spec with:
 
@@ -1215,7 +1216,7 @@ assert.equal(plan.nodes.find((node) => node.name === 'Card').slots.default.lengt
 assert.equal(plan.nodes.find((node) => node.name === 'Status Icon').decision, 'design-asset');
 ```
 
-- [ ] **Step 2: Write the failing multi-library and theme-first regression test**
+- [x] **Step 2: Write the failing multi-library and theme-first regression test**
 
 Add a test that rejects singular component-library metadata and keeps theme
 coverage ahead of shared overrides:
@@ -1239,7 +1240,7 @@ assert.equal(plan.styleStrategy.themeFirst, true);
 assert.equal(plan.styleStrategy.decisions[0].strategy, 'theme-token');
 ```
 
-- [ ] **Step 3: Run tests to verify failure**
+- [x] **Step 3: Run tests to verify failure**
 
 Run: `node --test tests/composition-planner.test.js tests/component-binding.test.js`
 
@@ -1247,7 +1248,7 @@ Expected: FAIL if slot planning still assumes flattened candidates or decomposes
 replacement assets, or if composition planning regresses to singular
 `componentLibrary`/override-first behavior.
 
-- [ ] **Step 4: Add explicit source metadata**
+- [x] **Step 4: Add explicit source metadata**
 
 In `composition-planner.js`, set:
 
@@ -1258,7 +1259,7 @@ source: 'layoutTree'
 Reject any option that tries to build component plans from debug flat preview
 artifacts.
 
-- [ ] **Step 5: Preserve replacement assets as semantic leaves**
+- [x] **Step 5: Preserve replacement assets as semantic leaves**
 
 In `semantic.js`, when `node.asset?.replacement === true`, produce a semantic
 node with:
@@ -1273,7 +1274,7 @@ node with:
 
 Do not walk into its vector children for component-library binding.
 
-- [ ] **Step 6: Keep plural component libraries and theme-first styling**
+- [x] **Step 6: Keep plural component libraries and theme-first styling**
 
 Normalize composition options with these rules:
 
@@ -1287,7 +1288,7 @@ Normalize composition options with these rules:
 - component-level overrides are allowed only when adapter metadata explicitly
   allows them for that component and property.
 
-- [ ] **Step 7: Improve slot hints from structured group names**
+- [x] **Step 7: Improve slot hints from structured group names**
 
 In `slots.js`, use child names and vertical order to assign:
 
@@ -1296,13 +1297,17 @@ In `slots.js`, use child names and vertical order to assign:
 - `default` for remaining content children;
 - `icon` for a replacement asset or icon-like child inside button/list items.
 
-- [ ] **Step 8: Run focused tests**
+- [x] **Step 8: Run focused tests**
 
 Run: `node --test tests/composition-planner.test.js tests/component-binding.test.js tests/adapter-sdk-v3.test.js tests/vue-codegen.test.js`
 
 Expected: PASS.
 
-- [ ] **Step 9: Commit**
+Observed:
+
+- `node --test tests/composition-planner.test.js tests/component-binding.test.js tests/adapter-sdk-v3.test.js tests/vue-codegen.test.js`: PASS with 72/72 tests.
+
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/codegen/binding/composition-planner.js src/codegen/binding/slots.js src/codegen/binding/semantic.js src/codegen/vue.js tests/composition-planner.test.js tests/component-binding.test.js tests/vue-codegen.test.js

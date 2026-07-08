@@ -498,7 +498,11 @@ export async function generateVueUi(spec, {
     ? buildStyleStrategyReport({ bindingReport, themeResults: themeReport.themeResults })
     : null;
   const compositionPlan = profile === 'component' && bindingReport
-    ? createCompositionPlan({ bindingReport })
+    ? createCompositionPlan(spec, {
+      bindingReport,
+      componentLibraries: normalizedConfig.componentLibraries,
+      themeResults: themeReport.themeResults
+    })
     : null;
   const themePatchPlan = projectContext
     ? createThemePatchPlan({ themeResults: themeReport.themeResults, projectContext })

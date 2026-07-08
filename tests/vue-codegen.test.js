@@ -298,6 +298,8 @@ test('generateVueUi component profile writes binding and theme reports', async (
   assert.ok(styleStrategy.entries.length > 0);
   assert.equal(typeof styleStrategy.summary.totalEntries, 'number');
   assert.equal(compositionPlan.schemaVersion, 'pixelrosetta.composition-plan.v1');
+  assert.equal(compositionPlan.source, 'layoutTree');
+  assert.ok(compositionPlan.nodes.some((node) => node.sourceLayerIds.includes('primary-button')));
   assert.ok(compositionPlan.entries.some((entry) => entry.selected?.component === 'AButton'));
 });
 

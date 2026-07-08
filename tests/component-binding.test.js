@@ -553,6 +553,45 @@ test('binding engine prefers replacement design assets over sub-threshold librar
   assert.ok(decision.binding.reasons.includes('icon.design-asset-confidence-threshold'));
 });
 
+test('semanticTreeFromPageSpec preserves replacement assets as design-asset leaves', () => {
+  const spec = {
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 320, height: 480 },
+      children: [{
+        id: 'status-icon',
+        name: 'Status Icon',
+        sourceLayerIds: ['status-icon'],
+        type: 'group',
+        geometry: { x: 24, y: 24, width: 24, height: 24 },
+        asset: {
+          id: 'asset-status-icon',
+          path: 'assets/status-icon.png',
+          replacement: true
+        },
+        children: [{
+          id: 'status-vector-child',
+          name: 'Vector',
+          sourceLayerIds: ['status-vector-child'],
+          type: 'shape',
+          geometry: { x: 24, y: 24, width: 24, height: 24 },
+          children: []
+        }]
+      }]
+    }
+  };
+
+  const nodes = semanticTreeFromPageSpec(spec, { filterNoise: true });
+
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0].role, 'image');
+  assert.equal(nodes[0].decision, 'design-asset');
+  assert.deepEqual(nodes[0].children, []);
+  assert.equal(nodes[0].layoutNode.children.length, 1);
+});
+
 test('style policy prefers theme and safe props before blocked overrides', () => {
   const button = antDesignVueAdapter.components.find((component) => component.name === 'AButton');
   const result = resolveStyleForComponent({

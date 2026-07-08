@@ -1444,6 +1444,15 @@ export function createAdapterAuthoringKit(options?: {
   components?: Array<Record<string, unknown>> | null;
   requiredRoles?: string[];
 }): Record<string, unknown>;
+export function createCompositionPlan(pageSpec: AgentPageSpec, options?: {
+  bindingReport?: Record<string, unknown>;
+  componentLibraries?: Array<string | ComponentLibraryRegistration>;
+  componentLibrary?: string;
+  themeResults?: Record<string, unknown>;
+  sharedOverrides?: Record<string, unknown>;
+  source?: string;
+  debugFlatPreviewPath?: string;
+}): Record<string, unknown>;
 export function createCompositionPlan(options?: {
   bindingReport?: Record<string, unknown>;
 }): Record<string, unknown>;

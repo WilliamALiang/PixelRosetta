@@ -1,5 +1,8 @@
 export const COMPOSITION_PLAN_SCHEMA_VERSION = 'pixelrosetta.composition-plan.v1';
 
+import { semanticNodeFromLayoutNode } from './semantic.js';
+import { assignStructuredSlots } from './slots.js';
+
 function diagnostic(code, severity, message, details = {}) {
   return { code, severity, message, ...details };
 }
@@ -56,7 +59,171 @@ function planEntry(decision = {}) {
   };
 }
 
-export function createCompositionPlan({ bindingReport } = {}) {
+function normalizeComponentLibraries(componentLibraries = []) {
+  const ids = componentLibraries.map((library) => (
+    typeof library === 'string' ? library : library?.id
+  )).filter(Boolean);
+  return [...new Set(ids)];
+}
+
+function emptyStructuredSlots() {
+  return {
+    header: [],
+    default: [],
+    footer: [],
+    icon: []
+  };
+}
+
+function summarizeStyleDecisions(decisions = []) {
+  return {
+    themeTokenCount: decisions.filter((decision) => decision.strategy === 'theme-token').length,
+    cssVarCount: decisions.filter((decision) => decision.strategy === 'css-var').length,
+    sharedOverrideCount: decisions.filter((decision) => decision.strategy === 'shared-override').length,
+    componentOverrideCount: decisions.filter((decision) => decision.strategy === 'component-override').length,
+    manualReviewCount: decisions.filter((decision) => decision.strategy === 'manual-review').length
+  };
+}
+
+function createStyleStrategy({ componentLibraries, themeResults = {}, sharedOverrides = {} }) {
+  const themeDecisions = componentLibraries.flatMap((library) => (
+    Object.entries(themeResults[library]?.themeDelta ?? {})
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([property, delta]) => ({
+        library,
+        property,
+        strategy: delta.strategy === 'css-var' ? 'css-var' : 'theme-token',
+        current: delta.current,
+        target: delta.target,
+        path: delta.path ?? delta.variable ?? null,
+        reasons: ['theme-first', delta.strategy === 'css-var' ? 'css-var' : 'theme-token']
+      }))
+  ));
+  const sharedOverrideDecisions = Object.entries(sharedOverrides)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([property, value]) => ({
+      property,
+      strategy: 'shared-override',
+      target: value,
+      reasons: ['theme-unavailable', 'shared-override']
+    }));
+  const decisions = [...themeDecisions, ...sharedOverrideDecisions];
+
+  return {
+    themeFirst: true,
+    decisions,
+    summary: summarizeStyleDecisions(decisions)
+  };
+}
+
+function nodeSourceLayerIds(node = {}) {
+  return node.sourceLayerIds ?? [node.id].filter(Boolean);
+}
+
+function visibleChildren(node = {}) {
+  return (node.children ?? []).filter((child) => child.visible !== false);
+}
+
+function structuredPlanForNode(node, { flatNodes }) {
+  const semanticNode = semanticNodeFromLayoutNode(node);
+  const replacementAsset = node.asset?.replacement === true;
+  const childPlans = replacementAsset
+    ? []
+    : visibleChildren(node).map((child) => structuredPlanForNode(child, { flatNodes }));
+  const plan = {
+    id: node.id ?? semanticNode.id,
+    name: node.name ?? node.id ?? semanticNode.id,
+    role: semanticNode.role,
+    intent: semanticNode.intent,
+    decision: replacementAsset ? 'design-asset' : 'compose',
+    sourceLayerIds: nodeSourceLayerIds(node),
+    visual: semanticNode.visual,
+    slots: replacementAsset ? emptyStructuredSlots() : assignStructuredSlots({ node, childPlans }),
+    children: childPlans,
+    layoutNode: node
+  };
+  flatNodes.push(plan);
+  return plan;
+}
+
+function publicStructuredNode(plan) {
+  return {
+    id: plan.id,
+    name: plan.name,
+    role: plan.role,
+    intent: plan.intent,
+    decision: plan.decision,
+    sourceLayerIds: plan.sourceLayerIds,
+    visual: plan.visual,
+    slots: plan.slots,
+    children: plan.children.map(publicStructuredNode)
+  };
+}
+
+function slotCountForNode(node) {
+  return Object.values(node.slots ?? {}).reduce((sum, values) => sum + values.length, 0);
+}
+
+function structuredSummary(nodes = [], diagnostics = [], entries = []) {
+  return {
+    nodeCount: nodes.length,
+    designAssetCount: nodes.filter((node) => node.decision === 'design-asset').length,
+    slotCount: nodes.reduce((sum, node) => sum + slotCountForNode(node), 0),
+    entryCount: entries.length,
+    boundCount: entries.filter((entry) => entry.status === 'bound').length,
+    fallbackCount: entries.filter((entry) => entry.status === 'fallback').length,
+    propCount: entries.reduce((sum, entry) => sum + entry.props.length, 0),
+    bindingSlotCount: entries.reduce((sum, entry) => sum + entry.slots.length, 0),
+    diagnosticCount: diagnostics.length
+  };
+}
+
+function createStructuredCompositionPlan(spec, options = {}) {
+  const diagnostics = [];
+  if (options.componentLibrary) {
+    diagnostics.push(diagnostic(
+      'componentLibrary.singularIgnored',
+      'warning',
+      'Use componentLibraries for composition planning; singular componentLibrary is ignored.',
+      { ignored: options.componentLibrary }
+    ));
+  }
+  if (options.source === 'debug-flat-preview' || options.debugFlatPreviewPath) {
+    diagnostics.push(diagnostic(
+      'compositionPlan.debugFlatPreviewRejected',
+      'warning',
+      'Composition planning uses the structured layoutTree and ignores debug flat preview artifacts.'
+    ));
+  }
+
+  const componentLibraries = normalizeComponentLibraries(options.componentLibraries ?? []);
+  const bindingReport = options.bindingReport ?? null;
+  const entries = Array.isArray(bindingReport?.decisions)
+    ? bindingReport.decisions.map(planEntry)
+    : [];
+  diagnostics.push(...(bindingReport?.diagnostics ?? []));
+  const flatNodes = [];
+  const roots = visibleChildren(spec.layoutTree).map((node) => structuredPlanForNode(node, { flatNodes }));
+  const nodes = flatNodes.map(publicStructuredNode);
+
+  return {
+    schemaVersion: COMPOSITION_PLAN_SCHEMA_VERSION,
+    source: 'layoutTree',
+    componentLibraries,
+    roots: roots.map(publicStructuredNode),
+    nodes,
+    entries,
+    summary: structuredSummary(nodes, diagnostics, entries),
+    styleStrategy: createStyleStrategy({
+      componentLibraries,
+      themeResults: options.themeResults ?? {},
+      sharedOverrides: options.sharedOverrides ?? {}
+    }),
+    diagnostics
+  };
+}
+
+function createBindingReportCompositionPlan({ bindingReport } = {}) {
   if (!bindingReport || !Array.isArray(bindingReport.decisions)) {
     return {
       schemaVersion: COMPOSITION_PLAN_SCHEMA_VERSION,
@@ -91,4 +258,11 @@ export function createCompositionPlan({ bindingReport } = {}) {
     entries,
     diagnostics
   };
+}
+
+export function createCompositionPlan(input = {}, options = {}) {
+  if (input?.layoutTree) {
+    return createStructuredCompositionPlan(input, options);
+  }
+  return createBindingReportCompositionPlan(input);
 }

@@ -712,6 +712,14 @@ report uses schema `pixelrosetta.composition-plan.v1` and summarizes selected
 components, props, attrs, named slots, fallback entries, candidate counts, and
 reasons without changing generated Vue output.
 
+v14.1 makes composition planning consume the same structured `layoutTree` used
+by `preview.html`. `createCompositionPlan(pageSpec, options)` marks
+`source: "layoutTree"`, keeps plural `componentLibraries`, ignores singular
+`componentLibrary` with a diagnostic, preserves replacement assets as
+`design-asset` leaves, and assigns conservative `header`, `default`, `footer`,
+and `icon` slots from structured child names and vertical order. Debug flat
+preview artifacts are never accepted as a component composition source.
+
 v12.4 adds a theme-first compiler report for project-aware Vue generation.
 `theme-compiler-report.json` uses schema `pixelrosetta.theme-compiler.v1` and
 orders styling decisions as `project-theme`, `official-theme`,

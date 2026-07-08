@@ -185,6 +185,12 @@ export function semanticNodeFromLayoutNode(node) {
     sourceLayerIds: node.sourceLayerIds ?? [],
     layoutNode: node
   };
+  if (node.asset?.replacement) {
+    semanticNode.role = 'image';
+    semanticNode.intent = 'design-asset';
+    semanticNode.decision = 'design-asset';
+    semanticNode.children = [];
+  }
   const regions = inferRegions(node, role);
   return regions.length ? { ...semanticNode, regions } : semanticNode;
 }
