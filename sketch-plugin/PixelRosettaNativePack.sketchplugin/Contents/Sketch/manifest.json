@@ -1,0 +1,23 @@
+{
+  "name": "PixelRosetta Native Pack",
+  "description": "Export a portable PixelRosetta native pack for agents that do not have Sketch.app.",
+  "author": "PixelRosetta",
+  "identifier": "com.pixelrosetta.native-pack",
+  "version": "1.0.0",
+  "compatibleVersion": 3,
+  "bundleVersion": 1,
+  "commands": [
+    {
+      "name": "Export Native Pack",
+      "identifier": "com.pixelrosetta.native-pack.export",
+      "script": "export-native-pack.js",
+      "handler": "onRun"
+    }
+  ],
+  "menu": {
+    "title": "PixelRosetta",
+    "items": [
+      "com.pixelrosetta.native-pack.export"
+    ]
+  }
+}

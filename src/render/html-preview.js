@@ -347,34 +347,14 @@ function flattenNodes(node, nodes = [], inheritedOpacity = 1, state = { order: 0
   return nodes;
 }
 
-function relativeNode(node, origin) {
+function maskedContentRoot(node, mask) {
   return {
     ...node,
-    geometry: {
-      x: node.geometry.x - origin.x,
-      y: node.geometry.y - origin.y,
-      width: node.geometry.width,
-      height: node.geometry.height
-    }
-  };
-}
-
-function relativeTree(node, origin) {
-  return {
-    ...relativeNode(node, origin),
-    children: (node.children ?? []).map((child) => relativeTree(child, origin))
-  };
-}
-
-function maskedContentNodes(node, mask) {
-  const contentRoot = {
-    ...node,
+    id: `${node.id}:mask-content-root`,
     opacity: 1,
-    children: (node.children ?? [])
-      .filter((child) => child.visible !== false && child.mask !== true)
-      .map((child) => relativeTree(child, mask.geometry))
+    geometry: mask.geometry,
+    children: (node.children ?? []).filter((child) => child.mask !== true)
   };
-  return flattenNodes(contentRoot).sort((left, right) => (left.paintOrder ?? 0) - (right.paintOrder ?? 0));
 }
 
 function maskRadiusStyle(mask) {
@@ -404,9 +384,7 @@ function renderMaskedGroup(node, assetMap, sourceId, parent = null) {
     return '';
   }
 
-  const content = maskedContentNodes(node, mask)
-    .map((child) => renderFlatNode(child, assetMap))
-    .join('\n');
+  const content = renderTreeChildren(maskedContentRoot(node, mask), assetMap);
 
   return `<div class="pr-node pr-mask-group" data-source="${sourceId}" style="${maskedGroupStyle(node, mask, parent)}">${content}</div>`;
 }

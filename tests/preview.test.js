@@ -472,7 +472,7 @@ test('renderHtmlPreview renders nested descendants inside masked Sketch groups',
               id: 'masked-shell-content',
               sourceLayerIds: ['masked-shell-content'],
               type: 'group',
-              geometry: { x: 0, y: 0, width: 375, height: 812 },
+              geometry: { x: 20, y: 300, width: 335, height: 240 },
               styles: {},
               children: [
                 {
@@ -496,8 +496,13 @@ test('renderHtmlPreview renders nested descendants inside masked Sketch groups',
   const html = renderHtmlPreview(spec);
 
   assert.match(html, /class="pr-node pr-mask-group" data-source="masked-shell"/);
-  assert.match(html, /data-source="masked-title"[^>]*left:40px;top:397px;width:252px;height:84px/);
+  assert.match(html, /data-source="masked-shell-content"[^>]*left:20px;top:300px;width:335px;height:240px/);
+  assert.match(html, /data-source="masked-title"[^>]*left:20px;top:97px;width:252px;height:84px/);
   assert.match(html, />连接人与人之间的世界<\/div>/);
+  const contentIndex = html.indexOf('data-source="masked-shell-content"');
+  const contentCloseIndex = html.indexOf('</div>', contentIndex);
+  const titleIndex = html.indexOf('data-source="masked-title"');
+  assert.equal(contentIndex < titleIndex && titleIndex < contentCloseIndex, true);
 });
 
 test('renderHtmlPreview renders expanded Sketch symbol instances', async () => {

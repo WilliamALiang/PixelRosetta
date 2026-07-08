@@ -185,6 +185,36 @@ pixelrosetta preview docs/company.sketch \
   --out /tmp/pixelrosetta-preview
 ```
 
+For designers who prefer a Sketch menu action, install the local Sketch plugin
+wrapper:
+
+```bash
+npm run install:sketch-plugin
+```
+
+Then use `Plugins -> PixelRosetta -> Export Native Pack` in Sketch. The local
+installer writes the current Node executable and this repository's
+`src/cli.js` path into the plugin resources, so the Sketch command can call the
+same `native-pack` pipeline without asking designers to assemble CLI flags. This
+is the local-test form; a packaged release can later bundle the PixelRosetta CLI
+inside the plugin.
+
+To generate a Sketch-recognized `.sketchplugin` bundle instead of installing it
+immediately, run:
+
+```bash
+npm run package:sketch-plugin
+```
+
+This writes `dist/PixelRosettaNativePack.sketchplugin`, a directory bundle that
+Sketch can install. By default it embeds this machine's repo-local Node/CLI
+paths for temporary testing. For a package that falls back to `pixelrosetta`
+from `PATH` on the target machine, run:
+
+```bash
+npm run package:sketch-plugin -- --portable
+```
+
 For non-default flows, `designExportProvider: "auto"` keeps the same behavior:
 it first uses an explicit manifest when supplied; otherwise it enables
 `sketchtool` only when a safe local path is available. To make missing
@@ -356,8 +386,11 @@ is a supported binary `.sketch` archive, extractable bitmap images are written
 to `assets/` and referenced from the preview. Hidden layer and group visibility
 is honored, replacement cut assets collapse vector children into image leaves
 with `object-fit:cover` and `object-position:center`, parent-relative geometry
-is preserved for nested DOM, and Sketch tree paint order is preserved. Shape
-image fills render with `background-size:cover`,
+is preserved for nested DOM, clipping masks remain overflow-hidden containers
+without flattening their visible descendants, and Sketch tree paint order is
+preserved. The preview keeps `position:absolute` as parent-relative design
+coordinates for visual evidence; it is not the final flex/grid/component
+layout. Shape image fills render with `background-size:cover`,
 `background-position:center`, and `background-repeat:no-repeat` so imported
 texture/photo fills do not fall back to the browser's default tiling behavior.
 

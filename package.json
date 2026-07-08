@@ -28,7 +28,9 @@
     "test:evaluation": "node --test tests/evaluation.test.js",
     "golden:update": "node scripts/update-goldens.mjs --manifest fixtures/evaluation/manifest.json --out fixtures/evaluation/goldens",
     "smoke:agent": "node scripts/smoke-agent.mjs",
-    "smoke:real-sketch": "node scripts/smoke-real-sketch.mjs"
+    "smoke:real-sketch": "node scripts/smoke-real-sketch.mjs",
+    "install:sketch-plugin": "node scripts/install-sketch-plugin.mjs",
+    "package:sketch-plugin": "node scripts/package-sketch-plugin.mjs"
   },
   "engines": {
     "node": ">=22"

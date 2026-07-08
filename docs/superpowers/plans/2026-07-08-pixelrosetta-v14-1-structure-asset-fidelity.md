@@ -605,6 +605,27 @@
   docs/公司app.sketch --profile default --artboard-name 首页备份 --out
   /private/tmp/pixelrosetta-native-pack-command-check` also returned
   `designExportManifestPath` and `referenceArtboardPath`.
+- Latest local Sketch plugin wrapper verification: `node --test
+  tests/sketch-plugin.test.js` PASS with 6/6 tests, and `node --check` PASS
+  for `scripts/install-sketch-plugin.mjs`,
+  `scripts/package-sketch-plugin.mjs`, and
+  `sketch-plugin/PixelRosettaNativePack.sketchplugin/Contents/Sketch/export-native-pack.js`.
+  The wrapper installs a Sketch menu command that delegates to the existing
+  `native-pack` pipeline using repo-local Node/CLI paths for local testing, and
+  the packager emits a Sketch-recognized
+  `PixelRosettaNativePack.sketchplugin` bundle for either local repo-bound
+  testing or portable PATH-based CLI usage.
+- Latest structured-mask preview verification: `node --test
+  tests/preview.test.js --test-name-pattern "nested descendants inside masked"`
+  first failed because `renderMaskedGroup()` flattened mask contents into empty
+  container siblings, then passed after mask containers delegated visible
+  descendants back through the structured tree renderer. Real preview command
+  `node src/cli.js preview docs/公司app.sketch --profile default
+  --artboard-name 首页备份 --out
+  /private/tmp/pixelrosetta-structure-check-after-mask-fix` returned
+  `previewMode: "structured"`, kept `fidelitySummary.totalDiagnostics: 0`, and
+  produced nested mask content where child nodes are contained under their
+  original group instead of being flattened as mask siblings.
 
 ---
 
@@ -3737,6 +3758,70 @@ usable without invoking `sketchtool`. Real `native-pack` also produced
 `designExportManifestPath` and `referenceArtboardPath`; its diagnostics retained
 the known five `designExport.emptyRaster` warnings for transparent native layer
 exports that are rejected before replacement.
+
+---
+
+### Task 27 [P1]: Local Sketch Plugin Wrapper For Native Pack Export
+
+**Purpose:** Reduce setup friction on Sketch-equipped machines by giving
+designers a Sketch menu command instead of requiring them to assemble CLI flags.
+This task intentionally implements the local-test form first: the installer
+copies a `.sketchplugin` bundle into Sketch's plugin directory and writes the
+current Node executable plus this repository's `src/cli.js` path into plugin
+resources. A later packaged release can replace that config with a bundled
+PixelRosetta CLI binary.
+
+- [x] **Step 1: Add Sketch plugin scaffold**
+
+Coverage:
+
+- plugin manifest declares `Plugins -> PixelRosetta -> Export Native Pack`;
+- command script reads the current saved Sketch document path;
+- command script derives the selected artboard name when available;
+- command script runs `pixelrosetta native-pack` through the configured
+  repo-local CLI path;
+- command script reports success/failure through Sketch UI alerts.
+
+- [x] **Step 2: Add local installer**
+
+Implementation:
+
+- add `scripts/install-sketch-plugin.mjs`;
+- copy `sketch-plugin/PixelRosettaNativePack.sketchplugin` into Sketch's plugin
+  directory by default;
+- write `Contents/Resources/pixelrosetta-cli.json` with `nodePath`, `cliPath`,
+  `repoRoot`, and optional `sketchtoolPath`;
+- add `npm run install:sketch-plugin` as the simple local install entry.
+
+- [x] **Step 3: Add `.sketchplugin` bundle packager**
+
+Implementation:
+
+- add `scripts/package-sketch-plugin.mjs`;
+- default output is `dist/PixelRosettaNativePack.sketchplugin`;
+- local package mode writes the same repo-local CLI config as the installer;
+- `--portable` omits `pixelrosetta-cli.json`, making the plugin command fall
+  back to `pixelrosetta` from `PATH`;
+- add `npm run package:sketch-plugin` as the direct package entry;
+- ignore generated `dist/` output.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/sketch-plugin.test.js
+node --check scripts/install-sketch-plugin.mjs
+node --check scripts/package-sketch-plugin.mjs
+node --check sketch-plugin/PixelRosettaNativePack.sketchplugin/Contents/Sketch/export-native-pack.js
+```
+
+Observed: new Sketch plugin tests passed with 6/6 tests, validating the Sketch
+manifest, native-pack delegation script, installer output, local package output,
+portable package output, and package scripts. Installer, packager, and plugin
+command script passed syntax checks. No live Sketch UI automation was run in
+tests; runtime validation still requires opening Sketch and invoking the
+installed menu command.
 
 ---
 
