@@ -67,6 +67,7 @@ test('inferResponsiveLayout infers flex-column from non-overlapping vertical geo
 
   assert.equal(result.strategy, 'flex-column');
   assert.equal(result.gap, 16);
+  assert.deepEqual(result.padding, { top: 20, right: 76, bottom: 40, left: 24 });
   assert.ok(result.reasons.includes('geometry.vertical-stack'));
 });
 
@@ -81,6 +82,7 @@ test('inferResponsiveLayout infers flex-row from non-overlapping horizontal geom
 
   assert.equal(result.strategy, 'flex-row');
   assert.equal(result.gap, 12);
+  assert.deepEqual(result.padding, { top: 20, right: 112, bottom: 188, left: 16 });
   assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
 
@@ -103,6 +105,7 @@ test('inferResponsiveLayout ignores full-cover decorative background children fo
   assert.equal(result.strategy, 'flex-row');
   assert.deepEqual(result.ignoredChildNodeIds, ['background']);
   assert.equal(result.gap, 16);
+  assert.deepEqual(result.padding, { top: 8, right: 16, bottom: 8, left: 12 });
   assert.ok(result.reasons.includes('geometry.decorative-background'));
   assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
@@ -134,6 +137,7 @@ test('inferResponsiveLayout ignores hidden Sketch placeholders for stack inferen
   assert.equal(result.strategy, 'flex-column');
   assert.deepEqual(result.ignoredChildNodeIds, ['hidden-placeholder']);
   assert.equal(result.gap, 4);
+  assert.deepEqual(result.padding, { top: 0, right: 0, bottom: 0, left: 0 });
   assert.ok(result.reasons.includes('geometry.hidden-layer'));
   assert.ok(result.reasons.includes('geometry.vertical-stack'));
 });
@@ -159,6 +163,7 @@ test('inferResponsiveLayout ignores empty no-paint helper leaves for stack infer
   assert.equal(result.strategy, 'flex-row');
   assert.deepEqual(result.ignoredChildNodeIds, ['empty-home-indicator-helper']);
   assert.equal(result.gap, 53.75);
+  assert.deepEqual(result.padding, { top: 10, right: 20, bottom: 29, left: 20 });
   assert.ok(result.reasons.includes('geometry.empty-helper-layer'));
   assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
@@ -174,6 +179,7 @@ test('inferResponsiveLayout infers grid from complete multi-row geometry', () =>
   }));
 
   assert.equal(result.strategy, 'grid');
+  assert.deepEqual(result.padding, { top: 0, right: 224, bottom: 160, left: 0 });
   assert.equal(result.grid.rowCount, 2);
   assert.equal(result.grid.columnCount, 2);
   assert.deepEqual(result.grid.columnTracks, [40, 16, 40]);

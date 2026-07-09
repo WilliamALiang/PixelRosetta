@@ -65,6 +65,24 @@ test('buildResponsiveCss renders flex row CSS from horizontal stack hints', () =
   assert.match(result.cssBlocks.join('\n'), /gap: 10px;/);
 });
 
+test('buildResponsiveCss renders inferred geometry padding for freeform rows', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 220, height: 48 }, {
+    children: [
+      node('icon', { x: 12, y: 8, width: 32, height: 32 }),
+      node('label', { x: 56, y: 10, width: 96, height: 28 }),
+      node('action', { x: 172, y: 8, width: 32, height: 32 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+  const css = result.cssBlocks.join('\n');
+
+  assert.match(css, /\.pr-page \{/);
+  assert.match(css, /display: flex;/);
+  assert.match(css, /flex-direction: row;/);
+  assert.match(css, /padding: 8px 16px 8px 12px;/);
+});
+
 test('buildResponsiveCss does not flex ignored decorative background children', () => {
   const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 220, height: 48 }, {
     children: [
@@ -84,6 +102,7 @@ test('buildResponsiveCss does not flex ignored decorative background children', 
 
   assert.match(css, /\.pr-page \{/);
   assert.match(css, /display: flex;/);
+  assert.match(css, /padding: 8px 16px 8px 12px;/);
   assert.doesNotMatch(css, /\.pr-background \{[^}]*flex: 0 0 auto;/s);
   assert.match(css, /\.pr-icon \{[^}]*flex: 0 0 auto;/s);
 });
@@ -137,6 +156,7 @@ test('buildResponsiveCss does not flex empty no-paint helper leaves', () => {
 
   assert.match(css, /\.pr-page \{/);
   assert.match(css, /flex-direction: row;/);
+  assert.match(css, /padding: 10px 20px 29px 20px;/);
   assert.doesNotMatch(css, /\.pr-empty-home-indicator-helper \{[^}]*flex: 0 0 auto;/s);
   assert.match(css, /\.pr-tab-home \{[^}]*flex: 0 0 auto;/s);
   assert.match(css, /\.pr-tab-mine \{[^}]*flex: 0 0 auto;/s);
@@ -158,10 +178,30 @@ test('buildResponsiveCss renders grid CSS from complete multi-row geometry', () 
   assert.match(css, /display: grid;/);
   assert.match(css, /grid-template-columns: 40px 16px 40px;/);
   assert.match(css, /grid-template-rows: 32px 16px 32px;/);
+  assert.doesNotMatch(css, /padding:/);
   assert.match(css, /\.pr-cell-2 \{/);
   assert.match(css, /grid-column: 3;/);
   assert.match(css, /grid-row: 1;/);
   assert.deepEqual(result.diagnostics, []);
+});
+
+test('buildResponsiveCss renders inferred geometry padding for offset grids', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 10, y: 20, width: 140, height: 120 }, {
+    children: [
+      node('cell-1', { x: 26, y: 32, width: 40, height: 32 }),
+      node('cell-2', { x: 82, y: 32, width: 40, height: 32 }),
+      node('cell-3', { x: 26, y: 80, width: 40, height: 32 }),
+      node('cell-4', { x: 82, y: 80, width: 40, height: 32 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+  const css = result.cssBlocks.join('\n');
+
+  assert.match(css, /display: grid;/);
+  assert.match(css, /grid-template-columns: 40px 16px 40px;/);
+  assert.match(css, /grid-template-rows: 32px 16px 32px;/);
+  assert.match(css, /padding: 12px 28px 28px 16px;/);
 });
 
 test('buildResponsiveCss renders constrained absolute CSS', () => {

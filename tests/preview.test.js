@@ -238,7 +238,7 @@ test('renderHtmlPreview uses safe freeform horizontal geometry for semantic flex
   const html = renderHtmlPreview(spec);
 
   assert.match(html, /data-source="action-row"[^>]*data-layout-strategy="flex-row"[^>]*data-layout-source="geometry.horizontal-stack"/);
-  assert.match(html, /data-source="action-row"[^>]*display:flex;flex-direction:row;gap:12px/);
+  assert.match(html, /data-source="action-row"[^>]*display:flex;flex-direction:row;gap:12px;padding:4px 100px 4px 0px/);
   assert.match(html, /data-source="action-icon"[^>]*position:relative;left:auto;top:auto;width:32px;height:32px;flex:0 0 auto/);
   assert.match(html, /data-source="action-label"[^>]*position:relative;left:auto;top:auto;width:96px;height:28px;flex:0 0 auto/);
 });
@@ -312,6 +312,7 @@ test('renderHtmlPreview keeps full-cover backgrounds absolute while flexing cont
   const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
 
   assert.match(html, /data-source="notice-row"[^>]*data-layout-strategy="flex-row"[^>]*data-layout-source="geometry.horizontal-stack"/);
+  assert.match(html, /data-source="notice-row"[^>]*display:flex;flex-direction:row;gap:16px;padding:8px 16px 8px 12px/);
   assert.match(html, /data-source="notice-bg"[^>]*position:absolute;left:0px;top:0px;width:220px;height:48px/);
   assert.match(html, /data-source="notice-icon"[^>]*position:relative;left:auto;top:auto;width:32px;height:32px;flex:0 0 auto/);
   assert.match(html, /data-source="notice-label"[^>]*position:relative;left:auto;top:auto;width:96px;height:28px;flex:0 0 auto/);
@@ -457,6 +458,7 @@ test('renderHtmlPreview ignores empty no-paint helper leaves while flexing visib
   const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
 
   assert.match(html, /data-source="bottom-nav"[^>]*data-layout-strategy="flex-row"[^>]*data-layout-source="geometry.horizontal-stack"/);
+  assert.match(html, /data-source="bottom-nav"[^>]*display:flex;flex-direction:row;gap:54px;padding:10px 253px 29px 20px/);
   assert.doesNotMatch(html, /data-source="empty-home-indicator-helper"/);
   assert.match(html, /data-source="tab-home"[^>]*position:relative;left:auto;top:auto;width:24px;height:44px;flex:0 0 auto/);
   assert.match(html, /data-source="tab-work"[^>]*position:relative;left:auto;top:auto;width:24px;height:44px;flex:0 0 auto/);
@@ -636,6 +638,7 @@ test('writePreviewArtifacts writes a structured preview layout report', async ()
     source: 'geometry.horizontal-stack',
     confidence: 0.72,
     gap: 12,
+    padding: { top: 4, right: 100, bottom: 4, left: 0 },
     childCount: 2
   });
 });

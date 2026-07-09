@@ -55,6 +55,7 @@ function gridBlock(node, selector) {
     'display: grid;',
     `grid-template-columns: ${trackList(node.grid?.columnTracks)};`,
     `grid-template-rows: ${trackList(node.grid?.rowTracks)};`,
+    ...paddingDeclarations(node.padding),
     'box-sizing: border-box;'
   ]);
 }

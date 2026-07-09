@@ -139,6 +139,24 @@ function roundLayoutNumber(value) {
   return Number(Number(value).toFixed(3));
 }
 
+function geometryPadding(parent, children = []) {
+  if (children.length === 0) {
+    return { top: 0, right: 0, bottom: 0, left: 0 };
+  }
+  const parentBounds = bounds(parent);
+  const childBounds = children.map(bounds);
+  const minX = Math.min(...childBounds.map((box) => box.x));
+  const minY = Math.min(...childBounds.map((box) => box.y));
+  const maxX = Math.max(...childBounds.map((box) => box.x + box.width));
+  const maxY = Math.max(...childBounds.map((box) => box.y + box.height));
+  return {
+    top: roundLayoutNumber(Math.max(0, minY - parentBounds.y)),
+    right: roundLayoutNumber(Math.max(0, parentBounds.x + parentBounds.width - maxX)),
+    bottom: roundLayoutNumber(Math.max(0, parentBounds.y + parentBounds.height - maxY)),
+    left: roundLayoutNumber(Math.max(0, minX - parentBounds.x))
+  };
+}
+
 function centerOf(node, axis) {
   const box = bounds(node);
   return axis === 'x' ? box.x + box.width / 2 : box.y + box.height / 2;
@@ -350,6 +368,7 @@ function geometryResult(node, sourceChildren, childResults) {
   if (layoutChildren.length < 2) {
     return null;
   }
+  const padding = geometryPadding(node, layoutChildren);
   const backgroundReasons = ignoredChildNodeIds.length > 0 ? ignoredReasons : [];
   const backgroundMetadata = ignoredChildNodeIds.length > 0 ? { ignoredChildNodeIds } : {};
   if (hasOverlaps(layoutChildren)) {
@@ -373,6 +392,7 @@ function geometryResult(node, sourceChildren, childResults) {
       strategy: 'grid',
       confidence: 0.78,
       grid,
+      padding,
       reasons: [...backgroundReasons, 'geometry.grid'],
       diagnostics: [],
       ...backgroundMetadata,
@@ -385,6 +405,7 @@ function geometryResult(node, sourceChildren, childResults) {
       strategy: 'flex-column',
       confidence: 0.74,
       gap,
+      padding,
       reasons: [...backgroundReasons, 'geometry.vertical-stack'],
       diagnostics: [],
       ...backgroundMetadata,
@@ -397,6 +418,7 @@ function geometryResult(node, sourceChildren, childResults) {
       strategy: 'flex-row',
       confidence: 0.72,
       gap: horizontalGap,
+      padding,
       reasons: [...backgroundReasons, 'geometry.horizontal-stack'],
       diagnostics: [],
       ...backgroundMetadata,

@@ -165,8 +165,9 @@ function stackLayoutStyle(layout) {
     return [
       'display:grid;',
       `grid-template-columns:${layout.grid.columnTracks.map(px).join(' ')};`,
-      `grid-template-rows:${layout.grid.rowTracks.map(px).join(' ')};`
-    ].join('');
+      `grid-template-rows:${layout.grid.rowTracks.map(px).join(' ')};`,
+      paddingStyle(layout.padding)
+    ].filter(Boolean).join('');
   }
   return [
     'display:flex;',

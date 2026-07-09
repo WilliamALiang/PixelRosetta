@@ -4379,6 +4379,82 @@ Observed 2026-07-09:
 
 ---
 
+### Task 36 [P0]: Geometry-Inferred Padding Fidelity
+
+**Purpose:** Geometry-inferred flex/grid preview containers were structurally
+better than flat absolute layout, but they only carried `gap`. Because the
+first child became a flex/grid item with `left:auto;top:auto`, containers lost
+their Sketch-internal top/left/right/bottom whitespace. This made structured
+DOM visually drift from the design even when the DOM hierarchy was correct.
+
+- [x] **Step 1: Add failing responsive layout tests**
+
+Coverage:
+
+- horizontal stack inference must compute padding from the visible child bounds
+  relative to the parent;
+- vertical stack inference must do the same;
+- ignored decorative backgrounds, hidden placeholders, and empty no-paint
+  helper leaves must not influence padding;
+- safe grid inference must also expose padding, not only row/column tracks.
+
+- [x] **Step 2: Add failing CSS, preview, and report tests**
+
+Coverage:
+
+- `buildResponsiveCss()` must emit inferred padding for freeform rows and
+  offset grids;
+- `renderHtmlPreview()` must emit the same padding on geometry-inferred
+  flex/grid containers;
+- `preview-layout-report.json` must expose padding so agents can reason from
+  the structured report instead of scraping HTML.
+
+- [x] **Step 3: Implement shared geometry padding**
+
+Implementation:
+
+- compute `padding` from non-ignored layout children as
+  `{ top, right, bottom, left }`;
+- round padding consistently with the existing geometry report numbers;
+- attach padding to geometry-inferred `flex-row`, `flex-column`, and `grid`
+  results;
+- keep ignored visual-only layers absolute, while flex/grid children remain
+  source-traceable relative items.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/responsive-layout.test.js tests/responsive-css.test.js tests/preview.test.js
+node --check src/codegen/layout/responsive.js src/codegen/layout/responsive-css.js src/render/html-preview.js src/render/preview-layout-report.js
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-geometry-padding-report-company
+npm test
+node scripts/smoke-real-sketch.mjs
+git diff --check
+```
+
+Observed 2026-07-09:
+
+- the new targeted tests first failed because inferred layouts had no padding,
+  then passed after shared geometry padding was added;
+- targeted layout/CSS/preview tests passed at 78/78;
+- real `首页备份` preview wrote
+  `/private/tmp/pixelrosetta-geometry-padding-report-company/preview-layout-report.json`
+  with 28 promoted containers: 6 flex rows, 21 flex columns, 1 grid, and 11
+  ignored children;
+- all 28 promoted real-preview containers now expose `padding` in the report;
+- the bottom navigation parent (`编组 31`) reports `padding:
+  { top: 10, right: 20.5, bottom: 29, left: 20 }`, `gap: 53.75`, and 2 ignored
+  helper children;
+- the real Sketch preview still reported the same 5 `designExport.emptyRaster`
+  warnings from `sketchtool`;
+- full suite passed at 583/583 tests;
+- `node scripts/smoke-real-sketch.mjs` passed;
+- `git diff --check` passed.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

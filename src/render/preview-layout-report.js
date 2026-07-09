@@ -138,6 +138,7 @@ function reportEntryForNode(node, layout) {
     source: layout.source,
     confidence: layout.confidence,
     ...(layout.gap !== null ? { gap: layout.gap } : {}),
+    ...(layout.padding ? { padding: layout.padding } : {}),
     ...(layout.grid ? {
       rowCount: layout.grid.rowCount,
       columnCount: layout.grid.columnCount
