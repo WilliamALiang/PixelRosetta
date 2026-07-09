@@ -340,6 +340,12 @@ explicit caller-provided output paths.
 tree before resource binding, so host agents can ask their own model whether a
 cluster should remain DOM/component/icon/asset before PixelRosetta chooses native
 PNG replacement or structured rendering.
+Semantic candidates include bounded visual facts such as fills, radius, shadows,
+asset metadata, direct child geometry, child text, and child styles. They do not
+include image bytes or executable project code, and any model echo that mutates
+these immutable facts is rejected by validation.
+Use `maxCandidateTextFacts`, `maxChildFacts`, and `maxChildTextFacts` in the
+semantic request options when a host needs tighter model-context budgets.
 
 v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
 It orchestrates local Vue generation and `pixelrosetta.review.html` creation

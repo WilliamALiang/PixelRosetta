@@ -868,6 +868,101 @@ Expected: PASS.
 
 ---
 
+### Task 10: Rich Visual Facts In Semantic Request
+
+**Files:**
+- Modify: `src/semantic/tagging.js`
+- Modify: `src/types.d.ts`
+- Modify: `README.md`
+- Test: `tests/semantic-tagging.test.js`
+
+**Interfaces:**
+- Expand each semantic candidate's `immutableFacts` with bounded visual facts:
+  styles, shape, asset metadata, layout hints, opacity, rotation, mask, and
+  direct child source ids, geometry, text, styles, shape, and asset metadata.
+- Keep image bytes, executable fields, target project code, and large native
+  export payloads out of the request.
+- Preserve the validator rule that any model-echoed mutation of immutable facts
+  blocks that tag.
+
+- [x] **Step 1: Write failing visual-facts request test**
+
+Added coverage proving request candidates must include enough visual facts for a
+model to distinguish card/image/form/icon/DOM choices without seeing generated
+resources. The RED run failed because candidate styles were missing.
+
+- [x] **Step 2: Implement bounded visual facts**
+
+`createSemanticTaggingRequest()` now summarizes style facts, asset metadata, and
+direct child visual facts. It intentionally excludes image bytes and executable
+content.
+
+- [x] **Step 3: Update public type and README contract**
+
+`SemanticTaggingCandidate.immutableFacts` now documents optional style, asset,
+layout, and child visual fields. README explains that these are immutable facts
+for model classification and validation rejects model mutations.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test --test-reporter=dot tests/semantic-tagging.test.js
+node --test --test-reporter=dot tests/agent-api.test.js tests/pipeline.test.js --test-name-pattern "semantic|Semantic"
+node --check src/semantic/tagging.js
+```
+
+Expected: PASS.
+
+---
+
+### Task 11: Semantic Request Context Budget Controls
+
+**Files:**
+- Modify: `src/semantic/tagging.js`
+- Modify: `src/types.d.ts`
+- Modify: `README.md`
+- Test: `tests/semantic-tagging.test.js`
+
+**Interfaces:**
+- `createSemanticTaggingRequest(pageSpec, options)` supports:
+  - `maxCandidateTextFacts`;
+  - `maxChildFacts`;
+  - `maxChildTextFacts`.
+- Defaults remain generous enough for ordinary controls/cards, but large pages
+  no longer repeat unbounded descendant text inside every child summary.
+
+- [x] **Step 1: Write failing bounds test**
+
+Added coverage proving semantic request generation must cap candidate text,
+direct child summaries, and per-child text when options are supplied. The RED
+run failed because all descendant text was emitted.
+
+- [x] **Step 2: Implement bounds**
+
+Semantic request generation now applies default limits and caller-provided
+limits while preserving rule hints and immutable validation behavior.
+
+- [x] **Step 3: Document options**
+
+Public types expose `SemanticTaggingRequestOptions`; README names the available
+budget controls for host agents.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test --test-reporter=dot tests/semantic-tagging.test.js
+node --test --test-reporter=dot tests/agent-api.test.js tests/pipeline.test.js --test-name-pattern "semantic|Semantic"
+node --check src/semantic/tagging.js
+```
+
+Expected: PASS.
+
+---
+
 ## Acceptance Gates
 
 - `node --test tests/semantic-tagging.test.js tests/agent-api.test.js tests/mcp.test.js tests/cli.test.js`

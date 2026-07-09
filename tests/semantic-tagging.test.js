@@ -73,6 +73,141 @@ test('createSemanticTaggingRequest emits bounded candidates with immutable facts
   assert.ok(candidate.allowedRoles.includes('search-field'));
 });
 
+test('createSemanticTaggingRequest includes visual facts needed for semantic classification', () => {
+  const pageSpec = {
+    metadata: { page: { id: 'page-card', name: 'Card' } },
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      name: 'Card',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      children: [
+        {
+          id: 'layout-product-card',
+          sourceLayerIds: ['product-card'],
+          type: 'group',
+          name: '优惠卡片',
+          geometry: { x: 24, y: 96, width: 327, height: 116 },
+          styles: {
+            fills: ['#ffffff'],
+            radius: 12,
+            shadows: [{ x: 0, y: 8, blur: 24, spread: 0, color: '#00000014' }]
+          },
+          children: [
+            {
+              id: 'layout-cover',
+              sourceLayerIds: ['cover'],
+              type: 'image',
+              name: '封面图',
+              geometry: { x: 251, y: 112, width: 76, height: 76 },
+              asset: {
+                id: 'asset-cover',
+                type: 'image',
+                path: 'assets/cover.png',
+                width: 152,
+                height: 152,
+                replacement: true
+              },
+              children: []
+            },
+            {
+              id: 'layout-title',
+              sourceLayerIds: ['title'],
+              type: 'text',
+              name: '标题',
+              geometry: { x: 48, y: 120, width: 128, height: 24 },
+              text: { content: '百万医疗' },
+              styles: { fills: ['#1f2937'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const request = createSemanticTaggingRequest(pageSpec);
+  const candidate = request.candidates.find((item) => item.nodeId === 'layout-product-card');
+  const cover = candidate.immutableFacts.children.find((child) => child.nodeId === 'layout-cover');
+  const title = candidate.immutableFacts.children.find((child) => child.nodeId === 'layout-title');
+
+  assert.deepEqual(candidate.immutableFacts.styles.fills, ['#ffffff']);
+  assert.equal(candidate.immutableFacts.styles.radius, 12);
+  assert.equal(candidate.immutableFacts.styles.shadows.length, 1);
+  assert.deepEqual(cover.geometry, { x: 251, y: 112, width: 76, height: 76 });
+  assert.deepEqual(cover.sourceLayerIds, ['cover']);
+  assert.deepEqual(cover.asset, {
+    id: 'asset-cover',
+    type: 'image',
+    path: 'assets/cover.png',
+    width: 152,
+    height: 152,
+    replacement: true
+  });
+  assert.deepEqual(title.text, ['百万医疗']);
+  assert.deepEqual(title.styles.fills, ['#1f2937']);
+});
+
+test('createSemanticTaggingRequest bounds visual fact text and child summaries', () => {
+  const children = Array.from({ length: 8 }, (_, index) => ({
+    id: `layout-item-${index}`,
+    sourceLayerIds: [`item-${index}`],
+    type: 'group',
+    name: `Item ${index}`,
+    geometry: { x: 0, y: index * 20, width: 120, height: 18 },
+    children: [
+      {
+        id: `layout-item-${index}-text-a`,
+        sourceLayerIds: [`item-${index}-text-a`],
+        type: 'text',
+        name: `Text A ${index}`,
+        text: { content: `Text A ${index}` },
+        geometry: { x: 0, y: index * 20, width: 60, height: 18 },
+        children: []
+      },
+      {
+        id: `layout-item-${index}-text-b`,
+        sourceLayerIds: [`item-${index}-text-b`],
+        type: 'text',
+        name: `Text B ${index}`,
+        text: { content: `Text B ${index}` },
+        geometry: { x: 64, y: index * 20, width: 60, height: 18 },
+        children: []
+      }
+    ]
+  }));
+  const pageSpec = {
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      name: 'Bounded',
+      geometry: { x: 0, y: 0, width: 320, height: 240 },
+      children: [{
+        id: 'layout-list',
+        sourceLayerIds: ['list'],
+        type: 'group',
+        name: 'Long List',
+        geometry: { x: 16, y: 16, width: 180, height: 200 },
+        children
+      }]
+    }
+  };
+
+  const request = createSemanticTaggingRequest(pageSpec, {
+    maxCandidateTextFacts: 3,
+    maxChildFacts: 2,
+    maxChildTextFacts: 1
+  });
+  const candidate = request.candidates.find((item) => item.nodeId === 'layout-list');
+
+  assert.deepEqual(candidate.immutableFacts.text, ['Text A 0', 'Text B 0', 'Text A 1']);
+  assert.equal(candidate.immutableFacts.children.length, 2);
+  assert.deepEqual(candidate.immutableFacts.children[0].text, ['Text A 0']);
+  assert.deepEqual(candidate.immutableFacts.children[1].text, ['Text A 1']);
+});
+
 test('validateSemanticTaggingPatch accepts bounded roles and blocks immutable mutations', () => {
   const request = {
     schemaVersion: SEMANTIC_TAGGING_SCHEMA_VERSION,

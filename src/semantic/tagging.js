@@ -18,6 +18,25 @@ const ALLOWED_ROLES = [
 
 const ALLOWED_OUTPUT_PREFERENCES = ['dom', 'component', 'asset', 'icon', 'image', 'background', 'unknown'];
 
+const DEFAULT_REQUEST_LIMITS = {
+  maxCandidateTextFacts: 24,
+  maxChildFacts: 24,
+  maxChildTextFacts: 8
+};
+
+function requestLimit(value, fallback) {
+  const limit = Number(value);
+  return Number.isFinite(limit) && limit >= 0 ? Math.floor(limit) : fallback;
+}
+
+function requestLimits(options = {}) {
+  return {
+    maxCandidateTextFacts: requestLimit(options.maxCandidateTextFacts, DEFAULT_REQUEST_LIMITS.maxCandidateTextFacts),
+    maxChildFacts: requestLimit(options.maxChildFacts, DEFAULT_REQUEST_LIMITS.maxChildFacts),
+    maxChildTextFacts: requestLimit(options.maxChildTextFacts, DEFAULT_REQUEST_LIMITS.maxChildTextFacts)
+  };
+}
+
 function childrenOf(node) {
   return Array.isArray(node?.children) ? node.children : [];
 }
@@ -29,11 +48,79 @@ function flatten(node, nodes = []) {
   return nodes;
 }
 
-function textLeaves(node) {
+function textLeaves(node, limit = Infinity) {
   return flatten(node, [])
     .filter((item) => item.type === 'text' || item.text)
     .map((item) => item.text?.content ?? item.name)
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, limit);
+}
+
+function jsonClone(value) {
+  if (value === undefined) return undefined;
+  return JSON.parse(JSON.stringify(value));
+}
+
+function optionalPlain(value) {
+  if (!value || typeof value !== 'object') return undefined;
+  const cloned = jsonClone(value);
+  return Object.keys(cloned).length > 0 ? cloned : undefined;
+}
+
+function styleFacts(styles = {}) {
+  const facts = {};
+  for (const key of [
+    'fills',
+    'radius',
+    'borderRadius',
+    'borders',
+    'shadows',
+    'opacity',
+    'blur',
+    'blendMode'
+  ]) {
+    if (styles[key] !== undefined) {
+      facts[key] = jsonClone(styles[key]);
+    }
+  }
+  return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+function assetFacts(asset = null) {
+  if (!asset || typeof asset !== 'object') return undefined;
+  const facts = {};
+  for (const key of [
+    'id',
+    'type',
+    'path',
+    'width',
+    'height',
+    'replacement',
+    'generated',
+    'nativeExport',
+    'designExportProvider',
+    'displayScale',
+    'sourceLayerIds'
+  ]) {
+    if (asset[key] !== undefined) {
+      facts[key] = jsonClone(asset[key]);
+    }
+  }
+  return Object.keys(facts).length > 0 ? facts : undefined;
+}
+
+function childFacts(child, limits) {
+  return {
+    nodeId: child.id,
+    sourceLayerIds: Array.isArray(child.sourceLayerIds) ? [...child.sourceLayerIds] : [],
+    type: child.type,
+    name: child.name,
+    geometry: child.geometry ? jsonClone(child.geometry) : undefined,
+    shape: child.shape,
+    text: textLeaves(child, limits.maxChildTextFacts),
+    styles: styleFacts(child.styles),
+    asset: assetFacts(child.asset)
+  };
 }
 
 function hasRoundedBackground(node) {
@@ -69,26 +156,31 @@ function nodeRuleHints(node) {
   ].filter(Boolean);
 }
 
-function immutableFacts(node) {
+function immutableFacts(node, limits) {
   return {
     type: node.type,
     name: node.name,
     geometry: node.geometry,
-    text: textLeaves(node),
-    children: childrenOf(node).map((child) => ({
-      nodeId: child.id,
-      type: child.type,
-      name: child.name
-    }))
+    shape: node.shape,
+    styles: styleFacts(node.styles),
+    asset: assetFacts(node.asset),
+    layoutHints: optionalPlain(node.layoutHints),
+    opacity: node.opacity,
+    rotation: node.rotation,
+    mask: node.mask,
+    text: textLeaves(node, limits.maxCandidateTextFacts),
+    children: childrenOf(node)
+      .slice(0, limits.maxChildFacts)
+      .map((child) => childFacts(child, limits))
   };
 }
 
-function createCandidate(node) {
+function createCandidate(node, limits) {
   return {
     candidateId: `tag-candidate-${node.id}`,
     nodeId: node.id,
     sourceLayerIds: Array.isArray(node.sourceLayerIds) ? [...node.sourceLayerIds] : [],
-    immutableFacts: immutableFacts(node),
+    immutableFacts: immutableFacts(node, limits),
     ruleHints: nodeRuleHints(node),
     allowedRoles: [...ALLOWED_ROLES]
   };
@@ -96,9 +188,10 @@ function createCandidate(node) {
 
 export function createSemanticTaggingRequest(pageSpec = {}, options = {}) {
   const root = pageSpec.layoutTree ?? pageSpec.root ?? null;
+  const limits = requestLimits(options);
   const candidates = flatten(root, [])
     .filter((node) => node?.id)
-    .map(createCandidate);
+    .map((node) => createCandidate(node, limits));
 
   return {
     schemaVersion: SEMANTIC_TAGGING_SCHEMA_VERSION,

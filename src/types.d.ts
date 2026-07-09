@@ -1685,11 +1685,24 @@ export interface SemanticTaggingCandidate {
     type?: string;
     name?: string;
     geometry?: Geometry;
+    shape?: string;
+    styles?: Record<string, unknown>;
+    asset?: Record<string, unknown>;
+    layoutHints?: Record<string, unknown>;
+    opacity?: number;
+    rotation?: number;
+    mask?: boolean;
     text: string[];
     children: Array<{
       nodeId?: string;
+      sourceLayerIds?: string[];
       type?: string;
       name?: string;
+      geometry?: Geometry;
+      shape?: string;
+      text?: string[];
+      styles?: Record<string, unknown>;
+      asset?: Record<string, unknown>;
     }>;
   };
   ruleHints: string[];
@@ -1699,8 +1712,15 @@ export interface SemanticTaggingCandidate {
 export interface SemanticTaggingRequest {
   schemaVersion: 'pixelrosetta.semantic-tagging.v1';
   page: Record<string, unknown>;
-  options: Record<string, unknown>;
+  options: SemanticTaggingRequestOptions;
   candidates: SemanticTaggingCandidate[];
+}
+
+export interface SemanticTaggingRequestOptions {
+  maxCandidateTextFacts?: number;
+  maxChildFacts?: number;
+  maxChildTextFacts?: number;
+  [key: string]: unknown;
 }
 
 export interface SemanticTaggingPatchTag {
@@ -1913,7 +1933,7 @@ export function validateCompositionAgentDecisionPatch(
 ): CompositionAgentDecisionPatchDiagnostic[];
 export function createSemanticTaggingRequest(
   pageSpec?: AgentPageSpec | Record<string, unknown>,
-  options?: Record<string, unknown>
+  options?: SemanticTaggingRequestOptions
 ): SemanticTaggingRequest;
 export function validateSemanticTaggingPatch(
   request?: SemanticTaggingRequest | Record<string, unknown>,
