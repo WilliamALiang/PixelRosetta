@@ -55,7 +55,8 @@ export {
 } from './semantic/tagging.js';
 
 export {
-  runSemanticTaggingLoop
+  runSemanticTaggingLoop,
+  summarizeSemanticTaggingCoverage
 } from './semantic/model-loop.js';
 
 export {

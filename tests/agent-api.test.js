@@ -27,6 +27,7 @@ test('agent API package export exposes stable schema versions and helpers', () =
   assert.equal(typeof agentApi.validateSemanticTaggingPatch, 'function');
   assert.equal(typeof agentApi.applySemanticTagsToPageSpec, 'function');
   assert.equal(typeof agentApi.runSemanticTaggingLoop, 'function');
+  assert.equal(typeof agentApi.summarizeSemanticTaggingCoverage, 'function');
 });
 
 test('agent API helpers return JSON-serializable local reports', () => {
@@ -112,4 +113,5 @@ test('README and public types document the v12.7 agent API export', async () => 
   assert.match(types, /validateSemanticTaggingPatch/);
   assert.match(types, /applySemanticTagsToPageSpec/);
   assert.match(types, /runSemanticTaggingLoop/);
+  assert.match(types, /summarizeSemanticTaggingCoverage/);
 });

@@ -139,6 +139,9 @@ test('runAgentWorkflow can apply semantic model tags before Vue generation', asy
   assert.equal(generatedSpec.layoutTree.children[0].semanticTag.outputPreference, 'component');
   assert.equal(report.summary.semanticTagging.acceptedTagCount, 1);
   assert.equal(report.summary.semanticTagging.diagnosticCount, 0);
+  assert.equal(report.summary.semanticTagging.coverage.candidateCount > 0, true);
+  assert.equal(report.summary.semanticTagging.coverage.acceptedTagCount, 1);
+  assert.equal(report.summary.semanticTagging.coverage.roleCounts.button, 1);
   assert.match(report.artifacts.semanticRequestFile, /semantic-tagging-request\.json$/);
   assert.match(report.artifacts.semanticValidationFile, /semantic-tagging-validation\.json$/);
   assert.match(report.artifacts.semanticPageSpecFile, /page-spec\.semantic\.json$/);

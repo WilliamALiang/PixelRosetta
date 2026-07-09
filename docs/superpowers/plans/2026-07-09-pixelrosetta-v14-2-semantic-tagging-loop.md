@@ -963,6 +963,71 @@ Expected: PASS.
 
 ---
 
+### Task 12: Semantic Loop Coverage Summary
+
+**Files:**
+- Modify: `src/semantic/model-loop.js`
+- Modify: `src/workflow/agent-workflow.js`
+- Modify: `src/agent-api.js`
+- Modify: `src/types.d.ts`
+- Modify: `README.md`
+- Test: `tests/semantic-tagging.test.js`
+- Test: `tests/agent-workflow.test.js`
+- Test: `tests/agent-api.test.js`
+
+**Purpose:** Make the model-assisted semantic loop observable enough for plugin
+hosts to decide whether the conversion can proceed or needs another model pass.
+The model call should receive high-fidelity conversion guidance, and the result
+should summarize coverage instead of exposing only raw patch/validation JSON.
+
+**Interfaces:**
+- `runSemanticTaggingLoop()` returns `summary`.
+- `summary` includes candidate count, returned tag count, accepted/rejected tag
+  count, diagnostic count, role counts, output-preference counts, and bounded
+  `uncoveredImportantCandidates`.
+- `SemanticModelProvider.completeJson()` receives `task: "semantic-tagging"`.
+- `runAgentWorkflow()` copies the summary into
+  `report.summary.semanticTagging.coverage`.
+- `summarizeSemanticTaggingCoverage()` is exported from `pixelrosetta/agent-api`.
+- `maxUncoveredCandidates` controls the uncovered-candidate summary size.
+
+- [x] **Step 1: Write failing semantic coverage test**
+
+Added coverage proving the model prompt names high-fidelity conversion behavior
+for form controls and bitmap/image/asset preservation, and proving the loop
+returns candidate/tag counts plus uncovered important candidates.
+
+- [x] **Step 2: Implement coverage summary**
+
+`runSemanticTaggingLoop()` now sends `task: "semantic-tagging"` to the injected
+provider, expands the system guidance, validates the returned patch, and returns
+a bounded semantic coverage summary. Accepted parent semantic tags cover their
+direct child candidates in the uncovered-candidate calculation.
+
+- [x] **Step 3: Surface coverage to workflow and public API**
+
+`runAgentWorkflow()` now writes the semantic coverage summary into its report.
+`pixelrosetta/agent-api` exports `summarizeSemanticTaggingCoverage()`, and
+public types document the summary and provider input fields.
+
+- [x] **Step 4: Document host-agent usage**
+
+README documents the coverage summary and `maxUncoveredCandidates` so an agent
+plugin host can decide whether to retry semantic tagging before generating code.
+
+**Verification:**
+
+```bash
+node --test tests/semantic-tagging.test.js --test-name-pattern "reports semantic coverage"
+node --test tests/agent-workflow.test.js --test-name-pattern "semantic model"
+node --test tests/agent-api.test.js
+node --check src/semantic/model-loop.js src/workflow/agent-workflow.js
+```
+
+Expected: PASS.
+
+---
+
 ## Acceptance Gates
 
 - `node --test tests/semantic-tagging.test.js tests/agent-api.test.js tests/mcp.test.js tests/cli.test.js`

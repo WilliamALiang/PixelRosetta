@@ -342,3 +342,122 @@ test('runSemanticTaggingLoop validates model JSON before applying tags', async (
   assert.equal(result.validation.acceptedTags.length, 0);
   assert.equal(result.pageSpec.semanticTagging.acceptedTagCount, 0);
 });
+
+test('runSemanticTaggingLoop sends high-fidelity guidance and reports semantic coverage', async () => {
+  const pageSpec = {
+    metadata: { page: { id: 'home', name: 'Home' } },
+    layoutTree: {
+      id: 'root',
+      type: 'frame',
+      sourceLayerIds: ['root'],
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      children: [
+        {
+          id: 'layout-search-box',
+          sourceLayerIds: ['search-box'],
+          type: 'group',
+          name: '搜索框',
+          geometry: { x: 149, y: 48, width: 130, height: 34 },
+          children: [
+            {
+              id: 'layout-search-bg',
+              sourceLayerIds: ['search-bg'],
+              type: 'shape',
+              name: '背景',
+              shape: 'rounded-rect',
+              geometry: { x: 149, y: 48, width: 130, height: 34 },
+              styles: { fills: ['#ffffff'], radius: 17 },
+              children: []
+            },
+            {
+              id: 'layout-placeholder',
+              sourceLayerIds: ['placeholder'],
+              type: 'text',
+              name: '请输入内容',
+              text: { content: '请输入内容' },
+              geometry: { x: 183, y: 57, width: 60, height: 17 },
+              children: []
+            }
+          ]
+        },
+        {
+          id: 'layout-promo-card',
+          sourceLayerIds: ['promo-card'],
+          type: 'group',
+          name: '促销卡片',
+          geometry: { x: 24, y: 160, width: 327, height: 116 },
+          styles: { fills: ['#ffffff'], radius: 12 },
+          children: [
+            {
+              id: 'layout-promo-image',
+              sourceLayerIds: ['promo-image'],
+              type: 'image',
+              name: '券图片',
+              geometry: { x: 251, y: 178, width: 76, height: 76 },
+              asset: {
+                id: 'asset-coupon',
+                type: 'image',
+                path: 'assets/coupon.png',
+                width: 152,
+                height: 152,
+                replacement: true
+              },
+              children: []
+            },
+            {
+              id: 'layout-promo-title',
+              sourceLayerIds: ['promo-title'],
+              type: 'text',
+              name: '百万医疗',
+              text: { content: '百万医疗' },
+              geometry: { x: 48, y: 182, width: 128, height: 24 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+  let modelCall = null;
+  const result = await runSemanticTaggingLoop({
+    pageSpec,
+    modelProvider: {
+      async completeJson(input) {
+        modelCall = input;
+        const search = input.request.candidates.find((candidate) => candidate.nodeId === 'layout-search-box');
+        return {
+          schemaVersion: SEMANTIC_TAGGING_SCHEMA_VERSION,
+          tags: [
+            {
+              candidateId: search.candidateId,
+              role: 'search-field',
+              confidence: 0.93,
+              outputPreference: 'dom',
+              evidence: ['placeholder text and rounded input-like background']
+            }
+          ]
+        };
+      }
+    },
+    options: { maxUncoveredCandidates: 3 }
+  });
+
+  assert.match(modelCall.system, /form controls/i);
+  assert.match(modelCall.system, /preserve bitmap\/image\/asset/i);
+  assert.equal(modelCall.task, 'semantic-tagging');
+  assert.equal(result.summary.candidateCount, result.request.candidates.length);
+  assert.equal(result.summary.returnedTagCount, 1);
+  assert.equal(result.summary.acceptedTagCount, 1);
+  assert.equal(result.summary.rejectedTagCount, 0);
+  assert.equal(result.summary.roleCounts['search-field'], 1);
+  assert.equal(result.summary.outputPreferenceCounts.dom, 1);
+  assert.equal(result.summary.uncoveredImportantCandidateCount, 1);
+  assert.deepEqual(result.summary.uncoveredImportantCandidates.map((candidate) => candidate.nodeId), [
+    'layout-promo-card'
+  ]);
+  assert.deepEqual(result.summary.uncoveredImportantCandidates[0].reasons, [
+    'composite-with-asset',
+    'composite-with-text',
+    'styled-composite'
+  ]);
+});

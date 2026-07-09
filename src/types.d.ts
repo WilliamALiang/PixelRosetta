@@ -1720,6 +1720,7 @@ export interface SemanticTaggingRequestOptions {
   maxCandidateTextFacts?: number;
   maxChildFacts?: number;
   maxChildTextFacts?: number;
+  maxUncoveredCandidates?: number;
   [key: string]: unknown;
 }
 
@@ -1763,8 +1764,30 @@ export interface SemanticTaggingPatchReport {
   diagnostics: SemanticTaggingPatchDiagnostic[];
 }
 
+export interface SemanticTaggingUncoveredCandidate {
+  candidateId: string;
+  nodeId: string;
+  name: string | null;
+  sourceLayerIds: string[];
+  ruleHints: string[];
+  reasons: string[];
+}
+
+export interface SemanticTaggingCoverageSummary {
+  candidateCount: number;
+  returnedTagCount: number;
+  acceptedTagCount: number;
+  rejectedTagCount: number;
+  diagnosticCount: number;
+  roleCounts: Record<string, number>;
+  outputPreferenceCounts: Record<string, number>;
+  uncoveredImportantCandidateCount: number;
+  uncoveredImportantCandidates: SemanticTaggingUncoveredCandidate[];
+}
+
 export interface SemanticModelProvider {
   completeJson(input: {
+    task?: 'semantic-tagging' | string;
     schemaVersion: string;
     system: string;
     request: unknown;
@@ -1943,14 +1966,21 @@ export function applySemanticTagsToPageSpec(
   pageSpec?: AgentPageSpec | Record<string, unknown>,
   acceptedTags?: AcceptedSemanticTag[] | Array<Record<string, unknown>>
 ): SemanticTaggedPageSpec | Record<string, unknown>;
+export function summarizeSemanticTaggingCoverage(
+  request?: SemanticTaggingRequest | Record<string, unknown>,
+  patch?: SemanticTaggingPatch | Record<string, unknown>,
+  validation?: SemanticTaggingPatchReport | Record<string, unknown>,
+  options?: SemanticTaggingRequestOptions | Record<string, unknown>
+): SemanticTaggingCoverageSummary;
 export function runSemanticTaggingLoop(options?: {
   pageSpec: AgentPageSpec | Record<string, unknown>;
   modelProvider: SemanticModelProvider;
-  options?: Record<string, unknown>;
+  options?: SemanticTaggingRequestOptions | Record<string, unknown>;
 }): Promise<{
   request: SemanticTaggingRequest;
   patch: unknown;
   validation: SemanticTaggingPatchReport;
+  summary: SemanticTaggingCoverageSummary;
   pageSpec: SemanticTaggedPageSpec | Record<string, unknown>;
 }>;
 export function createThemeGuardedRepairPlan(options?: {

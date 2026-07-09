@@ -107,7 +107,8 @@ export async function runAgentWorkflow({
         ? {
             enabled: true,
             acceptedTagCount: semanticWorkflow.validation.acceptedTags.length,
-            diagnosticCount: semanticWorkflow.validation.diagnostics.length
+            diagnosticCount: semanticWorkflow.validation.diagnostics.length,
+            coverage: semanticWorkflow.summary
           }
         : { enabled: false, acceptedTagCount: 0, diagnosticCount: 0 }
     },
