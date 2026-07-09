@@ -14,6 +14,7 @@ test('agent API package export exposes stable schema versions and helpers', () =
   assert.equal(agentApi.FEEDBACK_MEMORY_SCHEMA_VERSION, 'pixelrosetta.feedback-memory.v1');
   assert.equal(agentApi.THEME_COMPILER_REPORT_SCHEMA_VERSION, 'pixelrosetta.theme-compiler.v1');
   assert.equal(agentApi.AGENT_DECISION_CONTRACT_VERSION, 'pixelrosetta.composition-agent-decision.v1');
+  assert.equal(agentApi.SEMANTIC_TAGGING_SCHEMA_VERSION, 'pixelrosetta.semantic-tagging.v1');
   assert.equal(typeof agentApi.evaluateBenchmarkGates, 'function');
   assert.equal(typeof agentApi.runAdapterConformance, 'function');
   assert.equal(typeof agentApi.inferPageResponsiveLayout, 'function');
@@ -21,6 +22,10 @@ test('agent API package export exposes stable schema versions and helpers', () =
   assert.equal(typeof agentApi.summarizeFeedbackMemory, 'function');
   assert.equal(typeof agentApi.compileThemeStrategy, 'function');
   assert.equal(typeof agentApi.validateCompositionAgentDecisionPatch, 'function');
+  assert.equal(typeof agentApi.createSemanticTaggingRequest, 'function');
+  assert.equal(typeof agentApi.validateSemanticTaggingPatch, 'function');
+  assert.equal(typeof agentApi.applySemanticTagsToPageSpec, 'function');
+  assert.equal(typeof agentApi.runSemanticTaggingLoop, 'function');
 });
 
 test('agent API helpers return JSON-serializable local reports', () => {
@@ -60,7 +65,29 @@ test('agent API helpers return JSON-serializable local reports', () => {
     }
   });
   assert.equal(themeReport.schemaVersion, agentApi.THEME_COMPILER_REPORT_SCHEMA_VERSION);
-  assert.doesNotThrow(() => JSON.stringify({ gateReport, conformanceReport, responsiveReport, cssReport, feedbackSummary, themeReport }));
+
+  const semanticRequest = agentApi.createSemanticTaggingRequest({
+    metadata: { page: { id: 'page-a', name: 'Page A' } },
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      name: 'Page A',
+      geometry: { x: 0, y: 0, width: 320, height: 240 },
+      children: []
+    }
+  });
+  assert.equal(semanticRequest.schemaVersion, agentApi.SEMANTIC_TAGGING_SCHEMA_VERSION);
+
+  assert.doesNotThrow(() => JSON.stringify({
+    gateReport,
+    conformanceReport,
+    responsiveReport,
+    cssReport,
+    feedbackSummary,
+    themeReport,
+    semanticRequest
+  }));
 });
 
 test('README and public types document the v12.7 agent API export', async () => {
@@ -75,4 +102,9 @@ test('README and public types document the v12.7 agent API export', async () => 
   assert.match(types, /runAdapterConformance/);
   assert.match(types, /validateCompositionAgentDecisionPatch/);
   assert.match(types, /compileThemeStrategy/);
+  assert.match(types, /SEMANTIC_TAGGING_SCHEMA_VERSION/);
+  assert.match(types, /createSemanticTaggingRequest/);
+  assert.match(types, /validateSemanticTaggingPatch/);
+  assert.match(types, /applySemanticTagsToPageSpec/);
+  assert.match(types, /runSemanticTaggingLoop/);
 });

@@ -20,6 +20,7 @@ function normalizeNode(node, index = 0) {
     shape: node.shape,
     path: node.path,
     roleHint: node.roleHint,
+    semanticTag: node.semanticTag,
     styles: node.styles ?? {},
     asset: node.asset,
     zIndex: node.zIndex ?? index,

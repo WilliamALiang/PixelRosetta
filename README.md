@@ -98,6 +98,9 @@ node src/cli.js convert path/to/file.sketch --target vue --vue-profile component
 node src/cli.js repair-plan /tmp/pixelrosetta-export/page-spec.json /tmp/pixelrosetta-diff/report.json --out /tmp/pixelrosetta-repair
 node src/cli.js repair-html /tmp/pixelrosetta-codegen /tmp/pixelrosetta-repair/repair-plan.json --max-patches 5
 node src/cli.js repair-loop /tmp/pixelrosetta-codegen /tmp/pixelrosetta-export/page-spec.json path/to/expected.png --out /tmp/pixelrosetta-loop --max-iterations 3 --threshold 0.01
+node src/cli.js semantic-request /tmp/pixelrosetta-export/page-spec.json --out /tmp/pixelrosetta-semantic
+node src/cli.js semantic-validate /tmp/pixelrosetta-semantic/semantic-tagging-request.json /tmp/model-semantic-tags.json --out /tmp/pixelrosetta-semantic
+node src/cli.js semantic-apply /tmp/pixelrosetta-export/page-spec.json --patch /tmp/model-semantic-tags.json --out /tmp/pixelrosetta-semantic
 node src/cli.js validate /tmp/pixelrosetta-export/page-spec.json
 ```
 
@@ -282,15 +285,25 @@ import {
   createReviewReport,
   summarizeFeedbackMemory,
   compileThemeStrategy,
+  createSemanticTaggingRequest,
+  validateSemanticTaggingPatch,
+  applySemanticTagsToPageSpec,
+  runSemanticTaggingLoop,
   validateCompositionAgentDecisionPatch
 } from 'pixelrosetta/agent-api';
 ```
 
 The module groups schema versions and JSON-serializable helpers for benchmark
 gates, adapter conformance, responsive layout/CSS reports, review report
-packaging, feedback memory lifecycle, theme-first strategy reports, and bounded
-composition agent decision patch validation. It does not change the package root
-export or execute target project code; artifact writers still require explicit
+packaging, feedback memory lifecycle, theme-first strategy reports, semantic
+tagging request/validation/application helpers, optional provider-injected
+`runSemanticTaggingLoop`, and bounded composition agent decision patch
+validation. Semantic tagging lets an agent/model classify bounded roles such as
+`search-field`, `icon`, `image`, `card`, or `button` without mutating
+Sketch-owned geometry, text, source ids, colors, image paths, or asset metadata.
+The model loop accepts a caller-supplied `{ completeJson() }` provider instead
+of hard-coding any model vendor. It does not change the package root export or
+execute target project code; artifact writers still require explicit
 caller-provided output paths.
 
 v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
@@ -344,6 +357,9 @@ Available tools:
 - `create_guarded_repair_plan`
 - `apply_guarded_repair`
 - `validate_component_adapter`
+- `create_semantic_tagging_request`
+- `validate_semantic_tagging_patch`
+- `apply_semantic_tagging_patch`
 - `validate_page_spec`
 
 Large artifacts are written to disk and returned by path.

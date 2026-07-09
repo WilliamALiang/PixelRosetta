@@ -22,6 +22,11 @@ import { runHtmlRepairLoop } from '../repair/loop.js';
 import { createRepairPlan } from '../repair/plan.js';
 import { writePreviewArtifacts } from '../render/preview-artifacts.js';
 import { validatePageSpec } from '../schema/validate.js';
+import {
+  applySemanticTagsToPageSpec,
+  createSemanticTaggingRequest,
+  validateSemanticTaggingPatch
+} from '../semantic/tagging.js';
 import { compareScreenshots } from '../visual/diff.js';
 import { capturePreviewScreenshot } from '../visual/screenshot.js';
 
@@ -407,6 +412,44 @@ export const pixelRosettaTools = [
     }
   },
   {
+    name: 'create_semantic_tagging_request',
+    description: 'Create a bounded semantic tagging request JSON artifact from an Agent Page Spec. This tool does not call a model.',
+    inputSchema: {
+      type: 'object',
+      required: ['pageSpecFile', 'outDir'],
+      properties: {
+        pageSpecFile: { type: 'string', description: 'Path to an Agent Page Spec JSON artifact.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
+    name: 'validate_semantic_tagging_patch',
+    description: 'Validate an agent/model semantic tag patch against an immutable semantic tagging request JSON artifact.',
+    inputSchema: {
+      type: 'object',
+      required: ['requestFile', 'patchFile', 'outDir'],
+      properties: {
+        requestFile: { type: 'string', description: 'Path to semantic-tagging-request.json.' },
+        patchFile: { type: 'string', description: 'Path to a semantic tag patch JSON artifact.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
+    name: 'apply_semantic_tagging_patch',
+    description: 'Validate and apply a semantic tag patch to an Agent Page Spec JSON artifact.',
+    inputSchema: {
+      type: 'object',
+      required: ['pageSpecFile', 'patchFile', 'outDir'],
+      properties: {
+        pageSpecFile: { type: 'string', description: 'Path to an Agent Page Spec JSON artifact.' },
+        patchFile: { type: 'string', description: 'Path to a semantic tag patch JSON artifact.' },
+        outDir: outDirProperty
+      }
+    }
+  },
+  {
     name: 'validate_page_spec',
     description: 'Validate an Agent Page Spec artifact and return structured diagnostics.',
     inputSchema: {
@@ -421,6 +464,10 @@ export const pixelRosettaTools = [
 
 async function writeJsonArtifact(filePath, value) {
   await writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+async function readJsonArtifact(filePath) {
+  return JSON.parse(await readFile(filePath, 'utf8'));
 }
 
 function toolResult(structuredContent) {
@@ -616,6 +663,54 @@ async function previewTool(args) {
     diagnosticsPath,
     ...preview,
     diagnostics: spec.diagnostics
+  });
+}
+
+async function createSemanticTaggingRequestTool(args) {
+  await mkdir(args.outDir, { recursive: true });
+  const pageSpec = await readJsonArtifact(args.pageSpecFile);
+  const request = createSemanticTaggingRequest(pageSpec);
+  const requestPath = join(args.outDir, 'semantic-tagging-request.json');
+  await writeJsonArtifact(requestPath, request);
+  return toolResult({
+    requestPath,
+    candidateCount: request.candidates.length
+  });
+}
+
+async function validateSemanticTaggingPatchTool(args) {
+  await mkdir(args.outDir, { recursive: true });
+  const request = await readJsonArtifact(args.requestFile);
+  const patch = await readJsonArtifact(args.patchFile);
+  const validation = validateSemanticTaggingPatch(request, patch);
+  const validationPath = join(args.outDir, 'semantic-tagging-validation.json');
+  await writeJsonArtifact(validationPath, validation);
+  return toolResult({
+    validationPath,
+    acceptedTagCount: validation.acceptedTags.length,
+    diagnostics: validation.diagnostics
+  });
+}
+
+async function applySemanticTaggingPatchTool(args) {
+  await mkdir(args.outDir, { recursive: true });
+  const pageSpec = await readJsonArtifact(args.pageSpecFile);
+  const patch = await readJsonArtifact(args.patchFile);
+  const request = createSemanticTaggingRequest(pageSpec);
+  const validation = validateSemanticTaggingPatch(request, patch);
+  const nextSpec = applySemanticTagsToPageSpec(pageSpec, validation.acceptedTags);
+  const requestPath = join(args.outDir, 'semantic-tagging-request.json');
+  const validationPath = join(args.outDir, 'semantic-tagging-validation.json');
+  const pageSpecPath = join(args.outDir, 'page-spec.semantic.json');
+  await writeJsonArtifact(requestPath, request);
+  await writeJsonArtifact(validationPath, validation);
+  await writeJsonArtifact(pageSpecPath, nextSpec);
+  return toolResult({
+    pageSpecPath,
+    requestPath,
+    validationPath,
+    acceptedTagCount: validation.acceptedTags.length,
+    diagnostics: validation.diagnostics
   });
 }
 
@@ -858,8 +953,20 @@ export async function callPixelRosettaTool(name, args = {}) {
     }));
   }
 
+  if (name === 'create_semantic_tagging_request') {
+    return createSemanticTaggingRequestTool(args);
+  }
+
+  if (name === 'validate_semantic_tagging_patch') {
+    return validateSemanticTaggingPatchTool(args);
+  }
+
+  if (name === 'apply_semantic_tagging_patch') {
+    return applySemanticTaggingPatchTool(args);
+  }
+
   if (name === 'validate_page_spec') {
-    const spec = JSON.parse(await readFile(args.pageSpecFile, 'utf8'));
+    const spec = await readJsonArtifact(args.pageSpecFile);
     return toolResult(validatePageSpec(spec));
   }
 

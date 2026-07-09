@@ -40,6 +40,17 @@ export {
 } from './codegen/binding/composition-planner.js';
 
 export {
+  SEMANTIC_TAGGING_SCHEMA_VERSION,
+  applySemanticTagsToPageSpec,
+  createSemanticTaggingRequest,
+  validateSemanticTaggingPatch
+} from './semantic/tagging.js';
+
+export {
+  runSemanticTaggingLoop
+} from './semantic/model-loop.js';
+
+export {
   RESPONSIVE_LAYOUT_SCHEMA_VERSION,
   inferResponsiveLayout,
   inferPageResponsiveLayout

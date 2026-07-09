@@ -133,6 +133,48 @@ test('semantic nodes infer button semantics from real Page Spec layout facts', a
   assert.deepEqual(semantic.sourceLayerIds, ['primary-button']);
 });
 
+test('semantic nodes prefer validated semantic tags over local role inference', () => {
+  const semantic = semanticNodeFromLayoutNode({
+    id: 'layout-search-box',
+    type: 'group',
+    name: '搜索框',
+    sourceLayerIds: ['search-box'],
+    geometry: { x: 149, y: 48, width: 130, height: 34 },
+    semanticTag: {
+      role: 'search-field',
+      confidence: 0.91,
+      outputPreference: 'dom',
+      evidence: ['semantic-tagging.accepted']
+    },
+    children: [
+      {
+        id: 'layout-search-bg',
+        type: 'shape',
+        name: '矩形',
+        sourceLayerIds: ['search-bg'],
+        geometry: { x: 149, y: 48, width: 130, height: 34 },
+        styles: { fills: ['#ffffff'], radius: 17 },
+        children: []
+      },
+      {
+        id: 'layout-placeholder',
+        type: 'text',
+        name: '请输入内容',
+        sourceLayerIds: ['placeholder'],
+        text: { content: '请输入内容', fontSize: 12, fontWeight: 400, lineHeight: 17 },
+        geometry: { x: 183, y: 57, width: 60, height: 17 },
+        children: []
+      }
+    ]
+  });
+
+  assert.equal(semantic.role, 'search-field');
+  assert.equal(semantic.intent, 'search-field');
+  assert.equal(semantic.decision, 'dom');
+  assert.equal(semantic.semanticTag.confidence, 0.91);
+  assert.equal(semantic.content.text, '请输入内容');
+});
+
 test('semanticTreeFromPageSpec skips the layout root by default and can include it explicitly', async () => {
   const spec = await exportPageSpec(fixturePath, { adapter: 'html', profile: 'default' });
 

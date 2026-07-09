@@ -49,6 +49,9 @@ test('exports the v1 MCP tool definitions', () => {
       'create_guarded_repair_plan',
       'apply_guarded_repair',
       'validate_component_adapter',
+      'create_semantic_tagging_request',
+      'validate_semantic_tagging_patch',
+      'apply_semantic_tagging_patch',
       'validate_page_spec'
     ]
   );
@@ -100,6 +103,41 @@ test('MCP design tools expose Sketch artboard selection fields', () => {
   }
   const previewTool = pixelRosettaTools.find((candidate) => candidate.name === 'render_ui_preview');
   assert.equal(previewTool.inputSchema.properties.includeDebugFlatPreview.type, 'boolean');
+});
+
+test('semantic tagging MCP tools write request artifacts', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-semantic-request-'));
+  const pageSpecFile = join(outDir, 'page-spec.json');
+  await writeFile(pageSpecFile, JSON.stringify({
+    metadata: { page: { id: 'page-home', name: 'Home' } },
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      name: 'Home',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      children: [
+        {
+          id: 'layout-search-box',
+          sourceLayerIds: ['search-box'],
+          type: 'group',
+          name: '搜索框',
+          geometry: { x: 149, y: 48, width: 130, height: 34 },
+          children: []
+        }
+      ]
+    }
+  }), 'utf8');
+
+  const result = await callPixelRosettaTool('create_semantic_tagging_request', {
+    pageSpecFile,
+    outDir
+  });
+
+  assert.equal(result.structuredContent.requestPath, join(outDir, 'semantic-tagging-request.json'));
+  const request = JSON.parse(await readFile(result.structuredContent.requestPath, 'utf8'));
+  assert.equal(request.schemaVersion, 'pixelrosetta.semantic-tagging.v1');
+  assert.equal(request.candidates[1].nodeId, 'layout-search-box');
 });
 
 test('guarded repair MCP schemas expose v9.2 component-map fields', () => {

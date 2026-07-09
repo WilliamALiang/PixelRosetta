@@ -64,6 +64,40 @@ test('export writes Page Spec and diagnostics artifacts', async () => {
   assert.equal(spec.componentTree.children[1].target, 'html.button');
 });
 
+test('semantic-request writes a semantic tagging request artifact', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-semantic-request-'));
+  const pageSpecFile = join(outDir, 'page-spec.json');
+  await writeFile(pageSpecFile, JSON.stringify({
+    metadata: { page: { id: 'page-home', name: 'Home' } },
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      name: 'Home',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      children: [
+        {
+          id: 'layout-search-box',
+          sourceLayerIds: ['search-box'],
+          type: 'group',
+          name: '搜索框',
+          geometry: { x: 149, y: 48, width: 130, height: 34 },
+          children: []
+        }
+      ]
+    }
+  }), 'utf8');
+
+  const result = runCli(['semantic-request', pageSpecFile, '--out', outDir]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  assert.equal(output.requestPath, join(outDir, 'semantic-tagging-request.json'));
+  const request = JSON.parse(await readFile(output.requestPath, 'utf8'));
+  assert.equal(request.schemaVersion, 'pixelrosetta.semantic-tagging.v1');
+  assert.equal(request.candidates[1].nodeId, 'layout-search-box');
+});
+
 test('export writes Page Spec artifacts for binary .sketch archives', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-sketch-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');

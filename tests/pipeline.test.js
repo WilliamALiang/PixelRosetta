@@ -311,6 +311,83 @@ test('exportPageSpec prefers design export provider for complex page visual grou
   assert.deepEqual(await readFile(join(outDir, nativeNode.asset.path)), nativeBytes);
 });
 
+test('exportPageSpec honors semantic DOM preference before native page export', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-semantic-dom-'));
+  const fixturePath = join(outDir, 'semantic-dom-visual.json');
+  await writeFile(fixturePath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'semantic-dom-visual.sketch', digest: 'sha256:semantic-dom-visual' },
+    page: { id: 'page-semantic-dom-visual', name: 'Semantic DOM Visual' },
+    canvas: { width: 160, height: 120 },
+    root: {
+      sourceId: 'artboard-semantic-dom-visual',
+      type: 'frame',
+      name: 'Semantic DOM Visual',
+      geometry: { x: 0, y: 0, width: 160, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'complex-visual',
+          type: 'group',
+          name: 'Complex Visual',
+          geometry: { x: 16, y: 16, width: 88, height: 44 },
+          semanticTag: {
+            role: 'search-field',
+            confidence: 0.91,
+            outputPreference: 'dom',
+            evidence: ['semantic-tagging.accepted']
+          },
+          children: [
+            {
+              sourceId: 'complex-visual-bg',
+              type: 'shape',
+              name: 'Complex Visual Background',
+              shape: 'rectangle',
+              geometry: { x: 16, y: 16, width: 88, height: 44 },
+              styles: {
+                fills: ['linear-gradient(90deg,#1677ff 0%,#31c081 100%)'],
+                shadows: [{ x: 0, y: 4, blur: 12, spread: 0, color: '#00000033' }],
+                radius: 12
+              },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+  const nativeCalls = [];
+
+  const spec = await exportPageSpec(fixturePath, {
+    assetOutDir: outDir,
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return {
+          bytes: PNG_BYTES,
+          contentType: 'image/png',
+          intrinsicSize: { width: 88, height: 44 },
+          scale: 1
+        };
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize() {
+        return { bytes: PNG_BYTES, contentType: 'image/png' };
+      }
+    }
+  });
+  const nativeNode = findBySourceId(spec.layoutTree, 'complex-visual');
+
+  assert.deepEqual(nativeCalls, []);
+  assert.equal(nativeNode.asset, undefined);
+  assert.equal(nativeNode.semanticTag.role, 'search-field');
+});
+
 test('exportPageSpec ignores fully transparent native design exports', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-transparent-export-'));
   const fixturePath = join(outDir, 'transparent-native-visual.json');

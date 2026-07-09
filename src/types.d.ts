@@ -1622,6 +1622,7 @@ export const ADAPTER_CONFORMANCE_REPORT_SCHEMA_VERSION: 'pixelrosetta.adapter-co
 export const ADAPTER_AUTHORING_KIT_SCHEMA_VERSION: 'pixelrosetta.adapter-authoring-kit.v1';
 export const COMPOSITION_PLAN_SCHEMA_VERSION: 'pixelrosetta.composition-plan.v1';
 export const AGENT_DECISION_CONTRACT_VERSION: 'pixelrosetta.composition-agent-decision.v1';
+export const SEMANTIC_TAGGING_SCHEMA_VERSION: 'pixelrosetta.semantic-tagging.v1';
 export const RESPONSIVE_LAYOUT_SCHEMA_VERSION: 'pixelrosetta.responsive-layout.v1';
 export const RESPONSIVE_CSS_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-css.v1';
 export const RESPONSIVE_BREAKPOINT_REPORT_SCHEMA_VERSION: 'pixelrosetta.responsive-breakpoints.v1';
@@ -1640,6 +1641,103 @@ export interface CompositionAgentDecisionPatchDiagnostic {
   message: string;
   path?: string;
   [key: string]: unknown;
+}
+
+export type SemanticRole =
+  | 'search-field'
+  | 'input'
+  | 'button'
+  | 'icon'
+  | 'image'
+  | 'background'
+  | 'card'
+  | 'list'
+  | 'list-item'
+  | 'tab'
+  | 'navigation'
+  | 'text'
+  | 'unknown';
+
+export interface SemanticTaggingCandidate {
+  candidateId: string;
+  nodeId: string;
+  sourceLayerIds: string[];
+  immutableFacts: {
+    type?: string;
+    name?: string;
+    geometry?: Geometry;
+    text: string[];
+    children: Array<{
+      nodeId?: string;
+      type?: string;
+      name?: string;
+    }>;
+  };
+  ruleHints: string[];
+  allowedRoles: SemanticRole[];
+}
+
+export interface SemanticTaggingRequest {
+  schemaVersion: 'pixelrosetta.semantic-tagging.v1';
+  page: Record<string, unknown>;
+  options: Record<string, unknown>;
+  candidates: SemanticTaggingCandidate[];
+}
+
+export interface SemanticTaggingPatchTag {
+  candidateId: string;
+  role: SemanticRole;
+  confidence: number;
+  outputPreference?: 'dom' | 'component' | 'asset' | 'icon' | 'image' | 'background' | 'unknown';
+  evidence?: string[];
+  sourceLayerIds?: string[];
+  immutableFacts?: Record<string, unknown>;
+}
+
+export interface SemanticTaggingPatch {
+  schemaVersion: 'pixelrosetta.semantic-tagging.v1';
+  tags: SemanticTaggingPatchTag[];
+}
+
+export interface AcceptedSemanticTag {
+  candidateId: string;
+  nodeId: string;
+  sourceLayerIds: string[];
+  role: SemanticRole;
+  confidence: number;
+  outputPreference: 'dom' | 'component' | 'asset' | 'icon' | 'image' | 'background' | 'unknown';
+  evidence: string[];
+}
+
+export interface SemanticTaggingPatchDiagnostic {
+  code: string;
+  severity: DiagnosticSeverity;
+  candidateId?: string;
+  role?: string;
+  confidence?: unknown;
+  outputPreference?: string;
+}
+
+export interface SemanticTaggingPatchReport {
+  schemaVersion: 'pixelrosetta.semantic-tagging.v1';
+  acceptedTags: AcceptedSemanticTag[];
+  diagnostics: SemanticTaggingPatchDiagnostic[];
+}
+
+export interface SemanticModelProvider {
+  completeJson(input: {
+    schemaVersion: string;
+    system: string;
+    request: unknown;
+    responseSchema: unknown;
+  }): Promise<unknown>;
+}
+
+export interface SemanticTaggedPageSpec extends AgentPageSpec {
+  semanticTagging: {
+    schemaVersion: 'pixelrosetta.semantic-tagging.v1';
+    acceptedTagCount: number;
+  };
 }
 
 export function validatePageSpec(spec: unknown, options?: ValidationOptions): ValidationResult;
@@ -1790,6 +1888,28 @@ export function validateCompositionAgentDecisionPatch(
   compositionPlan: Record<string, unknown>,
   patch: Record<string, unknown>
 ): CompositionAgentDecisionPatchDiagnostic[];
+export function createSemanticTaggingRequest(
+  pageSpec?: AgentPageSpec | Record<string, unknown>,
+  options?: Record<string, unknown>
+): SemanticTaggingRequest;
+export function validateSemanticTaggingPatch(
+  request?: SemanticTaggingRequest | Record<string, unknown>,
+  patch?: SemanticTaggingPatch | Record<string, unknown>
+): SemanticTaggingPatchReport;
+export function applySemanticTagsToPageSpec(
+  pageSpec?: AgentPageSpec | Record<string, unknown>,
+  acceptedTags?: AcceptedSemanticTag[] | Array<Record<string, unknown>>
+): SemanticTaggedPageSpec | Record<string, unknown>;
+export function runSemanticTaggingLoop(options?: {
+  pageSpec: AgentPageSpec | Record<string, unknown>;
+  modelProvider: SemanticModelProvider;
+  options?: Record<string, unknown>;
+}): Promise<{
+  request: SemanticTaggingRequest;
+  patch: unknown;
+  validation: SemanticTaggingPatchReport;
+  pageSpec: SemanticTaggedPageSpec | Record<string, unknown>;
+}>;
 export function createThemeGuardedRepairPlan(options?: {
   themeCompilerReport?: Record<string, unknown>;
   targetPath?: string;

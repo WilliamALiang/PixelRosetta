@@ -250,6 +250,7 @@ function toLayoutNode(node) {
     shape: node.shape,
     path: node.path,
     ...(node.layoutHints ? { layoutHints: node.layoutHints } : {}),
+    ...(node.semanticTag ? { semanticTag: node.semanticTag } : {}),
     asset: node.asset,
     slice: node.slice,
     children: node.children.map(toLayoutNode)
@@ -814,6 +815,11 @@ function isCssExpressibleShapePrimitive(node = {}) {
   return Boolean(node.shape || node.path || hasRenderableStyle(node));
 }
 
+function prefersStructuredSemanticOutput(node = {}) {
+  const preference = node.semanticTag?.outputPreference;
+  return preference === 'dom' || preference === 'component';
+}
+
 function hasVectorPathNode(node = {}) {
   if (node.path?.type === 'path') {
     return true;
@@ -837,6 +843,7 @@ function vectorMatchWithinRasterBounds(node, match, options = {}) {
 
 function nativeExportMatchAllowed(node, match, options = {}) {
   return designExportProviderAvailable(options.designExportProvider) &&
+    !prefersStructuredSemanticOutput(node) &&
     geometryWithinDesignExportBounds(node.geometry, options) &&
     geometryWithinDesignExportBounds(match.geometry, options) &&
     !containsTextNode(node) &&
@@ -902,6 +909,11 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
     }
 
     if (binding.decision !== 'use-asset') {
+      if (prefersStructuredSemanticOutput(node)) {
+        binding.decision = 'render-structured';
+        binding.reason = 'semantic-output-preference-structured';
+        continue;
+      }
       if (containsTextNode(node)) {
         binding.decision = 'render-structured';
         binding.reason = 'text-composite-resource-rendered-as-structured-dom';
@@ -991,6 +1003,7 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
 
 function shouldRasterizePageVectorNode(node, options = {}) {
   return !node.asset &&
+    !prefersStructuredSemanticOutput(node) &&
     node.mask !== true &&
     !isCssExpressibleShapePrimitive(node) &&
     geometryWithinVectorRasterBounds(node.geometry, options) &&
@@ -1018,6 +1031,7 @@ function shouldExportPageNodeWithDesignProvider(node, options = {}) {
   const smallNonTextComposite = isStructuredCompositeNode(node) && geometryWithinVectorRasterBounds(node.geometry, options);
   return designExportProviderAvailable(options.designExportProvider) &&
     !node.asset &&
+    !prefersStructuredSemanticOutput(node) &&
     node.mask !== true &&
     !containsTextNode(node) &&
     geometryWithinDesignExportBounds(node.geometry, options) &&

@@ -25,6 +25,11 @@ import { runHtmlRepairLoop } from './repair/loop.js';
 import { createRepairPlan } from './repair/plan.js';
 import { writePreviewArtifacts } from './render/preview-artifacts.js';
 import { validatePageSpec } from './schema/validate.js';
+import {
+  applySemanticTagsToPageSpec,
+  createSemanticTaggingRequest,
+  validateSemanticTaggingPatch
+} from './semantic/tagging.js';
 import { compareScreenshots } from './visual/diff.js';
 import { capturePreviewScreenshot } from './visual/screenshot.js';
 
@@ -188,6 +193,9 @@ function usage() {
       'pixelrosetta guarded-repair-plan <agent-handoff-json> --quality-repair-plan <file> --project-root <dir> [--component-map <file>] [--adapter-lock <file>] [--binding-report <file>] [--integration-plan <file>] [--project-context <file>] [--theme-delta-report <file>] --out <dir>',
       'pixelrosetta apply-guarded-repair <guarded-repair-plan-json> --project-root <dir> --accept <repair-id> [--integration-pack-dir <dir>] [--dry-run] [--out <dir>]',
       'pixelrosetta validate-adapter <adapter-json> --fixtures <dir> --out <dir>',
+      'pixelrosetta semantic-request <page-spec-json> --out <dir>',
+      'pixelrosetta semantic-validate <semantic-tagging-request-json> <semantic-tags-json> --out <dir>',
+      'pixelrosetta semantic-apply <page-spec-json> --patch <semantic-tags-json> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
     ]
   };
@@ -195,6 +203,10 @@ function usage() {
 
 async function readOptionalJson(filePath) {
   return filePath ? JSON.parse(await readFile(filePath, 'utf8')) : null;
+}
+
+async function readJsonArtifact(filePath) {
+  return JSON.parse(await readFile(filePath, 'utf8'));
 }
 
 function generatorForTarget(target) {
@@ -325,6 +337,71 @@ async function validateCommand(args) {
   if (!result.valid) {
     process.exitCode = 1;
   }
+}
+
+async function semanticRequestCommand(args) {
+  const pageSpecFile = args[0];
+  const outDir = readFlag(args, '--out');
+  if (!pageSpecFile || !outDir) {
+    throw new Error('semantic-request requires <page-spec-json> --out <dir>');
+  }
+
+  await mkdir(outDir, { recursive: true });
+  const pageSpec = await readJsonArtifact(pageSpecFile);
+  const request = createSemanticTaggingRequest(pageSpec);
+  const requestPath = join(outDir, 'semantic-tagging-request.json');
+  await writeJsonArtifact(requestPath, request);
+  printJson({ requestPath, candidateCount: request.candidates.length });
+}
+
+async function semanticValidateCommand(args) {
+  const requestFile = args[0];
+  const patchFile = args[1];
+  const outDir = readFlag(args, '--out');
+  if (!requestFile || !patchFile || !outDir) {
+    throw new Error('semantic-validate requires <semantic-tagging-request-json> <semantic-tags-json> --out <dir>');
+  }
+
+  await mkdir(outDir, { recursive: true });
+  const request = await readJsonArtifact(requestFile);
+  const patch = await readJsonArtifact(patchFile);
+  const validation = validateSemanticTaggingPatch(request, patch);
+  const validationPath = join(outDir, 'semantic-tagging-validation.json');
+  await writeJsonArtifact(validationPath, validation);
+  printJson({
+    validationPath,
+    acceptedTagCount: validation.acceptedTags.length,
+    diagnostics: validation.diagnostics
+  });
+}
+
+async function semanticApplyCommand(args) {
+  const pageSpecFile = args[0];
+  const patchFile = readFlag(args, '--patch');
+  const outDir = readFlag(args, '--out');
+  if (!pageSpecFile || !patchFile || !outDir) {
+    throw new Error('semantic-apply requires <page-spec-json> --patch <semantic-tags-json> --out <dir>');
+  }
+
+  await mkdir(outDir, { recursive: true });
+  const pageSpec = await readJsonArtifact(pageSpecFile);
+  const patch = await readJsonArtifact(patchFile);
+  const request = createSemanticTaggingRequest(pageSpec);
+  const validation = validateSemanticTaggingPatch(request, patch);
+  const nextSpec = applySemanticTagsToPageSpec(pageSpec, validation.acceptedTags);
+  const requestPath = join(outDir, 'semantic-tagging-request.json');
+  const validationPath = join(outDir, 'semantic-tagging-validation.json');
+  const pageSpecPath = join(outDir, 'page-spec.semantic.json');
+  await writeJsonArtifact(requestPath, request);
+  await writeJsonArtifact(validationPath, validation);
+  await writeJsonArtifact(pageSpecPath, nextSpec);
+  printJson({
+    pageSpecPath,
+    requestPath,
+    validationPath,
+    acceptedTagCount: validation.acceptedTags.length,
+    diagnostics: validation.diagnostics
+  });
 }
 
 async function applyPlanCommand(args) {
@@ -714,6 +791,21 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'validate-adapter') {
     await validateAdapterCommand(args);
+    return;
+  }
+
+  if (command === 'semantic-request') {
+    await semanticRequestCommand(args);
+    return;
+  }
+
+  if (command === 'semantic-validate') {
+    await semanticValidateCommand(args);
+    return;
+  }
+
+  if (command === 'semantic-apply') {
+    await semanticApplyCommand(args);
     return;
   }
 

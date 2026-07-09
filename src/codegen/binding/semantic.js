@@ -165,7 +165,7 @@ function inferIntent(node, role) {
 }
 
 export function semanticNodeFromLayoutNode(node) {
-  const role = inferRole(node);
+  const role = node.semanticTag?.role ?? inferRole(node);
   const semanticNode = {
     id: `semantic-${node.sourceLayerIds?.[0] ?? node.id}`,
     role,
@@ -184,9 +184,15 @@ export function semanticNodeFromLayoutNode(node) {
       lineHeight: node.text?.lineHeight
     },
     sourceLayerIds: node.sourceLayerIds ?? [],
-    layoutNode: node
+    layoutNode: node,
+    ...(node.semanticTag ? { semanticTag: node.semanticTag } : {}),
+    ...(node.semanticTag?.outputPreference ? { decision: node.semanticTag.outputPreference } : {})
   };
-  if (node.asset?.replacement) {
+  if (
+    node.asset?.replacement &&
+    node.semanticTag?.outputPreference !== 'dom' &&
+    node.semanticTag?.outputPreference !== 'component'
+  ) {
     semanticNode.role = 'image';
     semanticNode.intent = 'design-asset';
     semanticNode.decision = 'design-asset';

@@ -78,7 +78,7 @@
 }
 ```
 
-- [ ] **Step 1: Write the failing request test**
+- [x] **Step 1: Write the failing request test**
 
 Add `tests/semantic-tagging.test.js`:
 
@@ -152,13 +152,13 @@ test('createSemanticTaggingRequest emits bounded candidates with immutable facts
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node --test tests/semantic-tagging.test.js`
 
 Expected: FAIL with module-not-found or missing export for `src/semantic/tagging.js`.
 
-- [ ] **Step 3: Implement minimal request creation**
+- [x] **Step 3: Implement minimal request creation**
 
 Create `src/semantic/tagging.js` with:
 
@@ -250,7 +250,7 @@ export function createSemanticTaggingRequest(pageSpec = {}) {
 
 Export the functions from `src/agent-api.js`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node --test tests/semantic-tagging.test.js tests/agent-api.test.js`
 
@@ -269,7 +269,7 @@ Expected: PASS.
 - Consumes: `validateSemanticTaggingPatch(request, patch)`
 - Produces: accepted tags and diagnostics.
 
-- [ ] **Step 1: Write failing validator tests**
+- [x] **Step 1: Write failing validator tests**
 
 Add to `tests/semantic-tagging.test.js`:
 
@@ -350,13 +350,13 @@ test('validateSemanticTaggingPatch accepts high-confidence search-field tags', (
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `node --test tests/semantic-tagging.test.js`
 
 Expected: FAIL because `validateSemanticTaggingPatch` is not implemented.
 
-- [ ] **Step 3: Implement validator**
+- [x] **Step 3: Implement validator**
 
 Add `validateSemanticTaggingPatch()` to `src/semantic/tagging.js`:
 
@@ -408,7 +408,7 @@ export function validateSemanticTaggingPatch(request = {}, patch = {}) {
 }
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node --test tests/semantic-tagging.test.js`
 
@@ -429,7 +429,7 @@ Expected: PASS.
 - Consumes: accepted tags from `validateSemanticTaggingPatch()`.
 - Produces: `applySemanticTagsToPageSpec(pageSpec, acceptedTags)` and node-level `semanticTag` metadata.
 
-- [ ] **Step 1: Write failing application test**
+- [x] **Step 1: Write failing application test**
 
 Add:
 
@@ -468,13 +468,13 @@ test('applySemanticTagsToPageSpec preserves facts and annotates target nodes', (
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `node --test tests/semantic-tagging.test.js`
 
 Expected: FAIL because `applySemanticTagsToPageSpec` is missing.
 
-- [ ] **Step 3: Implement patch application**
+- [x] **Step 3: Implement patch application**
 
 Add:
 
@@ -506,7 +506,7 @@ export function applySemanticTagsToPageSpec(pageSpec = {}, acceptedTags = []) {
 
 Update asset policy in `src/core/pipeline.js` so `semanticTag.outputPreference === 'dom'` blocks native/raster replacement for that node and its immediate CSS-expressible children, while `outputPreference === 'asset'` allows existing design asset preservation.
 
-- [ ] **Step 4: Run focused tests**
+- [x] **Step 4: Run focused tests**
 
 Run: `node --test tests/semantic-tagging.test.js tests/preview.test.js`
 
@@ -532,7 +532,7 @@ Expected: PASS.
   - `pixelrosetta semantic-request <page-spec.json> --out <dir>`
   - `pixelrosetta semantic-apply <page-spec.json> --patch <semantic-tags.json> --out <dir>`
 
-- [ ] **Step 1: Write failing MCP and CLI tests**
+- [x] **Step 1: Write failing MCP and CLI tests**
 
 Add tests that:
 
@@ -544,17 +544,17 @@ assert.ok(toolNames.includes('apply_semantic_tagging_patch'));
 
 and verify the CLI writes `semantic-tagging-request.json`.
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `node --test tests/mcp.test.js tests/cli.test.js --test-name-pattern "semantic"`
 
 Expected: FAIL because the tools and commands do not exist.
 
-- [ ] **Step 3: Implement tools and commands**
+- [x] **Step 3: Implement tools and commands**
 
 Wire the helpers from `src/semantic/tagging.js` through MCP and CLI. The tools must read/write JSON files only; they must not call a model directly.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node --test tests/mcp.test.js tests/cli.test.js --test-name-pattern "semantic"`
 
@@ -589,7 +589,7 @@ type SemanticModelProvider = {
 runSemanticTaggingLoop({ pageSpec, modelProvider })
 ```
 
-- [ ] **Step 1: Write failing orchestrator test**
+- [x] **Step 1: Write failing orchestrator test**
 
 Use a fake provider:
 
@@ -609,13 +609,13 @@ test('runSemanticTaggingLoop validates model JSON before applying tags', async (
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `node --test tests/semantic-tagging.test.js --test-name-pattern "runSemanticTaggingLoop"`
 
 Expected: FAIL because `runSemanticTaggingLoop` is missing.
 
-- [ ] **Step 3: Implement orchestrator without vendor coupling**
+- [x] **Step 3: Implement orchestrator without vendor coupling**
 
 Implement `runSemanticTaggingLoop()` as:
 
@@ -638,7 +638,7 @@ export async function runSemanticTaggingLoop({ pageSpec, modelProvider }) {
 }
 ```
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node --test tests/semantic-tagging.test.js`
 
