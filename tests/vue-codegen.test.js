@@ -327,7 +327,7 @@ test('generateVueUi appends responsive CSS only when requested', async () => {
   assert.match(app, /padding: 24px 24px 24px 24px;/);
   assert.equal(report.responsiveCss.enabled, true);
   assert.ok(report.responsiveCss.blockCount > 0);
-  assert.ok(report.responsiveCss.diagnostics.some((entry) => entry.code === 'responsive.css.absoluteFallback'));
+  assert.equal(report.responsiveCss.diagnostics.some((entry) => entry.code === 'responsive.css.absoluteFallback'), false);
 });
 
 test('generateVueUi writes responsive breakpoint report only when requested', async () => {

@@ -233,7 +233,7 @@ test('preview can use sketchtool as the native design export provider', async ()
       sourceLayerIds: ['page-product-card', 'resource-product-card'],
       path: 'assets/native/resource-product-card.png',
       contentType: 'image/png',
-      scale: 1
+      scale: 2
     }
   ]);
   assert.deepEqual(loggedArgs[0].slice(0, 3), ['export', 'layers', sketchPath]);

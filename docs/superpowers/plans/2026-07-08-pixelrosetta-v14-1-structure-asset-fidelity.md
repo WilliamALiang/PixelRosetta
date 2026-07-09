@@ -637,6 +637,36 @@
   首页备份 --out /private/tmp/pixelrosetta-structured-codegen-company-vue`
   produced `App.vue` where the first content group contains its child image
   node and nested child CSS is parent-relative.
+- Latest single-content layout verification: targeted `node --test
+  tests/responsive-layout.test.js tests/responsive-css.test.js
+  tests/preview.test.js` first failed because decorative-card containers with
+  one visible content child stayed constrained-absolute, then passed after
+  promoting those containers to `geometry.single-content` flex-column layout
+  while keeping the decorative background absolute.
+- Latest CSS-shape/native-density verification: targeted `node --test
+  tests/sketchtool-export.test.js tests/cli.test.js tests/mcp.test.js
+  tests/preview.test.js` first failed because CSS-expressible standalone shape
+  primitives were still exported as native PNG assets and the CLI manifest
+  expected sketchtool scale `1`; it passed after keeping direct CSS-expressible
+  shape primitives in structured DOM and defaulting sketchtool native PNG export
+  to `--scales=2` with manifest `scale: 2`.
+- Latest real Sketch verification for `docs/公司app.sketch` all pages wrote
+  `/private/tmp/pixelrosetta-company-all-pages-v14-2` with 5 structured
+  previews and empty fidelity diagnostics for every page. For `首页备份`, the
+  search background layer `72B9EBBB-447A-4347-9879-849E6472CF29` renders as
+  `<div class="pr-node pr-shape">` with CSS background/radius instead of
+  `assets/native/...png`; the design export manifest contains 39 native assets,
+  all with `scale: 2`; sampled native PNGs have intrinsic/display ratios of
+  `2x` such as `48x48` for `24x24` icons and `80x80` for `40x40` icons.
+- Latest full verification after this correction: `npm test` PASS with 587/587
+  tests after updating stale tests that expected simple CSS shapes to rasterize
+  or expected responsive CSS fallback diagnostics that are no longer emitted.
+- Follow-up design work documented: v14.2 semantic tagging loop is captured in
+  `docs/superpowers/plans/2026-07-09-pixelrosetta-v14-2-semantic-tagging-loop.md`.
+  That plan introduces a model/agent-assisted tag request and validated patch
+  flow so ambiguous controls such as search fields, buttons, tabs, icons,
+  images, and cards can be classified without giving the model authority over
+  Sketch-owned geometry, styles, text, source ids, or assets.
 
 ---
 

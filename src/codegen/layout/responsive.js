@@ -365,12 +365,24 @@ function constrainedResult(node, children) {
 
 function geometryResult(node, sourceChildren, childResults) {
   const { layoutChildren, ignoredChildNodeIds, ignoredReasons } = layoutChildrenForGeometry(node, sourceChildren);
+  const backgroundReasons = ignoredChildNodeIds.length > 0 ? ignoredReasons : [];
+  const backgroundMetadata = ignoredChildNodeIds.length > 0 ? { ignoredChildNodeIds } : {};
+  if (layoutChildren.length === 1 && backgroundReasons.includes('geometry.decorative-background')) {
+    return {
+      strategy: 'flex-column',
+      confidence: 0.71,
+      gap: 0,
+      padding: geometryPadding(node, layoutChildren),
+      reasons: [...backgroundReasons, 'geometry.single-content'],
+      diagnostics: [],
+      ...backgroundMetadata,
+      children: childResults
+    };
+  }
   if (layoutChildren.length < 2) {
     return null;
   }
   const padding = geometryPadding(node, layoutChildren);
-  const backgroundReasons = ignoredChildNodeIds.length > 0 ? ignoredReasons : [];
-  const backgroundMetadata = ignoredChildNodeIds.length > 0 ? { ignoredChildNodeIds } : {};
   if (hasOverlaps(layoutChildren)) {
     return {
       strategy: 'absolute',

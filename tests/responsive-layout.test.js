@@ -110,6 +110,33 @@ test('inferResponsiveLayout ignores full-cover decorative background children fo
   assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
 
+test('inferResponsiveLayout promotes a decorative card with one content child', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    geometry: { x: 20, y: 120, width: 220, height: 90 },
+    layoutHints: {
+      constraints: {
+        fixed: { left: true, width: true, right: true, top: true, height: true, bottom: true }
+      }
+    },
+    children: [
+      {
+        ...child('card-background', 20, 120, 220, 90),
+        type: 'shape',
+        shape: 'rounded-rect',
+        styles: { fills: ['#ffffff'], radius: 8 }
+      },
+      child('card-content', 36, 142, 156, 45)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'flex-column');
+  assert.equal(result.gap, 0);
+  assert.deepEqual(result.padding, { top: 22, right: 48, bottom: 23, left: 16 });
+  assert.deepEqual(result.ignoredChildNodeIds, ['card-background']);
+  assert.ok(result.reasons.includes('geometry.decorative-background'));
+  assert.ok(result.reasons.includes('geometry.single-content'));
+});
+
 test('inferResponsiveLayout ignores hidden Sketch placeholders for stack inference', () => {
   const result = inferResponsiveLayout(layoutNode({
     geometry: { x: 0, y: 0, width: 24, height: 44 },

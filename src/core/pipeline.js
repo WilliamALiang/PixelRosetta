@@ -801,6 +801,19 @@ function isDirectVectorPrimitive(node = {}) {
   return node.type === 'shape' || Boolean(node.shape || node.path);
 }
 
+function isCssExpressibleShapePrimitive(node = {}) {
+  if (node.type !== 'shape' || node.mask === true || node.asset || node.text || (node.children ?? []).length > 0) {
+    return false;
+  }
+  if (node.path?.type === 'path') {
+    return false;
+  }
+  if (node.shape === 'path') {
+    return false;
+  }
+  return Boolean(node.shape || node.path || hasRenderableStyle(node));
+}
+
 function hasVectorPathNode(node = {}) {
   if (node.path?.type === 'path') {
     return true;
@@ -979,6 +992,7 @@ async function bindResourceAssets(layoutTree, resourceRoots = [], assets = [], o
 function shouldRasterizePageVectorNode(node, options = {}) {
   return !node.asset &&
     node.mask !== true &&
+    !isCssExpressibleShapePrimitive(node) &&
     geometryWithinVectorRasterBounds(node.geometry, options) &&
     isSafeVectorResourceForRasterization(node);
 }
@@ -999,7 +1013,7 @@ function hasDesignExportFeature(node = {}) {
 }
 
 function shouldExportPageNodeWithDesignProvider(node, options = {}) {
-  const directVectorPrimitive = isDirectVectorPrimitive(node);
+  const directVectorPrimitive = isDirectVectorPrimitive(node) && !isCssExpressibleShapePrimitive(node);
   const structuredCompositeWithNativeOnlyFeature = isStructuredCompositeNode(node) && hasDesignExportFeature(node);
   const smallNonTextComposite = isStructuredCompositeNode(node) && geometryWithinVectorRasterBounds(node.geometry, options);
   return designExportProviderAvailable(options.designExportProvider) &&

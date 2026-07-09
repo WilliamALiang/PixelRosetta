@@ -17,6 +17,9 @@ function layoutSource(reasons = []) {
   if (reasons.includes('geometry.grid')) {
     return 'geometry.grid';
   }
+  if (reasons.includes('geometry.single-content')) {
+    return 'geometry.single-content';
+  }
   return reasons[0] ?? 'unknown';
 }
 

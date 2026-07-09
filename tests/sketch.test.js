@@ -543,12 +543,10 @@ test('exportPageSpec does not replace large page containers with small generated
   const logo = spec.layoutTree.children.find((child) => child.sourceLayerIds.includes('page-logo'));
   const logoVector = findLayoutNodeBySourceLayerId(logo, 'page-logo-vector');
 
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].resourceLayerId, 'page-logo-vector');
+  assert.equal(calls.length, 0);
   assert.deepEqual(spec.resourceBindings, []);
   assert.equal(logo.asset, undefined);
-  assert.equal(logoVector.asset.generated, true);
-  assert.equal(logoVector.asset.replacement, true);
+  assert.equal(logoVector.asset, undefined);
 });
 
 test('exportPageSpec does not reuse cached generated vector assets for large page containers', async () => {
@@ -581,15 +579,14 @@ test('exportPageSpec does not reuse cached generated vector assets for large pag
   const largeLogoVector = findLayoutNodeBySourceLayerId(spec.layoutTree, 'page-logo-large-vector');
   const largeBinding = spec.resourceBindings.find((binding) => binding.pageLayerId === 'page-logo-large');
 
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.deepEqual(calls.map((call) => call.resourceLayerId), [
-    'resource-logo-vector-only',
-    'page-logo-large-vector'
+    'resource-logo-vector-only'
   ]);
   assert.equal(smallLogo.asset.generated, true);
   assert.equal(largeBinding, undefined);
   assert.equal(largeLogo.asset, undefined);
-  assert.equal(largeLogoVector.asset.generated, true);
+  assert.equal(largeLogoVector.asset, undefined);
 });
 
 test('exportPageSpec rasterizes generic page vector primitives without generic resource matching', async () => {

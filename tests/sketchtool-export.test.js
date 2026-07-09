@@ -32,3 +32,21 @@ test('sketchtool provider falls back from nested symbol ids to the concrete laye
   assert.equal(result.assetPath.endsWith('concrete-layer.png'), true);
   assert.deepEqual(result.bytes, SKETCH_BITMAP_PNG);
 });
+
+test('sketchtool provider requests retina-scale PNG exports by default', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketchtool-retina-scale-'));
+  const designFile = join(dir, 'company.sketch');
+  await writeFile(designFile, Buffer.from('sketch'));
+  const { sketchtoolPath, logPath } = await writeFakeSketchtool(dir);
+  const provider = await loadSketchtoolDesignExportProvider({
+    designFile,
+    sketchtoolPath,
+    exportRootDir: join(dir, 'exports')
+  });
+
+  const result = await provider.exportLayer({ layerId: 'search-icon' });
+  const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+
+  assert.equal(result.scale, 2);
+  assert.ok(loggedArgs[0].includes('--scales=2'));
+});

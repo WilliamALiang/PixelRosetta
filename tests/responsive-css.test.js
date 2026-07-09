@@ -107,6 +107,35 @@ test('buildResponsiveCss does not flex ignored decorative background children', 
   assert.match(css, /\.pr-icon \{[^}]*flex: 0 0 auto;/s);
 });
 
+test('buildResponsiveCss flexes a single content child over a decorative card background', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 20, y: 120, width: 220, height: 90 }, {
+    layoutHints: {
+      constraints: {
+        fixed: { left: true, width: true, right: true, top: true, height: true, bottom: true }
+      }
+    },
+    children: [
+      node('card-background', { x: 20, y: 120, width: 220, height: 90 }, {
+        type: 'shape',
+        shape: 'rounded-rect',
+        styles: { fills: ['#ffffff'], radius: 8 }
+      }),
+      node('card-content', { x: 36, y: 142, width: 156, height: 45 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+  const css = result.cssBlocks.join('\n');
+
+  assert.match(css, /\.pr-page \{/);
+  assert.match(css, /display: flex;/);
+  assert.match(css, /flex-direction: column;/);
+  assert.match(css, /gap: 0px;/);
+  assert.match(css, /padding: 22px 48px 23px 16px;/);
+  assert.doesNotMatch(css, /\.pr-card-background \{[^}]*flex: 0 0 auto;/s);
+  assert.match(css, /\.pr-card-content \{[^}]*flex: 0 0 auto;/s);
+});
+
 test('buildResponsiveCss does not flex hidden Sketch placeholders', () => {
   const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 24, height: 44 }, {
     children: [

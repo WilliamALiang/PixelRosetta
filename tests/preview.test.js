@@ -320,6 +320,88 @@ test('renderHtmlPreview keeps full-cover backgrounds absolute while flexing cont
   assert.equal(report.layouts[0].ignoredChildCount, 1);
 });
 
+test('renderHtmlPreview structures a decorative card with one content child', async () => {
+  const spec = {
+    metadata: { page: { name: 'Single Content Card Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'promo-card',
+          sourceLayerIds: ['promo-card'],
+          type: 'group',
+          name: 'Promo Card',
+          geometry: { x: 20, y: 120, width: 220, height: 90 },
+          layoutHints: {
+            constraints: {
+              fixed: { left: true, width: true, right: true, top: true, height: true, bottom: true }
+            }
+          },
+          children: [
+            {
+              id: 'promo-bg',
+              sourceLayerIds: ['promo-bg'],
+              type: 'shape',
+              name: 'Background',
+              shape: 'rounded-rect',
+              geometry: { x: 20, y: 120, width: 220, height: 90 },
+              styles: { fills: ['#ffffff'], radius: 8 },
+              children: []
+            },
+            {
+              id: 'promo-content',
+              sourceLayerIds: ['promo-content'],
+              type: 'group',
+              name: 'Content',
+              geometry: { x: 36, y: 142, width: 156, height: 45 },
+              children: [
+                {
+                  id: 'promo-title',
+                  sourceLayerIds: ['promo-title'],
+                  type: 'text',
+                  name: 'Title',
+                  geometry: { x: 36, y: 142, width: 120, height: 24 },
+                  styles: { fills: ['#111827'] },
+                  text: { content: 'Promotion', fontSize: 16 },
+                  children: []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  };
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-single-content-card-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const html = await readFile(result.previewPath, 'utf8');
+  const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
+
+  assert.match(html, /data-source="promo-card"[^>]*data-layout-strategy="flex-column"[^>]*data-layout-source="geometry.single-content"/);
+  assert.match(html, /data-source="promo-card"[^>]*display:flex;flex-direction:column;gap:0px;padding:22px 48px 23px 16px/);
+  assert.match(html, /data-source="promo-bg"[^>]*position:absolute;left:0px;top:0px;width:220px;height:90px/);
+  assert.match(html, /data-source="promo-content"[^>]*position:relative;left:auto;top:auto;width:156px;height:45px;flex:0 0 auto/);
+  assert.deepEqual(report.layouts[0], {
+    nodeId: 'promo-card',
+    sourceLayerIds: ['promo-card'],
+    name: 'Promo Card',
+    strategy: 'flex-column',
+    source: 'geometry.single-content',
+    confidence: 0.71,
+    gap: 0,
+    padding: { top: 22, right: 48, bottom: 23, left: 16 },
+    ignoredChildNodeIds: ['promo-bg'],
+    ignoredChildCount: 1,
+    childCount: 2
+  });
+});
+
 test('renderHtmlPreview ignores hidden Sketch placeholders while flexing visible tab content', async () => {
   const spec = {
     metadata: { page: { name: 'Hidden Placeholder Tab Preview' } },
@@ -1092,10 +1174,11 @@ test('renderHtmlPreview renders scaled Sketch symbol instance geometry', async (
   const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
   const html = renderHtmlPreview(spec);
 
-  assert.match(html, /data-source="feature-chip-scaled-instance"[^>]*left:1280px;top:584px;width:320px;height:88px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance"[^>]*data-layout-strategy="flex-column" data-layout-source="geometry.single-content"[^>]*left:1280px;top:584px;width:320px;height:88px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance"[^>]*display:flex;flex-direction:column;gap:0px;padding:24px 32px 24px 32px/);
   assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-bg"[^>]*left:0px;top:0px;width:320px;height:88px/);
   assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-bg"[^>]*border-radius:44px/);
-  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-label"[^>]*left:32px;top:24px;width:256px;height:40px/);
+  assert.match(html, /data-source="feature-chip-scaled-instance:feature-chip-label"[^>]*position:relative;left:auto;top:auto;width:256px;height:40px;flex:0 0 auto/);
   assert.match(html, />Scaled<\/div>/);
 });
 
@@ -1313,7 +1396,7 @@ test('exportPageSpec prefers native design export for standalone page vector pat
   assert.deepEqual(await readFile(join(sketchDir, vectorNode.asset.path)), nativeBytes);
 });
 
-test('exportPageSpec prefers native design export for simple standalone shape primitives', async () => {
+test('exportPageSpec keeps CSS-expressible standalone shape primitives in structured DOM', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-shape-native-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');
   await writeFile(sketchPath, sketchArchiveWithOval());
@@ -1344,15 +1427,12 @@ test('exportPageSpec prefers native design export for simple standalone shape pr
   const html = renderHtmlPreview(spec);
   const ovalNode = findLayoutNodeBySourceLayerId(spec.layoutTree, 'avatar-oval');
 
-  assert.ok(nativeCalls.some((call) => call.layerId === 'avatar-oval'));
-  assert.ok(nativeCalls.some((call) => call.pageLayerId === 'avatar-oval'));
+  assert.deepEqual(nativeCalls, []);
   assert.deepEqual(vectorCalls, []);
-  assert.equal(ovalNode.asset.nativeExport, true);
-  assert.equal(ovalNode.asset.designExportProvider, 'sketch-native-export');
-  assert.equal(ovalNode.asset.path, 'assets/native/avatar-oval.png');
-  assert.match(html, /<img class="pr-node pr-image pr-replacement" data-source="avatar-oval"/);
-  assert.match(html, /src="assets\/native\/avatar-oval\.png"/);
-  assert.deepEqual(await readFile(join(sketchDir, ovalNode.asset.path)), nativeBytes);
+  assert.equal(ovalNode.asset, undefined);
+  assert.match(html, /<div class="pr-node pr-shape" data-source="avatar-oval"/);
+  assert.match(html, /data-source="avatar-oval"[^>]*border-radius:50%/);
+  assert.doesNotMatch(html, /<img class="pr-node pr-image pr-replacement" data-source="avatar-oval"/);
 });
 
 test('exportPageSpec prefers native design export for small non-text composite icons', async () => {
