@@ -98,6 +98,21 @@ test('semantic-request writes a semantic tagging request artifact', async () => 
   assert.equal(request.candidates[1].nodeId, 'layout-search-box');
 });
 
+test('semantic-request-design writes a pre-binding semantic tagging request from a design file', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-design-semantic-request-'));
+  const result = runCli(['semantic-request-design', fixturePath.pathname, '--out', outDir]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  assert.equal(output.requestPath, join(outDir, 'semantic-tagging-request.json'));
+  assert.equal(output.diagnosticsPath, join(outDir, 'diagnostics.json'));
+  assert.equal(output.preBinding, true);
+  assert.ok(output.candidateCount > 0);
+  const request = JSON.parse(await readFile(output.requestPath, 'utf8'));
+  assert.equal(request.schemaVersion, 'pixelrosetta.semantic-tagging.v1');
+  assert.equal(request.candidates[0].nodeId, 'layout-artboard-home');
+});
+
 test('convert accepts a semantic patch before Vue generation', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-convert-semantic-patch-'));
   const patchFile = join(outDir, 'semantic-tags.json');

@@ -98,6 +98,7 @@ node src/cli.js convert path/to/file.sketch --target vue --vue-profile component
 node src/cli.js repair-plan /tmp/pixelrosetta-export/page-spec.json /tmp/pixelrosetta-diff/report.json --out /tmp/pixelrosetta-repair
 node src/cli.js repair-html /tmp/pixelrosetta-codegen /tmp/pixelrosetta-repair/repair-plan.json --max-patches 5
 node src/cli.js repair-loop /tmp/pixelrosetta-codegen /tmp/pixelrosetta-export/page-spec.json path/to/expected.png --out /tmp/pixelrosetta-loop --max-iterations 3 --threshold 0.01
+node src/cli.js semantic-request-design path/to/file.sketch --artboard-name 首页备份 --out /tmp/pixelrosetta-semantic
 node src/cli.js semantic-request /tmp/pixelrosetta-export/page-spec.json --out /tmp/pixelrosetta-semantic
 node src/cli.js semantic-validate /tmp/pixelrosetta-semantic/semantic-tagging-request.json /tmp/model-semantic-tags.json --out /tmp/pixelrosetta-semantic
 node src/cli.js semantic-apply /tmp/pixelrosetta-export/page-spec.json --patch /tmp/model-semantic-tags.json --out /tmp/pixelrosetta-semantic
@@ -119,6 +120,11 @@ geometry, colors, text, or source ids. When supplied, PixelRosetta writes
 `semantic-tagging-request.json`, `semantic-tagging-patch.json`,
 `semantic-tagging-validation.json`, and `page-spec.semantic.json` beside the
 normal artifacts.
+Use `semantic-request-design` when an agent cannot pass a JavaScript
+`semanticModelProvider`: it writes a pre-binding semantic request directly from
+the design file, before resource binding, native export, preview, or codegen.
+The agent/model can fill a semantic patch from that request, then pass it to
+`preview`, `generate`, or `convert` with `--semantic-patch`.
 
 ## Programmatic API
 
@@ -305,6 +311,7 @@ import {
   summarizeFeedbackMemory,
   compileThemeStrategy,
   createSemanticTaggingRequest,
+  createSemanticTaggingRequestFromDesign,
   validateSemanticTaggingPatch,
   applySemanticTagsToPageSpec,
   runSemanticTaggingLoop,
@@ -328,6 +335,11 @@ a validated JSON patch; use `semanticModelProvider` when a host application want
 PixelRosetta to request the patch during export. It does not change the package
 root export or execute target project code; artifact writers still require
 explicit caller-provided output paths.
+`createSemanticTaggingRequestFromDesign()` is the programmatic equivalent of
+`semantic-request-design`: it builds the bounded semantic request from the design
+tree before resource binding, so host agents can ask their own model whether a
+cluster should remain DOM/component/icon/asset before PixelRosetta chooses native
+PNG replacement or structured rendering.
 
 v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
 It orchestrates local Vue generation and `pixelrosetta.review.html` creation

@@ -1187,6 +1187,22 @@ export async function parseDesignFile(filePath, options = {}) {
   return readDesignFile(filePath, options);
 }
 
+export async function createSemanticTaggingRequestFromDesign(filePath, options = {}) {
+  const design = await readDesignFile(filePath, options);
+  if (design.unsupported) {
+    throw new Error(design.diagnostics[0].message);
+  }
+  const metadata = buildMetadata(design);
+  const layoutTree = toLayoutNode(design.root);
+  const request = createSemanticTaggingRequest({ metadata, layoutTree }, options.semanticTaggingOptions ?? {});
+  return {
+    preBinding: true,
+    metadata,
+    request,
+    diagnostics: [...(design.diagnostics ?? [])]
+  };
+}
+
 async function semanticPatchBeforeResourceBinding(metadata, layoutTree, options = {}) {
   if (options.semanticPatch) {
     return options.semanticPatch;

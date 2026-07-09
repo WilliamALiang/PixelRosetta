@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { exportPageSpec, inspectDesignFile, parseDesignFile } from '../src/core/pipeline.js';
+import {
+  createSemanticTaggingRequestFromDesign,
+  exportPageSpec,
+  inspectDesignFile,
+  parseDesignFile
+} from '../src/core/pipeline.js';
 import { validatePageSpec } from '../src/schema/validate.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
@@ -558,6 +563,60 @@ test('exportPageSpec runs semantic model provider before native page export deci
   assert.equal(nativeNode.asset, undefined);
   assert.equal(nativeNode.semanticTag.role, 'search-field');
   assert.equal(spec.semanticTagging.acceptedTagCount, 1);
+});
+
+test('createSemanticTaggingRequestFromDesign returns pre-binding design candidates', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-design-semantic-request-'));
+  const fixturePath = join(outDir, 'design-semantic-request.json');
+  await writeFile(fixturePath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'design-semantic-request.sketch', digest: 'sha256:design-semantic-request' },
+    page: { id: 'page-design-semantic-request', name: 'Design Semantic Request' },
+    canvas: { width: 180, height: 120 },
+    root: {
+      sourceId: 'artboard-design-semantic-request',
+      type: 'frame',
+      name: 'Design Semantic Request',
+      geometry: { x: 0, y: 0, width: 180, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [{
+        sourceId: 'search-shell',
+        type: 'group',
+        name: 'Search Shell',
+        geometry: { x: 24, y: 24, width: 132, height: 36 },
+        children: [
+          {
+            sourceId: 'search-bg',
+            type: 'shape',
+            name: 'Search Background',
+            shape: 'rectangle',
+            geometry: { x: 24, y: 24, width: 132, height: 36 },
+            styles: { fills: ['#f7f8fa'], radius: 18 },
+            children: []
+          },
+          {
+            sourceId: 'placeholder',
+            type: 'text',
+            name: '请输入内容',
+            geometry: { x: 58, y: 31, width: 72, height: 20 },
+            text: { content: '请输入内容', fontFamily: 'PingFang SC', fontSize: 12, fontWeight: 400, lineHeight: 20 },
+            styles: { fills: ['#aeb7c2'] },
+            children: []
+          }
+        ]
+      }]
+    }
+  }), 'utf8');
+
+  const result = await createSemanticTaggingRequestFromDesign(fixturePath);
+  const candidate = result.request.candidates.find((item) => item.nodeId === 'layout-search-shell');
+
+  assert.equal(result.preBinding, true);
+  assert.equal(result.diagnostics.length, 0);
+  assert.equal(result.metadata.page.name, 'Design Semantic Request');
+  assert.equal(candidate.immutableFacts.name, 'Search Shell');
+  assert.ok(candidate.ruleHints.includes('has-rounded-background'));
+  assert.ok(candidate.ruleHints.includes('has-placeholder-text'));
 });
 
 test('public types and README document exportPageSpec semantic model provider', async () => {

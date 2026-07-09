@@ -808,6 +808,66 @@ Expected: PASS.
 
 ---
 
+### Task 9: Agent-Callable Pre-Binding Semantic Request
+
+**Files:**
+- Modify: `src/core/pipeline.js`
+- Modify: `src/mcp/tools.js`
+- Modify: `src/cli.js`
+- Modify: `src/agent-api.js`
+- Modify: `src/types.d.ts`
+- Modify: `README.md`
+- Test: `tests/pipeline.test.js`
+- Test: `tests/mcp.test.js`
+- Test: `tests/cli.test.js`
+- Test: `tests/agent-api.test.js`
+
+**Interfaces:**
+- Add `createSemanticTaggingRequestFromDesign(designFile, options)` for
+  programmatic host agents.
+- Add MCP tool `create_design_semantic_tagging_request` for plugin hosts that
+  use tool calls.
+- Add CLI command `semantic-request-design <design-file> --out <dir>` for hosts
+  that can only run local commands.
+- The request is generated from the freshly imported design/layout tree before
+  resource binding, native export, preview, or codegen decisions.
+
+- [x] **Step 1: Write failing core/MCP/CLI/agent-api tests**
+
+Added tests proving the new function/tool/command/export must exist and must
+return `preBinding: true` plus `semantic-tagging-request.json` and
+`diagnostics.json`. RED runs failed with missing export, unknown MCP tool, and
+unknown CLI command.
+
+- [x] **Step 2: Implement pre-binding request creation**
+
+`createSemanticTaggingRequestFromDesign()` now imports the design, builds the
+layout tree, and calls the same bounded request factory used by the pre-binding
+model provider path. It does not bind resources, call sketchtool/native export,
+write preview HTML, generate code, or mutate target projects.
+
+- [x] **Step 3: Expose agent-facing entry points**
+
+MCP exposes `create_design_semantic_tagging_request`; CLI exposes
+`semantic-request-design`; `pixelrosetta/agent-api` exports
+`createSemanticTaggingRequestFromDesign`; public types and README document the
+two-stage flow.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/pipeline.test.js --test-name-pattern "createSemanticTaggingRequestFromDesign"
+node --test tests/mcp.test.js --test-name-pattern "pre-binding requests from design files"
+node --test tests/cli.test.js --test-name-pattern "semantic-request-design"
+node --test tests/agent-api.test.js --test-name-pattern "agent API package export|README and public types"
+```
+
+Expected: PASS.
+
+---
+
 ## Acceptance Gates
 
 - `node --test tests/semantic-tagging.test.js tests/agent-api.test.js tests/mcp.test.js tests/cli.test.js`

@@ -49,6 +49,7 @@ test('exports the v1 MCP tool definitions', () => {
       'create_guarded_repair_plan',
       'apply_guarded_repair',
       'validate_component_adapter',
+      'create_design_semantic_tagging_request',
       'create_semantic_tagging_request',
       'validate_semantic_tagging_patch',
       'apply_semantic_tagging_patch',
@@ -141,6 +142,75 @@ test('semantic tagging MCP tools write request artifacts', async () => {
   const request = JSON.parse(await readFile(result.structuredContent.requestPath, 'utf8'));
   assert.equal(request.schemaVersion, 'pixelrosetta.semantic-tagging.v1');
   assert.equal(request.candidates[1].nodeId, 'layout-search-box');
+});
+
+test('semantic tagging MCP tools can prepare pre-binding requests from design files', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-design-semantic-request-'));
+  const designPath = join(outDir, 'semantic-design.json');
+  await writeFile(designPath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'semantic-design.sketch', digest: 'sha256:semantic-design' },
+    page: { id: 'page-semantic-design', name: 'Semantic Design' },
+    canvas: { width: 180, height: 120 },
+    root: {
+      sourceId: 'artboard-semantic-design',
+      type: 'frame',
+      name: 'Semantic Design',
+      geometry: { x: 0, y: 0, width: 180, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'search-field',
+          type: 'group',
+          name: '搜索输入框',
+          geometry: { x: 24, y: 24, width: 132, height: 36 },
+          children: [
+            {
+              sourceId: 'search-bg',
+              type: 'shape',
+              name: '搜索背景',
+              shape: 'rectangle',
+              geometry: { x: 24, y: 24, width: 132, height: 36 },
+              styles: { fills: ['#f7f8fa'], radius: 18 },
+              children: []
+            },
+            {
+              sourceId: 'search-icon',
+              type: 'shape',
+              name: 'search icon',
+              shape: 'ellipse',
+              geometry: { x: 36, y: 34, width: 14, height: 14 },
+              styles: { fills: ['#aeb7c2'] },
+              children: []
+            },
+            {
+              sourceId: 'placeholder',
+              type: 'text',
+              name: '请输入内容',
+              geometry: { x: 58, y: 31, width: 72, height: 20 },
+              text: { content: '请输入内容', fontFamily: 'PingFang SC', fontSize: 12, fontWeight: 400, lineHeight: 20 },
+              styles: { fills: ['#aeb7c2'] },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+
+  const result = await callPixelRosettaTool('create_design_semantic_tagging_request', {
+    designFile: designPath,
+    outDir
+  });
+
+  assert.equal(result.structuredContent.requestPath, join(outDir, 'semantic-tagging-request.json'));
+  assert.equal(result.structuredContent.diagnosticsPath, join(outDir, 'diagnostics.json'));
+  assert.equal(result.structuredContent.preBinding, true);
+  const request = JSON.parse(await readFile(result.structuredContent.requestPath, 'utf8'));
+  const candidate = request.candidates.find((item) => item.nodeId === 'layout-search-field');
+  assert.equal(candidate.immutableFacts.name, '搜索输入框');
+  assert.deepEqual(candidate.ruleHints, ['has-rounded-background', 'has-leading-icon', 'has-placeholder-text']);
+  assert.ok(candidate.allowedRoles.includes('search-field'));
 });
 
 test('guarded repair MCP schemas expose v9.2 component-map fields', () => {

@@ -14,6 +14,7 @@ import { applyIntegrationPlan } from './codegen/integration/apply.js';
 import { generateReactUi } from './codegen/react.js';
 import { generateVueUi } from './codegen/vue.js';
 import {
+  createSemanticTaggingRequestFromDesign,
   exportPageSpec,
   exportPageSpecBatch,
   inspectDesignFile,
@@ -200,6 +201,7 @@ function usage() {
       'pixelrosetta apply-guarded-repair <guarded-repair-plan-json> --project-root <dir> --accept <repair-id> [--integration-pack-dir <dir>] [--dry-run] [--out <dir>]',
       'pixelrosetta validate-adapter <adapter-json> --fixtures <dir> --out <dir>',
       'pixelrosetta semantic-request <page-spec-json> --out <dir>',
+      'pixelrosetta semantic-request-design <design-file> --artboard-name <name> --out <dir>',
       'pixelrosetta semantic-validate <semantic-tagging-request-json> <semantic-tags-json> --out <dir>',
       'pixelrosetta semantic-apply <page-spec-json> --patch <semantic-tags-json> --out <dir>',
       'pixelrosetta validate <page-spec-file>'
@@ -364,6 +366,28 @@ async function semanticRequestCommand(args) {
   const requestPath = join(outDir, 'semantic-tagging-request.json');
   await writeJsonArtifact(requestPath, request);
   printJson({ requestPath, candidateCount: request.candidates.length });
+}
+
+async function semanticRequestDesignCommand(args) {
+  const designFile = args[0];
+  const outDir = readFlag(args, '--out');
+  if (!designFile || !outDir) {
+    throw new Error('semantic-request-design requires <design-file> --out <dir>');
+  }
+
+  await mkdir(outDir, { recursive: true });
+  const result = await createSemanticTaggingRequestFromDesign(designFile, designSelectionOptions(args));
+  const requestPath = join(outDir, 'semantic-tagging-request.json');
+  const diagnosticsPath = join(outDir, 'diagnostics.json');
+  await writeJsonArtifact(requestPath, result.request);
+  await writeJsonArtifact(diagnosticsPath, result.diagnostics);
+  printJson({
+    requestPath,
+    diagnosticsPath,
+    preBinding: true,
+    candidateCount: result.request.candidates.length,
+    diagnostics: result.diagnostics
+  });
 }
 
 async function semanticValidateCommand(args) {
@@ -813,6 +837,11 @@ export async function runCli(argv = process.argv.slice(2)) {
 
   if (command === 'semantic-request') {
     await semanticRequestCommand(args);
+    return;
+  }
+
+  if (command === 'semantic-request-design') {
+    await semanticRequestDesignCommand(args);
     return;
   }
 

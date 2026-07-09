@@ -1,6 +1,14 @@
 export const AGENT_API_SCHEMA_VERSION = 'pixelrosetta.agent-api.v1';
 
 export {
+  createSemanticTaggingRequestFromDesign,
+  exportPageSpec,
+  exportPageSpecBatch,
+  inspectDesignFile,
+  parseDesignFile
+} from './core/pipeline.js';
+
+export {
   BENCHMARK_CORPUS_SCHEMA_VERSION,
   BENCHMARK_REPORT_SCHEMA_VERSION,
   loadBenchmarkCorpus,

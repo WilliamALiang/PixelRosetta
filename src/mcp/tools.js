@@ -11,6 +11,7 @@ import { applyIntegrationPlan } from '../codegen/integration/apply.js';
 import { generateReactUi } from '../codegen/react.js';
 import { generateVueUi } from '../codegen/vue.js';
 import {
+  createSemanticTaggingRequestFromDesign,
   exportPageSpec,
   exportPageSpecBatch,
   inspectDesignFile,
@@ -429,6 +430,19 @@ export const pixelRosettaTools = [
     }
   },
   {
+    name: 'create_design_semantic_tagging_request',
+    description: 'Create a pre-binding bounded semantic tagging request directly from a design file, before resource binding, native export, preview, or code generation.',
+    inputSchema: {
+      type: 'object',
+      required: ['designFile', 'outDir'],
+      properties: {
+        designFile: designFileProperty,
+        outDir: outDirProperty,
+        ...designSelectionProperties
+      }
+    }
+  },
+  {
     name: 'create_semantic_tagging_request',
     description: 'Create a bounded semantic tagging request JSON artifact from an Agent Page Spec. This tool does not call a model.',
     inputSchema: {
@@ -715,6 +729,22 @@ async function createSemanticTaggingRequestTool(args) {
   });
 }
 
+async function createDesignSemanticTaggingRequestTool(args) {
+  await mkdir(args.outDir, { recursive: true });
+  const result = await createSemanticTaggingRequestFromDesign(args.designFile, designSelectionOptions(args));
+  const requestPath = join(args.outDir, 'semantic-tagging-request.json');
+  const diagnosticsPath = join(args.outDir, 'diagnostics.json');
+  await writeJsonArtifact(requestPath, result.request);
+  await writeJsonArtifact(diagnosticsPath, result.diagnostics);
+  return toolResult({
+    requestPath,
+    diagnosticsPath,
+    preBinding: true,
+    candidateCount: result.request.candidates.length,
+    diagnostics: result.diagnostics
+  });
+}
+
 async function validateSemanticTaggingPatchTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const request = await readJsonArtifact(args.requestFile);
@@ -997,6 +1027,10 @@ export async function callPixelRosettaTool(name, args = {}) {
       fixturesDir: args.fixturesDir ?? null,
       outDir: args.outDir ?? null
     }));
+  }
+
+  if (name === 'create_design_semantic_tagging_request') {
+    return createDesignSemanticTaggingRequestTool(args);
   }
 
   if (name === 'create_semantic_tagging_request') {

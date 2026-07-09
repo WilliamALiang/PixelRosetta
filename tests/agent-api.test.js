@@ -23,6 +23,7 @@ test('agent API package export exposes stable schema versions and helpers', () =
   assert.equal(typeof agentApi.compileThemeStrategy, 'function');
   assert.equal(typeof agentApi.validateCompositionAgentDecisionPatch, 'function');
   assert.equal(typeof agentApi.createSemanticTaggingRequest, 'function');
+  assert.equal(typeof agentApi.createSemanticTaggingRequestFromDesign, 'function');
   assert.equal(typeof agentApi.validateSemanticTaggingPatch, 'function');
   assert.equal(typeof agentApi.applySemanticTagsToPageSpec, 'function');
   assert.equal(typeof agentApi.runSemanticTaggingLoop, 'function');
@@ -95,6 +96,8 @@ test('README and public types document the v12.7 agent API export', async () => 
   const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
 
   assert.match(readme, /pixelrosetta\/agent-api/);
+  assert.match(readme, /createSemanticTaggingRequestFromDesign/);
+  assert.match(readme, /semantic-request-design/);
   assert.match(readme, /AGENT_API_SCHEMA_VERSION/);
   assert.match(readme, /validateCompositionAgentDecisionPatch/);
   assert.match(types, /AGENT_API_SCHEMA_VERSION/);
@@ -104,6 +107,8 @@ test('README and public types document the v12.7 agent API export', async () => 
   assert.match(types, /compileThemeStrategy/);
   assert.match(types, /SEMANTIC_TAGGING_SCHEMA_VERSION/);
   assert.match(types, /createSemanticTaggingRequest/);
+  assert.match(types, /createSemanticTaggingRequestFromDesign/);
+  assert.match(types, /CreateSemanticTaggingRequestFromDesignResult/);
   assert.match(types, /validateSemanticTaggingPatch/);
   assert.match(types, /applySemanticTagsToPageSpec/);
   assert.match(types, /runSemanticTaggingLoop/);

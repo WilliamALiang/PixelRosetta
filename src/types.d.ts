@@ -324,6 +324,17 @@ export interface ExportPageSpecOptions extends DesignSelectionOptions {
   maxDesignExportDimension?: number;
 }
 
+export interface CreateSemanticTaggingRequestFromDesignOptions extends DesignSelectionOptions {
+  semanticTaggingOptions?: Record<string, unknown>;
+}
+
+export interface CreateSemanticTaggingRequestFromDesignResult {
+  preBinding: true;
+  metadata: Record<string, unknown>;
+  request: SemanticTaggingRequest;
+  diagnostics: Diagnostic[];
+}
+
 export interface ColorToken extends SourceTrace {
   id: string;
   value: string;
@@ -1752,6 +1763,10 @@ export function validatePageSpec(spec: unknown, options?: ValidationOptions): Va
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
 export function parseDesignFile(filePath: string | URL, options?: DesignSelectionOptions): Promise<NormalizedDesign>;
+export function createSemanticTaggingRequestFromDesign(
+  filePath: string | URL,
+  options?: CreateSemanticTaggingRequestFromDesignOptions
+): Promise<CreateSemanticTaggingRequestFromDesignResult>;
 export function exportPageSpec(filePath: string | URL, options?: ExportPageSpecOptions): Promise<AgentPageSpec>;
 export function exportPageSpecBatch(filePath: string | URL, options?: ExportPageSpecOptions): Promise<PageSpecBatch>;
 export const DESIGN_EXPORT_MANIFEST_SCHEMA_VERSION: 'pixelrosetta.design-export-manifest.v1';
