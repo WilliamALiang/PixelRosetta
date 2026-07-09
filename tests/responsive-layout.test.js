@@ -117,7 +117,12 @@ test('inferResponsiveLayout ignores hidden Sketch placeholders for stack inferen
         visible: false,
         shape: 'rounded-rect'
       },
-      child('tab-icon', 0, 0, 24, 24),
+      {
+        ...child('tab-icon', 0, 0, 24, 24),
+        type: 'shape',
+        shape: 'rounded-rect',
+        styles: { fills: ['#2563eb'] }
+      },
       {
         ...child('tab-label', 1, 28, 22, 16),
         type: 'text',
@@ -131,6 +136,31 @@ test('inferResponsiveLayout ignores hidden Sketch placeholders for stack inferen
   assert.equal(result.gap, 4);
   assert.ok(result.reasons.includes('geometry.hidden-layer'));
   assert.ok(result.reasons.includes('geometry.vertical-stack'));
+});
+
+test('inferResponsiveLayout ignores empty no-paint helper leaves for stack inference', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    geometry: { x: 0, y: 0, width: 375, height: 83 },
+    children: [
+      {
+        ...child('empty-home-indicator-helper', 0.5, 49, 375, 34),
+        type: 'group',
+        styles: {},
+        children: []
+      },
+      child('tab-home', 20, 10, 24, 44),
+      child('tab-work', 98, 10, 24, 44),
+      child('tab-learn', 176, 10, 24, 44),
+      child('tab-shop', 253, 10, 24, 44),
+      child('tab-mine', 331, 10, 24, 44)
+    ]
+  }));
+
+  assert.equal(result.strategy, 'flex-row');
+  assert.deepEqual(result.ignoredChildNodeIds, ['empty-home-indicator-helper']);
+  assert.equal(result.gap, 53.75);
+  assert.ok(result.reasons.includes('geometry.empty-helper-layer'));
+  assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
 
 test('inferResponsiveLayout infers grid from complete multi-row geometry', () => {

@@ -4304,6 +4304,81 @@ Observed 2026-07-09:
 
 ---
 
+### Task 35 [P0]: Empty No-Paint Helper Leaf Filtering
+
+**Purpose:** Some Sketch files include visible, empty, no-paint helper leaves
+inside real UI containers, such as home indicator guides or layout helper
+groups. They do not render useful pixels, but their large geometry can make the
+container look like an overlapping/freeform group. That caused real structures,
+including the `首页备份` bottom navigation parent, to fall back to `absolute`
+instead of a structured row.
+
+- [x] **Step 1: Add failing responsive layout coverage**
+
+Coverage:
+
+- an empty no-paint helper leaf spanning most of a parent must be ignored during
+  geometry inference;
+- the visible sibling tabs must still infer `flex-row`;
+- `ignoredChildNodeIds` must include the helper id;
+- the reasons must include `geometry.empty-helper-layer` and the actual stack
+  reason.
+
+- [x] **Step 2: Add failing responsive CSS and preview coverage**
+
+Coverage:
+
+- responsive CSS must not emit flex item rules for the ignored helper;
+- visible tab items must still become flex items;
+- `preview.html` must omit the helper node;
+- `preview-layout-report.json` must report the ignored helper id for the
+  structured parent.
+
+- [x] **Step 3: Implement bounded helper filtering**
+
+Implementation:
+
+- ignore only leaf nodes with no asset, no children, no paint styles, and no
+  meaningful render type (`text`, `image`, `shape`, `slice` are preserved);
+- require the helper to be visually suspicious by spanning at least 75% of the
+  parent width or height, or by being at least 4x the average visible sibling
+  area;
+- apply the same filtering in shared responsive inference, HTML preview output,
+  and preview layout reporting so structure, DOM, and diagnostics stay aligned.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/responsive-layout.test.js tests/responsive-css.test.js tests/preview.test.js
+node --check src/codegen/layout/responsive.js src/render/html-preview.js src/render/preview-layout-report.js
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-preview-empty-helper-company
+npm test
+node scripts/smoke-real-sketch.mjs
+git diff --check
+```
+
+Observed 2026-07-09:
+
+- the new targeted tests first failed because the helper still forced
+  `absolute`, then passed after bounded helper filtering was added;
+- targeted layout/preview tests passed at 76/76;
+- real `首页备份` preview wrote
+  `/private/tmp/pixelrosetta-preview-empty-helper-company/preview-layout-report.json`
+  with 28 promoted containers: 6 flex rows, 21 flex columns, 1 grid, and 11
+  ignored children;
+- the bottom navigation parent (`编组 31`) now reports `flex-row` from
+  `geometry.horizontal-stack`, with 5 rendered children and 2 ignored helper
+  children;
+- the real Sketch preview still reported the same 5 `designExport.emptyRaster`
+  warnings from `sketchtool`;
+- full suite passed at 581/581 tests;
+- `node scripts/smoke-real-sketch.mjs` passed;
+- `git diff --check` passed.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

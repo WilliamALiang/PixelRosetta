@@ -48,11 +48,56 @@ function isDecorativeBackgroundChild(child, parent) {
   return child.type === 'shape' || child.type === 'image' || child.asset?.replacement === true;
 }
 
+function hasPaintStyle(node) {
+  const styles = node?.styles ?? {};
+  return (styles.fills ?? []).length > 0 ||
+    (styles.borders ?? []).length > 0 ||
+    (styles.shadows ?? []).length > 0 ||
+    (styles.innerShadows ?? []).length > 0 ||
+    Number(styles.blur?.radius ?? 0) > 0;
+}
+
+function averageArea(nodes = []) {
+  const areas = nodes
+    .map((node) => {
+      const box = bounds(node);
+      return box.width * box.height;
+    })
+    .filter((area) => area > 0);
+  return areas.length > 0 ? areas.reduce((sum, area) => sum + area, 0) / areas.length : 0;
+}
+
+function isEmptyNoPaintHelperChild(child, parent, siblings = []) {
+  if (!child || child.visible === false || child.mask === true || child.asset) {
+    return false;
+  }
+  if (child.type === 'slice' || child.type === 'text' || child.type === 'image' || child.type === 'shape') {
+    return false;
+  }
+  if ((child.children ?? []).length > 0) {
+    return false;
+  }
+  if (hasPaintStyle(child)) {
+    return false;
+  }
+  const childBounds = bounds(child);
+  const parentBounds = bounds(parent);
+  const siblingAverageArea = averageArea(siblings.filter((sibling) => sibling !== child && sibling.visible !== false));
+  const childArea = childBounds.width * childBounds.height;
+  return childBounds.width >= parentBounds.width * 0.75 ||
+    childBounds.height >= parentBounds.height * 0.75 ||
+    (siblingAverageArea > 0 && childArea >= siblingAverageArea * 4);
+}
+
 function layoutChildrenForGeometry(node, children = []) {
   const ignoredReasonsById = new Map();
   const ignoredChildren = children.filter((child) => {
     if (child?.visible === false) {
       ignoredReasonsById.set(nodeId(child), 'geometry.hidden-layer');
+      return true;
+    }
+    if (isEmptyNoPaintHelperChild(child, node, children)) {
+      ignoredReasonsById.set(nodeId(child), 'geometry.empty-helper-layer');
       return true;
     }
     if (isDecorativeBackgroundChild(child, node)) {

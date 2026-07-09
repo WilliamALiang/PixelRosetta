@@ -95,7 +95,10 @@ test('buildResponsiveCss does not flex hidden Sketch placeholders', () => {
         type: 'shape',
         visible: false
       }),
-      node('tab-icon', { x: 0, y: 0, width: 24, height: 24 }),
+      node('tab-icon', { x: 0, y: 0, width: 24, height: 24 }, {
+        type: 'shape',
+        styles: { fills: ['#2563eb'] }
+      }),
       node('tab-label', { x: 1, y: 28, width: 22, height: 16 }, {
         type: 'text',
         text: { content: 'Home' }
@@ -111,6 +114,32 @@ test('buildResponsiveCss does not flex hidden Sketch placeholders', () => {
   assert.doesNotMatch(css, /\.pr-hidden-placeholder \{[^}]*flex: 0 0 auto;/s);
   assert.match(css, /\.pr-tab-icon \{[^}]*flex: 0 0 auto;/s);
   assert.match(css, /\.pr-tab-label \{[^}]*flex: 0 0 auto;/s);
+});
+
+test('buildResponsiveCss does not flex empty no-paint helper leaves', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 375, height: 83 }, {
+    children: [
+      node('empty-home-indicator-helper', { x: 0.5, y: 49, width: 375, height: 34 }, {
+        type: 'group',
+        styles: {},
+        children: []
+      }),
+      node('tab-home', { x: 20, y: 10, width: 24, height: 44 }),
+      node('tab-work', { x: 98, y: 10, width: 24, height: 44 }),
+      node('tab-learn', { x: 176, y: 10, width: 24, height: 44 }),
+      node('tab-shop', { x: 253, y: 10, width: 24, height: 44 }),
+      node('tab-mine', { x: 331, y: 10, width: 24, height: 44 })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+  const css = result.cssBlocks.join('\n');
+
+  assert.match(css, /\.pr-page \{/);
+  assert.match(css, /flex-direction: row;/);
+  assert.doesNotMatch(css, /\.pr-empty-home-indicator-helper \{[^}]*flex: 0 0 auto;/s);
+  assert.match(css, /\.pr-tab-home \{[^}]*flex: 0 0 auto;/s);
+  assert.match(css, /\.pr-tab-mine \{[^}]*flex: 0 0 auto;/s);
 });
 
 test('buildResponsiveCss renders grid CSS from complete multi-row geometry', () => {

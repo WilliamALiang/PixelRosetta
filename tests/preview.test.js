@@ -387,6 +387,82 @@ test('renderHtmlPreview ignores hidden Sketch placeholders while flexing visible
   assert.equal(report.layouts[0].ignoredChildCount, 1);
 });
 
+test('renderHtmlPreview ignores empty no-paint helper leaves while flexing visible nav items', async () => {
+  const tabItem = (id, x, label) => ({
+    id,
+    sourceLayerIds: [id],
+    type: 'group',
+    name: label,
+    geometry: { x, y: 720, width: 24, height: 44 },
+    children: [
+      {
+        id: `${id}-icon`,
+        sourceLayerIds: [`${id}-icon`],
+        type: 'shape',
+        name: 'Icon',
+        shape: 'rounded-rect',
+        geometry: { x, y: 720, width: 24, height: 24 },
+        styles: { fills: ['#2563eb'] },
+        children: []
+      },
+      {
+        id: `${id}-label`,
+        sourceLayerIds: [`${id}-label`],
+        type: 'text',
+        name: 'Label',
+        geometry: { x: x + 1, y: 748, width: 22, height: 16 },
+        styles: { fills: ['#111827'] },
+        text: { content: label, fontSize: 11 },
+        children: []
+      }
+    ]
+  });
+  const spec = {
+    metadata: { page: { name: 'Empty Helper Nav Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'bottom-nav',
+          sourceLayerIds: ['bottom-nav'],
+          type: 'group',
+          name: 'Bottom Nav',
+          geometry: { x: 0, y: 710, width: 375, height: 83 },
+          children: [
+            {
+              id: 'empty-home-indicator-helper',
+              sourceLayerIds: ['empty-home-indicator-helper'],
+              type: 'group',
+              name: 'Home Indicator Helper',
+              geometry: { x: 0, y: 759, width: 375, height: 34 },
+              styles: {},
+              children: []
+            },
+            tabItem('tab-home', 20, 'Home'),
+            tabItem('tab-work', 98, 'Work')
+          ]
+        }
+      ]
+    }
+  };
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-empty-helper-nav-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const html = await readFile(result.previewPath, 'utf8');
+  const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
+
+  assert.match(html, /data-source="bottom-nav"[^>]*data-layout-strategy="flex-row"[^>]*data-layout-source="geometry.horizontal-stack"/);
+  assert.doesNotMatch(html, /data-source="empty-home-indicator-helper"/);
+  assert.match(html, /data-source="tab-home"[^>]*position:relative;left:auto;top:auto;width:24px;height:44px;flex:0 0 auto/);
+  assert.match(html, /data-source="tab-work"[^>]*position:relative;left:auto;top:auto;width:24px;height:44px;flex:0 0 auto/);
+  assert.deepEqual(report.layouts.find((layout) => layout.nodeId === 'bottom-nav').ignoredChildNodeIds, ['empty-home-indicator-helper']);
+});
+
 test('renderHtmlPreview uses safe freeform grid geometry for semantic grid containers', async () => {
   const spec = {
     metadata: { page: { name: 'Freeform Grid Preview' } },

@@ -78,6 +78,54 @@ function blendModeStyle(node) {
   return node.styles?.blendMode ? `mix-blend-mode:${node.styles.blendMode};` : '';
 }
 
+function hasPaintStyle(node) {
+  const styles = node?.styles ?? {};
+  return (styles.fills ?? []).length > 0 ||
+    (styles.borders ?? []).length > 0 ||
+    (styles.shadows ?? []).length > 0 ||
+    (styles.innerShadows ?? []).length > 0 ||
+    Number(styles.blur?.radius ?? 0) > 0;
+}
+
+function geometryArea(node) {
+  const geometry = node?.geometry ?? {};
+  return Number(geometry.width ?? 0) * Number(geometry.height ?? 0);
+}
+
+function averageSiblingArea(parent, node) {
+  const areas = (parent?.children ?? [])
+    .filter((sibling) => sibling !== node && sibling.visible !== false)
+    .map(geometryArea)
+    .filter((area) => area > 0);
+  return areas.length > 0 ? areas.reduce((sum, area) => sum + area, 0) / areas.length : 0;
+}
+
+function isEmptyNoPaintHelperNode(node, parent = null) {
+  if (!node || node.visible === false || node.mask === true || node.asset) {
+    return false;
+  }
+  if (node.type === 'slice' || node.type === 'text' || node.type === 'image' || node.type === 'shape') {
+    return false;
+  }
+  if ((node.children ?? []).length > 0) {
+    return false;
+  }
+  if (!parent || hasPaintStyle(node)) {
+    return false;
+  }
+  const nodeGeometry = node.geometry ?? {};
+  const parentGeometry = parent.geometry ?? {};
+  const nodeWidth = Number(nodeGeometry.width ?? 0);
+  const nodeHeight = Number(nodeGeometry.height ?? 0);
+  const parentWidth = Number(parentGeometry.width ?? 0);
+  const parentHeight = Number(parentGeometry.height ?? 0);
+  const averageArea = averageSiblingArea(parent, node);
+  const area = geometryArea(node);
+  return nodeWidth >= parentWidth * 0.75 ||
+    nodeHeight >= parentHeight * 0.75 ||
+    (averageArea > 0 && area >= averageArea * 4);
+}
+
 function percent(value) {
   return `${Number((value * 100).toFixed(4))}%`;
 }
@@ -509,6 +557,7 @@ function childLayoutOptions(parent, child, layoutMap) {
 function renderTreeChildren(node, assetMap, layoutMap = null) {
   return (node.children ?? [])
     .filter((child) => child.visible !== false)
+    .filter((child) => !isEmptyNoPaintHelperNode(child, node))
     .map((child) => renderTreeNode(child, node, assetMap, childLayoutOptions(node, child, layoutMap), layoutMap))
     .join('\n');
 }
@@ -518,6 +567,10 @@ function renderTreeNode(node, parent, assetMap, options = {}, layoutMap = null) 
   const nodeLayout = previewLayout(node, layoutMap);
   const nodeOptions = { ...options, layout: nodeLayout };
   if (node.visible === false) {
+    return '';
+  }
+
+  if (isEmptyNoPaintHelperNode(node, parent)) {
     return '';
   }
 

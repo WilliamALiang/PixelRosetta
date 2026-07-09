@@ -52,6 +52,54 @@ function hasMask(node) {
   return Boolean(maskChild(node));
 }
 
+function hasPaintStyle(node) {
+  const styles = node?.styles ?? {};
+  return (styles.fills ?? []).length > 0 ||
+    (styles.borders ?? []).length > 0 ||
+    (styles.shadows ?? []).length > 0 ||
+    (styles.innerShadows ?? []).length > 0 ||
+    Number(styles.blur?.radius ?? 0) > 0;
+}
+
+function geometryArea(node) {
+  const geometry = node?.geometry ?? {};
+  return Number(geometry.width ?? 0) * Number(geometry.height ?? 0);
+}
+
+function averageSiblingArea(parent, node) {
+  const areas = (parent?.children ?? [])
+    .filter((sibling) => sibling !== node && sibling.visible !== false)
+    .map(geometryArea)
+    .filter((area) => area > 0);
+  return areas.length > 0 ? areas.reduce((sum, area) => sum + area, 0) / areas.length : 0;
+}
+
+function isEmptyNoPaintHelperNode(node, parent = null) {
+  if (!node || node.visible === false || node.mask === true || node.asset) {
+    return false;
+  }
+  if (node.type === 'slice' || node.type === 'text' || node.type === 'image' || node.type === 'shape') {
+    return false;
+  }
+  if ((node.children ?? []).length > 0) {
+    return false;
+  }
+  if (!parent || hasPaintStyle(node)) {
+    return false;
+  }
+  const nodeGeometry = node.geometry ?? {};
+  const parentGeometry = parent.geometry ?? {};
+  const nodeWidth = Number(nodeGeometry.width ?? 0);
+  const nodeHeight = Number(nodeGeometry.height ?? 0);
+  const parentWidth = Number(parentGeometry.width ?? 0);
+  const parentHeight = Number(parentGeometry.height ?? 0);
+  const averageArea = averageSiblingArea(parent, node);
+  const area = geometryArea(node);
+  return nodeWidth >= parentWidth * 0.75 ||
+    nodeHeight >= parentHeight * 0.75 ||
+    (averageArea > 0 && area >= averageArea * 4);
+}
+
 function isPreviewGroupContainer(node, rootId) {
   if (!node || node.visible === false || node.id === rootId) {
     return false;
@@ -73,7 +121,12 @@ function canDescendInStructuredPreview(node) {
 }
 
 function renderedChildCount(node) {
-  return (node.children ?? []).filter((child) => child.visible !== false && child.type !== 'slice' && child.mask !== true).length;
+  return (node.children ?? []).filter((child) => (
+    child.visible !== false &&
+    child.type !== 'slice' &&
+    child.mask !== true &&
+    !isEmptyNoPaintHelperNode(child, node)
+  )).length;
 }
 
 function reportEntryForNode(node, layout) {
