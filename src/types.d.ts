@@ -1955,4 +1955,5 @@ export function runAgentWorkflow(options?: {
   responsiveCss?: boolean;
   responsiveBreakpoints?: boolean;
   feedbackMemoryFile?: string | null;
+  semanticModelProvider?: SemanticModelProvider | null;
 }): Promise<Record<string, unknown>>;

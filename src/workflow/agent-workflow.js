@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { prepareArtifactOutDir, writeJsonArtifact } from '../codegen/artifacts.js';
 import { generateVueUi as defaultGenerateVueUi } from '../codegen/vue.js';
 import { createReviewReport as defaultCreateReviewReport } from '../codegen/review/report.js';
+import { runSemanticTaggingLoop } from '../semantic/model-loop.js';
 
 export const AGENT_WORKFLOW_REPORT_SCHEMA_VERSION = 'pixelrosetta.agent-workflow.v1';
 
@@ -26,6 +27,7 @@ export async function runAgentWorkflow({
   responsiveCss = false,
   responsiveBreakpoints = false,
   feedbackMemoryFile = null,
+  semanticModelProvider = null,
   generateVueUi = defaultGenerateVueUi,
   createReviewReport = defaultCreateReviewReport
 } = {}) {
@@ -38,7 +40,38 @@ export async function runAgentWorkflow({
   const workflowOutDir = await prepareArtifactOutDir(outDir, 'outDir');
   const vueOutDir = join(workflowOutDir, 'vue');
   const reviewOutDir = join(workflowOutDir, 'review');
-  const vueResult = await generateVueUi(pageSpec, {
+  let workflowPageSpec = pageSpec;
+  let semanticWorkflow = null;
+  let semanticRequestFile = null;
+  let semanticPatchFile = null;
+  let semanticValidationFile = null;
+  let semanticPageSpecFile = null;
+
+  if (semanticModelProvider) {
+    semanticWorkflow = await runSemanticTaggingLoop({
+      pageSpec,
+      modelProvider: semanticModelProvider
+    });
+    workflowPageSpec = semanticWorkflow.pageSpec;
+    semanticRequestFile = await writeJsonArtifact(
+      join(workflowOutDir, 'semantic-tagging-request.json'),
+      semanticWorkflow.request
+    );
+    semanticPatchFile = await writeJsonArtifact(
+      join(workflowOutDir, 'semantic-tagging-patch.json'),
+      semanticWorkflow.patch
+    );
+    semanticValidationFile = await writeJsonArtifact(
+      join(workflowOutDir, 'semantic-tagging-validation.json'),
+      semanticWorkflow.validation
+    );
+    semanticPageSpecFile = await writeJsonArtifact(
+      join(workflowOutDir, 'page-spec.semantic.json'),
+      workflowPageSpec
+    );
+  }
+
+  const vueResult = await generateVueUi(workflowPageSpec, {
     outDir: vueOutDir,
     profile: 'component',
     projectRoot,
@@ -57,6 +90,7 @@ export async function runAgentWorkflow({
     feedbackMemoryFile
   });
   const diagnostics = [
+    ...(semanticWorkflow?.validation?.diagnostics ?? []).map(compactDiagnostic),
     ...(vueResult.diagnostics ?? []).map(compactDiagnostic),
     ...(reviewResult.diagnostics ?? []).map(compactDiagnostic)
   ];
@@ -68,14 +102,25 @@ export async function runAgentWorkflow({
       vueFileCount: vueResult.files.length,
       reviewDiagnostics: reviewResult.diagnostics.length,
       generatedReviewReport: Boolean(reviewResult.reportFile),
-      projectAware: Boolean(projectRoot)
+      projectAware: Boolean(projectRoot),
+      semanticTagging: semanticWorkflow
+        ? {
+            enabled: true,
+            acceptedTagCount: semanticWorkflow.validation.acceptedTags.length,
+            diagnosticCount: semanticWorkflow.validation.diagnostics.length
+          }
+        : { enabled: false, acceptedTagCount: 0, diagnosticCount: 0 }
     },
     artifacts: {
       vueOutDir,
       reviewOutDir,
       vueFiles: vueResult.files,
       generationReportFile,
-      reviewReportFile: reviewResult.reportFile
+      reviewReportFile: reviewResult.reportFile,
+      semanticRequestFile,
+      semanticPatchFile,
+      semanticValidationFile,
+      semanticPageSpecFile
     },
     diagnostics
   };

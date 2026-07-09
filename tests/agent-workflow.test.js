@@ -92,12 +92,68 @@ test('runAgentWorkflow writes Vue and review artifacts under one outDir', async 
   assert.equal(persisted.schemaVersion, AGENT_WORKFLOW_REPORT_SCHEMA_VERSION);
 });
 
+test('runAgentWorkflow can apply semantic model tags before Vue generation', async () => {
+  const outDir = await tempDir('pixelrosetta-agent-workflow-semantic-');
+  let generatedSpec = null;
+  const report = await runAgentWorkflow({
+    pageSpec: pageSpec(),
+    outDir,
+    semanticModelProvider: {
+      async completeJson({ request }) {
+        const candidate = request.candidates.find((item) => item.nodeId === 'layout-primary-button');
+        return {
+          schemaVersion: 'pixelrosetta.semantic-tagging.v1',
+          tags: [{
+            candidateId: candidate.candidateId,
+            role: 'button',
+            confidence: 0.94,
+            outputPreference: 'component',
+            evidence: ['workflow semantic model fixture']
+          }]
+        };
+      }
+    },
+    async generateVueUi(spec, options) {
+      generatedSpec = spec;
+      await mkdir(options.outDir, { recursive: true });
+      const appPath = join(options.outDir, 'App.vue');
+      const generationReportPath = join(options.outDir, 'generation-report.json');
+      await writeFile(appPath, '<template><button>Continue</button></template>\n', 'utf8');
+      await writeFile(generationReportPath, JSON.stringify({ diagnostics: [] }), 'utf8');
+      return {
+        target: 'vue',
+        profile: options.profile,
+        files: [{ path: appPath }, { path: generationReportPath }],
+        diagnostics: []
+      };
+    },
+    async createReviewReport({ outDir: reviewOutDir }) {
+      await mkdir(reviewOutDir, { recursive: true });
+      const reportFile = join(reviewOutDir, 'pixelrosetta.review.html');
+      await writeFile(reportFile, '<html></html>\n', 'utf8');
+      return { reportFile, diagnostics: [] };
+    }
+  });
+
+  assert.equal(generatedSpec.layoutTree.children[0].semanticTag.role, 'button');
+  assert.equal(generatedSpec.layoutTree.children[0].semanticTag.outputPreference, 'component');
+  assert.equal(report.summary.semanticTagging.acceptedTagCount, 1);
+  assert.equal(report.summary.semanticTagging.diagnosticCount, 0);
+  assert.match(report.artifacts.semanticRequestFile, /semantic-tagging-request\.json$/);
+  assert.match(report.artifacts.semanticValidationFile, /semantic-tagging-validation\.json$/);
+  assert.match(report.artifacts.semanticPageSpecFile, /page-spec\.semantic\.json$/);
+  const semanticSpec = JSON.parse(await readFile(report.artifacts.semanticPageSpecFile, 'utf8'));
+  assert.equal(semanticSpec.layoutTree.children[0].semanticTag.role, 'button');
+});
+
 test('public docs and types mention agent workflow API', async () => {
   const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
   const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
 
   assert.match(readme, /runAgentWorkflow/);
   assert.match(readme, /pixelrosetta\.agent-workflow\.v1/);
+  assert.match(readme, /semanticModelProvider/);
   assert.match(types, /AGENT_WORKFLOW_REPORT_SCHEMA_VERSION/);
   assert.match(types, /runAgentWorkflow/);
+  assert.match(types, /semanticModelProvider/);
 });

@@ -646,9 +646,54 @@ Expected: PASS.
 
 ---
 
+### Task 6: Agent Workflow Semantic Loop Integration
+
+**Files:**
+- Modify: `src/workflow/agent-workflow.js`
+- Modify: `src/types.d.ts`
+- Modify: `README.md`
+- Test: `tests/agent-workflow.test.js`
+
+**Interfaces:**
+- Consumes optional `semanticModelProvider` in `runAgentWorkflow()`.
+- Produces semantic artifacts before Vue generation:
+  - `semantic-tagging-request.json`
+  - `semantic-tagging-patch.json`
+  - `semantic-tagging-validation.json`
+  - `page-spec.semantic.json`
+
+- [x] **Step 1: Write failing workflow integration test**
+
+Added `runAgentWorkflow can apply semantic model tags before Vue generation`,
+using a fake model provider and fake Vue generator to prove the validated
+`semanticTag` reaches codegen input.
+
+- [x] **Step 2: Run test to verify it fails**
+
+Run: `node --test tests/agent-workflow.test.js`
+
+Expected: FAIL because `runAgentWorkflow()` did not accept or apply
+`semanticModelProvider`.
+
+- [x] **Step 3: Implement workflow integration**
+
+`runAgentWorkflow()` now runs `runSemanticTaggingLoop()` when
+`semanticModelProvider` is supplied, writes semantic request/patch/validation
+artifacts, writes `page-spec.semantic.json`, and passes the validated tagged
+Page Spec into Vue generation.
+
+- [x] **Step 4: Run tests to verify they pass**
+
+Run: `node --test tests/agent-workflow.test.js`
+
+Expected: PASS.
+
+---
+
 ## Acceptance Gates
 
 - `node --test tests/semantic-tagging.test.js tests/agent-api.test.js tests/mcp.test.js tests/cli.test.js`
+- `node --test tests/agent-workflow.test.js`
 - `node --test tests/preview.test.js tests/vue-codegen.test.js tests/react-codegen.test.js`
 - Real Sketch smoke with `docs/公司app.sketch` must show:
   - search/input backgrounds rendered as CSS DOM when tagged or rule-safe;

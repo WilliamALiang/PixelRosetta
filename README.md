@@ -310,6 +310,12 @@ v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
 It orchestrates local Vue generation and `pixelrosetta.review.html` creation
 under one caller-provided `outDir`. It does not run target project code, apply
 guarded repairs, install packages, or write outside that artifact directory.
+When `semanticModelProvider` is supplied, the workflow first runs the bounded
+semantic tagging loop, writes `semantic-tagging-request.json`,
+`semantic-tagging-patch.json`, `semantic-tagging-validation.json`, and
+`page-spec.semantic.json`, then sends the validated tagged Page Spec into Vue
+generation. The provider is caller-injected and must return JSON; PixelRosetta
+still validates model output before it can affect DOM/component/asset policy.
 
 ## MCP Wrappers
 
