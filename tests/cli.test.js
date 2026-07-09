@@ -98,6 +98,46 @@ test('semantic-request writes a semantic tagging request artifact', async () => 
   assert.equal(request.candidates[1].nodeId, 'layout-search-box');
 });
 
+test('convert accepts a semantic patch before Vue generation', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-convert-semantic-patch-'));
+  const patchFile = join(outDir, 'semantic-tags.json');
+  await mkdir(outDir, { recursive: true });
+  await writeFile(patchFile, JSON.stringify({
+    schemaVersion: 'pixelrosetta.semantic-tagging.v1',
+    tags: [{
+      candidateId: 'tag-candidate-layout-primary-button',
+      role: 'button',
+      confidence: 0.94,
+      outputPreference: 'component',
+      evidence: ['cli semantic patch fixture']
+    }]
+  }), 'utf8');
+
+  const result = runCli([
+    'convert',
+    fixturePath.pathname,
+    '--target',
+    'vue',
+    '--vue-profile',
+    'component',
+    '--semantic-patch',
+    patchFile,
+    '--out',
+    outDir
+  ]);
+
+  assert.equal(result.status, 0);
+  const output = jsonStdout(result);
+  assert.equal(output.semanticRequestPath, join(outDir, 'semantic-tagging-request.json'));
+  assert.equal(output.semanticValidationPath, join(outDir, 'semantic-tagging-validation.json'));
+  assert.equal(output.semanticPageSpecPath, join(outDir, 'page-spec.semantic.json'));
+  assert.equal(output.semanticTagging.acceptedTagCount, 1);
+  const semanticSpec = JSON.parse(await readFile(output.semanticPageSpecPath, 'utf8'));
+  assert.equal(semanticSpec.layoutTree.children[1].semanticTag.role, 'button');
+  assert.equal(semanticSpec.layoutTree.children[1].semanticTag.outputPreference, 'component');
+  assert.equal(output.codegen.target, 'vue');
+});
+
 test('export writes Page Spec artifacts for binary .sketch archives', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-sketch-source-'));
   const sketchPath = join(sketchDir, 'home.sketch');

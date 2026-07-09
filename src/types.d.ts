@@ -315,6 +315,7 @@ export interface ExportPageSpecOptions extends DesignSelectionOptions {
   config?: MappingConfig;
   assetOutDir?: string;
   compactLayoutTree?: boolean;
+  semanticPatch?: SemanticTaggingPatch | Record<string, unknown>;
   vectorRasterizer?: VectorRasterizerProvider;
   designExportProvider?: DesignExportProvider;
   maxGeneratedVectorAssets?: number;
@@ -385,6 +386,12 @@ export interface AgentPageSpec {
   assets: Asset[];
   diagnostics: Diagnostic[];
   resourceBindings?: ResourceBinding[];
+  semanticTagging?: {
+    schemaVersion: 'pixelrosetta.semantic-tagging.v1';
+    acceptedTagCount: number;
+    requestCandidateCount?: number;
+    diagnosticCount?: number;
+  };
   unsupportedSketchFacts?: UnsupportedSketchFact[];
 }
 

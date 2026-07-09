@@ -690,10 +690,76 @@ Expected: PASS.
 
 ---
 
+### Task 7: Pre-Binding Semantic Patch Entry Points
+
+**Files:**
+- Modify: `src/core/pipeline.js`
+- Modify: `src/cli.js`
+- Modify: `src/mcp/tools.js`
+- Modify: `src/types.d.ts`
+- Modify: `README.md`
+- Create: `src/semantic/artifacts.js`
+- Test: `tests/pipeline.test.js`
+- Test: `tests/cli.test.js`
+- Test: `tests/mcp.test.js`
+
+**Interfaces:**
+- Consumes optional `semanticPatch` in `exportPageSpec()`.
+- Consumes CLI `--semantic-patch <file>` in `export`, `preview`, `generate`,
+  and `convert`.
+- Consumes MCP `semanticPatch` object or `semanticPatchFile` path in
+  `export_page_spec`, `render_ui_preview`, `generate_ui_code`,
+  `convert_design_to_code`, and `convert_design_to_react`.
+- Writes semantic evidence artifacts beside normal output:
+  - `semantic-tagging-request.json`
+  - `semantic-tagging-patch.json`
+  - `semantic-tagging-validation.json`
+  - `page-spec.semantic.json`
+
+- [x] **Step 1: Write failing pre-binding pipeline test**
+
+Added coverage proving `exportPageSpec({ semanticPatch })` applies accepted
+tags before native page export/resource decisions. The RED run failed because
+the native export provider still received the layer.
+
+- [x] **Step 2: Write failing CLI and MCP tests**
+
+Added CLI `convert --semantic-patch` and MCP `convert_design_to_code` tests
+that require semantic evidence artifacts and a tagged Page Spec. The RED run
+failed because the entry points ignored semantic patch input.
+
+- [x] **Step 3: Implement pre-binding semantic patch application**
+
+`exportPageSpec()` now validates `semanticPatch` against a request generated
+from the freshly built layout tree, applies accepted tags before resource
+binding/native export/vector raster fallback, and records `semanticTagging`
+summary data on the Page Spec.
+
+- [x] **Step 4: Wire CLI/MCP artifact output**
+
+CLI and MCP design/codegen entry points now pass semantic patches into
+`exportPageSpec()` and write request/patch/validation/tagged Page Spec
+artifacts for agent traceability.
+
+- [x] **Step 5: Verify**
+
+Run:
+
+```bash
+node --test tests/pipeline.test.js --test-name-pattern semantic
+node --test tests/cli.test.js --test-name-pattern semantic
+node --test tests/mcp.test.js --test-name-pattern semantic
+```
+
+Expected: PASS.
+
+---
+
 ## Acceptance Gates
 
 - `node --test tests/semantic-tagging.test.js tests/agent-api.test.js tests/mcp.test.js tests/cli.test.js`
 - `node --test tests/agent-workflow.test.js`
+- `node --test tests/pipeline.test.js --test-name-pattern semantic`
 - `node --test tests/preview.test.js tests/vue-codegen.test.js tests/react-codegen.test.js`
 - Real Sketch smoke with `docs/公司app.sketch` must show:
   - search/input backgrounds rendered as CSS DOM when tagged or rule-safe;

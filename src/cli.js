@@ -30,6 +30,7 @@ import {
   createSemanticTaggingRequest,
   validateSemanticTaggingPatch
 } from './semantic/tagging.js';
+import { writeSemanticTaggingArtifacts } from './semantic/artifacts.js';
 import { compareScreenshots } from './visual/diff.js';
 import { capturePreviewScreenshot } from './visual/screenshot.js';
 
@@ -100,6 +101,11 @@ async function designExportOptions(args, designFile, outDir) {
     exportRootDir: outDir ? join(outDir, '.pixelrosetta-sketchtool-export') : undefined
   });
   return designExportProvider ? { designExportProvider } : {};
+}
+
+async function semanticPatchOptions(args) {
+  const semanticPatchFile = readFlag(args, '--semantic-patch');
+  return semanticPatchFile ? { semanticPatch: await readJsonArtifact(semanticPatchFile) } : {};
 }
 
 function needsBatchExport(selectionOptions) {
@@ -177,7 +183,7 @@ function usage() {
       'pixelrosetta inspect <design-file>',
       'pixelrosetta parse <design-file> --artboard-name <name> --out <dir>',
       'pixelrosetta export <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --out <dir>',
-      'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --debug-flat-preview --out <dir>',
+      'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --semantic-patch <file> --debug-flat-preview --out <dir>',
       'pixelrosetta native-pack <design-file.sketch> --artboard-name <name> --artboard-selection all-pages|all-artboards --sketchtool-path <path> --out <dir>',
       'pixelrosetta screenshot <preview-html> --out <dir> --width <px> --height <px>',
       'pixelrosetta diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
@@ -185,8 +191,8 @@ function usage() {
       'pixelrosetta repair-plan <page-spec-json> <diff-report-json> --out <dir>',
       'pixelrosetta repair-html <generated-dir> <repair-plan-json> --max-patches <n>',
       'pixelrosetta repair-loop <generated-dir> <page-spec-json> <expected-png> --out <dir> --max-iterations <n> --threshold <ratio>',
-      'pixelrosetta generate <design-file> --target html|react|vue --artboard-name <name> --profile <profile> --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
-      'pixelrosetta convert <design-file> --target react|vue --artboard-name <name> --react-profile absolute|component --vue-profile absolute|component --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta generate <design-file> --target html|react|vue --artboard-name <name> --profile <profile> --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --semantic-patch <file> --vue-profile absolute|component --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
+      'pixelrosetta convert <design-file> --target react|vue --artboard-name <name> --react-profile absolute|component --vue-profile absolute|component --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --semantic-patch <file> --component-binding-config <file> --project-root <dir> --integration-pack --binding-memory-file <file> --out <dir>',
       'pixelrosetta apply-plan <integration-plan-json> --project-root <dir> --accept <action-id> [--accept <action-id>] [--dry-run] [--out <dir>]',
       'pixelrosetta quality-check <integration-plan-json> --project-root <dir> --out <dir> [--page-spec <file>] [--expected-screenshot <png>] [--actual-screenshot <png>] [--threshold <score>]',
       'pixelrosetta handoff <integration-plan-json> --project-root <dir> --quality-report <file> --quality-repair-plan <file> --visual-evidence <file> --out <dir>',
@@ -256,21 +262,24 @@ async function exportCommand(args) {
 
   await mkdir(outDir, { recursive: true });
   const exportOptions = await designExportOptions(args, designFile, outDir);
+  const semanticOptions = await semanticPatchOptions(args);
   if (needsBatchExport(selectionOptions)) {
-    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
+    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions, ...semanticOptions });
     printJson(await writePageSpecBatchArtifacts(batch, outDir));
     return;
   }
 
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions, ...semanticOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, outDir);
 
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
   printJson({
     pageSpecPath,
     diagnosticsPath,
+    ...semanticArtifacts,
     assetCount: spec.assets.length,
     diagnostics: spec.diagnostics
   });
@@ -288,8 +297,9 @@ async function previewCommand(args) {
 
   await mkdir(outDir, { recursive: true });
   const exportOptions = await designExportOptions(args, designFile, outDir);
+  const semanticOptions = await semanticPatchOptions(args);
   if (needsBatchExport(selectionOptions)) {
-    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
+    const batch = await exportPageSpecBatch(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions, ...semanticOptions });
     printJson(await writePageSpecBatchArtifacts(batch, outDir, {
       includePreview: true,
       includeDebugFlatPreview,
@@ -298,13 +308,14 @@ async function previewCommand(args) {
     return;
   }
 
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions, ...semanticOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
   const preview = await writePreviewArtifacts(spec, outDir, {
     includeDebugFlatPreview,
     designReferenceProvider: exportOptions.designExportProvider
   });
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, outDir);
 
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
@@ -312,6 +323,7 @@ async function previewCommand(args) {
     pageSpecPath,
     diagnosticsPath,
     ...preview,
+    ...semanticArtifacts,
     diagnostics: spec.diagnostics
   });
 }
@@ -596,13 +608,16 @@ async function generateCommand(args) {
   }
 
   const exportOptions = await designExportOptions(args, designFile, outDir);
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
+  const semanticOptions = await semanticPatchOptions(args);
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions, ...semanticOptions });
   // v2/v3 EN: The CLI exports Page Spec first, then dispatches target-specific generators.
   // v2/v3 中文：CLI 先导出 Page Spec，再分发到具体目标代码生成器。
   const generator = generatorForTarget(target);
-  printJson(await generator(spec, target === 'vue'
+  const codegen = await generator(spec, target === 'vue'
     ? { outDir, profile: vueProfile, projectRoot, integrationPack, bindingMemoryFile }
-    : { outDir }));
+    : { outDir });
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, outDir);
+  printJson({ ...codegen, ...semanticArtifacts });
 }
 
 async function convertCommand(args) {
@@ -626,11 +641,13 @@ async function convertCommand(args) {
 
   await mkdir(outDir, { recursive: true });
   const exportOptions = await designExportOptions(args, designFile, outDir);
-  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions });
+  const semanticOptions = await semanticPatchOptions(args);
+  const spec = await exportPageSpec(designFile, { profile, assetOutDir: outDir, ...selectionOptions, ...exportOptions, ...semanticOptions });
   const pageSpecPath = join(outDir, 'page-spec.json');
   const diagnosticsPath = join(outDir, 'diagnostics.json');
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, outDir);
   // v4/v5 EN: One-shot conversion preserves the Page Spec artifact boundary before target codegen.
   // v4/v5 中文：一键转换会先保留 Page Spec 产物边界，再执行目标代码生成。
   const componentBindingConfig = await readOptionalJson(componentBindingConfigPath);
@@ -644,7 +661,7 @@ async function convertCommand(args) {
       bindingMemoryFile
     })
     : await generateReactUi(spec, { outDir, profile: reactProfile });
-  printJson({ pageSpecPath, diagnosticsPath, codegen });
+  printJson({ pageSpecPath, diagnosticsPath, ...semanticArtifacts, codegen });
 }
 
 async function repairPlanCommand(args) {

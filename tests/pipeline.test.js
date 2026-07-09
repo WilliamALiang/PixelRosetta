@@ -388,6 +388,88 @@ test('exportPageSpec honors semantic DOM preference before native page export', 
   assert.equal(nativeNode.semanticTag.role, 'search-field');
 });
 
+test('exportPageSpec applies semantic patches before native page export decisions', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-semantic-patch-'));
+  const fixturePath = join(outDir, 'semantic-patch-visual.json');
+  await writeFile(fixturePath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'semantic-patch-visual.sketch', digest: 'sha256:semantic-patch-visual' },
+    page: { id: 'page-semantic-patch-visual', name: 'Semantic Patch Visual' },
+    canvas: { width: 160, height: 120 },
+    root: {
+      sourceId: 'artboard-semantic-patch-visual',
+      type: 'frame',
+      name: 'Semantic Patch Visual',
+      geometry: { x: 0, y: 0, width: 160, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'complex-visual',
+          type: 'group',
+          name: 'Search Field',
+          geometry: { x: 16, y: 16, width: 88, height: 44 },
+          children: [
+            {
+              sourceId: 'complex-visual-bg',
+              type: 'shape',
+              name: 'Search Field Background',
+              shape: 'rectangle',
+              geometry: { x: 16, y: 16, width: 88, height: 44 },
+              styles: {
+                fills: ['linear-gradient(90deg,#1677ff 0%,#31c081 100%)'],
+                shadows: [{ x: 0, y: 4, blur: 12, spread: 0, color: '#00000033' }],
+                radius: 12
+              },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+  const nativeCalls = [];
+
+  const spec = await exportPageSpec(fixturePath, {
+    assetOutDir: outDir,
+    semanticPatch: {
+      schemaVersion: 'pixelrosetta.semantic-tagging.v1',
+      tags: [{
+        candidateId: 'tag-candidate-layout-complex-visual',
+        role: 'search-field',
+        confidence: 0.91,
+        outputPreference: 'dom',
+        evidence: ['pipeline semantic patch fixture']
+      }]
+    },
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return {
+          bytes: PNG_BYTES,
+          contentType: 'image/png',
+          intrinsicSize: { width: 88, height: 44 },
+          scale: 1
+        };
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize() {
+        return { bytes: PNG_BYTES, contentType: 'image/png' };
+      }
+    }
+  });
+  const nativeNode = findBySourceId(spec.layoutTree, 'complex-visual');
+
+  assert.deepEqual(nativeCalls, []);
+  assert.equal(nativeNode.asset, undefined);
+  assert.equal(nativeNode.semanticTag.role, 'search-field');
+  assert.equal(spec.semanticTagging.acceptedTagCount, 1);
+});
+
 test('exportPageSpec ignores fully transparent native design exports', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-transparent-export-'));
   const fixturePath = join(outDir, 'transparent-native-visual.json');

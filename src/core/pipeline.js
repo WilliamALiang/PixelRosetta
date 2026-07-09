@@ -7,6 +7,11 @@ import { isGenericResourceName, matchResourceCandidates, normalizeResourceName }
 import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
 import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js';
+import {
+  applySemanticTagsToPageSpec,
+  createSemanticTaggingRequest,
+  validateSemanticTaggingPatch
+} from '../semantic/tagging.js';
 import { isSafeVectorResourceForRasterization, loadDefaultVectorRasterizer } from '../visual/vector-rasterization.js';
 import { pngHasVisiblePixels } from './design-export-manifest.js';
 
@@ -1181,6 +1186,25 @@ export async function parseDesignFile(filePath, options = {}) {
   return readDesignFile(filePath, options);
 }
 
+function applySemanticPatchBeforeResourceBinding(metadata, layoutTree, semanticPatch, diagnostics) {
+  if (!semanticPatch) {
+    return { layoutTree, semanticTagging: null };
+  }
+  const semanticBaseSpec = { metadata, layoutTree };
+  const request = createSemanticTaggingRequest(semanticBaseSpec);
+  const validation = validateSemanticTaggingPatch(request, semanticPatch);
+  diagnostics.push(...validation.diagnostics);
+  const taggedSpec = applySemanticTagsToPageSpec(semanticBaseSpec, validation.acceptedTags);
+  return {
+    layoutTree: taggedSpec.layoutTree,
+    semanticTagging: {
+      ...taggedSpec.semanticTagging,
+      requestCandidateCount: request.candidates.length,
+      diagnosticCount: validation.diagnostics.length
+    }
+  };
+}
+
 export async function exportPageSpec(filePath, options = {}) {
   // v1 EN: Page Spec is the stable factual contract consumed by previews, MCP tools, and generators.
   // v1 中文：Page Spec 是预览、MCP 工具和代码生成器共同消费的稳定事实协议。
@@ -1191,7 +1215,15 @@ export async function exportPageSpec(filePath, options = {}) {
   const diagnostics = [...(design.diagnostics ?? [])];
   const config = options.config ?? {};
   const threshold = confidenceThreshold(config, options.confidenceThreshold ?? 0.5);
-  const layoutTree = toLayoutNode(design.root);
+  const metadata = buildMetadata(design);
+  let layoutTree = toLayoutNode(design.root);
+  const semanticResult = applySemanticPatchBeforeResourceBinding(
+    metadata,
+    layoutTree,
+    options.semanticPatch,
+    diagnostics
+  );
+  layoutTree = semanticResult.layoutTree;
   const vectorRasterizer = options.vectorRasterizer ?? await loadDefaultVectorRasterizer();
   const resourceBindings = await bindResourceAssets(layoutTree, design.resourceRoots, design.assets, {
     vectorRasterizer,
@@ -1214,7 +1246,7 @@ export async function exportPageSpec(filePath, options = {}) {
 
   return {
     schemaVersion: '1.0.0',
-    metadata: buildMetadata(design),
+    metadata,
     capabilities: buildCapabilities(options),
     tokens: extractTokens(design.root),
     layoutTree: options.compactLayoutTree === true
@@ -1223,6 +1255,7 @@ export async function exportPageSpec(filePath, options = {}) {
     componentTree: toComponentNode(design.root, diagnostics, config, threshold, true),
     assets: design.assets.map(publicAsset),
     resourceBindings,
+    ...(semanticResult.semanticTagging ? { semanticTagging: semanticResult.semanticTagging } : {}),
     diagnostics
   };
 }

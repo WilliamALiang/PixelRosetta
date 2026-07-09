@@ -101,6 +101,7 @@ node src/cli.js repair-loop /tmp/pixelrosetta-codegen /tmp/pixelrosetta-export/p
 node src/cli.js semantic-request /tmp/pixelrosetta-export/page-spec.json --out /tmp/pixelrosetta-semantic
 node src/cli.js semantic-validate /tmp/pixelrosetta-semantic/semantic-tagging-request.json /tmp/model-semantic-tags.json --out /tmp/pixelrosetta-semantic
 node src/cli.js semantic-apply /tmp/pixelrosetta-export/page-spec.json --patch /tmp/model-semantic-tags.json --out /tmp/pixelrosetta-semantic
+node src/cli.js convert path/to/file.sketch --target vue --semantic-patch /tmp/model-semantic-tags.json --out /tmp/pixelrosetta-vue-semantic
 node src/cli.js validate /tmp/pixelrosetta-export/page-spec.json
 ```
 
@@ -109,6 +110,15 @@ The package also exposes a `pixelrosetta` binary when installed.
 extractable Sketch bitmap files under `<out>/assets/`. When
 `--artboard-selection all-pages` or `all-artboards` is used, they write
 `page-spec.manifest.json` plus one Page Spec per selected artboard.
+`export`, `preview`, `generate`, and `convert` also accept
+`--semantic-patch <file>`. The patch is validated and applied after the
+structured layout tree is built but before resource binding/native export and
+codegen decisions run, so an agent can preserve DOM for search fields or force
+non-replaceable icons/images to remain design assets without changing Sketch
+geometry, colors, text, or source ids. When supplied, PixelRosetta writes
+`semantic-tagging-request.json`, `semantic-tagging-patch.json`,
+`semantic-tagging-validation.json`, and `page-spec.semantic.json` beside the
+normal artifacts.
 
 ## Programmatic API
 
@@ -124,6 +134,10 @@ const ast = await parseDesignFile('fixtures/normalized/home.json');
 const spec = await exportPageSpec('fixtures/normalized/home.json', {
   adapter: 'html',
   assetOutDir: '/tmp/pixelrosetta-export',
+  semanticPatch: {
+    schemaVersion: 'pixelrosetta.semantic-tagging.v1',
+    tags: []
+  },
   designExportProvider: {
     available: true,
     packageName: 'sketch-native-export',
@@ -302,9 +316,11 @@ validation. Semantic tagging lets an agent/model classify bounded roles such as
 `search-field`, `icon`, `image`, `card`, or `button` without mutating
 Sketch-owned geometry, text, source ids, colors, image paths, or asset metadata.
 The model loop accepts a caller-supplied `{ completeJson() }` provider instead
-of hard-coding any model vendor. It does not change the package root export or
-execute target project code; artifact writers still require explicit
-caller-provided output paths.
+of hard-coding any model vendor. Programmatic `exportPageSpec()` also accepts a
+validated `semanticPatch`, applying accepted tags before resource binding and
+native export decisions. It does not change the package root export or execute
+target project code; artifact writers still require explicit caller-provided
+output paths.
 
 v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
 It orchestrates local Vue generation and `pixelrosetta.review.html` creation
@@ -340,7 +356,11 @@ set to `"none"`. `export_page_spec`, `render_ui_preview`, `generate_ui_code`,
 For binary `.sketch` files, these tools automatically try local Sketch.app
 native layer exports before falling back to SVG/resvg reconstruction. Agents can
 still pass `designExportProvider: "auto"` / `"sketchtool"` plus optional
-`sketchtoolPath` for explicit control.
+`sketchtoolPath` for explicit control. The same tools accept `semanticPatch`
+as an object or `semanticPatchFile` as a path; the patch is validated before it
+can affect preview/codegen/resource decisions, and semantic request,
+validation, patch, and tagged Page Spec artifacts are returned in the tool
+result when supplied.
 
 Available tools:
 

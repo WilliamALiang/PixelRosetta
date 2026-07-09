@@ -69,6 +69,9 @@ test('generate_ui_code and convert_design_to_code expose optional projectRoot sc
     assert.equal(tool.inputSchema.properties.projectRoot.type, 'string');
     assert.match(tool.inputSchema.properties.projectRoot.description, /project root/i);
     assert.equal(tool.inputSchema.required.includes('projectRoot'), false);
+    assert.equal(tool.inputSchema.properties.semanticPatch.type, 'object');
+    assert.match(tool.inputSchema.properties.semanticPatch.description, /semantic tag patch/i);
+    assert.equal(tool.inputSchema.properties.semanticPatchFile.type, 'string');
   }
 });
 
@@ -932,6 +935,35 @@ test('convert_design_to_code exports Page Spec and Vue artifacts for agents', as
   assert.equal(result.structuredContent.pageSpecPath, join(outDir, 'page-spec.json'));
   assert.equal(result.structuredContent.codegen.target, 'vue');
   assert.equal(result.structuredContent.codegen.profile, 'component');
+});
+
+test('convert_design_to_code applies semantic patches before Vue generation for agents', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-convert-semantic-patch-'));
+  const result = await callPixelRosettaTool('convert_design_to_code', {
+    designFile: fixturePath.pathname,
+    outDir,
+    target: 'vue',
+    vueProfile: 'component',
+    semanticPatch: {
+      schemaVersion: 'pixelrosetta.semantic-tagging.v1',
+      tags: [{
+        candidateId: 'tag-candidate-layout-primary-button',
+        role: 'button',
+        confidence: 0.94,
+        outputPreference: 'component',
+        evidence: ['mcp semantic patch fixture']
+      }]
+    }
+  });
+
+  assert.equal(result.structuredContent.semanticRequestPath, join(outDir, 'semantic-tagging-request.json'));
+  assert.equal(result.structuredContent.semanticValidationPath, join(outDir, 'semantic-tagging-validation.json'));
+  assert.equal(result.structuredContent.semanticPageSpecPath, join(outDir, 'page-spec.semantic.json'));
+  assert.equal(result.structuredContent.semanticTagging.acceptedTagCount, 1);
+  const semanticSpec = JSON.parse(await readFile(result.structuredContent.semanticPageSpecPath, 'utf8'));
+  assert.equal(semanticSpec.layoutTree.children[1].semanticTag.role, 'button');
+  assert.equal(semanticSpec.layoutTree.children[1].semanticTag.outputPreference, 'component');
+  assert.equal(result.structuredContent.codegen.target, 'vue');
 });
 
 async function createMcpVueProject() {

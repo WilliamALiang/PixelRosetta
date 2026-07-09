@@ -27,6 +27,7 @@ import {
   createSemanticTaggingRequest,
   validateSemanticTaggingPatch
 } from '../semantic/tagging.js';
+import { writeSemanticTaggingArtifacts } from '../semantic/artifacts.js';
 import { compareScreenshots } from '../visual/diff.js';
 import { capturePreviewScreenshot } from '../visual/screenshot.js';
 
@@ -56,6 +57,17 @@ const designExportProviderProperties = {
   sketchtoolPath: {
     type: 'string',
     description: 'Optional path to Sketch.app sketchtool when designExportProvider is auto or sketchtool.'
+  }
+};
+
+const semanticPatchProperties = {
+  semanticPatch: {
+    type: 'object',
+    description: 'Optional PixelRosetta semantic tag patch JSON. The patch is validated before it can affect resource binding or code generation.'
+  },
+  semanticPatchFile: {
+    type: 'string',
+    description: 'Optional path to a PixelRosetta semantic tag patch JSON file.'
   }
 };
 
@@ -116,6 +128,7 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         profile: { type: 'string', description: 'Optional project profile name.' },
         ...designExportProviderProperties,
+        ...semanticPatchProperties,
         ...designSelectionProperties
       }
     }
@@ -131,6 +144,7 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         profile: { type: 'string', description: 'Optional project profile name.' },
         ...designExportProviderProperties,
+        ...semanticPatchProperties,
         includeDebugFlatPreview: { type: 'boolean', description: 'When true, also write debug-flat-preview.html as a debug-only flat preview.' },
         ...designSelectionProperties
       }
@@ -196,6 +210,7 @@ export const pixelRosettaTools = [
         target: { type: 'string', description: 'Code generation target. Supports html, react, or vue.' },
         profile: { type: 'string', description: 'Optional project profile name.' },
         ...designExportProviderProperties,
+        ...semanticPatchProperties,
         ...designSelectionProperties,
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
@@ -271,6 +286,7 @@ export const pixelRosettaTools = [
         target: { type: 'string', description: 'Code generation target: html, react, or vue.' },
         profile: { type: 'string' },
         ...designExportProviderProperties,
+        ...semanticPatchProperties,
         ...designSelectionProperties,
         reactProfile: { type: 'string' },
         vueProfile: { type: 'string' },
@@ -295,6 +311,7 @@ export const pixelRosettaTools = [
         outDir: outDirProperty,
         profile: { type: 'string' },
         ...designExportProviderProperties,
+        ...semanticPatchProperties,
         ...designSelectionProperties,
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' }
       }
@@ -504,6 +521,16 @@ async function designExportOptions(args = {}) {
   return designExportProvider ? { designExportProvider } : {};
 }
 
+async function semanticPatchOptions(args = {}) {
+  if (args.semanticPatch) {
+    return { semanticPatch: args.semanticPatch };
+  }
+  if (args.semanticPatchFile) {
+    return { semanticPatch: await readJsonArtifact(args.semanticPatchFile) };
+  }
+  return {};
+}
+
 function needsBatchExport(options = {}) {
   return ['all-pages', 'all-artboards'].includes(options.artboardSelection) ||
     (options.artboardIds?.length ?? 0) > 1 ||
@@ -594,12 +621,14 @@ async function exportTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const selectionOptions = designSelectionOptions(args);
   const exportOptions = await designExportOptions(args);
+  const semanticOptions = await semanticPatchOptions(args);
   if (needsBatchExport(selectionOptions)) {
     const batch = await exportPageSpecBatch(args.designFile, {
       profile: args.profile ?? 'default',
       assetOutDir: args.outDir,
       ...selectionOptions,
-      ...exportOptions
+      ...exportOptions,
+      ...semanticOptions
     });
     return toolResult(await writePageSpecBatchArtifacts(batch, args.outDir));
   }
@@ -608,10 +637,12 @@ async function exportTool(args) {
     profile: args.profile ?? 'default',
     assetOutDir: args.outDir,
     ...selectionOptions,
-    ...exportOptions
+    ...exportOptions,
+    ...semanticOptions
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, args.outDir);
 
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
@@ -619,6 +650,7 @@ async function exportTool(args) {
   return toolResult({
     pageSpecPath,
     diagnosticsPath,
+    ...semanticArtifacts,
     assetCount: spec.assets.length,
     diagnostics: spec.diagnostics
   });
@@ -628,12 +660,14 @@ async function previewTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const selectionOptions = designSelectionOptions(args);
   const exportOptions = await designExportOptions(args);
+  const semanticOptions = await semanticPatchOptions(args);
   if (needsBatchExport(selectionOptions)) {
     const batch = await exportPageSpecBatch(args.designFile, {
       profile: args.profile ?? 'default',
       assetOutDir: args.outDir,
       ...selectionOptions,
-      ...exportOptions
+      ...exportOptions,
+      ...semanticOptions
     });
     return toolResult(await writePageSpecBatchArtifacts(batch, args.outDir, {
       includePreview: true,
@@ -646,7 +680,8 @@ async function previewTool(args) {
     profile: args.profile ?? 'default',
     assetOutDir: args.outDir,
     ...selectionOptions,
-    ...exportOptions
+    ...exportOptions,
+    ...semanticOptions
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
@@ -654,6 +689,7 @@ async function previewTool(args) {
     includeDebugFlatPreview: Boolean(args.includeDebugFlatPreview),
     designReferenceProvider: exportOptions.designExportProvider
   });
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, args.outDir);
 
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
@@ -662,6 +698,7 @@ async function previewTool(args) {
     pageSpecPath,
     diagnosticsPath,
     ...preview,
+    ...semanticArtifacts,
     diagnostics: spec.diagnostics
   });
 }
@@ -719,11 +756,13 @@ async function generateTool(args) {
 
   await mkdir(args.outDir, { recursive: true });
   const exportOptions = await designExportOptions(args);
+  const semanticOptions = await semanticPatchOptions(args);
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
     assetOutDir: args.outDir,
     ...designSelectionOptions(args),
-    ...exportOptions
+    ...exportOptions,
+    ...semanticOptions
   });
   // v2/v3 EN: MCP keeps generation source-traceable by routing every target through Page Spec.
   // v2/v3 中文：MCP 的代码生成统一经过 Page Spec，以保留来源追踪。
@@ -741,7 +780,8 @@ async function generateTool(args) {
       outDir: args.outDir,
       profile: target === 'react' ? (args.reactProfile ?? 'absolute') : undefined
     });
-  return toolResult(codegen);
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, args.outDir);
+  return toolResult({ ...codegen, ...semanticArtifacts });
 }
 
 async function repairPlanTool(args) {
@@ -776,39 +816,45 @@ async function repairLoopTool(args) {
 async function convertDesignToReactTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const exportOptions = await designExportOptions(args);
+  const semanticOptions = await semanticPatchOptions(args);
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
     assetOutDir: args.outDir,
     ...designSelectionOptions(args),
-    ...exportOptions
+    ...exportOptions,
+    ...semanticOptions
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, args.outDir);
   // v4 EN: Agent conversion keeps the Page Spec artifact boundary and then emits React files.
   // v4 中文：Agent 一键转换会先保留 Page Spec 产物边界，再输出 React 文件。
   const codegen = await generateReactUi(spec, {
     outDir: args.outDir,
     profile: args.reactProfile ?? 'absolute'
   });
-  return toolResult({ pageSpecPath, diagnosticsPath, codegen });
+  return toolResult({ pageSpecPath, diagnosticsPath, ...semanticArtifacts, codegen });
 }
 
 async function convertDesignToCodeTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const target = args.target ?? 'react';
   const exportOptions = await designExportOptions(args);
+  const semanticOptions = await semanticPatchOptions(args);
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
     assetOutDir: args.outDir,
     ...designSelectionOptions(args),
-    ...exportOptions
+    ...exportOptions,
+    ...semanticOptions
   });
   const pageSpecPath = join(args.outDir, 'page-spec.json');
   const diagnosticsPath = join(args.outDir, 'diagnostics.json');
   await writeJsonArtifact(pageSpecPath, spec);
   await writeJsonArtifact(diagnosticsPath, spec.diagnostics);
+  const semanticArtifacts = await writeSemanticTaggingArtifacts(spec, semanticOptions.semanticPatch, args.outDir);
 
   const generator = generatorForTarget(target);
   const codegen = target === 'vue'
@@ -824,7 +870,7 @@ async function convertDesignToCodeTool(args) {
       outDir: args.outDir,
       profile: target === 'react' ? (args.reactProfile ?? 'absolute') : undefined
     });
-  return toolResult({ pageSpecPath, diagnosticsPath, codegen });
+  return toolResult({ pageSpecPath, diagnosticsPath, ...semanticArtifacts, codegen });
 }
 
 export async function callPixelRosettaTool(name, args = {}) {
