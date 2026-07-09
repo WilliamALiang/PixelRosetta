@@ -470,6 +470,105 @@ test('exportPageSpec applies semantic patches before native page export decision
   assert.equal(spec.semanticTagging.acceptedTagCount, 1);
 });
 
+test('exportPageSpec runs semantic model provider before native page export decisions', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-semantic-provider-'));
+  const fixturePath = join(outDir, 'semantic-provider-visual.json');
+  await writeFile(fixturePath, JSON.stringify({
+    schemaVersion: 'normalized-design-1.0.0',
+    source: { file: 'semantic-provider-visual.sketch', digest: 'sha256:semantic-provider-visual' },
+    page: { id: 'page-semantic-provider-visual', name: 'Semantic Provider Visual' },
+    canvas: { width: 160, height: 120 },
+    root: {
+      sourceId: 'artboard-semantic-provider-visual',
+      type: 'frame',
+      name: 'Semantic Provider Visual',
+      geometry: { x: 0, y: 0, width: 160, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          sourceId: 'complex-visual',
+          type: 'group',
+          name: 'Search Field',
+          geometry: { x: 16, y: 16, width: 88, height: 44 },
+          children: [
+            {
+              sourceId: 'complex-visual-bg',
+              type: 'shape',
+              name: 'Search Field Background',
+              shape: 'rectangle',
+              geometry: { x: 16, y: 16, width: 88, height: 44 },
+              styles: {
+                fills: ['linear-gradient(90deg,#1677ff 0%,#31c081 100%)'],
+                shadows: [{ x: 0, y: 4, blur: 12, spread: 0, color: '#00000033' }],
+                radius: 12
+              },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  }), 'utf8');
+  const nativeCalls = [];
+  const modelRequests = [];
+
+  const spec = await exportPageSpec(fixturePath, {
+    assetOutDir: outDir,
+    semanticModelProvider: {
+      async completeJson(input) {
+        modelRequests.push(input.request);
+        const candidate = input.request.candidates.find((item) => item.nodeId === 'layout-complex-visual');
+        return {
+          schemaVersion: 'pixelrosetta.semantic-tagging.v1',
+          tags: [{
+            candidateId: candidate.candidateId,
+            role: 'search-field',
+            confidence: 0.91,
+            outputPreference: 'dom',
+            evidence: ['pipeline semantic provider fixture']
+          }]
+        };
+      }
+    },
+    designExportProvider: {
+      available: true,
+      packageName: 'sketch-native-export',
+      async exportLayer(input) {
+        nativeCalls.push(input);
+        return {
+          bytes: PNG_BYTES,
+          contentType: 'image/png',
+          intrinsicSize: { width: 88, height: 44 },
+          scale: 1
+        };
+      }
+    },
+    vectorRasterizer: {
+      available: true,
+      packageName: '@resvg/resvg-js',
+      async rasterize() {
+        return { bytes: PNG_BYTES, contentType: 'image/png' };
+      }
+    }
+  });
+  const nativeNode = findBySourceId(spec.layoutTree, 'complex-visual');
+
+  assert.equal(modelRequests.length, 1);
+  assert.deepEqual(nativeCalls, []);
+  assert.equal(nativeNode.asset, undefined);
+  assert.equal(nativeNode.semanticTag.role, 'search-field');
+  assert.equal(spec.semanticTagging.acceptedTagCount, 1);
+});
+
+test('public types and README document exportPageSpec semantic model provider', async () => {
+  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const types = await readFile(new URL('../src/types.d.ts', import.meta.url), 'utf8');
+  const exportOptionsBlock = types.match(/export interface ExportPageSpecOptions[\s\S]*?\n}/)?.[0] ?? '';
+
+  assert.match(exportOptionsBlock, /semanticModelProvider\?: SemanticModelProvider/);
+  assert.match(readme, /`exportPageSpec\(\)` accepts both `semanticPatch`\s+and `semanticModelProvider`[\s\S]*before resource binding/);
+});
+
 test('exportPageSpec ignores fully transparent native design exports', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-native-transparent-export-'));
   const fixturePath = join(outDir, 'transparent-native-visual.json');

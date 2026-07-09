@@ -316,6 +316,7 @@ export interface ExportPageSpecOptions extends DesignSelectionOptions {
   assetOutDir?: string;
   compactLayoutTree?: boolean;
   semanticPatch?: SemanticTaggingPatch | Record<string, unknown>;
+  semanticModelProvider?: SemanticModelProvider;
   vectorRasterizer?: VectorRasterizerProvider;
   designExportProvider?: DesignExportProvider;
   maxGeneratedVectorAssets?: number;

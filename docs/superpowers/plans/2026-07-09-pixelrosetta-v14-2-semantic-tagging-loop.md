@@ -755,6 +755,59 @@ Expected: PASS.
 
 ---
 
+### Task 8: Pre-Binding Semantic Model Provider
+
+**Files:**
+- Modify: `src/core/pipeline.js`
+- Modify: `src/types.d.ts`
+- Modify: `README.md`
+- Test: `tests/pipeline.test.js`
+
+**Interfaces:**
+- Consumes optional `semanticModelProvider` in `exportPageSpec()`.
+- Calls `semanticModelProvider.completeJson()` with a bounded semantic tagging
+  request generated from the freshly built layout tree.
+- Applies accepted tags before resource binding, native export, and vector
+  raster fallback decisions.
+- Keeps explicit `semanticPatch` higher priority than provider-driven model
+  generation.
+
+- [x] **Step 1: Write failing pre-binding provider test**
+
+Added coverage proving `exportPageSpec({ semanticModelProvider })` calls a fake
+provider before native page export/resource decisions. The RED run failed
+because the provider was not called and the native export provider still
+received the layer.
+
+- [x] **Step 2: Implement provider-driven patch creation**
+
+`exportPageSpec()` now calls `semanticModelProvider.completeJson()` only when no
+explicit `semanticPatch` is supplied, then validates and applies the returned
+patch through the same immutable-fact boundary used by agent-provided patches.
+
+- [x] **Step 3: Document public type and README contract**
+
+`ExportPageSpecOptions` now exposes `semanticModelProvider?: SemanticModelProvider`.
+README documents that `exportPageSpec()` accepts both `semanticPatch` and
+`semanticModelProvider`, and that both apply before resource binding/native
+export decisions.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test --test-reporter=dot tests/pipeline.test.js
+node --test --test-reporter=dot tests/semantic-tagging.test.js tests/agent-workflow.test.js
+node --test --test-reporter=dot tests/*.test.js
+npm run smoke:real-sketch
+git diff --check
+```
+
+Expected: PASS.
+
+---
+
 ## Acceptance Gates
 
 - `node --test tests/semantic-tagging.test.js tests/agent-api.test.js tests/mcp.test.js tests/cli.test.js`

@@ -138,6 +138,11 @@ const spec = await exportPageSpec('fixtures/normalized/home.json', {
     schemaVersion: 'pixelrosetta.semantic-tagging.v1',
     tags: []
   },
+  semanticModelProvider: {
+    async completeJson(input) {
+      return classifyDesignSemantics(input);
+    }
+  },
   designExportProvider: {
     available: true,
     packageName: 'sketch-native-export',
@@ -316,11 +321,13 @@ validation. Semantic tagging lets an agent/model classify bounded roles such as
 `search-field`, `icon`, `image`, `card`, or `button` without mutating
 Sketch-owned geometry, text, source ids, colors, image paths, or asset metadata.
 The model loop accepts a caller-supplied `{ completeJson() }` provider instead
-of hard-coding any model vendor. Programmatic `exportPageSpec()` also accepts a
-validated `semanticPatch`, applying accepted tags before resource binding and
-native export decisions. It does not change the package root export or execute
-target project code; artifact writers still require explicit caller-provided
-output paths.
+of hard-coding any model vendor. `exportPageSpec()` accepts both `semanticPatch`
+and `semanticModelProvider`, applying accepted tags before resource binding and
+native export decisions. Use `semanticPatch` when an agent has already produced
+a validated JSON patch; use `semanticModelProvider` when a host application wants
+PixelRosetta to request the patch during export. It does not change the package
+root export or execute target project code; artifact writers still require
+explicit caller-provided output paths.
 
 v13.5 adds `runAgentWorkflow` with schema `pixelrosetta.agent-workflow.v1`.
 It orchestrates local Vue generation and `pixelrosetta.review.html` creation

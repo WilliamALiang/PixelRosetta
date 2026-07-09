@@ -8,6 +8,7 @@ import { readSketchDesign } from '../importers/sketch.js';
 import { heuristicCandidates, htmlAdapterCandidates } from '../mapping/html-adapter.js';
 import { confidenceThreshold, projectRuleCandidates } from '../mapping/rules.js';
 import {
+  SEMANTIC_TAGGING_SCHEMA_VERSION,
   applySemanticTagsToPageSpec,
   createSemanticTaggingRequest,
   validateSemanticTaggingPatch
@@ -1186,7 +1187,24 @@ export async function parseDesignFile(filePath, options = {}) {
   return readDesignFile(filePath, options);
 }
 
-function applySemanticPatchBeforeResourceBinding(metadata, layoutTree, semanticPatch, diagnostics) {
+async function semanticPatchBeforeResourceBinding(metadata, layoutTree, options = {}) {
+  if (options.semanticPatch) {
+    return options.semanticPatch;
+  }
+  if (typeof options.semanticModelProvider?.completeJson !== 'function') {
+    return null;
+  }
+  const request = createSemanticTaggingRequest({ metadata, layoutTree });
+  return options.semanticModelProvider.completeJson({
+    schemaVersion: SEMANTIC_TAGGING_SCHEMA_VERSION,
+    system: 'Return only valid PixelRosetta semantic tag patch JSON. Do not mutate immutable facts.',
+    request,
+    responseSchema: { schemaVersion: SEMANTIC_TAGGING_SCHEMA_VERSION }
+  });
+}
+
+async function applySemanticPatchBeforeResourceBinding(metadata, layoutTree, options, diagnostics) {
+  const semanticPatch = await semanticPatchBeforeResourceBinding(metadata, layoutTree, options);
   if (!semanticPatch) {
     return { layoutTree, semanticTagging: null };
   }
@@ -1217,10 +1235,10 @@ export async function exportPageSpec(filePath, options = {}) {
   const threshold = confidenceThreshold(config, options.confidenceThreshold ?? 0.5);
   const metadata = buildMetadata(design);
   let layoutTree = toLayoutNode(design.root);
-  const semanticResult = applySemanticPatchBeforeResourceBinding(
+  const semanticResult = await applySemanticPatchBeforeResourceBinding(
     metadata,
     layoutTree,
-    options.semanticPatch,
+    options,
     diagnostics
   );
   layoutTree = semanticResult.layoutTree;
