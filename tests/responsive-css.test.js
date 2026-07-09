@@ -88,6 +88,31 @@ test('buildResponsiveCss does not flex ignored decorative background children', 
   assert.match(css, /\.pr-icon \{[^}]*flex: 0 0 auto;/s);
 });
 
+test('buildResponsiveCss does not flex hidden Sketch placeholders', () => {
+  const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 24, height: 44 }, {
+    children: [
+      node('hidden-placeholder', { x: 0, y: 0, width: 24, height: 24 }, {
+        type: 'shape',
+        visible: false
+      }),
+      node('tab-icon', { x: 0, y: 0, width: 24, height: 24 }),
+      node('tab-label', { x: 1, y: 28, width: 22, height: 16 }, {
+        type: 'text',
+        text: { content: 'Home' }
+      })
+    ]
+  })));
+
+  const result = buildResponsiveCss({ responsiveLayout });
+  const css = result.cssBlocks.join('\n');
+
+  assert.match(css, /\.pr-page \{/);
+  assert.match(css, /flex-direction: column;/);
+  assert.doesNotMatch(css, /\.pr-hidden-placeholder \{[^}]*flex: 0 0 auto;/s);
+  assert.match(css, /\.pr-tab-icon \{[^}]*flex: 0 0 auto;/s);
+  assert.match(css, /\.pr-tab-label \{[^}]*flex: 0 0 auto;/s);
+});
+
 test('buildResponsiveCss renders grid CSS from complete multi-row geometry', () => {
   const responsiveLayout = inferPageResponsiveLayout(pageSpec(node('root', { x: 0, y: 0, width: 96, height: 80 }, {
     children: [

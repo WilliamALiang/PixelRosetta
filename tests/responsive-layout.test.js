@@ -107,6 +107,32 @@ test('inferResponsiveLayout ignores full-cover decorative background children fo
   assert.ok(result.reasons.includes('geometry.horizontal-stack'));
 });
 
+test('inferResponsiveLayout ignores hidden Sketch placeholders for stack inference', () => {
+  const result = inferResponsiveLayout(layoutNode({
+    geometry: { x: 0, y: 0, width: 24, height: 44 },
+    children: [
+      {
+        ...child('hidden-placeholder', 0, 0, 24, 24),
+        type: 'shape',
+        visible: false,
+        shape: 'rounded-rect'
+      },
+      child('tab-icon', 0, 0, 24, 24),
+      {
+        ...child('tab-label', 1, 28, 22, 16),
+        type: 'text',
+        text: { content: 'Home' }
+      }
+    ]
+  }));
+
+  assert.equal(result.strategy, 'flex-column');
+  assert.deepEqual(result.ignoredChildNodeIds, ['hidden-placeholder']);
+  assert.equal(result.gap, 4);
+  assert.ok(result.reasons.includes('geometry.hidden-layer'));
+  assert.ok(result.reasons.includes('geometry.vertical-stack'));
+});
+
 test('inferResponsiveLayout infers grid from complete multi-row geometry', () => {
   const result = inferResponsiveLayout(layoutNode({
     children: [

@@ -4237,6 +4237,73 @@ Observed 2026-07-09:
 
 ---
 
+### Task 34 [P0]: Hidden Placeholder Layer Filtering
+
+**Purpose:** Some Sketch components include invisible placeholder rectangles or
+helper layers that are not rendered in preview, but they were still included in
+responsive geometry inference. That made real icon/text structures, especially
+bottom tab items, fall back to `absolute` even though the visible children form a
+safe stack.
+
+- [x] **Step 1: Add failing responsive layout tests**
+
+Coverage:
+
+- a hidden placeholder overlapping a visible icon/text pair must not block
+  `flex-column` inference;
+- the result must record the hidden placeholder id in `ignoredChildNodeIds`;
+- the result must expose `geometry.hidden-layer` beside the stack reason.
+
+- [x] **Step 2: Add failing preview and CSS tests**
+
+Coverage:
+
+- `renderHtmlPreview()` must render the tab item as `flex-column`;
+- the hidden placeholder must not be emitted in the HTML;
+- visible icon and label children must render as flex items;
+- responsive CSS must not add flex item rules for the ignored hidden layer.
+
+- [x] **Step 3: Implement shared hidden-layer filtering**
+
+Implementation:
+
+- ignore `visible:false` children inside shared responsive geometry inference;
+- preserve those ids in `ignoredChildNodeIds` so preview and responsive CSS do
+  not treat them as flex/grid items;
+- keep the full child result tree available for traceability and diagnostics.
+
+- [x] **Step 4: Verify**
+
+Run:
+
+```bash
+node --test tests/responsive-layout.test.js tests/responsive-css.test.js tests/preview.test.js
+node --check src/codegen/layout/responsive.js src/codegen/layout/responsive-css.js src/render/html-preview.js src/render/preview-layout-report.js
+node src/cli.js preview docs/公司app.sketch --profile default --artboard-name 首页备份 --out /private/tmp/pixelrosetta-preview-hidden-filter-company
+npm test
+node scripts/smoke-real-sketch.mjs
+git diff --check
+```
+
+Observed 2026-07-09:
+
+- the new targeted tests first failed because hidden placeholders still forced
+  `absolute`, then passed after shared filtering was added;
+- targeted layout/preview tests passed at 73/73;
+- real `首页备份` preview wrote
+  `/private/tmp/pixelrosetta-preview-hidden-filter-company/preview-layout-report.json`
+  with 27 promoted containers: 5 flex rows, 21 flex columns, 1 grid, and 9
+  ignored children;
+- the five bottom tab items (`编组 30`) now render as `flex-column`, with their
+  icon and label children as flex items;
+- the real Sketch preview still reported the same 5 `designExport.emptyRaster`
+  warnings from `sketchtool`;
+- full suite passed at 578/578 tests;
+- `node scripts/smoke-real-sketch.mjs` passed;
+- `git diff --check` passed.
+
+---
+
 ## Final Verification
 
 After all tasks are complete, run:

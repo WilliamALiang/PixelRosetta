@@ -49,14 +49,26 @@ function isDecorativeBackgroundChild(child, parent) {
 }
 
 function layoutChildrenForGeometry(node, children = []) {
-  const ignoredChildren = children.filter((child) => isDecorativeBackgroundChild(child, node));
+  const ignoredReasonsById = new Map();
+  const ignoredChildren = children.filter((child) => {
+    if (child?.visible === false) {
+      ignoredReasonsById.set(nodeId(child), 'geometry.hidden-layer');
+      return true;
+    }
+    if (isDecorativeBackgroundChild(child, node)) {
+      ignoredReasonsById.set(nodeId(child), 'geometry.decorative-background');
+      return true;
+    }
+    return false;
+  });
   if (ignoredChildren.length === 0) {
-    return { layoutChildren: children, ignoredChildNodeIds: [] };
+    return { layoutChildren: children, ignoredChildNodeIds: [], ignoredReasons: [] };
   }
   const ignoredIds = new Set(ignoredChildren.map(nodeId));
   return {
     layoutChildren: children.filter((child) => !ignoredIds.has(nodeId(child))),
-    ignoredChildNodeIds: [...ignoredIds]
+    ignoredChildNodeIds: [...ignoredIds],
+    ignoredReasons: [...new Set([...ignoredReasonsById.values()])]
   };
 }
 
@@ -289,11 +301,11 @@ function constrainedResult(node, children) {
 }
 
 function geometryResult(node, sourceChildren, childResults) {
-  const { layoutChildren, ignoredChildNodeIds } = layoutChildrenForGeometry(node, sourceChildren);
+  const { layoutChildren, ignoredChildNodeIds, ignoredReasons } = layoutChildrenForGeometry(node, sourceChildren);
   if (layoutChildren.length < 2) {
     return null;
   }
-  const backgroundReasons = ignoredChildNodeIds.length > 0 ? ['geometry.decorative-background'] : [];
+  const backgroundReasons = ignoredChildNodeIds.length > 0 ? ignoredReasons : [];
   const backgroundMetadata = ignoredChildNodeIds.length > 0 ? { ignoredChildNodeIds } : {};
   if (hasOverlaps(layoutChildren)) {
     return {

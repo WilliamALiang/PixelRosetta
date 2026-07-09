@@ -319,6 +319,74 @@ test('renderHtmlPreview keeps full-cover backgrounds absolute while flexing cont
   assert.equal(report.layouts[0].ignoredChildCount, 1);
 });
 
+test('renderHtmlPreview ignores hidden Sketch placeholders while flexing visible tab content', async () => {
+  const spec = {
+    metadata: { page: { name: 'Hidden Placeholder Tab Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 375, height: 812 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'tab-item',
+          sourceLayerIds: ['tab-item'],
+          type: 'group',
+          name: 'Tab Item',
+          geometry: { x: 20, y: 720, width: 24, height: 44 },
+          children: [
+            {
+              id: 'hidden-placeholder',
+              sourceLayerIds: ['hidden-placeholder'],
+              type: 'shape',
+              visible: false,
+              name: 'Hidden Placeholder',
+              shape: 'rounded-rect',
+              geometry: { x: 20, y: 720, width: 24, height: 24 },
+              styles: { fills: ['#ffffff'] },
+              children: []
+            },
+            {
+              id: 'tab-icon',
+              sourceLayerIds: ['tab-icon'],
+              type: 'shape',
+              name: 'Icon',
+              shape: 'rounded-rect',
+              geometry: { x: 20, y: 720, width: 24, height: 24 },
+              styles: { fills: ['#2563eb'] },
+              children: []
+            },
+            {
+              id: 'tab-label',
+              sourceLayerIds: ['tab-label'],
+              type: 'text',
+              name: 'Label',
+              geometry: { x: 21, y: 748, width: 22, height: 16 },
+              styles: { fills: ['#111827'] },
+              text: { content: 'Home', fontSize: 11 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-hidden-placeholder-'));
+
+  const result = await writePreviewArtifacts(spec, outDir);
+  const html = await readFile(result.previewPath, 'utf8');
+  const report = JSON.parse(await readFile(result.previewLayoutReportPath, 'utf8'));
+
+  assert.match(html, /data-source="tab-item"[^>]*data-layout-strategy="flex-column"[^>]*data-layout-source="geometry.vertical-stack"/);
+  assert.doesNotMatch(html, /data-source="hidden-placeholder"/);
+  assert.match(html, /data-source="tab-icon"[^>]*position:relative;left:auto;top:auto;width:24px;height:24px;flex:0 0 auto/);
+  assert.match(html, /data-source="tab-label"[^>]*position:relative;left:auto;top:auto;width:22px;height:16px;flex:0 0 auto/);
+  assert.deepEqual(report.layouts[0].ignoredChildNodeIds, ['hidden-placeholder']);
+  assert.equal(report.layouts[0].ignoredChildCount, 1);
+});
+
 test('renderHtmlPreview uses safe freeform grid geometry for semantic grid containers', async () => {
   const spec = {
     metadata: { page: { name: 'Freeform Grid Preview' } },
