@@ -60,4 +60,6 @@ test('sketchtool provider honors per-artboard scale for native 1x and 2x evidenc
   await provider.exportArtboard({ artboardId: 'artboard-home', scale: 2 });
   const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
   assert.deepEqual(loggedArgs.map((args) => args.find((arg) => arg.startsWith('--scales='))), ['--scales=1', '--scales=2']);
+  const outputDirs = loggedArgs.map((args) => args.find((arg) => arg.startsWith('--output=')));
+  assert.equal(new Set(outputDirs).size, 2, 'each scale must use an isolated output directory');
 });

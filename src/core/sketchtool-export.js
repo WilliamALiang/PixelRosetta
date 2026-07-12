@@ -173,7 +173,7 @@ export async function loadSketchtoolDesignExportProvider({
       if (!itemId) {
         return null;
       }
-      const artboardDir = join(rootDir, safeFileSegment(`artboard-${itemId}`));
+      const artboardDir = join(rootDir, safeFileSegment(`artboard-${itemId}-${exportScale}x`));
       await mkdir(artboardDir, { recursive: true });
       await runSketchtool([
         'export',
