@@ -40,6 +40,8 @@ import { compareScreenshots } from '../visual/diff.js';
 import { capturePreviewScreenshot } from '../visual/screenshot.js';
 import { deliverUiPackage, inspectProductionReadiness, resumeDeliveryJob } from '../production/index.js';
 import { createNativeEvidencePack, validateNativeEvidencePack } from '../agent-api.js';
+import { generateUiPackage } from '../codegen/vue/package-compiler.js';
+import { createIntegrationPlan } from '../codegen/vue/integration-plan.js';
 
 // v2/v3 EN: MCP tools are thin wrappers; core modules own parsing, rendering, diffing, and repair behavior.
 // v2/v3 中文：MCP 工具保持薄封装；解析、渲染、diff 和修复逻辑由核心模块负责。
@@ -529,6 +531,8 @@ export const pixelRosettaTools = [
   { name: 'inspect_production_readiness', description: 'Validate a production request and return read-only readiness without modifying an application project.', inputSchema: productionRequestInputSchema },
   { name: 'deliver_ui_package', description: 'Run fail-closed UI-package delivery and return pass, blocked, or error evidence.', inputSchema: productionRequestInputSchema },
   { name: 'resume_delivery_job', description: 'Resume a durable delivery job only after its persisted checkpoint is validated.', inputSchema: { type: 'object', additionalProperties: false, required: ['jobFile'], properties: { jobFile: { type: 'string' } } } }
+  ,{ name: 'generate_ui_package', description: 'Generate an unsealed production Vue UI delivery candidate.', inputSchema: { type: 'object', additionalProperties: false, required: ['pageSpecFiles', 'factLedgerFile', 'designFile', 'nativeEvidencePackDir', 'selection', 'fontSources', 'outDir'], properties: { pageSpecFiles: { type: 'array', minItems: 1, items: { type: 'string' } }, factLedgerFile: { type: 'string' }, designFile: { type: 'string' }, nativeEvidencePackDir: { type: 'string' }, selection: { type: 'object', additionalProperties: false, required: ['artboardIds'], properties: { artboardIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string' } } } }, fontSources: { type: 'array', items: { type: 'string' } }, outDir: outDirProperty } } }
+  ,{ name: 'create_integration_plan', description: 'Create read-only integration guidance for a Vue UI delivery candidate.', inputSchema: { type: 'object', additionalProperties: false, required: ['files', 'contracts', 'dependencies', 'verificationCases'], properties: { files: { type: 'array' }, contracts: { type: 'object' }, dependencies: { type: 'object' }, verificationCases: { type: 'object' } } } }
   ,{
     name: 'create_native_evidence_pack', description: 'Create and validate a Portable Native Evidence Pack V2 for exact Sketch artboard IDs.',
     inputSchema: { type: 'object', additionalProperties: false, required: ['designFile', 'artboardIds', 'outDir'], properties: { designFile: { type: 'string' }, artboardIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 } }, outDir: outDirProperty, fontSources: { type: 'array', items: { type: 'string' } }, redistributeFonts: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['postScriptName', 'sha256', 'spdxLicenseId', 'grantId', 'grantTextSha256', 'scope'], properties: { postScriptName: { type: 'string', minLength: 1 }, sha256: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' }, spdxLicenseId: { type: 'string', minLength: 1 }, grantId: { type: 'string', minLength: 1 }, grantTextSha256: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' }, scope: { const: 'ui-delivery' } } } } } }
@@ -1296,6 +1300,8 @@ export async function callPixelRosettaTool(name, args = {}, context = {}) {
   if (name === 'resume_delivery_job') return toolResult(await resumeDeliveryJob({ jobFile: args.jobFile }, { signal: context.signal }));
   if (name === 'create_native_evidence_pack') return toolResult(await createNativeEvidencePack({ designFile: args.designFile, outDir: args.outDir, selection: { artboardIds: args.artboardIds }, fontSources: args.fontSources ?? [], redistributeFonts: args.redistributeFonts ?? [] }, { signal: context.signal, cleanupScope: context.cleanupScope }));
   if (name === 'validate_native_evidence_pack') return toolResult(await validateNativeEvidencePack({ designFile: args.designFile, packDir: args.packDir, ...(args.artboardIds?.length ? { selection: { artboardIds: args.artboardIds } } : {}), fontSources: args.fontSources ?? [] }, { signal: context.signal, cleanupScope: context.cleanupScope }));
+  if (name === 'generate_ui_package') return toolResult(await generateUiPackage({ pageSpecs: await Promise.all(args.pageSpecFiles.map(readJsonArtifact)), factLedger: await readJsonArtifact(args.factLedgerFile), designFile: args.designFile, nativeEvidencePackDir: args.nativeEvidencePackDir, selection: args.selection, fontSources: args.fontSources, outDir: args.outDir }, { signal: context.signal, cleanupScope: context.cleanupScope }));
+  if (name === 'create_integration_plan') return toolResult(createIntegrationPlan(args));
 
   throw new Error(`Unknown PixelRosetta MCP tool: ${name}`);
 }

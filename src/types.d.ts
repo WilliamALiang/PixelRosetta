@@ -2105,3 +2105,25 @@ export function runAgentWorkflow(options?: {
   feedbackMemoryFile?: string | null;
   semanticModelProvider?: SemanticModelProvider | null;
 }): Promise<Record<string, unknown>>;
+
+export interface GenerateUiPackageOptions {
+  pageSpecs: Array<AgentPageSpec | Record<string, unknown>>;
+  factLedger: Record<string, unknown>;
+  designFile: string;
+  nativeEvidencePackDir: string;
+  selection: { artboardIds: string[] };
+  fontSources: string[];
+  outDir: string;
+}
+export type UiPackageCandidate = {
+  status: 'candidate'; candidateDir: string;
+  files: Array<{ path: string; role: string; sha256: string; byteLength: number }>;
+  compilerPlan: { schemaVersion: 'pixelrosetta.vue-compiler-plan.v1'; status: 'pass'; uncertainties: []; decisions: Array<Record<string, unknown>> };
+  diagnostics: [];
+} | {
+  status: 'blocked'; files: [];
+  compilerPlan: { schemaVersion: 'pixelrosetta.vue-compiler-plan.v1'; status: 'blocked'; uncertainties: Array<Record<string, unknown>>; decisions: Array<Record<string, unknown>> };
+  diagnostics: Array<Record<string, unknown>>;
+};
+export function generateUiPackage(options: GenerateUiPackageOptions, execution?: { signal?: AbortSignal | null }): Promise<UiPackageCandidate>;
+export function createIntegrationPlan(options: Record<string, unknown>): Record<string, unknown>;

@@ -35,6 +35,10 @@ test('agent API package export exposes stable schema versions and helpers', () =
   assert.equal(typeof agentApi.inspectProductionReadiness, 'function');
   assert.equal(typeof agentApi.deliverUiPackage, 'function');
   assert.equal(typeof agentApi.resumeDeliveryJob, 'function');
+  assert.equal(typeof agentApi.generateUiPackage, 'function');
+  assert.equal(typeof agentApi.createIntegrationPlan, 'function');
+  assert.equal('assembleDeliveryManifest' in agentApi, false);
+  assert.equal('sealUiDeliveryPackage' in agentApi, false);
 });
 
 test('agent API helpers return JSON-serializable local reports', () => {

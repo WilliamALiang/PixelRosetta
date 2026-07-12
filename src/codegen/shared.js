@@ -1,4 +1,8 @@
 import { writeFile } from 'node:fs/promises';
+import { compileNodeStyle } from './style/production-style.js';
+import { className, cssBlock, cssIdentifier, px, sourceId } from './style/css-primitives.js';
+
+export { className, cssBlock, cssIdentifier, px, sourceId };
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -12,13 +16,6 @@ export function escapeAttribute(value) {
   return escapeHtml(value);
 }
 
-export function cssIdentifier(value) {
-  return String(value ?? 'node')
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'node';
-}
-
 export function pascalCase(value) {
   const name = String(value ?? 'Component')
     .split(/[^a-zA-Z0-9]+/)
@@ -28,20 +25,8 @@ export function pascalCase(value) {
   return /^[A-Z]/.test(name) ? name : `Generated${name}`;
 }
 
-export function px(value) {
-  return `${Number(value)}px`;
-}
-
-export function sourceId(node) {
-  return node.sourceLayerIds?.[0] ?? node.id;
-}
-
 export function sourceIdsAttr(node) {
   return (node.sourceLayerIds?.length ? node.sourceLayerIds : [sourceId(node)]).join(' ');
-}
-
-export function className(node) {
-  return `pr-${cssIdentifier(sourceId(node))}`;
 }
 
 export function componentNameForNode(node) {
@@ -73,10 +58,6 @@ export function renderableNodeEntries(node, parent = null, entries = []) {
   return entries;
 }
 
-export function cssBlock(selector, declarations) {
-  return `${selector} {\n${declarations.filter(Boolean).map((line) => `  ${line}`).join('\n')}\n}`;
-}
-
 export function localGeometry(node, parent = null) {
   if (!parent) {
     return node.geometry;
@@ -102,28 +83,7 @@ export function geometryDeclarations(node, parent = null) {
 }
 
 export function visualDeclarations(node, parent = null) {
-  const declarations = [...geometryDeclarations(node, parent)];
-  const fill = firstFill(node);
-  if (fill) {
-    declarations.push(`background: ${fill};`);
-  }
-  if (typeof node.opacity === 'number') {
-    declarations.push(`opacity: ${node.opacity};`);
-  }
-  if (node.shape === 'ellipse') {
-    declarations.push('border-radius: 50%;');
-  } else if (typeof node.styles?.radius === 'number') {
-    declarations.push(`border-radius: ${px(node.styles.radius)};`);
-  }
-  const border = node.styles?.borders?.[0];
-  if (border) {
-    declarations.push(`border: ${px(border.width)} ${border.style ?? 'solid'} ${border.color};`);
-  }
-  if (typeof node.rotation === 'number' && node.rotation !== 0) {
-    declarations.push(`transform: rotate(${node.rotation}deg);`);
-    declarations.push('transform-origin: center center;');
-  }
-  return declarations;
+  return compileNodeStyle({ node, parent }).declarations;
 }
 
 export function replacementAssetDeclarations(node, parent = null) {
@@ -143,36 +103,12 @@ export function replacementAssetDeclarations(node, parent = null) {
 }
 
 export function textDeclarations(node, parent = null) {
-  const text = node.text ?? {};
-  const declarations = [...visualDeclarations(node, parent), 'overflow: hidden;'];
-  if (text.fontFamily) {
-    declarations.push(`font-family: ${JSON.stringify(text.fontFamily)};`);
-  }
-  if (text.fontSize) {
-    declarations.push(`font-size: ${px(text.fontSize)};`);
-  }
-  if (text.fontWeight) {
-    declarations.push(`font-weight: ${text.fontWeight};`);
-  }
-  if (text.lineHeight) {
-    declarations.push(`line-height: ${px(text.lineHeight)};`);
-  }
-  if (text.textAlign) {
-    declarations.push(`text-align: ${text.textAlign};`);
-  }
-  const fill = firstFill(node);
-  if (fill) {
-    declarations.push(`color: ${fill};`);
-    declarations.push('background: transparent;');
-  }
-  return declarations;
+  return [...compileNodeStyle({ node, parent }).declarations, 'overflow: hidden;'];
 }
 
 export function nodeCss(node, parent = null) {
-  const declarations = node.asset?.replacement
-    ? replacementAssetDeclarations(node, parent)
-    : node.text ? textDeclarations(node, parent) : visualDeclarations(node, parent);
-  return cssBlock(`.${className(node)}`, declarations);
+  const compiled = compileNodeStyle({ node, parent });
+  return [cssBlock(compiled.selector, compiled.declarations), ...compiled.additionalBlocks.map((block) => cssBlock(block.selector, block.declarations))].join('\n\n');
 }
 
 export function renderPlainText(node, escapeFn = escapeHtml) {

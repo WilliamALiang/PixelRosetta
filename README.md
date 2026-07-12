@@ -13,6 +13,22 @@ appropriately in generated code.
 **Keywords:** Sketch to code, design to code, Vue UI generator, React UI
 generator, AI coding agent, MCP server, design system mapping, high-fidelity UI.
 
+### v15.3 Vue UI delivery candidates
+
+v15.3 adds a fail-closed production Vue compiler that creates an unsealed UI
+delivery candidate containing semantic Vue SFCs, shared styles, exact dependency
+requirements, component contracts, verification cases, Fact Ledger evidence,
+and read-only integration guidance. Candidate compilation never writes
+`delivery-manifest.json` and cannot report production pass; only the v15.4
+mandatory gate suite and atomic sealer may do that.
+
+Integration verification uses structured request files:
+
+```bash
+pixelrosetta verify-ui-package --request verification/verify-ui-package-request.json
+pixelrosetta verify-integration --request verification/verify-integration-request.json
+```
+
 ## v1 Scope
 
 - Normalized JSON fixture importer for protocol validation.

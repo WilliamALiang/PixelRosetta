@@ -134,3 +134,5 @@ export {
 export { produceNativeEvidencePack as createNativeEvidencePack } from './production/evidence/produce-pack.js';
 export { validateNativeEvidencePack } from './production/evidence/validate-pack.js';
 export { SKETCH_FACT_REGISTRY, SKETCH_FACT_REGISTRY_VERSION, buildSketchFactLedger, capabilitiesFromFactLedger, validateSketchFactLedger, verifyCompilerDecisionCoverage } from './production/index.js';
+export { generateUiPackage } from './codegen/vue/package-compiler.js';
+export { createIntegrationPlan } from './codegen/vue/integration-plan.js';

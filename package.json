@@ -25,6 +25,10 @@
       "types": "./src/types.d.ts",
       "import": "./src/agent-api.js"
     },
+    "./production": {
+      "types": "./src/types.d.ts",
+      "import": "./src/agent-api.js"
+    },
     "./codegen/html": "./src/codegen/html.js",
     "./codegen/react": "./src/codegen/react.js",
     "./mcp": "./src/mcp/tools.js",
@@ -54,5 +58,9 @@
   "dependencies": {
     "fontkit": "2.0.4",
     "pngjs": "7.0.0"
+  },
+  "devDependencies": {
+    "@vue/compiler-sfc": "3.5.39",
+    "vue": "3.5.39"
   }
 }

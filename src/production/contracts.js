@@ -5,6 +5,14 @@ export const DELIVERY_JOB_SCHEMA_VERSION = 'pixelrosetta.delivery-job.v1';
 export const PRODUCTION_READINESS_SCHEMA_VERSION = 'pixelrosetta.production-readiness.v1';
 export const PRODUCTION_REPORT_SCHEMA_VERSION = 'pixelrosetta.production-report.v1';
 export const DELIVERY_MANIFEST_SCHEMA_VERSION = 'pixelrosetta.delivery-manifest.v1';
+export const UI_DELIVERY_SCHEMA_VERSION = 'pixelrosetta.ui-delivery.v1';
+export const COMPONENT_CONTRACTS_SCHEMA_VERSION = 'pixelrosetta.component-contracts.v1';
+export const DEPENDENCY_REQUIREMENTS_SCHEMA_VERSION = 'pixelrosetta.dependency-requirements.v1';
+export const VERIFICATION_CASES_SCHEMA_VERSION = 'pixelrosetta.verification-cases.v1';
+export const UI_INTEGRATION_PLAN_SCHEMA_VERSION = 'pixelrosetta.ui-integration-plan.v1';
+export const VUE_COMPILER_PLAN_SCHEMA_VERSION = 'pixelrosetta.vue-compiler-plan.v1';
+export const FONT_REQUIREMENTS_SCHEMA_VERSION = 'pixelrosetta.font-requirements.v1';
+export const GENERATION_INPUTS_SCHEMA_VERSION = 'pixelrosetta.generation-inputs.v1';
 export const PRODUCTION_DIAGNOSTIC_SEVERITIES = Object.freeze(['info', 'block', 'error']);
 export const PRODUCTION_DIAGNOSTIC_OWNERS = Object.freeze(['input', 'evidence-producer', 'importer', 'compiler', 'build', 'visual', 'responsive', 'accessibility', 'integration', 'environment']);
 export const PRODUCTION_REMEDIATION_ACTIONS = Object.freeze(['fix-production-request', 'select-supported-artboard', 'use-supported-sketch-version', 'regenerate-native-evidence', 'provide-font-source', 'replace-unsupported-source-fact', 'revise-agent-decision', 'repair-generated-ui', 'restore-verifier-environment', 'retry-delivery', 'integrate-ui-package']);
@@ -113,7 +121,8 @@ const validators = new Map([
   [PRODUCTION_REQUEST_SCHEMA_VERSION, validateProductionRequest], [PRODUCTION_POLICY_SCHEMA_VERSION, validateProductionPolicy],
   [PRODUCTION_DIAGNOSTIC_SCHEMA_VERSION, validateProductionDiagnostic], [DELIVERY_JOB_SCHEMA_VERSION, validateDeliveryJob],
   [PRODUCTION_READINESS_SCHEMA_VERSION, validateProductionReadiness], [PRODUCTION_REPORT_SCHEMA_VERSION, validateProductionReport],
-  [DELIVERY_MANIFEST_SCHEMA_VERSION, validateDeliveryManifest]
+  [DELIVERY_MANIFEST_SCHEMA_VERSION, validateDeliveryManifest],
+  ...[UI_DELIVERY_SCHEMA_VERSION, COMPONENT_CONTRACTS_SCHEMA_VERSION, DEPENDENCY_REQUIREMENTS_SCHEMA_VERSION, VERIFICATION_CASES_SCHEMA_VERSION, UI_INTEGRATION_PLAN_SCHEMA_VERSION, VUE_COMPILER_PLAN_SCHEMA_VERSION, FONT_REQUIREMENTS_SCHEMA_VERSION, GENERATION_INPUTS_SCHEMA_VERSION].map((version) => [version, (value) => { const diagnostics = []; requireVersion(value, version, diagnostics); return result(diagnostics); }])
 ]);
 
 export function validateProductionArtifact(schemaName, value) {
