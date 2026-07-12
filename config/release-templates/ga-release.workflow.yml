@@ -1,0 +1,41 @@
+name: PixelRosetta GA release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  ga-check:
+    runs-on: [self-hosted, macOS, pixelrosetta-native]
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: >-
+          corepack pnpm@10.32.1 run release:ga-check --
+          --input "$RUNNER_TEMP/ga-input.json"
+          --replay-receipt "$RUNNER_TEMP/phase-b-replay/phase-b-corpus-replay-receipt.json"
+          --candidate-root "$RUNNER_TEMP/final-candidate"
+          --evidence-root "$RUNNER_TEMP/final-evidence"
+          --compatibility-matrix "$GITHUB_WORKSPACE/docs/compatibility/pixelrosetta-v15.json"
+          --out "$RUNNER_TEMP/ga-release-check.json"
+  publication-preflight:
+    needs: [ga-check]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: test "${{ inputs.tag }}" = "v15.6.0"
+  publish:
+    needs: [ga-check, publication-preflight]
+    runs-on: ubuntu-24.04
+    environment: production-release
+    permissions:
+      contents: write
+    steps:
+      - run: npm publish --provenance

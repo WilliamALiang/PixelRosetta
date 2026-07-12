@@ -63,7 +63,12 @@
     "test:security": "node scripts/run-production-security.mjs",
     "test:package": "node scripts/check-production-package.mjs",
     "release:supply-chain": "node scripts/build-release-supply-chain.mjs",
-    "release:evidence-index": "node scripts/write-release-evidence-index.mjs"
+    "release:evidence-index": "node scripts/write-release-evidence-index.mjs",
+    "release:compatibility": "node scripts/generate-ga-compatibility.mjs",
+    "test:production-performance": "node scripts/run-ga-performance.mjs",
+    "test:production-e2e": "node scripts/smoke-production-e2e.mjs",
+    "release:ga-readiness": "node scripts/check-ga-readiness.mjs",
+    "release:ga-check": "node scripts/release-ga-check.mjs"
   },
   "engines": {
     "node": ">=22"

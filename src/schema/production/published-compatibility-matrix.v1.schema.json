@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","required":["schemaVersion","status","derivationCommit","evidenceIndexHash","releaseLines"],"properties":{"schemaVersion":{"const":"pixelrosetta.published-compatibility-matrix.v1"},"status":{"const":"pass"},"releaseLines":{"type":"array","minItems":3,"maxItems":3}}}

@@ -15,6 +15,13 @@ export const FONT_REQUIREMENTS_SCHEMA_VERSION = 'pixelrosetta.font-requirements.
 export const GENERATION_INPUTS_SCHEMA_VERSION = 'pixelrosetta.generation-inputs.v1';
 export const PRODUCTION_GATE_REPORT_SCHEMA_VERSION = 'pixelrosetta.production-gate-report.v1';
 export const UI_PACKAGE_CERTIFICATE_SCHEMA_VERSION = 'pixelrosetta.ui-package-certificate.v1';
+export const PUBLISHED_COMPATIBILITY_MATRIX_SCHEMA_VERSION = 'pixelrosetta.published-compatibility-matrix.v1';
+export const PRODUCTION_PERFORMANCE_REPORT_SCHEMA_VERSION = 'pixelrosetta.production-performance-report.v1';
+export const PRODUCTION_E2E_REPORT_SCHEMA_VERSION = 'pixelrosetta.production-e2e-report.v1';
+export const GA_READINESS_SCHEMA_VERSION = 'pixelrosetta.ga-readiness.v1';
+export const PHASE_B_CORPUS_REPLAY_RECEIPT_SCHEMA_VERSION = 'pixelrosetta.phase-b-corpus-replay-receipt.v1';
+export const GA_PUBLICATION_STATE_SCHEMA_VERSION = 'pixelrosetta.ga-publication-state.v1';
+export const GA_RELEASE_CHECK_SCHEMA_VERSION = 'pixelrosetta.ga-release-check.v1';
 export const PRODUCTION_DIAGNOSTIC_SEVERITIES = Object.freeze(['info', 'block', 'error']);
 export const PRODUCTION_DIAGNOSTIC_OWNERS = Object.freeze(['input', 'evidence-producer', 'importer', 'compiler', 'build', 'visual', 'responsive', 'accessibility', 'integration', 'environment']);
 export const PRODUCTION_REMEDIATION_ACTIONS = Object.freeze(['fix-production-request', 'select-supported-artboard', 'use-supported-sketch-version', 'regenerate-native-evidence', 'provide-font-source', 'replace-unsupported-source-fact', 'revise-agent-decision', 'repair-generated-ui', 'restore-verifier-environment', 'retry-delivery', 'integrate-ui-package']);
@@ -124,7 +131,7 @@ const validators = new Map([
   [PRODUCTION_DIAGNOSTIC_SCHEMA_VERSION, validateProductionDiagnostic], [DELIVERY_JOB_SCHEMA_VERSION, validateDeliveryJob],
   [PRODUCTION_READINESS_SCHEMA_VERSION, validateProductionReadiness], [PRODUCTION_REPORT_SCHEMA_VERSION, validateProductionReport],
   [DELIVERY_MANIFEST_SCHEMA_VERSION, validateDeliveryManifest],
-  ...[UI_DELIVERY_SCHEMA_VERSION, COMPONENT_CONTRACTS_SCHEMA_VERSION, DEPENDENCY_REQUIREMENTS_SCHEMA_VERSION, VERIFICATION_CASES_SCHEMA_VERSION, UI_INTEGRATION_PLAN_SCHEMA_VERSION, VUE_COMPILER_PLAN_SCHEMA_VERSION, FONT_REQUIREMENTS_SCHEMA_VERSION, GENERATION_INPUTS_SCHEMA_VERSION, PRODUCTION_GATE_REPORT_SCHEMA_VERSION, UI_PACKAGE_CERTIFICATE_SCHEMA_VERSION].map((version) => [version, (value) => { const diagnostics = []; requireVersion(value, version, diagnostics); return result(diagnostics); }])
+  ...[UI_DELIVERY_SCHEMA_VERSION, COMPONENT_CONTRACTS_SCHEMA_VERSION, DEPENDENCY_REQUIREMENTS_SCHEMA_VERSION, VERIFICATION_CASES_SCHEMA_VERSION, UI_INTEGRATION_PLAN_SCHEMA_VERSION, VUE_COMPILER_PLAN_SCHEMA_VERSION, FONT_REQUIREMENTS_SCHEMA_VERSION, GENERATION_INPUTS_SCHEMA_VERSION, PRODUCTION_GATE_REPORT_SCHEMA_VERSION, UI_PACKAGE_CERTIFICATE_SCHEMA_VERSION, PUBLISHED_COMPATIBILITY_MATRIX_SCHEMA_VERSION, PRODUCTION_PERFORMANCE_REPORT_SCHEMA_VERSION, PRODUCTION_E2E_REPORT_SCHEMA_VERSION, GA_READINESS_SCHEMA_VERSION, PHASE_B_CORPUS_REPLAY_RECEIPT_SCHEMA_VERSION, GA_PUBLICATION_STATE_SCHEMA_VERSION, GA_RELEASE_CHECK_SCHEMA_VERSION].map((version) => [version, (value) => { const diagnostics = []; requireVersion(value, version, diagnostics); return result(diagnostics); }])
 ]);
 
 export function validateProductionArtifact(schemaName, value) {

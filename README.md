@@ -52,6 +52,14 @@ release evidence index. Every v15.5 candidate is permanently marked
 Publishing and any unrestricted production claim remain exclusively owned by
 v15.6.
 
+### v15.6 GA evidence gate
+
+v15.6 adds evidence-derived compatibility, locked performance SLOs, independent
+local-native/portable public-API E2E verification, and a terminal fail-closed GA
+readiness decision. The GA workflow remains an inert template until real 50-file,
+200-artboard, three-release-line and signed supply-chain evidence completes the
+repository-owned finalization transaction.
+
 ## v1 Scope
 
 - Normalized JSON fixture importer for protocol validation.

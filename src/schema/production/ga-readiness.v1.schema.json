@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","required":["schemaVersion","status","releaseEligible","derivationCommit","finalCommit","summary","diagnostics"],"properties":{"schemaVersion":{"const":"pixelrosetta.ga-readiness.v1"},"status":{"enum":["pass","blocked"]},"releaseEligible":{"type":"boolean"}}}

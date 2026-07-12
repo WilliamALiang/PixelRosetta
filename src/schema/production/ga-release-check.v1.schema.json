@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "status", "releaseEligible", "readiness", "publicationState"],
+  "properties": {
+    "schemaVersion": { "const": "pixelrosetta.ga-release-check.v1" },
+    "status": { "enum": ["pass", "blocked"] },
+    "releaseEligible": { "type": "boolean" },
+    "readiness": { "type": "object" },
+    "publicationState": { "type": ["object", "null"] }
+  }
+}

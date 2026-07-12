@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "status", "derivationCommit", "finalCommit", "compatibilityMatrixHash", "finalStoreHash", "reports", "summary", "mandatoryGates", "partitions", "generatedAt", "receiptHash"],
+  "properties": {
+    "schemaVersion": { "const": "pixelrosetta.phase-b-corpus-replay-receipt.v1" },
+    "status": { "const": "pass" },
+    "derivationCommit": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" },
+    "finalCommit": { "type": "string", "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$" },
+    "compatibilityMatrixHash": { "$ref": "#/$defs/hash" },
+    "finalStoreHash": { "$ref": "#/$defs/hash" },
+    "reports": { "type": "object" },
+    "summary": { "type": "object" },
+    "mandatoryGates": { "type": "array", "minItems": 6, "maxItems": 6, "uniqueItems": true },
+    "partitions": { "type": "object" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "receiptHash": { "$ref": "#/$defs/hash" }
+  },
+  "$defs": { "hash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" } }
+}

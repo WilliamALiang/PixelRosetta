@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "status", "derivationCommit", "finalCommit", "compatibilityMatrixHash", "replayReceiptHash", "inventories", "generatedAt", "stateHash"],
+  "properties": {
+    "schemaVersion": { "const": "pixelrosetta.ga-publication-state.v1" },
+    "status": { "const": "pass" },
+    "derivationCommit": { "type": "string" },
+    "finalCommit": { "type": "string" },
+    "compatibilityMatrixHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "replayReceiptHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "inventories": { "type": "object" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "stateHash": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+  }
+}
