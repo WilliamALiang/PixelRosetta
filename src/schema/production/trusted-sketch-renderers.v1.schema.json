@@ -8,10 +8,11 @@
     "schemaVersion": { "const": "pixelrosetta.trusted-sketch-renderers.v1" },
     "installRoots": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^/" } },
     "relativeBundlePaths": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[^/].*\\.app$" } },
-    "identities": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["bundleIdentifier", "teamIdentifier", "designatedRequirement", "toolRelativePaths"], "properties": {
+    "identities": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["bundleIdentifier", "teamIdentifier", "designatedRequirement", "toolDesignatedRequirement", "toolRelativePaths"], "properties": {
       "bundleIdentifier": { "type": "string", "minLength": 1 },
       "teamIdentifier": { "type": "string", "pattern": "^[A-Z0-9]{10}$" },
       "designatedRequirement": { "type": "string", "minLength": 1 },
+      "toolDesignatedRequirement": { "type": "string", "minLength": 1 },
       "toolRelativePaths": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["Contents/MacOS/sketchtool", "Contents/Resources/sketchtool/bin/sketchtool"] } }
     } } }
   }

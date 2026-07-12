@@ -17,7 +17,8 @@ async function assertRootOwnedImmutable(path, dependencies) {
 }
 function parseSigningFacts(detail, requirement) {
   const field = (name) => detail.match(new RegExp(`^${name}=(.+)$`, 'm'))?.[1]?.trim() ?? '';
-  return { bundleIdentifier: field('Identifier'), teamIdentifier: field('TeamIdentifier'), designatedRequirement: requirement.trim().replace(/^designated\s*=>\s*/, '').trim() };
+  const designatedRequirement = requirement.match(/^designated\s*=>\s*(.+)$/m)?.[1]?.trim() ?? '';
+  return { bundleIdentifier: field('Identifier'), teamIdentifier: field('TeamIdentifier'), designatedRequirement };
 }
 async function readAndValidateProductionPolicy(path) {
   const schema = JSON.parse(await readFile(new URL('../../schema/production/trusted-sketch-renderers.v1.schema.json', import.meta.url), 'utf8'));
@@ -51,7 +52,7 @@ export function createTrustedRendererDiscoveryForTest({ platform, readAndValidat
           for (const relativeToolPath of identity.toolRelativePaths) {
             const requestedTool = join(bundlePath, ...relativeToolPath.split('/')); let toolPath; try { toolPath = await canonicalPath(requestedTool); } catch { continue; }
             if (toolPath !== requestedTool || !isContainedPath(bundlePath, toolPath)) continue;
-            const toolVerified = await run('/usr/bin/codesign', ['--verify', '--strict', '--verbose=4', `-R=${identity.designatedRequirement}`, toolPath], SIGNING_LIMITS); if (toolVerified.status !== 0) continue;
+            const toolVerified = await run('/usr/bin/codesign', ['--verify', '--strict', '--verbose=4', `-R=${identity.toolDesignatedRequirement}`, toolPath], SIGNING_LIMITS); if (toolVerified.status !== 0) continue;
             const tool = await inspectStableTool(toolPath); const metadata = await readBundleMetadata(bundlePath); if (metadata.bundleIdentifier !== facts.bundleIdentifier) continue;
             return Object.freeze({ bundlePath, toolPath, ...facts, sketchAppVersion: metadata.sketchAppVersion, sketchBuild: metadata.sketchBuild, sketchtoolVersion: tool.version, executableSha256: tool.sha256, rendererPolicySha256: policy.sha256 });
           }

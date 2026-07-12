@@ -37,10 +37,13 @@ test('fixed trust loader requires the policy hash pinned by build identity', asy
   await assert.rejects(() => loadFixedEvidenceProducerTrust({ distributionRoot: value.root }), (error) => error.code === 'production.environment.evidenceProducerTrustUnavailable');
 });
 
-test('repository distribution starts fail-closed with no active producer key', async () => {
+test('repository distribution admits only the provisioned GA producer identity', async () => {
   const trust = await loadFixedEvidenceProducerTrust();
-  assert.equal(trust.policy.keys.some(({ status }) => status === 'active'), false);
-  assert.equal(trust.policy.keys.every(({ status }) => status === 'revoked'), true);
+  const active = trust.policy.keys.filter(({ status }) => status === 'active');
+  assert.equal(active.length, 1);
+  assert.deepEqual(active[0].allowedBuilderIds, ['local-canonical-phase-a']);
+  assert.deepEqual(active[0].allowedRendererTeamIds, ['WUGMZZ5K46']);
+  assert.deepEqual(active[0].allowedBundleIdentifiers, ['com.bohemiancoding.sketch3']);
 });
 
 test('producer verification requires admitted Ed25519 identity and exact manifest semantics', async () => {
