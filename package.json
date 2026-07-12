@@ -1,6 +1,8 @@
 {
   "name": "pixelrosetta",
   "version": "1.0.0",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.32.1",
   "description": "High-fidelity Sketch-to-code for AI agents, generating structured Vue, React, HTML, assets, and implementation specs via MCP and CLI.",
   "keywords": [
     "sketch-to-code",
@@ -19,6 +21,16 @@
     "pixelrosetta": "./src/cli.js",
     "pixelrosetta-mcp": "./src/mcp/server.js"
   },
+  "files": [
+    "src/",
+    "bin/",
+    "skills/",
+    "config/",
+    "README.md",
+    "LICENSE",
+    "plugin.json",
+    ".aurade-plugin/plugin.json"
+  ],
   "exports": {
     ".": "./src/core/pipeline.js",
     "./agent-api": {
@@ -46,20 +58,26 @@
     "smoke:agent": "node scripts/smoke-agent.mjs",
     "smoke:real-sketch": "node scripts/smoke-real-sketch.mjs",
     "install:sketch-plugin": "node scripts/install-sketch-plugin.mjs",
-    "package:sketch-plugin": "node scripts/package-sketch-plugin.mjs"
+    "package:sketch-plugin": "node scripts/package-sketch-plugin.mjs",
+    "test:production-corpus": "node scripts/run-production-corpus.mjs",
+    "test:security": "node scripts/run-production-security.mjs",
+    "test:package": "node scripts/check-production-package.mjs",
+    "release:supply-chain": "node scripts/build-release-supply-chain.mjs",
+    "release:evidence-index": "node scripts/write-release-evidence-index.mjs"
   },
   "engines": {
     "node": ">=22"
   },
-  "license": "MIT",
   "optionalDependencies": {
-    "@resvg/resvg-js": "^2.6.2"
+    "@resvg/resvg-js": "2.6.2"
   },
   "dependencies": {
     "fontkit": "2.0.4",
     "pngjs": "7.0.0"
   },
   "devDependencies": {
+    "@cyclonedx/cyclonedx-npm": "6.0.0",
+    "@sigstore/verify": "4.1.0",
     "@vitejs/plugin-vue": "6.0.7",
     "@vue/compiler-sfc": "3.5.39",
     "@vue/test-utils": "2.4.11",

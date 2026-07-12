@@ -1,0 +1,1 @@
+{"schemaVersion":"pixelrosetta.production-package-policy.v1","license":"Apache-2.0","allowedRoots":["src/","bin/","skills/","config/"],"allowedRootFiles":["README.md","LICENSE","package.json"],"forbiddenPatterns":[".sketch","native-pack","screenshot","font",".env","secret",".artifacts"]}

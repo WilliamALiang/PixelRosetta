@@ -1,0 +1,2 @@
+#!/usr/bin/env node
+import{readFile,writeFile}from'node:fs/promises';import{evaluateProductionSecurity}from'../src/production/release/security.js';const value=(flag)=>process.argv[process.argv.indexOf(flag)+1];const manifest=value('--manifest');const out=value('--out');if(!manifest||!out)throw new Error('requires --manifest and --out');const input=JSON.parse(await readFile(manifest));const report=evaluateProductionSecurity({cases:input.cases});await writeFile(out,`${JSON.stringify(report,null,2)}\n`);if(report.status!=='pass')process.exitCode=2;

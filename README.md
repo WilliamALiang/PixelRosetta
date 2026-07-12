@@ -42,6 +42,16 @@ and last; sealed packages can be checked without mutation through:
 pixelrosetta verify-ui-package --request verification/verify-ui-package-request.json
 ```
 
+### v15.5 Evaluation release evidence
+
+v15.5 adds deterministic public/private/format/failure/attack corpus reports,
+registry coverage, zero-skip CI receipts, npm allowlist and privacy scanning,
+dual SPDX 2.3/CycloneDX 1.6 SBOM evidence, checksums, and a strict five-report
+release evidence index. Every v15.5 candidate is permanently marked
+`evaluation-only`, `publishable: false`, with an `unproven` runtime matrix.
+Publishing and any unrestricted production claim remain exclusively owned by
+v15.6.
+
 ## v1 Scope
 
 - Normalized JSON fixture importer for protocol validation.

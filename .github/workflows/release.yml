@@ -1,0 +1,19 @@
+name: evaluation-candidate
+on: { workflow_dispatch: {} }
+permissions: { contents: read, id-token: write, attestations: write }
+jobs:
+  production-evidence:
+    uses: ./.github/workflows/production-nightly.yml
+  macos-native-evidence:
+    uses: ./.github/workflows/production-native-macos.yml
+  release-candidate:
+    needs: [production-evidence, macos-native-evidence]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 22.22.1 }
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - run: pnpm test
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with: { name: pixelrosetta-evaluation-candidate, path: .artifacts/production-release/v15.5 }

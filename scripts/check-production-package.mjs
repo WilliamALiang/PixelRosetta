@@ -1,0 +1,2 @@
+#!/usr/bin/env node
+import{readFile,writeFile}from'node:fs/promises';import{inspectPackageInventory}from'../src/production/release/package.js';const value=(flag)=>process.argv[process.argv.indexOf(flag)+1];const inventory=JSON.parse(await readFile(value('--inventory')));const report=inspectPackageInventory(inventory);await writeFile(value('--out'),`${JSON.stringify(report,null,2)}\n`);if(report.status!=='pass')process.exitCode=2;

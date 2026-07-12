@@ -5,7 +5,7 @@
   "author": "PixelRosetta Team",
   "homepage": "https://github.com/pixelrosetta/pixelrosetta",
   "repository": "https://github.com/pixelrosetta/pixelrosetta",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": [
     "sketch",
     "design-to-code",

@@ -1,0 +1,2 @@
+#!/usr/bin/env node
+import{readFile,writeFile}from'node:fs/promises';import{buildEvaluationSupplyChain}from'../src/production/release/supply-chain.js';const value=(flag)=>process.argv[process.argv.indexOf(flag)+1];const input=JSON.parse(await readFile(value('--input')));input.files=await Promise.all(input.files.map(async(item)=>({...item,bytes:await readFile(item.path)})));const report=buildEvaluationSupplyChain(input);await writeFile(value('--out'),`${JSON.stringify(report,null,2)}\n`);if(report.status!=='pass')process.exitCode=2;
