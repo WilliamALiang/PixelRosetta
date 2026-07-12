@@ -1,9 +1,17 @@
 # PixelRosetta
 
-PixelRosetta is a design-to-agent-spec middleware engine for AI coding agents.
-v1 focuses on a deterministic intermediate protocol: it preserves design facts,
-records mapping decisions, and emits an Agent Page Spec that another coding
-agent can implement.
+High-fidelity Sketch-to-code for AI coding agents. PixelRosetta converts
+`.sketch` designs into structured DOM, Vue, React, HTML, native image assets,
+and traceable implementation specs through CLI, MCP, and agent plugins.
+
+Unlike screenshot-only generators, PixelRosetta preserves the Sketch layer
+tree, design facts, asset relationships, and component-mapping decisions. It
+combines deterministic conversion with optional agent semantic tagging so
+forms, icons, images, slots, and reusable UI components can be represented
+appropriately in generated code.
+
+**Keywords:** Sketch to code, design to code, Vue UI generator, React UI
+generator, AI coding agent, MCP server, design system mapping, high-fidelity UI.
 
 ## v1 Scope
 

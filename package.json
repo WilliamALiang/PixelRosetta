@@ -1,7 +1,19 @@
 {
   "name": "pixelrosetta",
   "version": "1.0.0",
-  "description": "Design-to-agent-spec middleware engine for AI coding agents.",
+  "description": "High-fidelity Sketch-to-code for AI agents, generating structured Vue, React, HTML, assets, and implementation specs via MCP and CLI.",
+  "keywords": [
+    "sketch-to-code",
+    "design-to-code",
+    "ai-coding-agent",
+    "mcp-server",
+    "vue-generator",
+    "react-generator",
+    "ui-code-generation",
+    "design-system",
+    "sketch",
+    "frontend"
+  ],
   "type": "module",
   "bin": {
     "pixelrosetta": "./src/cli.js",
