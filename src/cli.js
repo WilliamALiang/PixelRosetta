@@ -27,6 +27,7 @@ import { createRepairPlan } from './repair/plan.js';
 import { writePreviewArtifacts } from './render/preview-artifacts.js';
 import { validatePageSpec } from './schema/validate.js';
 import { deliverUiPackage, inspectProductionReadiness, resumeDeliveryJob } from './production/index.js';
+import { verifyUiPackage } from './production/verification/verify-package.js';
 import { createNativeEvidencePack, validateNativeEvidencePack } from './agent-api.js';
 import {
   applySemanticTagsToPageSpec,
@@ -224,7 +225,8 @@ function usage() {
       'pixelrosetta validate <page-spec-file>',
       'pixelrosetta production-inspect <design.sketch> --artboard-id <id> --pack <dir> --font-source <dir> --policy-file <file> --out <dir>',
       'pixelrosetta production-deliver <design.sketch> --artboard-id <id> --pack <dir> --font-source <dir> --policy-file <file> --out <dir>',
-      'pixelrosetta production-resume --job-file <delivery-job.json>'
+      'pixelrosetta production-resume --job-file <delivery-job.json>',
+      'pixelrosetta verify-ui-package --request <verify-ui-package-request.json>'
     ]
   };
 }
@@ -801,6 +803,11 @@ export async function runCli(argv = process.argv.slice(2)) {
     try { printProductionResult(await resumeDeliveryJob({ jobFile }, { signal: cancellation.signal })); }
     finally { cancellation.dispose(); }
     return;
+  }
+
+  if (command === 'verify-ui-package') {
+    const requestFile = readFlag(args, '--request'); if (!requestFile) throw new Error('verify-ui-package requires --request <file>');
+    const request = JSON.parse(await readFile(requestFile, 'utf8')); printProductionResult(await verifyUiPackage({ packageDir: request.packageDir ?? request.packageRoot })); return;
   }
 
   if (command === 'inspect') {

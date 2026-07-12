@@ -1,5 +1,6 @@
 import { hashJson } from '../codegen/artifacts.js';
 import { createProductionDiagnostic } from './diagnostics.js';
+import { verifyUiPackage } from './verification/verify-package.js';
 
 export const SEALED_CHECKPOINT_SCHEMA_VERSION = 'pixelrosetta.sealed-checkpoint.v1';
 export const CANONICAL_PRODUCTION_REPORT_IDS = Object.freeze(['build', 'determinism', 'visual', 'responsive', 'accessibility', 'evidence']);
@@ -16,6 +17,8 @@ export function validateCanonicalGateReportSet(report, { validateArtifact = () =
 
 export async function verifySealedDeliveryCheckpoint({ job } = {}) {
   if (job?.currentState !== 'sealed') return { valid: false, report: null, diagnostics: [drift()] };
-  // v15.0 deliberately cannot self-authorize pass: the gate-report contract and sealer arrive in v15.4.
-  return { valid: false, report: null, diagnostics: [drift()] };
+  if (!job.sealedResult?.packageDir || !job.sealedResult?.report) return { valid: false, report: null, diagnostics: [drift()] };
+  const verified = await verifyUiPackage({ packageDir: job.sealedResult.packageDir });
+  if (verified.status !== 'pass') return { valid: false, report: null, diagnostics: [drift(), ...verified.diagnostics] };
+  return { valid: true, report: job.sealedResult.report, diagnostics: [] };
 }

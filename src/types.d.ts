@@ -2127,3 +2127,16 @@ export type UiPackageCandidate = {
 };
 export function generateUiPackage(options: GenerateUiPackageOptions, execution?: { signal?: AbortSignal | null }): Promise<UiPackageCandidate>;
 export function createIntegrationPlan(options: Record<string, unknown>): Record<string, unknown>;
+export interface ProductionGateReport {
+  schemaVersion: 'pixelrosetta.production-gate-report.v1';
+  gate: 'build' | 'determinism' | 'visual' | 'responsive' | 'accessibility' | 'evidence';
+  status: 'pass' | 'blocked' | 'error';
+  reportHash: string;
+  inputHashes: Record<string, string>;
+  diagnostics: Array<Record<string, unknown>>;
+}
+export function verifyUiPackage(options: { packageDir: string }): Promise<{
+  schemaVersion: 'pixelrosetta.ui-package-verification.v1';
+  status: 'pass' | 'blocked';
+  diagnostics: Array<Record<string, unknown>>;
+}>;

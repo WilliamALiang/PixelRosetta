@@ -61,6 +61,7 @@ test('exports the v1 MCP tool definitions', () => {
       'resume_delivery_job',
       'generate_ui_package',
       'create_integration_plan',
+      'verify_ui_package',
       'create_native_evidence_pack',
       'validate_native_evidence_pack'
     ]

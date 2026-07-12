@@ -1,0 +1,3 @@
+import { createGateReport } from './report.js';
+const FIELDS = ['compileErrors', 'typeErrors', 'buildErrors', 'testFailures', 'testSkips', 'consoleErrors', 'unresolvedImports', 'missingAssets'];
+export function evaluateBuildGate(observation = {}, context = {}) { const metrics = Object.fromEntries(FIELDS.map((key) => [key, Number(observation[key] ?? 0)])); const failed = FIELDS.some((key) => metrics[key] !== 0); return createGateReport({ gate: 'build', status: failed ? 'blocked' : 'pass', metrics, inputHashes: context.inputHashes, toolVersions: context.toolVersions, thresholds: Object.fromEntries(FIELDS.map((key) => [key, 0])), diagnostics: failed ? [{ code: 'production.gate.buildFailed', severity: 'block' }] : [] }); }

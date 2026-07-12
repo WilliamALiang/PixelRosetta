@@ -29,6 +29,19 @@ pixelrosetta verify-ui-package --request verification/verify-ui-package-request.
 pixelrosetta verify-integration --request verification/verify-integration-request.json
 ```
 
+### v15.4 Mandatory production gates
+
+v15.4 verifies candidates in a pinned offline Vue harness. Certification
+requires six canonical passing reports in order: build, determinism, visual,
+responsive, accessibility, and evidence. Missing, skipped, malformed, or failed
+reports block delivery. Typed repairs are limited to three iterations and to
+allowlisted generated artifacts. `delivery-manifest.json` is written atomically
+and last; sealed packages can be checked without mutation through:
+
+```bash
+pixelrosetta verify-ui-package --request verification/verify-ui-package-request.json
+```
+
 ## v1 Scope
 
 - Normalized JSON fixture importer for protocol validation.

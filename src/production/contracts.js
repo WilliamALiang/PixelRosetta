@@ -13,6 +13,8 @@ export const UI_INTEGRATION_PLAN_SCHEMA_VERSION = 'pixelrosetta.ui-integration-p
 export const VUE_COMPILER_PLAN_SCHEMA_VERSION = 'pixelrosetta.vue-compiler-plan.v1';
 export const FONT_REQUIREMENTS_SCHEMA_VERSION = 'pixelrosetta.font-requirements.v1';
 export const GENERATION_INPUTS_SCHEMA_VERSION = 'pixelrosetta.generation-inputs.v1';
+export const PRODUCTION_GATE_REPORT_SCHEMA_VERSION = 'pixelrosetta.production-gate-report.v1';
+export const UI_PACKAGE_CERTIFICATE_SCHEMA_VERSION = 'pixelrosetta.ui-package-certificate.v1';
 export const PRODUCTION_DIAGNOSTIC_SEVERITIES = Object.freeze(['info', 'block', 'error']);
 export const PRODUCTION_DIAGNOSTIC_OWNERS = Object.freeze(['input', 'evidence-producer', 'importer', 'compiler', 'build', 'visual', 'responsive', 'accessibility', 'integration', 'environment']);
 export const PRODUCTION_REMEDIATION_ACTIONS = Object.freeze(['fix-production-request', 'select-supported-artboard', 'use-supported-sketch-version', 'regenerate-native-evidence', 'provide-font-source', 'replace-unsupported-source-fact', 'revise-agent-decision', 'repair-generated-ui', 'restore-verifier-environment', 'retry-delivery', 'integrate-ui-package']);
@@ -54,7 +56,7 @@ export function validateProductionRequest(value) {
 export function validateProductionPolicy(value) {
   const diagnostics = [];
   if (!requireVersion(value, PRODUCTION_POLICY_SCHEMA_VERSION, diagnostics)) return result(diagnostics);
-  const requiredGates = ['build', 'visual', 'responsive', 'accessibility', 'evidence'];
+  const requiredGates = ['build', 'determinism', 'visual', 'responsive', 'accessibility', 'evidence'];
   if (value.target?.framework !== 'vue' || value.target?.outputKind !== 'ui-package') diagnostics.push(diagnostic('schema.policy.target', 'Policy target must be Vue ui-package', 'target'));
   if (!Array.isArray(value.mandatoryGates) || requiredGates.some((gate) => !value.mandatoryGates.includes(gate))) diagnostics.push(diagnostic('schema.policy.mandatoryGates', 'All production gates are mandatory', 'mandatoryGates'));
   if (value.maxRepairIterations !== 3) diagnostics.push(diagnostic('schema.policy.repairIterations', 'maxRepairIterations must be 3', 'maxRepairIterations'));
@@ -122,7 +124,7 @@ const validators = new Map([
   [PRODUCTION_DIAGNOSTIC_SCHEMA_VERSION, validateProductionDiagnostic], [DELIVERY_JOB_SCHEMA_VERSION, validateDeliveryJob],
   [PRODUCTION_READINESS_SCHEMA_VERSION, validateProductionReadiness], [PRODUCTION_REPORT_SCHEMA_VERSION, validateProductionReport],
   [DELIVERY_MANIFEST_SCHEMA_VERSION, validateDeliveryManifest],
-  ...[UI_DELIVERY_SCHEMA_VERSION, COMPONENT_CONTRACTS_SCHEMA_VERSION, DEPENDENCY_REQUIREMENTS_SCHEMA_VERSION, VERIFICATION_CASES_SCHEMA_VERSION, UI_INTEGRATION_PLAN_SCHEMA_VERSION, VUE_COMPILER_PLAN_SCHEMA_VERSION, FONT_REQUIREMENTS_SCHEMA_VERSION, GENERATION_INPUTS_SCHEMA_VERSION].map((version) => [version, (value) => { const diagnostics = []; requireVersion(value, version, diagnostics); return result(diagnostics); }])
+  ...[UI_DELIVERY_SCHEMA_VERSION, COMPONENT_CONTRACTS_SCHEMA_VERSION, DEPENDENCY_REQUIREMENTS_SCHEMA_VERSION, VERIFICATION_CASES_SCHEMA_VERSION, UI_INTEGRATION_PLAN_SCHEMA_VERSION, VUE_COMPILER_PLAN_SCHEMA_VERSION, FONT_REQUIREMENTS_SCHEMA_VERSION, GENERATION_INPUTS_SCHEMA_VERSION, PRODUCTION_GATE_REPORT_SCHEMA_VERSION, UI_PACKAGE_CERTIFICATE_SCHEMA_VERSION].map((version) => [version, (value) => { const diagnostics = []; requireVersion(value, version, diagnostics); return result(diagnostics); }])
 ]);
 
 export function validateProductionArtifact(schemaName, value) {

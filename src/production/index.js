@@ -6,5 +6,6 @@ export * from './job-log.js';
 export * from './orchestrator.js';
 export * from './policy.js';
 export * from './request.js';
+export * from './verification/verify-package.js';
 export { SKETCH_FACT_REGISTRY, SKETCH_FACT_REGISTRY_VERSION, registryEntryFor, validateSketchFactRegistry } from './facts/registry.js';
 export { SKETCH_FACT_LEDGER_SCHEMA_VERSION, buildSketchFactLedger, capabilitiesFromFactLedger, validateSketchFactLedger, verifyCompilerDecisionCoverage } from './facts/ledger.js';

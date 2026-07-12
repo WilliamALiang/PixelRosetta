@@ -1,0 +1,6 @@
+import { hashJson } from '../../codegen/artifacts.js';
+export const PRODUCTION_GATE_REPORT_SCHEMA_VERSION = 'pixelrosetta.production-gate-report.v1';
+const GATES = new Set(['build', 'determinism', 'visual', 'responsive', 'accessibility', 'evidence']);
+export function gateReportHash(report) { const { reportHash: _ignored, ...value } = report ?? {}; return hashJson(value); }
+export function createGateReport({ gate, status, inputHashes = {}, toolVersions = {}, thresholds = {}, metrics = {}, evidence = [], diagnostics = [] } = {}) { if (!GATES.has(gate) || !['pass', 'blocked', 'error'].includes(status)) throw new Error('Invalid production gate report'); const value = { schemaVersion: PRODUCTION_GATE_REPORT_SCHEMA_VERSION, gate, status, inputHashes, toolVersions, thresholds, metrics, evidence, diagnostics }; return { ...value, reportHash: gateReportHash(value) }; }
+export function validateGateReport(report) { const valid = report?.schemaVersion === PRODUCTION_GATE_REPORT_SCHEMA_VERSION && GATES.has(report.gate) && ['pass', 'blocked', 'error'].includes(report.status) && report.reportHash === gateReportHash(report); return { valid, diagnostics: valid ? [] : [{ code: 'production.gate.reportInvalid' }] }; }

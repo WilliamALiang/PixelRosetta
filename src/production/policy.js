@@ -1,7 +1,7 @@
 import { PRODUCTION_POLICY_SCHEMA_VERSION } from './contracts.js';
 import { createProductionDiagnostic } from './diagnostics.js';
 
-export const DEFAULT_PRODUCTION_POLICY = Object.freeze({ schemaVersion: PRODUCTION_POLICY_SCHEMA_VERSION, policyVersion: '15.0.0', target: Object.freeze({ framework: 'vue', outputKind: 'ui-package' }), thresholds: Object.freeze({ semanticRole: 0.95, componentLibraryBinding: 0.95, responsiveLayoutInference: 0.9, nativeAssetIdentity: 'exact' }), mandatoryGates: Object.freeze(['build', 'visual', 'responsive', 'accessibility', 'evidence']), maxRepairIterations: 3, uncertaintyDisposition: 'block', unknownFactDisposition: 'block' });
+export const DEFAULT_PRODUCTION_POLICY = Object.freeze({ schemaVersion: PRODUCTION_POLICY_SCHEMA_VERSION, policyVersion: '15.4.0', target: Object.freeze({ framework: 'vue', outputKind: 'ui-package' }), thresholds: Object.freeze({ semanticRole: 0.95, componentLibraryBinding: 0.95, responsiveLayoutInference: 0.9, nativeAssetIdentity: 'exact' }), mandatoryGates: Object.freeze(['build', 'determinism', 'visual', 'responsive', 'accessibility', 'evidence']), maxRepairIterations: 3, uncertaintyDisposition: 'block', unknownFactDisposition: 'block' });
 const blockDiagnostic = (input) => createProductionDiagnostic({ severity: 'block', retryable: false, remediation: null, ...input });
 
 function unsupportedFactDiagnostic(fact) {
@@ -13,7 +13,7 @@ function legacyDiagnostic(entry) {
   return blockDiagnostic({ code: 'production.legacy.warningRejected', sourceLayerIds: entry.sourceLayerIds ?? [], evidenceRefs: [], owner: 'compiler', message: `Production cannot pass with unresolved diagnostic ${entry.code ?? 'unknown'}.`, remediation: { action: 'repair-generated-ui', requiredInputs: [entry.code ?? 'legacy diagnostic'] } });
 }
 function singleBlock(code, owner, message, remediation) { return [blockDiagnostic({ code, sourceLayerIds: [], evidenceRefs: [], owner, message, remediation })]; }
-function gateOwner(gate) { return gate === 'evidence' ? 'evidence-producer' : gate; }
+function gateOwner(gate) { return gate === 'evidence' ? 'evidence-producer' : gate === 'determinism' ? 'build' : gate; }
 function gateDiagnostics(gateReports, policy) {
   const reports = new Map((gateReports ?? []).map((report) => [report.gate, report]));
   const diagnostics = [];
