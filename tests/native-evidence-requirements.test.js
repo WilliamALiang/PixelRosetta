@@ -33,6 +33,24 @@ test('structured native coverage includes the visible subtree and hidden nodes a
   assert.deepEqual(result[0].coveredSourceIds, ['label', 'native']);
 });
 
+test('mask evidence exports the containing composite instead of the transparent clipping path', () => {
+  const mask = node({ sourceId: 'clip', type: 'shape', mask: true });
+  const content = node({ sourceId: 'content', type: 'shape' });
+  const composite = node({ sourceId: 'composite', children: [mask, content] });
+  const result = collectNativeEvidenceRequirements({ root: node({ sourceId: 'artboard', children: [composite] }) });
+
+  assert.deepEqual(result, [{
+    layerId: 'composite',
+    artboardId: 'artboard',
+    sketchClass: 'group',
+    semanticRole: 'decorative',
+    sourceFrame: { x: 0, y: 0, width: 100, height: 100 },
+    reason: 'mask',
+    coverageMode: 'structured-subtree',
+    coveredSourceIds: ['clip', 'composite', 'content']
+  }]);
+});
+
 test('selection and resource roots are enforced without duplicate layer requirements', () => {
   const first = node({ sourceId: 'a', children: [node({ sourceId: 'image-a', type: 'image' })] });
   const second = node({ sourceId: 'b', children: [node({ sourceId: 'image-b', type: 'image' })] });

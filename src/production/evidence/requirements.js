@@ -61,6 +61,25 @@ function requirement(node, artboardId, context) {
   };
 }
 
+function maskCompositeRequirement(node, artboardId) {
+  if (!node?.sourceId || node.visible === false) return null;
+  return {
+    layerId: node.sourceId,
+    artboardId,
+    sketchClass: node.sketchClass ?? node.type,
+    semanticRole: node.semanticRole ?? node.roleHint ?? 'decorative',
+    sourceFrame: {
+      x: node.geometry?.x ?? 0,
+      y: node.geometry?.y ?? 0,
+      width: node.geometry?.width ?? 0,
+      height: node.geometry?.height ?? 0
+    },
+    reason: 'mask',
+    coverageMode: 'structured-subtree',
+    coveredSourceIds: subtreeNodes(node).filter((item) => item.visible !== false).map((item) => item.sourceId).filter(Boolean).sort()
+  };
+}
+
 export function collectNativeEvidenceRequirements(design, selection = {}) {
   const selected = new Set(selection.artboardIds ?? []);
   const roots = [
@@ -69,8 +88,13 @@ export function collectNativeEvidenceRequirements(design, selection = {}) {
   ].filter(({ node, resourceRoot }) => resourceRoot || selected.size === 0 || selected.has(node.sourceId));
   const byLayer = new Map();
   for (const root of roots) {
-    const visit = (node) => {
-      const value = requirement(node, root.node.sourceId, { resourceRoot: root.resourceRoot && node === root.node });
+    const visit = (node, parent = null) => {
+      const containsMask = (node.children ?? []).some((child) => child.mask === true && child.visible !== false);
+      const value = containsMask
+        ? maskCompositeRequirement(node, root.node.sourceId)
+        : node.mask === true && parent
+          ? null
+          : requirement(node, root.node.sourceId, { resourceRoot: root.resourceRoot && node === root.node });
       if (value) {
         const prior = byLayer.get(value.layerId);
         byLayer.set(value.layerId, prior ? {
@@ -78,7 +102,7 @@ export function collectNativeEvidenceRequirements(design, selection = {}) {
           coveredSourceIds: [...new Set([...prior.coveredSourceIds, ...value.coveredSourceIds])].sort()
         } : value);
       }
-      for (const child of node.children ?? []) visit(child);
+      for (const child of node.children ?? []) visit(child, node);
     };
     visit(root.node);
   }
