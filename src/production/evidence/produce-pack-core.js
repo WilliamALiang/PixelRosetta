@@ -62,7 +62,8 @@ async function copyAssets(root, design, signal, diagnostics) {
   const output = [];
   for (const asset of [...(design.assets ?? [])].sort((a, b) => a.id.localeCompare(b.id))) {
     const extension = extname(asset.path ?? '').toLowerCase(); if (!IMAGE_EXTENSIONS.has(extension) || !Buffer.isBuffer(asset.bytes)) { diagnostics.push(producerBlock('production.evidence.embeddedAssetUnavailable', `Embedded asset bytes unavailable: ${asset.id}`, asset.sourceLayerIds)); continue; }
-    output.push({ assetId: asset.id, contentType: extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg', sourceLayerIds: [...(asset.sourceLayerIds ?? [])].sort(), ...await writePackFile(root, `assets/${safeSegment(asset.id)}${extension}`, asset.bytes, signal) });
+    const dimensions = extension === '.png' ? (() => { const inspected = inspectEvidencePng(asset.bytes, { signal }); return { width: inspected.width, height: inspected.height }; })() : {};
+    output.push({ assetId: asset.id, contentType: extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg', sourceLayerIds: [...(asset.sourceLayerIds ?? [])].sort(), ...dimensions, ...await writePackFile(root, `assets/${safeSegment(asset.id)}${extension}`, asset.bytes, signal) });
   }
   return output;
 }

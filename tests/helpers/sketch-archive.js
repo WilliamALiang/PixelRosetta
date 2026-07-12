@@ -1926,11 +1926,11 @@ export function sketchArchiveWithOffsetArtboard() {
   ], 8);
 }
 
-export function sketchArchiveWithBitmap() {
+export function sketchArchiveWithBitmap(pngBytes = SKETCH_BITMAP_PNG) {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],
     ['pages/page-home.json', JSON.stringify(sketchPage({ includeBitmap: true }))],
-    ['images/logo.png', SKETCH_BITMAP_PNG]
+    ['images/logo.png', pngBytes]
   ], 8);
 }
 
