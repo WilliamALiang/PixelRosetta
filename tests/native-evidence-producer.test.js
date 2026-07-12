@@ -16,7 +16,7 @@ import { inspectTestFont, writeTestFont } from './helpers/font-fixture.js';
 
 const digest = (character) => `sha256:${character.repeat(64)}`;
 function png(width, height) { const image = new PNG({ width, height, colorType: 6 }); image.data[3] = 255; const raw = PNG.sync.write(image, { colorType: 6, inputColorType: 6 }); const type = Buffer.from('sRGB'); const data = Buffer.from([0]); const length = Buffer.alloc(4); length.writeUInt32BE(1); const checksum = Buffer.alloc(4); checksum.writeUInt32BE(crc32(Buffer.concat([type, data]))); return Buffer.concat([raw.subarray(0, 33), length, type, data, checksum, raw.subarray(33)]); }
-const renderer = { bundleIdentifier: 'com.bohemiancoding.sketch3', teamIdentifier: 'TEAMID1234', designatedRequirement: 'fixture', rendererPolicySha256: digest('a'), sketchAppVersion: '100.2', sketchBuild: '12345', sketchtoolVersion: '100.2.1', executableSha256: digest('b') };
+const renderer = { bundlePath: '/Applications/Sketch.app', toolPath: '/Applications/Sketch.app/Contents/MacOS/sketchtool', bundleIdentifier: 'com.bohemiancoding.sketch3', teamIdentifier: 'TEAMID1234', designatedRequirement: 'fixture', rendererPolicySha256: digest('a'), sketchAppVersion: '100.2', sketchBuild: '12345', sketchtoolVersion: '100.2.1', executableSha256: digest('b') };
 const buildIdentity = { pixelRosettaVersion: '1.0.0', commit: 'c'.repeat(40), packageJsonSha256: digest('d'), buildAttestationSha256: digest('e'), trustedEvidenceProducerPolicySha256: digest('f'), pixelRosettaBuild: { mode: 'release', builderId: 'fixture-ci', sourceDateEpoch: 0 } };
 
 function producer(validatePack) {
@@ -33,7 +33,7 @@ function producer(validatePack) {
 test('producer validates staging, atomically publishes, and validates published bytes again', async () => {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-pass-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, minimalSketchArchive()); const seen = [];
   const result = await producer(async ({ packDir }) => { seen.push(packDir); for (const name of ['manifest.json', 'producer-attestation.json', 'producer-attestation.sig', 'checksums.json']) await readFile(join(packDir, name)); return { status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }; })({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
-  assert.equal(result.packDir, outDir); assert.equal(seen.length, 2); assert.match(seen[0], /\.tmp-/); assert.equal(seen[1], outDir); assert.equal(JSON.parse(await readFile(join(outDir, 'manifest.json'))).producer.teamIdentifier, 'TEAMID1234');
+  assert.equal(result.packDir, outDir); assert.equal(seen.length, 2); assert.match(seen[0], /\.tmp-/); assert.equal(seen[1], outDir); const recorded = JSON.parse(await readFile(join(outDir, 'manifest.json'))).producer; assert.equal(recorded.teamIdentifier, 'TEAMID1234'); assert.equal(recorded.bundlePath, undefined); assert.equal(recorded.toolPath, undefined);
 });
 
 test('blocked staging validation leaves no consumable output or temporary directory', async () => {
