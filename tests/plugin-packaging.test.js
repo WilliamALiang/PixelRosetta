@@ -64,6 +64,16 @@ test('PixelRosetta plugin skill has valid frontmatter and MCP guidance', async (
   assert.match(skill, /^---\nname: pixelrosetta\n/m);
   assert.match(skill, /description: Use when converting Sketch/);
   assert.match(skill, /Prefer the PixelRosetta MCP tools/);
+  assert.match(skill, /Aurade Semantic Tagging Workflow/);
+  assert.match(skill, /create_design_semantic_tagging_request/);
+  assert.match(skill, /validate_semantic_tagging_patch/);
+  assert.match(skill, /semanticPatchFile/);
+  assert.match(skill, /outputPreference/);
+  assert.match(skill, /agent workspace/i);
+  assert.match(skill, /system temporary directory/i);
+  assert.match(skill, /must not write.*plugin source directory/is);
+  assert.match(skill, /all generated artifacts/i);
+  assert.match(skill, /explicitly requested delivery directory/i);
   assert.match(skill, /Vue Component Libraries/);
 });
 
@@ -79,6 +89,7 @@ test('Aurade plugin manifest exposes the PixelRosetta MCP server through plugin 
   assert.equal(server.command, 'pixelrosetta-mcp');
   assert.equal(server.cwd, '.');
   assert.deepEqual(server.args, []);
+  assert.equal(server.timeout, 300);
   assert.ok(binMode & 0o111, 'Aurade MCP wrapper should be executable');
 });
 

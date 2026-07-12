@@ -50,3 +50,14 @@ test('sketchtool provider requests retina-scale PNG exports by default', async (
   assert.equal(result.scale, 2);
   assert.ok(loggedArgs[0].includes('--scales=2'));
 });
+
+test('sketchtool provider honors per-artboard scale for native 1x and 2x evidence', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketchtool-artboard-scales-'));
+  const designFile = join(dir, 'company.sketch'); await writeFile(designFile, Buffer.from('sketch'));
+  const { sketchtoolPath, logPath } = await writeFakeSketchtool(dir);
+  const provider = await loadSketchtoolDesignExportProvider({ designFile, sketchtoolPath, exportRootDir: join(dir, 'exports') });
+  await provider.exportArtboard({ artboardId: 'artboard-home', scale: 1 });
+  await provider.exportArtboard({ artboardId: 'artboard-home', scale: 2 });
+  const loggedArgs = (await readFile(logPath, 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(loggedArgs.map((args) => args.find((arg) => arg.startsWith('--scales='))), ['--scales=1', '--scales=2']);
+});

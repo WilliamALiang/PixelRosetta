@@ -1,0 +1,1403 @@
+{
+  "target": "vue",
+  "profile": "absolute",
+  "files": [
+    {
+      "path": "/Users/xuyuanliang/Public/web/xm/product/new-ai-xm/cop-kimicc/plugins-me/PixelRosetta/output/companyApp-login2/App.vue",
+      "role": "vue-sfc"
+    },
+    {
+      "path": "/Users/xuyuanliang/Public/web/xm/product/new-ai-xm/cop-kimicc/plugins-me/PixelRosetta/output/companyApp-login2/generation-report.json",
+      "role": "report"
+    }
+  ],
+  "diagnostics": [],
+  "sourceLayerIds": [
+    "94740998-2B5E-465E-9578-5F947B00FBC5"
+  ],
+  "responsiveLayout": {
+    "schemaVersion": "pixelrosetta.responsive-layout.v1",
+    "root": {
+      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+      "nodeId": "layout-94740998-2B5E-465E-9578-5F947B00FBC5",
+      "sourceLayerIds": [
+        "94740998-2B5E-465E-9578-5F947B00FBC5"
+      ],
+      "strategy": "constrained-absolute",
+      "confidence": 0.68,
+      "constraints": {
+        "fixed": {
+          "left": true,
+          "width": true,
+          "right": true,
+          "top": true,
+          "height": true,
+          "bottom": true
+        }
+      },
+      "reasons": [
+        "layoutHints.constraints.fixed"
+      ],
+      "diagnostics": [],
+      "children": [
+        {
+          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+          "nodeId": "layout-2D378CAD-569C-4D85-97EB-B9DFA60FB55F",
+          "sourceLayerIds": [
+            "2D378CAD-569C-4D85-97EB-B9DFA60FB55F"
+          ],
+          "strategy": "absolute",
+          "confidence": 0.35,
+          "reasons": [
+            "geometry.overlap"
+          ],
+          "diagnostics": [
+            {
+              "code": "layout.responsive.overlap",
+              "severity": "warning",
+              "message": "Overlapping children prevent safe responsive stack inference",
+              "nodeId": "layout-2D378CAD-569C-4D85-97EB-B9DFA60FB55F"
+            }
+          ],
+          "children": [
+            {
+              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+              "nodeId": "layout-B333CCCF-B117-488C-B0AA-467C1CDCB759",
+              "sourceLayerIds": [
+                "B333CCCF-B117-488C-B0AA-467C1CDCB759"
+              ],
+              "strategy": "leaf",
+              "confidence": 1,
+              "reasons": [
+                "layout.leaf"
+              ],
+              "diagnostics": [],
+              "children": []
+            },
+            {
+              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+              "nodeId": "layout-535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1",
+              "sourceLayerIds": [
+                "535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1"
+              ],
+              "strategy": "absolute",
+              "confidence": 0.35,
+              "reasons": [
+                "geometry.decorative-background",
+                "geometry.overlap"
+              ],
+              "diagnostics": [
+                {
+                  "code": "layout.responsive.overlap",
+                  "severity": "warning",
+                  "message": "Overlapping children prevent safe responsive stack inference",
+                  "nodeId": "layout-535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1"
+                }
+              ],
+              "ignoredChildNodeIds": [
+                "layout-ECC88EC3-B19C-4E11-830F-113250F49258"
+              ],
+              "children": [
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-ECC88EC3-B19C-4E11-830F-113250F49258",
+                  "sourceLayerIds": [
+                    "ECC88EC3-B19C-4E11-830F-113250F49258"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-49F548A5-C281-430F-94F5-84AC66C3D5D2",
+                  "sourceLayerIds": [
+                    "49F548A5-C281-430F-94F5-84AC66C3D5D2"
+                  ],
+                  "strategy": "constrained-absolute",
+                  "confidence": 0.68,
+                  "constraints": {
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "reasons": [
+                    "layoutHints.constraints.fixed"
+                  ],
+                  "diagnostics": [],
+                  "children": [
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7",
+                      "sourceLayerIds": [
+                        "D1129C05-7285-4492-AB89-C5828E9521E7"
+                      ],
+                      "strategy": "flex-row",
+                      "confidence": 0.72,
+                      "gap": 221,
+                      "padding": {
+                        "top": 11,
+                        "right": 17.81,
+                        "bottom": 12,
+                        "left": 30
+                      },
+                      "alignItems": "center",
+                      "reasons": [
+                        "geometry.hidden-layer",
+                        "geometry.horizontal-stack"
+                      ],
+                      "diagnostics": [],
+                      "ignoredChildNodeIds": [
+                        "layout-D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8"
+                      ],
+                      "children": [
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8",
+                          "sourceLayerIds": [
+                            "D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        },
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5",
+                          "sourceLayerIds": [
+                            "D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        },
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+                          "sourceLayerIds": [
+                            "D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38"
+                          ],
+                          "strategy": "flex-row",
+                          "confidence": 0.72,
+                          "gap": 5,
+                          "padding": {
+                            "top": 0,
+                            "right": 0,
+                            "bottom": 0,
+                            "left": 0
+                          },
+                          "alignItems": "center",
+                          "reasons": [
+                            "geometry.horizontal-stack"
+                          ],
+                          "diagnostics": [],
+                          "children": [
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:E81D7275-1363-44F1-AE26-405D7B2026FE",
+                              "sourceLayerIds": [
+                                "D1129C05-7285-4492-AB89-C5828E9521E7:E81D7275-1363-44F1-AE26-405D7B2026FE"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            },
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741",
+                              "sourceLayerIds": [
+                                "D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741"
+                              ],
+                              "strategy": "absolute",
+                              "confidence": 0.35,
+                              "reasons": [
+                                "geometry.overlap"
+                              ],
+                              "diagnostics": [
+                                {
+                                  "code": "layout.responsive.overlap",
+                                  "severity": "warning",
+                                  "message": "Overlapping children prevent safe responsive stack inference",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741"
+                                }
+                              ],
+                              "children": [
+                                {
+                                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9",
+                                  "sourceLayerIds": [
+                                    "D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9"
+                                  ],
+                                  "strategy": "leaf",
+                                  "confidence": 1,
+                                  "reasons": [
+                                    "layout.leaf"
+                                  ],
+                                  "diagnostics": [],
+                                  "children": []
+                                },
+                                {
+                                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:7138BC78-407F-4FC1-87DE-D730ACBF2308",
+                                  "sourceLayerIds": [
+                                    "D1129C05-7285-4492-AB89-C5828E9521E7:7138BC78-407F-4FC1-87DE-D730ACBF2308"
+                                  ],
+                                  "strategy": "leaf",
+                                  "confidence": 1,
+                                  "reasons": [
+                                    "layout.leaf"
+                                  ],
+                                  "diagnostics": [],
+                                  "children": []
+                                },
+                                {
+                                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6",
+                                  "sourceLayerIds": [
+                                    "D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6"
+                                  ],
+                                  "strategy": "leaf",
+                                  "confidence": 1,
+                                  "reasons": [
+                                    "layout.leaf"
+                                  ],
+                                  "diagnostics": [],
+                                  "children": []
+                                }
+                              ]
+                            },
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:2525BD0C-1F4E-489B-AE7A-F9D0DBC16BC7",
+                              "sourceLayerIds": [
+                                "D1129C05-7285-4492-AB89-C5828E9521E7:2525BD0C-1F4E-489B-AE7A-F9D0DBC16BC7"
+                              ],
+                              "strategy": "constrained-absolute",
+                              "confidence": 0.68,
+                              "constraints": {
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              },
+                              "reasons": [
+                                "layoutHints.constraints.fixed"
+                              ],
+                              "diagnostics": [],
+                              "children": [
+                                {
+                                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:65A43957-D2C1-4CB4-A2A2-472F919E9F77",
+                                  "sourceLayerIds": [
+                                    "D1129C05-7285-4492-AB89-C5828E9521E7:65A43957-D2C1-4CB4-A2A2-472F919E9F77"
+                                  ],
+                                  "strategy": "leaf",
+                                  "confidence": 1,
+                                  "reasons": [
+                                    "layout.leaf"
+                                  ],
+                                  "diagnostics": [],
+                                  "children": []
+                                },
+                                {
+                                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:F424179E-2F43-45D4-844E-8BEFDC8C56EF",
+                                  "sourceLayerIds": [
+                                    "D1129C05-7285-4492-AB89-C5828E9521E7:F424179E-2F43-45D4-844E-8BEFDC8C56EF"
+                                  ],
+                                  "strategy": "leaf",
+                                  "confidence": 1,
+                                  "reasons": [
+                                    "layout.leaf"
+                                  ],
+                                  "diagnostics": [],
+                                  "children": []
+                                },
+                                {
+                                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:DBE28AC6-0E9C-478A-B92D-BAAA65388074",
+                                  "sourceLayerIds": [
+                                    "D1129C05-7285-4492-AB89-C5828E9521E7:DBE28AC6-0E9C-478A-B92D-BAAA65388074"
+                                  ],
+                                  "strategy": "leaf",
+                                  "confidence": 1,
+                                  "reasons": [
+                                    "layout.leaf"
+                                  ],
+                                  "diagnostics": [],
+                                  "children": []
+                                },
+                                {
+                                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                                  "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:A0EED9DC-B183-4716-883F-D33DC311B081",
+                                  "sourceLayerIds": [
+                                    "D1129C05-7285-4492-AB89-C5828E9521E7:A0EED9DC-B183-4716-883F-D33DC311B081"
+                                  ],
+                                  "strategy": "leaf",
+                                  "confidence": 1,
+                                  "reasons": [
+                                    "layout.leaf"
+                                  ],
+                                  "diagnostics": [],
+                                  "children": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-E36A97A3-351A-4FE6-BF2F-00346010B6DE",
+                      "sourceLayerIds": [
+                        "E36A97A3-351A-4FE6-BF2F-00346010B6DE"
+                      ],
+                      "strategy": "leaf",
+                      "confidence": 1,
+                      "reasons": [
+                        "layout.leaf"
+                      ],
+                      "diagnostics": [],
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-596CF9DB-9347-4A77-B2FB-1E4CF4A3C72F",
+                  "sourceLayerIds": [
+                    "596CF9DB-9347-4A77-B2FB-1E4CF4A3C72F"
+                  ],
+                  "strategy": "constrained-absolute",
+                  "confidence": 0.68,
+                  "constraints": {
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "reasons": [
+                    "layoutHints.constraints.fixed"
+                  ],
+                  "diagnostics": [],
+                  "children": [
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-BF54A062-DA8D-4643-A423-BC4F228283A7",
+                      "sourceLayerIds": [
+                        "BF54A062-DA8D-4643-A423-BC4F228283A7"
+                      ],
+                      "strategy": "leaf",
+                      "confidence": 1,
+                      "reasons": [
+                        "layout.leaf"
+                      ],
+                      "diagnostics": [],
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-9D53DAC1-75DD-4609-813C-95A1FA41FD38",
+                  "sourceLayerIds": [
+                    "9D53DAC1-75DD-4609-813C-95A1FA41FD38"
+                  ],
+                  "strategy": "absolute",
+                  "confidence": 0.35,
+                  "reasons": [
+                    "geometry.overlap"
+                  ],
+                  "diagnostics": [
+                    {
+                      "code": "layout.responsive.overlap",
+                      "severity": "warning",
+                      "message": "Overlapping children prevent safe responsive stack inference",
+                      "nodeId": "layout-9D53DAC1-75DD-4609-813C-95A1FA41FD38"
+                    }
+                  ],
+                  "children": [
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-4B9BE4A2-A181-4F86-BA8B-A0809829DC20",
+                      "sourceLayerIds": [
+                        "4B9BE4A2-A181-4F86-BA8B-A0809829DC20"
+                      ],
+                      "strategy": "flex-column",
+                      "confidence": 0.74,
+                      "gap": 17,
+                      "padding": {
+                        "top": 0,
+                        "right": 0,
+                        "bottom": 0,
+                        "left": 0
+                      },
+                      "alignItems": "start",
+                      "reasons": [
+                        "geometry.vertical-stack"
+                      ],
+                      "diagnostics": [],
+                      "children": [
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-A519985E-B286-4112-822F-9A3B6D779830",
+                          "sourceLayerIds": [
+                            "A519985E-B286-4112-822F-9A3B6D779830"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        },
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-D9B13B91-B8C1-4D52-8795-BABF8963EB7D",
+                          "sourceLayerIds": [
+                            "D9B13B91-B8C1-4D52-8795-BABF8963EB7D"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        }
+                      ]
+                    },
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+                      "sourceLayerIds": [
+                        "CB39EBE1-1BEE-446B-94E2-8965EF698004"
+                      ],
+                      "strategy": "constrained-absolute",
+                      "confidence": 0.68,
+                      "constraints": {
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      },
+                      "reasons": [
+                        "layoutHints.constraints.fixed"
+                      ],
+                      "diagnostics": [],
+                      "children": [
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-AB9BD5A3-681B-467D-BCF6-8F91B4AC8DE7",
+                          "sourceLayerIds": [
+                            "AB9BD5A3-681B-467D-BCF6-8F91B4AC8DE7"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        },
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-431C7CF6-8A5B-4052-BC5A-805E303EA46A",
+                          "sourceLayerIds": [
+                            "431C7CF6-8A5B-4052-BC5A-805E303EA46A"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-962E10C5-E05F-4C00-92D3-B48A0A1364F7",
+                  "sourceLayerIds": [
+                    "962E10C5-E05F-4C00-92D3-B48A0A1364F7"
+                  ],
+                  "strategy": "constrained-absolute",
+                  "confidence": 0.68,
+                  "constraints": {
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "reasons": [
+                    "layoutHints.constraints.fixed"
+                  ],
+                  "diagnostics": [],
+                  "children": [
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-33DD92CD-ECF0-4A5B-9C9E-A3F22C9618F0",
+                      "sourceLayerIds": [
+                        "33DD92CD-ECF0-4A5B-9C9E-A3F22C9618F0"
+                      ],
+                      "strategy": "constrained-absolute",
+                      "confidence": 0.68,
+                      "constraints": {
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      },
+                      "reasons": [
+                        "layoutHints.constraints.fixed"
+                      ],
+                      "diagnostics": [],
+                      "children": [
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+                          "sourceLayerIds": [
+                            "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        },
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-3CEB63E0-2817-4F4B-B282-D7C079397BF4",
+                          "sourceLayerIds": [
+                            "3CEB63E0-2817-4F4B-B282-D7C079397BF4"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        },
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-E2604B49-54EB-43CB-BF83-1589C542E687",
+                          "sourceLayerIds": [
+                            "E2604B49-54EB-43CB-BF83-1589C542E687"
+                          ],
+                          "strategy": "absolute",
+                          "confidence": 0.35,
+                          "reasons": [
+                            "geometry.overlap"
+                          ],
+                          "diagnostics": [
+                            {
+                              "code": "layout.responsive.overlap",
+                              "severity": "warning",
+                              "message": "Overlapping children prevent safe responsive stack inference",
+                              "nodeId": "layout-E2604B49-54EB-43CB-BF83-1589C542E687"
+                            }
+                          ],
+                          "children": [
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-35E668DE-2608-4ACD-B879-DDA273C292A6",
+                              "sourceLayerIds": [
+                                "35E668DE-2608-4ACD-B879-DDA273C292A6"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            },
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-CAEF6C19-039C-4D4C-B1C6-342873143F38",
+                              "sourceLayerIds": [
+                                "CAEF6C19-039C-4D4C-B1C6-342873143F38"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            },
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-53131052-6339-4BFC-B2B9-01C9014ED462",
+                              "sourceLayerIds": [
+                                "53131052-6339-4BFC-B2B9-01C9014ED462"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            },
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-12747C30-1CEC-4A78-863D-ED4F44261FF2",
+                              "sourceLayerIds": [
+                                "12747C30-1CEC-4A78-863D-ED4F44261FF2"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            },
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-494E6821-0D5D-4E4D-8746-0DE9940EB95A",
+                              "sourceLayerIds": [
+                                "494E6821-0D5D-4E4D-8746-0DE9940EB95A"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-5E817D1A-663D-47C8-B988-4ED2EC2472D1",
+                  "sourceLayerIds": [
+                    "5E817D1A-663D-47C8-B988-4ED2EC2472D1"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-FF879478-F4C0-4134-8297-6860AC86F5A6",
+                  "sourceLayerIds": [
+                    "FF879478-F4C0-4134-8297-6860AC86F5A6"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-C9BA9457-8C3B-4009-822B-95863A442E45",
+                  "sourceLayerIds": [
+                    "C9BA9457-8C3B-4009-822B-95863A442E45"
+                  ],
+                  "strategy": "flex-column",
+                  "confidence": 0.71,
+                  "gap": 0,
+                  "padding": {
+                    "top": 11,
+                    "right": 124,
+                    "bottom": 11,
+                    "left": 124
+                  },
+                  "reasons": [
+                    "geometry.decorative-background",
+                    "geometry.single-content"
+                  ],
+                  "diagnostics": [],
+                  "ignoredChildNodeIds": [
+                    "layout-76AEEA7D-8949-4063-948C-C33EEB633145"
+                  ],
+                  "children": [
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-76AEEA7D-8949-4063-948C-C33EEB633145",
+                      "sourceLayerIds": [
+                        "76AEEA7D-8949-4063-948C-C33EEB633145"
+                      ],
+                      "strategy": "leaf",
+                      "confidence": 1,
+                      "reasons": [
+                        "layout.leaf"
+                      ],
+                      "diagnostics": [],
+                      "children": []
+                    },
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-8BA7BB45-C37B-4FE4-922C-4740493526E5",
+                      "sourceLayerIds": [
+                        "8BA7BB45-C37B-4FE4-922C-4740493526E5"
+                      ],
+                      "strategy": "leaf",
+                      "confidence": 1,
+                      "reasons": [
+                        "layout.leaf"
+                      ],
+                      "diagnostics": [],
+                      "children": []
+                    }
+                  ]
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-997DCDDE-8F02-4C9A-948C-67261FD9FFDB",
+                  "sourceLayerIds": [
+                    "997DCDDE-8F02-4C9A-948C-67261FD9FFDB"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-B571B3FF-57C3-4C32-A312-223E3C4EFDB6",
+                  "sourceLayerIds": [
+                    "B571B3FF-57C3-4C32-A312-223E3C4EFDB6"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-CDE8756B-DC59-4133-8457-613DB6DFAFEE",
+                  "sourceLayerIds": [
+                    "CDE8756B-DC59-4133-8457-613DB6DFAFEE"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-42E10EF4-A562-4B9A-AF9C-18A77529DE5C",
+                  "sourceLayerIds": [
+                    "42E10EF4-A562-4B9A-AF9C-18A77529DE5C"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-0781F984-D505-4456-8F85-A66CD0705D23",
+                  "sourceLayerIds": [
+                    "0781F984-D505-4456-8F85-A66CD0705D23"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-C6F431F4-B244-4851-A252-B7610704407C",
+                  "sourceLayerIds": [
+                    "C6F431F4-B244-4851-A252-B7610704407C"
+                  ],
+                  "strategy": "leaf",
+                  "confidence": 1,
+                  "reasons": [
+                    "layout.leaf"
+                  ],
+                  "diagnostics": [],
+                  "children": []
+                },
+                {
+                  "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                  "nodeId": "layout-07D2A238-4611-4E30-B100-FE57A158C6FE",
+                  "sourceLayerIds": [
+                    "07D2A238-4611-4E30-B100-FE57A158C6FE"
+                  ],
+                  "strategy": "constrained-absolute",
+                  "confidence": 0.68,
+                  "constraints": {
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "reasons": [
+                    "layoutHints.constraints.fixed"
+                  ],
+                  "diagnostics": [],
+                  "children": [
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-6284B8C3-A778-44AE-B163-3206C4BE885E",
+                      "sourceLayerIds": [
+                        "6284B8C3-A778-44AE-B163-3206C4BE885E"
+                      ],
+                      "strategy": "flex-column",
+                      "confidence": 0.71,
+                      "gap": 0,
+                      "padding": {
+                        "top": 20,
+                        "right": 22,
+                        "bottom": 21,
+                        "left": 22
+                      },
+                      "reasons": [
+                        "geometry.decorative-background",
+                        "geometry.single-content"
+                      ],
+                      "diagnostics": [],
+                      "ignoredChildNodeIds": [
+                        "layout-50FC7928-2688-4A9E-84CD-61C79E02509F"
+                      ],
+                      "children": [
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-50FC7928-2688-4A9E-84CD-61C79E02509F",
+                          "sourceLayerIds": [
+                            "50FC7928-2688-4A9E-84CD-61C79E02509F"
+                          ],
+                          "strategy": "leaf",
+                          "confidence": 1,
+                          "reasons": [
+                            "layout.leaf"
+                          ],
+                          "diagnostics": [],
+                          "children": []
+                        },
+                        {
+                          "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                          "nodeId": "layout-9A7151FF-10AF-4829-BB4A-7F7E1D69F189",
+                          "sourceLayerIds": [
+                            "9A7151FF-10AF-4829-BB4A-7F7E1D69F189"
+                          ],
+                          "strategy": "absolute",
+                          "confidence": 0.35,
+                          "reasons": [
+                            "geometry.overlap"
+                          ],
+                          "diagnostics": [
+                            {
+                              "code": "layout.responsive.overlap",
+                              "severity": "warning",
+                              "message": "Overlapping children prevent safe responsive stack inference",
+                              "nodeId": "layout-9A7151FF-10AF-4829-BB4A-7F7E1D69F189"
+                            }
+                          ],
+                          "children": [
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-6A1CD296-D38D-421C-AFC5-16DBB14CCEE6",
+                              "sourceLayerIds": [
+                                "6A1CD296-D38D-421C-AFC5-16DBB14CCEE6"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            },
+                            {
+                              "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                              "nodeId": "layout-80C75C42-9947-45D8-B3EC-E991949182D4",
+                              "sourceLayerIds": [
+                                "80C75C42-9947-45D8-B3EC-E991949182D4"
+                              ],
+                              "strategy": "leaf",
+                              "confidence": 1,
+                              "reasons": [
+                                "layout.leaf"
+                              ],
+                              "diagnostics": [],
+                              "children": []
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-C53F66D8-8E6A-48F1-89C3-70115BF1BCD0",
+                      "sourceLayerIds": [
+                        "C53F66D8-8E6A-48F1-89C3-70115BF1BCD0"
+                      ],
+                      "strategy": "leaf",
+                      "confidence": 1,
+                      "reasons": [
+                        "layout.leaf"
+                      ],
+                      "diagnostics": [],
+                      "children": []
+                    },
+                    {
+                      "schemaVersion": "pixelrosetta.responsive-layout.v1",
+                      "nodeId": "layout-C07D2729-0D34-461D-8093-EAC812EF5C32",
+                      "sourceLayerIds": [
+                        "C07D2729-0D34-461D-8093-EAC812EF5C32"
+                      ],
+                      "strategy": "leaf",
+                      "confidence": 1,
+                      "reasons": [
+                        "layout.leaf"
+                      ],
+                      "diagnostics": [],
+                      "children": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "summary": {
+      "flexRowCount": 2,
+      "flexColumnCount": 3,
+      "gridCount": 0,
+      "constrainedAbsoluteCount": 8,
+      "absoluteCount": 6,
+      "diagnosticCount": 6
+    }
+  },
+  "responsiveCss": {
+    "schemaVersion": "pixelrosetta.responsive-css.v1",
+    "enabled": false,
+    "blockCount": 0,
+    "diagnostics": []
+  },
+  "responsiveBreakpoints": {
+    "schemaVersion": "pixelrosetta.responsive-breakpoints.v1",
+    "enabled": false,
+    "breakpoints": [],
+    "summary": {
+      "breakpointCount": 0,
+      "lowRiskCount": 0,
+      "reviewCount": 0,
+      "absoluteCount": 0
+    }
+  },
+  "assetReport": {
+    "schemaVersion": "pixelrosetta.asset-report.v1",
+    "assets": [
+      {
+        "id": "asset-native-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+        "path": "assets/native/D1129C05-7285-4492-AB89-C5828E9521E7-7DD4B6BE-5C2B-44B3-8167-F7258CD46B38.png",
+        "type": "image",
+        "displayWidth": 68.1900452488688,
+        "displayHeight": 12,
+        "intrinsicWidth": 68.1900452488688,
+        "intrinsicHeight": 12,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38"
+        ]
+      },
+      {
+        "id": "asset-native-A519985E-B286-4112-822F-9A3B6D779830",
+        "path": "assets/native/A519985E-B286-4112-822F-9A3B6D779830.png",
+        "type": "image",
+        "displayWidth": 280,
+        "displayHeight": 1,
+        "intrinsicWidth": 280,
+        "intrinsicHeight": 1,
+        "sourceLayerIds": [
+          "A519985E-B286-4112-822F-9A3B6D779830"
+        ]
+      },
+      {
+        "id": "asset-native-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+        "path": "assets/native/CB39EBE1-1BEE-446B-94E2-8965EF698004.png",
+        "type": "image",
+        "displayWidth": 7.07106781186553,
+        "displayHeight": 7.07106781186555,
+        "intrinsicWidth": 7.07106781186553,
+        "intrinsicHeight": 7.07106781186555,
+        "sourceLayerIds": [
+          "CB39EBE1-1BEE-446B-94E2-8965EF698004"
+        ]
+      },
+      {
+        "id": "asset-native-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+        "path": "assets/native/37106EA5-6B81-4202-A67F-E3B4EC2F1ED4.png",
+        "type": "image",
+        "displayWidth": 280,
+        "displayHeight": 1,
+        "intrinsicWidth": 280,
+        "intrinsicHeight": 1,
+        "sourceLayerIds": [
+          "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+        ]
+      },
+      {
+        "id": "asset-native-E2604B49-54EB-43CB-BF83-1589C542E687",
+        "path": "assets/native/E2604B49-54EB-43CB-BF83-1589C542E687.png",
+        "type": "image",
+        "displayWidth": 11,
+        "displayHeight": 5,
+        "intrinsicWidth": 11,
+        "intrinsicHeight": 5,
+        "sourceLayerIds": [
+          "E2604B49-54EB-43CB-BF83-1589C542E687"
+        ]
+      },
+      {
+        "id": "asset-native-0781F984-D505-4456-8F85-A66CD0705D23",
+        "path": "assets/native/0781F984-D505-4456-8F85-A66CD0705D23.png",
+        "type": "image",
+        "displayWidth": 30,
+        "displayHeight": 1,
+        "intrinsicWidth": 30,
+        "intrinsicHeight": 1,
+        "sourceLayerIds": [
+          "0781F984-D505-4456-8F85-A66CD0705D23"
+        ]
+      },
+      {
+        "id": "asset-native-C6F431F4-B244-4851-A252-B7610704407C",
+        "path": "assets/native/C6F431F4-B244-4851-A252-B7610704407C.png",
+        "type": "image",
+        "displayWidth": 30,
+        "displayHeight": 1,
+        "intrinsicWidth": 30,
+        "intrinsicHeight": 1,
+        "sourceLayerIds": [
+          "C6F431F4-B244-4851-A252-B7610704407C"
+        ]
+      },
+      {
+        "id": "asset-native-07D2A238-4611-4E30-B100-FE57A158C6FE",
+        "path": "assets/native/07D2A238-4611-4E30-B100-FE57A158C6FE.png",
+        "type": "image",
+        "displayWidth": 85,
+        "displayHeight": 85,
+        "intrinsicWidth": 85,
+        "intrinsicHeight": 85,
+        "sourceLayerIds": [
+          "07D2A238-4611-4E30-B100-FE57A158C6FE"
+        ]
+      }
+    ],
+    "oversized": []
+  },
+  "assetPolicy": {
+    "schemaVersion": "pixelrosetta.asset-policy.v1",
+    "decisions": [
+      {
+        "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38"
+        ],
+        "assetId": "asset-native-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+        "path": "assets/native/D1129C05-7285-4492-AB89-C5828E9521E7-7DD4B6BE-5C2B-44B3-8167-F7258CD46B38.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      },
+      {
+        "nodeId": "layout-A519985E-B286-4112-822F-9A3B6D779830",
+        "sourceLayerIds": [
+          "A519985E-B286-4112-822F-9A3B6D779830"
+        ],
+        "assetId": "asset-native-A519985E-B286-4112-822F-9A3B6D779830",
+        "path": "assets/native/A519985E-B286-4112-822F-9A3B6D779830.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-A519985E-B286-4112-822F-9A3B6D779830",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      },
+      {
+        "nodeId": "layout-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+        "sourceLayerIds": [
+          "CB39EBE1-1BEE-446B-94E2-8965EF698004"
+        ],
+        "assetId": "asset-native-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+        "path": "assets/native/CB39EBE1-1BEE-446B-94E2-8965EF698004.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      },
+      {
+        "nodeId": "layout-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+        "sourceLayerIds": [
+          "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+        ],
+        "assetId": "asset-native-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+        "path": "assets/native/37106EA5-6B81-4202-A67F-E3B4EC2F1ED4.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      },
+      {
+        "nodeId": "layout-E2604B49-54EB-43CB-BF83-1589C542E687",
+        "sourceLayerIds": [
+          "E2604B49-54EB-43CB-BF83-1589C542E687"
+        ],
+        "assetId": "asset-native-E2604B49-54EB-43CB-BF83-1589C542E687",
+        "path": "assets/native/E2604B49-54EB-43CB-BF83-1589C542E687.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-E2604B49-54EB-43CB-BF83-1589C542E687",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      },
+      {
+        "nodeId": "layout-0781F984-D505-4456-8F85-A66CD0705D23",
+        "sourceLayerIds": [
+          "0781F984-D505-4456-8F85-A66CD0705D23"
+        ],
+        "assetId": "asset-native-0781F984-D505-4456-8F85-A66CD0705D23",
+        "path": "assets/native/0781F984-D505-4456-8F85-A66CD0705D23.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-0781F984-D505-4456-8F85-A66CD0705D23",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      },
+      {
+        "nodeId": "layout-C6F431F4-B244-4851-A252-B7610704407C",
+        "sourceLayerIds": [
+          "C6F431F4-B244-4851-A252-B7610704407C"
+        ],
+        "assetId": "asset-native-C6F431F4-B244-4851-A252-B7610704407C",
+        "path": "assets/native/C6F431F4-B244-4851-A252-B7610704407C.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-C6F431F4-B244-4851-A252-B7610704407C",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      },
+      {
+        "nodeId": "layout-07D2A238-4611-4E30-B100-FE57A158C6FE",
+        "sourceLayerIds": [
+          "07D2A238-4611-4E30-B100-FE57A158C6FE"
+        ],
+        "assetId": "asset-native-07D2A238-4611-4E30-B100-FE57A158C6FE",
+        "path": "assets/native/07D2A238-4611-4E30-B100-FE57A158C6FE.png",
+        "decision": "use-design-asset",
+        "reason": "replacement-design-asset",
+        "bitmapProcessing": {
+          "assetId": "asset-native-07D2A238-4611-4E30-B100-FE57A158C6FE",
+          "action": "use-original",
+          "provider": "css-object-fit",
+          "reason": "css-object-fit-sufficient",
+          "operations": []
+        }
+      }
+    ]
+  },
+  "textMetrics": {
+    "schemaVersion": "pixelrosetta.text-metrics.v1",
+    "decisions": [
+      {
+        "nodeId": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5",
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "PingFangHK",
+        "fontSize": 15,
+        "lineHeight": 15,
+        "reason": "fontkit-unavailable"
+      },
+      {
+        "nodeId": "layout-BF54A062-DA8D-4643-A423-BC4F228283A7",
+        "sourceLayerIds": [
+          "BF54A062-DA8D-4643-A423-BC4F228283A7"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "PingFangSC",
+        "fontSize": 24,
+        "lineHeight": 24,
+        "reason": "fontkit-unavailable"
+      },
+      {
+        "nodeId": "layout-D9B13B91-B8C1-4D52-8795-BABF8963EB7D",
+        "sourceLayerIds": [
+          "D9B13B91-B8C1-4D52-8795-BABF8963EB7D"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "DIN",
+        "fontSize": 18,
+        "lineHeight": 18,
+        "reason": "fontkit-unavailable"
+      },
+      {
+        "nodeId": "layout-3CEB63E0-2817-4F4B-B282-D7C079397BF4",
+        "sourceLayerIds": [
+          "3CEB63E0-2817-4F4B-B282-D7C079397BF4"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "PingFangSC",
+        "fontSize": 12,
+        "lineHeight": 12,
+        "reason": "fontkit-unavailable"
+      },
+      {
+        "nodeId": "layout-5E817D1A-663D-47C8-B988-4ED2EC2472D1",
+        "sourceLayerIds": [
+          "5E817D1A-663D-47C8-B988-4ED2EC2472D1"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "PingFangSC",
+        "fontSize": 12,
+        "lineHeight": 12,
+        "reason": "fontkit-unavailable"
+      },
+      {
+        "nodeId": "layout-FF879478-F4C0-4134-8297-6860AC86F5A6",
+        "sourceLayerIds": [
+          "FF879478-F4C0-4134-8297-6860AC86F5A6"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "PingFangSC",
+        "fontSize": 12,
+        "lineHeight": 12,
+        "reason": "fontkit-unavailable"
+      },
+      {
+        "nodeId": "layout-8BA7BB45-C37B-4FE4-922C-4740493526E5",
+        "sourceLayerIds": [
+          "8BA7BB45-C37B-4FE4-922C-4740493526E5"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "PingFangSC",
+        "fontSize": 16,
+        "lineHeight": 16,
+        "reason": "fontkit-unavailable"
+      },
+      {
+        "nodeId": "layout-42E10EF4-A562-4B9A-AF9C-18A77529DE5C",
+        "sourceLayerIds": [
+          "42E10EF4-A562-4B9A-AF9C-18A77529DE5C"
+        ],
+        "provider": "sketch-css",
+        "fontFamily": "PingFangSC",
+        "fontSize": 12,
+        "lineHeight": 12,
+        "reason": "fontkit-unavailable"
+      }
+    ]
+  }
+}

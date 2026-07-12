@@ -1,5 +1,6 @@
 import { loadDesignExportManifestProvider } from './design-export-manifest.js';
 import { loadSketchtoolDesignExportProvider } from './sketchtool-export.js';
+import { createNativeEvidenceProvider } from '../production/evidence/provider.js';
 
 function normalizeProviderName(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -21,8 +22,12 @@ export async function loadDesignExportProvider({
   manifestPath,
   provider,
   sketchtoolPath,
-  exportRootDir
+  exportRootDir,
+  nativeEvidenceValidation
 } = {}) {
+  if (nativeEvidenceValidation !== undefined) {
+    return createNativeEvidenceProvider(nativeEvidenceValidation);
+  }
   const providerName = normalizeProviderName(provider) || defaultProviderName({ designFile, manifestPath });
   if (providerName === 'auto') {
     if (manifestPath) {

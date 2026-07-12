@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { validateComponentAdapter } from '../codegen/adapters/validate.js';
 import { applyGuardedRepair } from '../codegen/guarded-repair/apply.js';
@@ -10,6 +10,13 @@ import { evaluateIntegrationQuality } from '../codegen/quality/evaluate.js';
 import { applyIntegrationPlan } from '../codegen/integration/apply.js';
 import { generateReactUi } from '../codegen/react.js';
 import { generateVueUi } from '../codegen/vue.js';
+import {
+  buildDeliveryManifest,
+  integrateDeliveryPages,
+  packageImports,
+  resolveTargetModule,
+  stablePageName
+} from '../codegen/delivery-manifest.js';
 import {
   createSemanticTaggingRequestFromDesign,
   exportPageSpec,
@@ -31,6 +38,8 @@ import {
 import { writeSemanticTaggingArtifacts } from '../semantic/artifacts.js';
 import { compareScreenshots } from '../visual/diff.js';
 import { capturePreviewScreenshot } from '../visual/screenshot.js';
+import { deliverUiPackage, inspectProductionReadiness, resumeDeliveryJob } from '../production/index.js';
+import { createNativeEvidencePack, validateNativeEvidencePack } from '../agent-api.js';
 
 // v2/v3 EN: MCP tools are thin wrappers; core modules own parsing, rendering, diffing, and repair behavior.
 // v2/v3 中文：MCP 工具保持薄封装；解析、渲染、diff 和修复逻辑由核心模块负责。
@@ -41,7 +50,24 @@ const designFileProperty = {
 
 const outDirProperty = {
   type: 'string',
-  description: 'Directory where large artifacts should be written.'
+  description: 'Directory where generated artifacts should be written. Use a dedicated directory inside the agent workspace, a system temporary directory, or an explicit user-requested delivery directory. This must not be the PixelRosetta plugin source directory or the design source directory unless the user explicitly selected that directory for delivery.'
+};
+
+const productionRequestInputSchema = {
+  type: 'object', additionalProperties: false,
+  required: ['schemaVersion', 'designFile', 'selection', 'nativeEvidence', 'target', 'fontSources', 'outDir'],
+  properties: {
+    schemaVersion: { const: 'pixelrosetta.production-request.v1' }, designFile: designFileProperty,
+    selection: { type: 'object', additionalProperties: false, required: ['artboardIds'], properties: { artboardIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string' } } } },
+    nativeEvidence: { type: 'object', additionalProperties: false, required: ['mode'], properties: { mode: { enum: ['auto', 'pack', 'local'] }, packPath: { type: ['string', 'null'] } } },
+    target: { type: 'object', additionalProperties: false, required: ['framework', 'language', 'outputKind'], properties: { framework: { const: 'vue' }, language: { const: 'typescript' }, outputKind: { const: 'ui-package' } } },
+    fontSources: { type: 'array', items: { type: 'string' } }, policyFile: { type: ['string', 'null'] }, outDir: outDirProperty
+  }
+};
+
+const transientSemanticOutDirProperty = {
+  type: 'string',
+  description: 'Directory for transient semantic-tagging artifacts. Use a dedicated directory inside the agent workspace, a system temporary directory, or an explicit user-requested delivery directory. This must not be the PixelRosetta plugin source directory or the design source directory.'
 };
 
 const designExportManifestProperty = {
@@ -215,11 +241,20 @@ export const pixelRosettaTools = [
         ...designSelectionProperties,
         reactProfile: { type: 'string', description: 'React generation profile: absolute or component.' },
         vueProfile: { type: 'string', description: 'Vue generation profile: absolute or component.' },
+        pageMode: {
+          type: 'string',
+          enum: ['single', 'one-file-per-artboard'],
+          description: 'Generate one package per selected page artboard when set to one-file-per-artboard.'
+        },
         componentBindingConfig: {
           type: 'object',
           description: 'Optional Vue Component Binding Protocol v1 config. Use componentLibraries for mixed Ant Design Vue, Vant, and project-local adapters.'
         },
         projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
+        targetModule: { type: 'string', description: 'Workspace-relative module directory used as the only integration destination.' },
+        allowedUiLibraries: { type: 'array', items: { type: 'string' }, description: 'UI libraries allowed in generated source.' },
+        forbiddenDependencies: { type: 'array', items: { type: 'string' }, description: 'Dependencies that must not appear in generated source.' },
+        integrate: { type: 'boolean', description: 'Validate and integrate generated pages into targetModule when true.' },
         integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
         bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
       }
@@ -437,7 +472,7 @@ export const pixelRosettaTools = [
       required: ['designFile', 'outDir'],
       properties: {
         designFile: designFileProperty,
-        outDir: outDirProperty,
+        outDir: transientSemanticOutDirProperty,
         ...designSelectionProperties
       }
     }
@@ -450,7 +485,7 @@ export const pixelRosettaTools = [
       required: ['pageSpecFile', 'outDir'],
       properties: {
         pageSpecFile: { type: 'string', description: 'Path to an Agent Page Spec JSON artifact.' },
-        outDir: outDirProperty
+        outDir: transientSemanticOutDirProperty
       }
     }
   },
@@ -463,7 +498,7 @@ export const pixelRosettaTools = [
       properties: {
         requestFile: { type: 'string', description: 'Path to semantic-tagging-request.json.' },
         patchFile: { type: 'string', description: 'Path to a semantic tag patch JSON artifact.' },
-        outDir: outDirProperty
+        outDir: transientSemanticOutDirProperty
       }
     }
   },
@@ -476,7 +511,7 @@ export const pixelRosettaTools = [
       properties: {
         pageSpecFile: { type: 'string', description: 'Path to an Agent Page Spec JSON artifact.' },
         patchFile: { type: 'string', description: 'Path to a semantic tag patch JSON artifact.' },
-        outDir: outDirProperty
+        outDir: transientSemanticOutDirProperty
       }
     }
   },
@@ -490,7 +525,15 @@ export const pixelRosettaTools = [
         pageSpecFile: { type: 'string', description: 'Path to an Agent Page Spec JSON artifact.' }
       }
     }
-  }
+  },
+  { name: 'inspect_production_readiness', description: 'Validate a production request and return read-only readiness without modifying an application project.', inputSchema: productionRequestInputSchema },
+  { name: 'deliver_ui_package', description: 'Run fail-closed UI-package delivery and return pass, blocked, or error evidence.', inputSchema: productionRequestInputSchema },
+  { name: 'resume_delivery_job', description: 'Resume a durable delivery job only after its persisted checkpoint is validated.', inputSchema: { type: 'object', additionalProperties: false, required: ['jobFile'], properties: { jobFile: { type: 'string' } } } }
+  ,{
+    name: 'create_native_evidence_pack', description: 'Create and validate a Portable Native Evidence Pack V2 for exact Sketch artboard IDs.',
+    inputSchema: { type: 'object', additionalProperties: false, required: ['designFile', 'artboardIds', 'outDir'], properties: { designFile: { type: 'string' }, artboardIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 } }, outDir: outDirProperty, fontSources: { type: 'array', items: { type: 'string' } }, redistributeFonts: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['postScriptName', 'sha256', 'spdxLicenseId', 'grantId', 'grantTextSha256', 'scope'], properties: { postScriptName: { type: 'string', minLength: 1 }, sha256: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' }, spdxLicenseId: { type: 'string', minLength: 1 }, grantId: { type: 'string', minLength: 1 }, grantTextSha256: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' }, scope: { const: 'ui-delivery' } } } } } }
+  },
+  { name: 'validate_native_evidence_pack', description: 'Validate every checksum, native raster, layer, and exact font fact in a Native Evidence Pack V2.', inputSchema: { type: 'object', additionalProperties: false, required: ['designFile', 'packDir'], properties: { designFile: { type: 'string' }, packDir: { type: 'string' }, artboardIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 } }, fontSources: { type: 'array', items: { type: 'string' } } } } }
 ];
 
 async function writeJsonArtifact(filePath, value) {
@@ -503,6 +546,38 @@ async function readJsonArtifact(filePath) {
 
 function toolResult(structuredContent) {
   return { structuredContent };
+}
+
+const KNOWN_UI_LIBRARIES = new Set(['ant-design-vue', 'vant', 'ultron-ui', 'element-plus', 'naive-ui', '@arco-design/web-vue']);
+
+export function isUiLibraryDependency(dependency, configuredLibraries = []) {
+  return KNOWN_UI_LIBRARIES.has(dependency) || configuredLibraries.includes(dependency);
+}
+
+export function validateDeliverySource(source, path) {
+  const errors = [];
+  if (/\.vue$/i.test(path)) {
+    if (!/<template(?:\s|>)/i.test(source)) errors.push({ code: 'vue_template_missing', path });
+    const template = source.match(/<template(?:\s[^>]*)?>([\s\S]*?)<\/template>/i)?.[1];
+    if (template !== undefined) {
+      const stack = [];
+      for (const match of template.matchAll(/<\/?([A-Za-z][\w.-]*)(?:\s[^>]*)?\s*\/?>/g)) {
+        const token = match[0];
+        const tag = match[1];
+        if (!tag || token.endsWith('/>') || /^<(?:img|input|br|hr|meta|link)\b/i.test(token)) continue;
+        if (token.startsWith('</')) {
+          if (stack.pop() !== tag) {
+            errors.push({ code: 'vue_template_malformed', path });
+            break;
+          }
+        } else stack.push(tag);
+      }
+      if (stack.length > 0 && !errors.some((error) => error.code === 'vue_template_malformed')) {
+        errors.push({ code: 'vue_template_malformed', path });
+      }
+    }
+  }
+  return errors;
 }
 
 function designSelectionOptions(args = {}) {
@@ -787,10 +862,176 @@ async function generateTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const exportOptions = await designExportOptions(args);
   const semanticOptions = await semanticPatchOptions(args);
+  const selectionOptions = designSelectionOptions(args);
+  if (args.pageMode === 'one-file-per-artboard' && needsBatchExport(selectionOptions)) {
+    const batch = await exportPageSpecBatch(args.designFile, {
+      profile: args.profile ?? 'default',
+      assetOutDir: args.outDir,
+      ...selectionOptions,
+      ...exportOptions,
+      ...semanticOptions
+    });
+    const generator = generatorForTarget(target);
+    const items = [];
+    for (const [index, item] of batch.items.entries()) {
+      const segment = artifactSegment(item.artboardId, index);
+      const pageOutDir = join(args.outDir, `page-${segment}`);
+      const codegen = target === 'vue'
+        ? await generator(item.spec, {
+          outDir: pageOutDir,
+          profile: args.vueProfile ?? 'absolute',
+          componentBindingConfig: args.componentBindingConfig ?? null,
+          projectRoot: args.projectRoot ?? null,
+          integrationPack: Boolean(args.integrationPack),
+          bindingMemoryFile: args.bindingMemoryFile ?? null
+        })
+        : await generator(item.spec, {
+          outDir: pageOutDir,
+          profile: target === 'react' ? (args.reactProfile ?? 'absolute') : undefined
+        });
+      items.push({
+        pageId: item.pageId,
+        pageName: item.pageName,
+        artboardId: item.artboardId,
+        artboardName: item.artboardName,
+        artboardRole: item.artboardRole,
+        outDir: pageOutDir,
+        files: codegen.files ?? []
+      });
+    }
+    const forbiddenDependencies = Array.isArray(args.forbiddenDependencies)
+      ? args.forbiddenDependencies.filter((dependency) => typeof dependency === 'string' && dependency.trim())
+      : [];
+    const allowedUiLibraries = Array.isArray(args.allowedUiLibraries)
+      ? args.allowedUiLibraries.filter((dependency) => typeof dependency === 'string' && dependency.trim())
+      : [];
+    const validation = { valid: true, errors: [] };
+    const dependencies = new Set();
+    const configuredUiLibraries = Array.isArray(args.componentBindingConfig?.componentLibraries)
+      ? args.componentBindingConfig.componentLibraries.map((entry) => entry?.id).filter(Boolean)
+      : [];
+    for (const item of items) {
+      for (const file of item.files) {
+        if (typeof file.path !== 'string' || !/\.(vue|[cm]?[jt]sx?)$/i.test(file.path)) continue;
+        const source = await readFile(file.path, 'utf8');
+        validation.errors.push(...validateDeliverySource(source, file.path));
+        for (const dependency of packageImports(source)) {
+          dependencies.add(dependency);
+          if (isUiLibraryDependency(dependency, configuredUiLibraries)
+            && allowedUiLibraries.length > 0
+            && !allowedUiLibraries.includes(dependency)) {
+            validation.errors.push({
+              code: 'ui_library_not_allowed',
+              dependency,
+              path: file.path,
+              pageId: item.pageId
+            });
+          }
+        }
+        for (const dependency of forbiddenDependencies) {
+          if (!source.includes(dependency)) continue;
+          validation.errors.push({
+            code: 'forbidden_dependency',
+            dependency,
+            path: file.path,
+            pageId: item.pageId
+          });
+        }
+      }
+    }
+    validation.valid = validation.errors.length === 0;
+    let targetRoot = null;
+    if (args.integrate) {
+      try {
+        targetRoot = resolveTargetModule(args.projectRoot, args.targetModule);
+      } catch (error) {
+        validation.errors.push({ code: 'invalid_target_module', message: error instanceof Error ? error.message : String(error) });
+        validation.valid = false;
+      }
+    }
+    const pages = items.map((item, index) => {
+      const source = item.files.find((file) => typeof file.path === 'string' && file.path.endsWith('App.vue'))?.path;
+      const fileName = stablePageName(item.artboardName, index);
+      return {
+        pageId: item.pageId,
+        artboardId: item.artboardId,
+        artboardName: item.artboardName,
+        sourcePath: source ?? null,
+        targetPath: targetRoot ? join(targetRoot, 'views', fileName) : null,
+        route: `/${String(item.artboardId ?? `page-${index + 1}`).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}`,
+        assets: item.files.filter((file) => typeof file.path === 'string' && !/\.(vue|[cm]?[jt]sx?|json)$/i.test(file.path)).map((file) => file.path),
+        validation: { valid: Boolean(source) }
+      };
+    });
+    const targetNames = pages.map((page) => page.targetPath ? basename(page.targetPath) : stablePageName(page.artboardName));
+    for (const name of new Set(targetNames.filter((candidate, index) => targetNames.indexOf(candidate) !== index))) {
+      validation.errors.push({ code: 'duplicate_page_target', targetName: name });
+      validation.valid = false;
+    }
+    for (const page of pages) {
+      if (page.sourcePath) continue;
+      validation.errors.push({ code: 'missing_page_source', pageId: page.pageId });
+      validation.valid = false;
+    }
+    const routes = pages.map((page) => ({ pageId: page.pageId, path: page.route, targetPath: page.targetPath }));
+    const deliveryAssets = targetRoot ? pages.flatMap((page) => page.assets.map((sourcePath) => ({
+      pageId: page.pageId,
+      sourcePath,
+      targetPath: join(targetRoot, 'assets', basename(sourcePath))
+    }))) : [];
+    const assetTargets = deliveryAssets.map((asset) => asset.targetPath);
+    for (const targetPath of new Set(assetTargets.filter((candidate, index) => assetTargets.indexOf(candidate) !== index))) {
+      validation.errors.push({ code: 'duplicate_asset_target', targetPath });
+      validation.valid = false;
+    }
+    const routePaths = routes.map((route) => route.path);
+    for (const path of new Set(routePaths.filter((candidate, index) => routePaths.indexOf(candidate) !== index))) {
+      validation.errors.push({ code: 'duplicate_route_path', path });
+      validation.valid = false;
+    }
+    if (args.integrate && validation.valid) {
+      try {
+        await integrateDeliveryPages({
+          projectRoot: args.projectRoot,
+          targetModule: args.targetModule,
+          pages,
+          routes,
+          assets: deliveryAssets
+        });
+      } catch (error) {
+        validation.errors.push({ code: 'integration_failed', message: error instanceof Error ? error.message : String(error) });
+        validation.valid = false;
+      }
+    }
+    const deliveryManifest = buildDeliveryManifest({
+      projectRoot: args.projectRoot ?? null,
+      targetModule: args.targetModule ?? null,
+      pages,
+      assets: deliveryAssets,
+      routes,
+      dependencies: [...dependencies],
+      validation
+    });
+    deliveryManifest.sourceFile = batch.sourceFile;
+    deliveryManifest.target = target;
+    const deliveryStatus = validation.valid ? (args.integrate ? 'integrated' : 'generated') : 'failed';
+    deliveryManifest.deliveryStatus = deliveryStatus;
+    const deliveryManifestPath = join(args.outDir, 'delivery-manifest.json');
+    await writeJsonArtifact(deliveryManifestPath, deliveryManifest);
+    return toolResult({
+      target,
+      deliveryStatus,
+      deliveryManifestPath,
+      pageCount: items.length,
+      items,
+      manifest: deliveryManifest,
+      validation
+    });
+  }
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
     assetOutDir: args.outDir,
-    ...designSelectionOptions(args),
+    ...selectionOptions,
     ...exportOptions,
     ...semanticOptions
   });
@@ -903,7 +1144,7 @@ async function convertDesignToCodeTool(args) {
   return toolResult({ pageSpecPath, diagnosticsPath, ...semanticArtifacts, codegen });
 }
 
-export async function callPixelRosettaTool(name, args = {}) {
+export async function callPixelRosettaTool(name, args = {}, context = {}) {
   if (name === 'inspect_design_file') {
     return toolResult(await inspectDesignFile(args.designFile));
   }
@@ -1049,6 +1290,12 @@ export async function callPixelRosettaTool(name, args = {}) {
     const spec = await readJsonArtifact(args.pageSpecFile);
     return toolResult(validatePageSpec(spec));
   }
+
+  if (name === 'inspect_production_readiness') return toolResult(await inspectProductionReadiness(args, { signal: context.signal }));
+  if (name === 'deliver_ui_package') return toolResult(await deliverUiPackage(args, { signal: context.signal }));
+  if (name === 'resume_delivery_job') return toolResult(await resumeDeliveryJob({ jobFile: args.jobFile }, { signal: context.signal }));
+  if (name === 'create_native_evidence_pack') return toolResult(await createNativeEvidencePack({ designFile: args.designFile, outDir: args.outDir, selection: { artboardIds: args.artboardIds }, fontSources: args.fontSources ?? [], redistributeFonts: args.redistributeFonts ?? [] }, { signal: context.signal, cleanupScope: context.cleanupScope }));
+  if (name === 'validate_native_evidence_pack') return toolResult(await validateNativeEvidencePack({ designFile: args.designFile, packDir: args.packDir, ...(args.artboardIds?.length ? { selection: { artboardIds: args.artboardIds } } : {}), fontSources: args.fontSources ?? [] }, { signal: context.signal, cleanupScope: context.cleanupScope }));
 
   throw new Error(`Unknown PixelRosetta MCP tool: ${name}`);
 }

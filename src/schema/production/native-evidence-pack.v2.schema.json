@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"pixelrosetta.native-evidence-pack.v2","type":"object","required":["manifest","layerIndex","fonts","exportDiagnostics","checksums"],"properties":{"manifest":{"type":"object"},"layerIndex":{"type":"object"},"fonts":{"type":"object"},"exportDiagnostics":{"type":"object"},"checksums":{"type":"object"}}}

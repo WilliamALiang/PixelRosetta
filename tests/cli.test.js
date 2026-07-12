@@ -28,6 +28,21 @@ function jsonStdout(result) {
   return JSON.parse(result.stdout);
 }
 
+test('production CLI inspect, deliver, and resume preserve blocked domain results', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-production-')); const designFile = join(root, 'design.sketch'); const packPath = join(root, 'native-pack'); const outDir = join(root, 'ui-delivery');
+  await writeFile(designFile, minimalSketchArchive()); await mkdir(packPath);
+  const args = [designFile, '--artboard-id', 'artboard-home', '--pack', packPath, '--out', outDir];
+  const inspection = runCli(['production-inspect', ...args]); assert.equal(inspection.status, 2, inspection.stderr); assert.equal(jsonStdout(inspection).status, 'blocked');
+  const delivery = runCli(['production-deliver', ...args]); assert.equal(delivery.status, 2, delivery.stderr); const delivered = jsonStdout(delivery); assert.equal(delivered.status, 'blocked');
+  await assert.rejects(() => readFile(join(outDir, 'delivery-manifest.json')), /ENOENT/);
+  const resume = runCli(['production-resume', '--job-file', delivered.jobFile]); assert.equal(resume.status, 2, resume.stderr); assert.equal(jsonStdout(resume).state, 'blocked');
+});
+
+test('production CLI maps termination signals to an AbortSignal and removes listeners', async () => {
+  const { EventEmitter } = await import('node:events'); const { createCliAbortController } = await import('../src/cli.js');
+  for (const event of ['SIGINT', 'SIGTERM']) { const processLike = new EventEmitter(); const cancellation = createCliAbortController(processLike); processLike.emit(event); assert.equal(cancellation.signal.aborted, true); cancellation.dispose(); assert.equal(processLike.listenerCount('SIGINT'), 0); assert.equal(processLike.listenerCount('SIGTERM'), 0); }
+});
+
 test('inspect prints a source summary as JSON', () => {
   const result = runCli(['inspect', fixturePath.pathname]);
 

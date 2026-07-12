@@ -16,6 +16,7 @@ import {
   sketchArchiveWithArtboardBackground,
   sketchArchiveWithBlurredShape,
   sketchArchiveWithCenteredText,
+  sketchArchiveWithColorFillAndStaleGradient,
   sketchArchiveWithCurvedPathShape,
   sketchArchiveWithDashedBorder,
   sketchArchiveWithDirectPrimitiveLayers,
@@ -131,6 +132,55 @@ test('renderHtmlPreview preserves nested layout structure in the main preview', 
   assert.equal(html.indexOf('data-source="card"') < html.indexOf('data-source="card-title"'), true);
 });
 
+test('renderHtmlPreview does not paint plain group fills over descendant artwork', () => {
+  const html = renderHtmlPreview({
+    metadata: { page: { name: 'Plain Group Fill Preview' } },
+    assets: [{ id: 'asset-photo', path: 'assets/photo.png', type: 'image' }],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 240, height: 320 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'hero-wrapper',
+          sourceLayerIds: ['hero-wrapper'],
+          type: 'group',
+          name: 'Hero Wrapper',
+          geometry: { x: 0, y: 0, width: 240, height: 320 },
+          styles: { fills: ['#ffffff'] },
+          children: [
+            {
+              id: 'hero-photo',
+              sourceLayerIds: ['hero-photo'],
+              type: 'image',
+              name: 'Hero Photo',
+              geometry: { x: 0, y: 0, width: 240, height: 320 },
+              asset: { id: 'asset-photo', path: 'assets/photo.png' },
+              children: []
+            },
+            {
+              id: 'hero-title',
+              sourceLayerIds: ['hero-title'],
+              type: 'text',
+              name: 'Hero Title',
+              geometry: { x: 24, y: 220, width: 160, height: 40 },
+              styles: { fills: ['#ffffff'] },
+              text: { content: 'Welcome', fontSize: 24, lineHeight: 28 },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  });
+
+  assert.match(html, /data-source="hero-wrapper"/);
+  assert.doesNotMatch(html, /data-source="hero-wrapper"[^>]*background:#ffffff/);
+  assert.match(html, /data-source="hero-photo"[^>]*src="assets\/photo\.png"/);
+});
+
 test('renderHtmlPreview uses explicit Sketch stack layout hints for semantic flex children', () => {
   const spec = {
     metadata: { page: { name: 'Stack Preview' } },
@@ -189,6 +239,137 @@ test('renderHtmlPreview uses explicit Sketch stack layout hints for semantic fle
   assert.match(html, /data-source="toolbar"[^>]*display:flex;flex-direction:row;gap:12px;padding:8px 10px 8px 10px/);
   assert.match(html, /data-source="toolbar-icon"[^>]*position:relative;left:auto;top:auto;width:28px;height:28px;flex:0 0 auto/);
   assert.match(html, /data-source="toolbar-label"[^>]*position:relative;left:auto;top:auto;width:120px;height:24px;flex:0 0 auto/);
+});
+
+test('renderHtmlPreview centers geometry-inferred icon label columns on the cross axis', () => {
+  const spec = {
+    metadata: { page: { name: 'Icon Label Centering Preview' } },
+    assets: [{ id: 'asset-service-icon', path: 'assets/service-icon.png', type: 'image' }],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 160, height: 160 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'menu-item',
+          sourceLayerIds: ['menu-item'],
+          type: 'group',
+          name: 'Menu Item',
+          geometry: { x: 56, y: 40, width: 48, height: 64 },
+          children: [
+            {
+              id: 'menu-icon',
+              sourceLayerIds: ['menu-icon'],
+              type: 'group',
+              name: 'Icon',
+              geometry: { x: 60, y: 40, width: 40, height: 40 },
+              asset: { id: 'asset-service-icon', path: 'assets/service-icon.png', replacement: true },
+              children: []
+            },
+            {
+              id: 'menu-label',
+              sourceLayerIds: ['menu-label'],
+              type: 'text',
+              name: 'Label',
+              geometry: { x: 56, y: 88, width: 48, height: 16 },
+              styles: { fills: ['#667085'] },
+              text: { content: '待办事项', fontSize: 12, lineHeight: 16, textAlign: 'center' },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="menu-item"[^>]*data-layout-strategy="flex-column"[^>]*data-layout-source="geometry.vertical-stack"/);
+  assert.match(html, /data-source="menu-item"[^>]*display:flex;flex-direction:column;gap:8px/);
+  assert.match(html, /data-source="menu-item"[^>]*align-items:center/);
+  assert.match(html, /data-source="menu-icon"[^>]*position:relative;left:auto;top:auto;width:40px;height:40px;flex:0 0 auto/);
+});
+
+test('renderHtmlPreview collapses duplicate replacement icon siblings with identical geometry', () => {
+  const spec = {
+    metadata: { page: { name: 'Duplicate Icon Preview' } },
+    assets: [
+      { id: 'asset-bold-home', path: 'assets/bold-home.png', type: 'image' },
+      { id: 'asset-linear-home', path: 'assets/linear-home.png', type: 'image' }
+    ],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 120, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'tab-icon',
+          sourceLayerIds: ['tab-icon'],
+          type: 'group',
+          name: 'Tab Icon',
+          geometry: { x: 48, y: 48, width: 24, height: 24 },
+          children: [
+            {
+              id: 'bold-home',
+              sourceLayerIds: ['bold-home'],
+              type: 'group',
+              name: 'vuesax/bold/home-2',
+              geometry: { x: 48, y: 48, width: 24, height: 24 },
+              asset: { id: 'asset-bold-home', path: 'assets/bold-home.png', replacement: true },
+              children: []
+            },
+            {
+              id: 'linear-home',
+              sourceLayerIds: ['linear-home'],
+              type: 'group',
+              name: 'vuesax/linear/home-2',
+              geometry: { x: 48, y: 48, width: 24, height: 24 },
+              asset: { id: 'asset-linear-home', path: 'assets/linear-home.png', replacement: true },
+              children: []
+            }
+          ]
+        }
+      ]
+    }
+  };
+
+  const html = renderHtmlPreview(spec);
+
+  assert.equal((html.match(/class="pr-node pr-image pr-replacement"/g) ?? []).length, 1);
+  assert.doesNotMatch(html, /data-source="bold-home"/);
+  assert.match(html, /data-source="linear-home"/);
+});
+
+test('renderHtmlPreview vertically centers single-line text within taller text boxes', () => {
+  const html = renderHtmlPreview({
+    metadata: { page: { name: 'Text Center Preview' } },
+    assets: [],
+    layoutTree: {
+      id: 'root',
+      sourceLayerIds: ['root'],
+      type: 'frame',
+      geometry: { x: 0, y: 0, width: 240, height: 120 },
+      styles: { fills: ['#ffffff'] },
+      children: [
+        {
+          id: 'button-label',
+          sourceLayerIds: ['button-label'],
+          type: 'text',
+          name: 'Button Label',
+          geometry: { x: 24, y: 32, width: 192, height: 44 },
+          styles: { fills: ['#ffffff'] },
+          text: { content: '登录', fontSize: 16, lineHeight: 20, textAlign: 'center' },
+          children: []
+        }
+      ]
+    }
+  });
+
+  assert.match(html, /data-source="button-label"[^>]*display:flex;align-items:center;justify-content:center/);
 });
 
 test('renderHtmlPreview uses safe freeform horizontal geometry for semantic flex rows', () => {
@@ -721,6 +902,7 @@ test('writePreviewArtifacts writes a structured preview layout report', async ()
     confidence: 0.72,
     gap: 12,
     padding: { top: 4, right: 100, bottom: 4, left: 0 },
+    alignItems: 'center',
     childCount: 2
   });
 });
@@ -1217,6 +1399,19 @@ test('renderHtmlPreview renders Sketch linear gradient fills as backgrounds', as
 
   assert.match(html, /data-source="gradient-card"/);
   assert.match(html, /background:linear-gradient\(180deg,#2563eb 0%,#7e3aed 100%\)/);
+});
+
+test('renderHtmlPreview treats fillType color as color even when Sketch keeps stale gradient data', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-preview-stale-gradient-source-'));
+  const sketchPath = join(sketchDir, 'home.sketch');
+  await writeFile(sketchPath, sketchArchiveWithColorFillAndStaleGradient());
+
+  const spec = await exportPageSpec(sketchPath, { adapter: 'html' });
+  const html = renderHtmlPreview(spec);
+
+  assert.match(html, /data-source="color-fill-stale-gradient"/);
+  assert.match(html, /data-source="color-fill-stale-gradient"[^>]*background:#ffffff/);
+  assert.doesNotMatch(html, /data-source="color-fill-stale-gradient"[^>]*linear-gradient/);
 });
 
 test('renderHtmlPreview renders Sketch radial gradient fills as backgrounds', async () => {

@@ -443,6 +443,7 @@ function publicAsset(asset) {
     ...(asset.generated === true ? { generated: true } : {}),
     ...(asset.nativeExport === true ? { nativeExport: true } : {}),
     ...(asset.designExportProvider ? { designExportProvider: asset.designExportProvider } : {}),
+    ...(asset.rasterProvider ? { rasterProvider: asset.rasterProvider } : {}),
     ...(asset.displayScale ? { displayScale: asset.displayScale } : {}),
     ...(asset.intrinsicSize ? { intrinsicSize: asset.intrinsicSize } : {})
   };
@@ -708,6 +709,7 @@ async function generatedRasterAssetForLayer({
     hash,
     sourceLayerIds,
     generated: true,
+    rasterProvider: rasterProviderName(provider),
     bytes
   };
 }
@@ -877,6 +879,50 @@ function generatedRasterFallback(provider = {}) {
     reason: 'vector-raster-provider-generated-asset',
     generated: true
   };
+}
+
+function rasterFallbackProvider(asset = {}) {
+  return asset.generated === true && asset.nativeExport !== true && asset.rasterProvider
+    ? asset.rasterProvider
+    : null;
+}
+
+function rasterFallbackSampleLayerId(asset = {}) {
+  return asset.sourceLayerIds?.[0] ?? asset.id ?? null;
+}
+
+function vectorRasterFallbackDiagnostics(assets = []) {
+  const byProvider = new Map();
+  for (const asset of assets) {
+    const provider = rasterFallbackProvider(asset);
+    if (!provider) {
+      continue;
+    }
+    if (!byProvider.has(provider)) {
+      byProvider.set(provider, []);
+    }
+    byProvider.get(provider).push(asset);
+  }
+
+  return [...byProvider.entries()].map(([provider, providerAssets]) => {
+    const count = providerAssets.length;
+    return {
+      code: 'assetExport.vectorRasterFallbackUsed',
+      severity: 'warning',
+      message: `${count} ${count === 1 ? 'resource was' : 'resources were'} rasterized through ${provider} instead of native Sketch export.`,
+      provider,
+      count,
+      sampleLayerIds: providerAssets
+        .map(rasterFallbackSampleLayerId)
+        .filter(Boolean)
+        .slice(0, 5),
+      suggestion: 'Use designExportProvider=sketchtool or provide a native design export manifest when designer-authored PNG output is expected.'
+    };
+  });
+}
+
+function appendVectorRasterFallbackDiagnostics(diagnostics, assets) {
+  diagnostics.push(...vectorRasterFallbackDiagnostics(assets));
 }
 
 function markUnavailableRasterFallback(binding, reason, provider) {
@@ -1239,6 +1285,14 @@ async function applySemanticPatchBeforeResourceBinding(metadata, layoutTree, opt
   };
 }
 
+function productionFactFields(design, options) {
+  if (!design.sketchSource) return { diagnostics: [createProductionDiagnostic({ code:'production.fact.rawSourceUnavailable', severity:'block', owner:'importer', retryable:false, message:'Production Fact Ledger requires retained raw Sketch source.', sourceLayerIds:[], evidenceRefs:[], remediation:{ action:'use-supported-sketch-version', requiredInputs:['bounded Sketch archive'] } })] };
+  const artboardIds = options.artboardIds ?? (options.artboardId ? [options.artboardId] : [design.page?.artboardId].filter(Boolean));
+  const factLedger = buildSketchFactLedger({ design, evidenceValidation:options.nativeEvidenceValidation ?? null, selection:{ artboardIds } });
+  const validation = validateSketchFactLedger(factLedger,{ design });
+  return { factLedger, capabilities:capabilitiesFromFactLedger(factLedger,{ adapter:options.adapter, profile:options.profile }), unsupportedSketchFacts:factLedger.facts.filter((fact)=>fact.status==='unsupported').map((fact)=>({ sourceLayerIds:[...fact.sourceLayerIds], sourceKind:fact.sourceKind, category:fact.category, reason:`Unsupported ledger fact ${fact.id}.`, productionImpact:fact.productionImpact, evidenceRefs:[...fact.evidenceRefs] })), diagnostics:[...(design.compatibility?.diagnostics ?? []),...validation.diagnostics] };
+}
+
 export async function exportPageSpec(filePath, options = {}) {
   // v1 EN: Page Spec is the stable factual contract consumed by previews, MCP tools, and generators.
   // v1 中文：Page Spec 是预览、MCP 工具和代码生成器共同消费的稳定事实协议。
@@ -1276,9 +1330,10 @@ export async function exportPageSpec(filePath, options = {}) {
     maxVectorRasterDimension: options.maxVectorRasterDimension,
     maxDesignExportDimension: options.maxDesignExportDimension
   });
+  appendVectorRasterFallbackDiagnostics(diagnostics, design.assets);
   await writeAssetFiles(design.assets, options.assetOutDir);
 
-  return {
+  const pageSpec = {
     schemaVersion: '1.0.0',
     metadata,
     capabilities: buildCapabilities(options),
@@ -1290,8 +1345,14 @@ export async function exportPageSpec(filePath, options = {}) {
     assets: design.assets.map(publicAsset),
     resourceBindings,
     ...(semanticResult.semanticTagging ? { semanticTagging: semanticResult.semanticTagging } : {}),
+    ...(design.unsupportedSketchFacts?.length > 0
+      ? { unsupportedSketchFacts: design.unsupportedSketchFacts.map((fact) => ({ ...fact })) }
+      : {}),
     diagnostics
   };
+  if (!options.production) return pageSpec;
+  const facts = productionFactFields(design, options);
+  return { ...pageSpec, ...(facts.factLedger ? { factLedger:facts.factLedger, unsupportedSketchFacts:facts.unsupportedSketchFacts, capabilities:facts.capabilities } : {}), diagnostics:[...pageSpec.diagnostics,...facts.diagnostics] };
 }
 
 function selectionValue(value) {
@@ -1414,3 +1475,6 @@ export async function exportPageSpecBatch(filePath, options = {}) {
     items
   };
 }
+export { createNativeEvidenceProvider } from '../production/evidence/provider.js';
+import { buildSketchFactLedger, capabilitiesFromFactLedger, validateSketchFactLedger } from '../production/facts/ledger.js';
+import { createProductionDiagnostic } from '../production/diagnostics.js';

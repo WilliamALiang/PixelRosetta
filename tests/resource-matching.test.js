@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { matchResourceCandidates } from '../src/importers/resource-matching.js';
 
-test('matchResourceCandidates uses deterministic linear matching by default', () => {
+test('matchResourceCandidates uses deterministic linear matching by default for close-size resources', () => {
   const pageNodes = [
     { sourceId: 'page-logo', name: 'LOGO', geometry: { x: 159, y: 118, width: 57, height: 62 } }
   ];
@@ -13,7 +13,7 @@ test('matchResourceCandidates uses deterministic linear matching by default', ()
       resourceArtboardId: 'cut-board',
       name: 'LOGO',
       normalizedName: 'logo',
-      geometry: { x: 27, y: 382, width: 85, height: 85 },
+      geometry: { x: 27, y: 382, width: 57, height: 62 },
       asset: { id: 'asset-logo', type: 'image', path: 'assets/logo.png' }
     }
   ];
@@ -24,6 +24,21 @@ test('matchResourceCandidates uses deterministic linear matching by default', ()
   assert.equal(matches[0].resourceLayerId, 'resource-logo');
   assert.equal(matches[0].provider, 'linear');
   assert.equal(matches[0].decision, 'use-asset');
+});
+
+test('matchResourceCandidates does not bind same-name bitmap assets when size and aspect ratio diverge', () => {
+  const matches = matchResourceCandidates([
+    { sourceId: 'page-logo', name: 'LOGO', geometry: { x: 159, y: 118, width: 57, height: 62 } }
+  ], [{
+    resourceLayerId: 'resource-logo',
+    resourceArtboardId: 'cut-board',
+    name: 'LOGO',
+    normalizedName: 'logo',
+    geometry: { x: 27, y: 382, width: 85, height: 85 },
+    asset: { id: 'asset-logo', type: 'image', path: 'assets/logo.png' }
+  }]);
+
+  assert.deepEqual(matches, []);
 });
 
 test('matchResourceCandidates reports unavailable vector-only resources', () => {

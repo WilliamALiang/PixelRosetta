@@ -162,6 +162,38 @@ function centerOf(node, axis) {
   return axis === 'x' ? box.x + box.width / 2 : box.y + box.height / 2;
 }
 
+function spread(values = []) {
+  if (values.length === 0) {
+    return 0;
+  }
+  return Math.max(...values) - Math.min(...values);
+}
+
+function crossAxisAlignment(children = [], direction) {
+  if (children.length < 2) {
+    return undefined;
+  }
+  const axis = direction === 'column' ? 'x' : 'y';
+  const dimension = axis === 'x' ? 'width' : 'height';
+  const boxes = children.map(bounds);
+  const dimensions = boxes.map((box) => box[dimension]).filter((value) => value > 0);
+  const tolerance = Math.max(1, averageGap(dimensions) * 0.1);
+  const starts = boxes.map((box) => axis === 'x' ? box.x : box.y);
+  const ends = boxes.map((box) => axis === 'x' ? box.x + box.width : box.y + box.height);
+  const centers = children.map((child) => centerOf(child, axis));
+
+  if (spread(centers) <= tolerance) {
+    return 'center';
+  }
+  if (spread(starts) <= tolerance) {
+    return 'start';
+  }
+  if (spread(ends) <= tolerance) {
+    return 'end';
+  }
+  return undefined;
+}
+
 function verticalStackGap(children = []) {
   if (children.length < 2) {
     return null;
@@ -342,6 +374,7 @@ function stackHintResult(node, children) {
     confidence: 0.92,
     gap: asNumber(autoLayout.spacing),
     padding: autoLayout.padding ?? { top: 0, right: 0, bottom: 0, left: 0 },
+    alignItems: autoLayout.alignment,
     reasons: [`layoutHints.autoLayout.stack.${axis}`],
     diagnostics: [],
     children
@@ -418,6 +451,7 @@ function geometryResult(node, sourceChildren, childResults) {
       confidence: 0.74,
       gap,
       padding,
+      alignItems: crossAxisAlignment(layoutChildren, 'column'),
       reasons: [...backgroundReasons, 'geometry.vertical-stack'],
       diagnostics: [],
       ...backgroundMetadata,
@@ -431,6 +465,7 @@ function geometryResult(node, sourceChildren, childResults) {
       confidence: 0.72,
       gap: horizontalGap,
       padding,
+      alignItems: crossAxisAlignment(layoutChildren, 'row'),
       reasons: [...backgroundReasons, 'geometry.horizontal-stack'],
       diagnostics: [],
       ...backgroundMetadata,

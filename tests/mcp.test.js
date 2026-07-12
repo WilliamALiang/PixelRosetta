@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-import { callPixelRosettaTool, pixelRosettaTools } from '../src/mcp/tools.js';
+import { callPixelRosettaTool, isUiLibraryDependency, pixelRosettaTools, validateDeliverySource } from '../src/mcp/tools.js';
+import { integrateDeliveryPages } from '../src/codegen/delivery-manifest.js';
 import { scanVueProject } from '../src/codegen/binding/project-scan.js';
 import { signatureForSemanticNode } from '../src/codegen/integration/component-map.js';
 import { writeFakeSketchtool } from './helpers/fake-sketchtool.js';
@@ -17,6 +18,7 @@ import {
   minimalSketchArchive,
   sketchArchiveWithBitmap,
   sketchArchiveWithLargeCompositeVectorResource,
+  sketchArchiveWithFivePageArtboards,
   sketchArchiveWithSliceSheetFirst
 } from './helpers/sketch-archive.js';
 
@@ -53,7 +55,12 @@ test('exports the v1 MCP tool definitions', () => {
       'create_semantic_tagging_request',
       'validate_semantic_tagging_patch',
       'apply_semantic_tagging_patch',
-      'validate_page_spec'
+      'validate_page_spec',
+      'inspect_production_readiness',
+      'deliver_ui_package',
+      'resume_delivery_job',
+      'create_native_evidence_pack',
+      'validate_native_evidence_pack'
     ]
   );
 
@@ -61,6 +68,50 @@ test('exports the v1 MCP tool definitions', () => {
     assert.equal(tool.inputSchema.type, 'object');
     assert.ok(tool.description.length > 20);
   }
+});
+
+test('production MCP tools expose closed schemas and blocked structured content', async () => {
+  for (const name of ['inspect_production_readiness', 'deliver_ui_package']) {
+    const tool = pixelRosettaTools.find((candidate) => candidate.name === name); assert.ok(tool);
+    assert.deepEqual(tool.inputSchema.required, ['schemaVersion', 'designFile', 'selection', 'nativeEvidence', 'target', 'fontSources', 'outDir']);
+    assert.equal(tool.inputSchema.additionalProperties, false);
+  }
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-production-'));
+  const result = await callPixelRosettaTool('inspect_production_readiness', { schemaVersion: 'pixelrosetta.production-request.v1', designFile: fixturePath.pathname, selection: { artboardIds: ['artboard-home'] }, nativeEvidence: { mode: 'auto', packPath: null }, target: { framework: 'vue', language: 'typescript', outputKind: 'ui-package' }, fontSources: [], policyFile: null, outDir: join(root, 'ui-delivery') });
+  assert.equal(result.structuredContent.status, 'blocked'); assert.equal('certificates' in result.structuredContent, false);
+  const resume = pixelRosettaTools.find(({ name }) => name === 'resume_delivery_job'); assert.deepEqual(resume.inputSchema.required, ['jobFile']);
+});
+
+test('production MCP forwards transport cancellation outside JSON input', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-cancel-')); const controller = new AbortController(); controller.abort();
+  const request = { schemaVersion: 'pixelrosetta.production-request.v1', designFile: fixturePath.pathname, selection: { artboardIds: ['artboard-home'] }, nativeEvidence: { mode: 'auto', packPath: null }, target: { framework: 'vue', language: 'typescript', outputKind: 'ui-package' }, fontSources: [], policyFile: null, outDir: join(root, 'ui-delivery') };
+  const result = await callPixelRosettaTool('inspect_production_readiness', request, { signal: controller.signal });
+  assert.equal(result.structuredContent.code, 'production.job.cancelled');
+  assert.equal(pixelRosettaTools.find(({ name }) => name === 'inspect_production_readiness').inputSchema.properties.signal, undefined);
+});
+
+test('native evidence MCP tools expose closed override-free schemas and cancellation', async () => {
+  const create = pixelRosettaTools.find(({ name }) => name === 'create_native_evidence_pack');
+  const validate = pixelRosettaTools.find(({ name }) => name === 'validate_native_evidence_pack');
+  assert.deepEqual(create.inputSchema.required, ['designFile', 'artboardIds', 'outDir']);
+  assert.deepEqual(validate.inputSchema.required, ['designFile', 'packDir']);
+  assert.equal(create.inputSchema.additionalProperties, false);
+  assert.equal(create.inputSchema.properties.producer, undefined);
+  assert.equal(create.inputSchema.properties.sketchtoolPath, undefined);
+  const controller = new AbortController(); controller.abort();
+  await assert.rejects(() => callPixelRosettaTool('create_native_evidence_pack', { designFile: '/unused.sketch', artboardIds: ['a'], outDir: '/unused-pack' }, { signal: controller.signal }), (error) => error.code === 'production.job.cancelled');
+});
+
+test('delivery validation distinguishes UI libraries and rejects malformed Vue sources', () => {
+  assert.equal(isUiLibraryDependency('ant-design-vue', ['ant-design-vue']), true);
+  assert.equal(isUiLibraryDependency('dayjs', ['ant-design-vue']), false);
+  assert.deepEqual(validateDeliverySource('<script setup></script>', '/tmp/Broken.vue'), [{
+    code: 'vue_template_missing', path: '/tmp/Broken.vue'
+  }]);
+  assert.deepEqual(validateDeliverySource('<template><main /></template>', '/tmp/Good.vue'), []);
+  assert.ok(validateDeliverySource('<template><main></template>', '/tmp/Malformed.vue').some((error) => (
+    error.code === 'vue_template_malformed'
+  )));
 });
 
 test('generate_ui_code and convert_design_to_code expose optional projectRoot schema field', () => {
@@ -73,6 +124,42 @@ test('generate_ui_code and convert_design_to_code expose optional projectRoot sc
     assert.equal(tool.inputSchema.properties.semanticPatch.type, 'object');
     assert.match(tool.inputSchema.properties.semanticPatch.description, /semantic tag patch/i);
     assert.equal(tool.inputSchema.properties.semanticPatchFile.type, 'string');
+  }
+  const generateTool = pixelRosettaTools.find((candidate) => candidate.name === 'generate_ui_code');
+  assert.equal(generateTool.inputSchema.properties.targetModule.type, 'string');
+  assert.equal(generateTool.inputSchema.properties.allowedUiLibraries.type, 'array');
+  assert.equal(generateTool.inputSchema.properties.forbiddenDependencies.type, 'array');
+  assert.equal(generateTool.inputSchema.properties.integrate.type, 'boolean');
+});
+
+test('semantic tagging tools direct transient artifacts away from plugin and design source directories', () => {
+  for (const toolName of [
+    'create_design_semantic_tagging_request',
+    'create_semantic_tagging_request',
+    'validate_semantic_tagging_patch',
+    'apply_semantic_tagging_patch'
+  ]) {
+    const tool = pixelRosettaTools.find((candidate) => candidate.name === toolName);
+    assert.ok(tool);
+    const description = tool.inputSchema.properties.outDir.description;
+    assert.match(description, /agent workspace/i);
+    assert.match(description, /temporary directory/i);
+    assert.match(description, /must not/i);
+    assert.match(description, /plugin|design source/i);
+  }
+});
+
+test('all artifact-producing tools keep outputs in the agent workspace, temp, or an explicit delivery directory', () => {
+  const toolsWithOutDir = pixelRosettaTools.filter((tool) => tool.inputSchema.properties.outDir);
+  assert.ok(toolsWithOutDir.length > 10);
+
+  for (const tool of toolsWithOutDir) {
+    const description = tool.inputSchema.properties.outDir.description;
+    assert.match(description, /agent workspace/i, tool.name);
+    assert.match(description, /temporary directory/i, tool.name);
+    assert.match(description, /explicit.*delivery directory/i, tool.name);
+    assert.match(description, /must not/i, tool.name);
+    assert.match(description, /plugin source directory|design source directory/i, tool.name);
   }
 });
 
@@ -905,6 +992,156 @@ test('generate_ui_code MCP tool supports Vue target', async () => {
 
   assert.equal(result.structuredContent.target, 'vue');
   assert.ok(result.structuredContent.files.some((file) => file.path.endsWith('App.vue')));
+});
+
+test('generate_ui_code emits one Vue package per page artboard in batch mode', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-codegen-batch-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithFivePageArtboards());
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-codegen-batch-'));
+
+  const result = await callPixelRosettaTool('generate_ui_code', {
+    designFile: sketchPath,
+    target: 'vue',
+    vueProfile: 'component',
+    artboardSelection: 'all-pages',
+    pageMode: 'one-file-per-artboard',
+    outDir
+  });
+
+  assert.equal(result.structuredContent.pageCount, 5);
+  assert.equal(result.structuredContent.deliveryStatus, 'generated');
+  assert.deepEqual(
+    result.structuredContent.items.map((item) => item.artboardName),
+    ['Launch', 'Login', 'Home', 'Profile', 'AllPages']
+  );
+  for (const item of result.structuredContent.items) {
+    assert.ok(item.files.some((file) => file.path.endsWith('App.vue')));
+  }
+  const manifest = JSON.parse(await readFile(result.structuredContent.deliveryManifestPath, 'utf8'));
+  assert.equal(manifest.schemaVersion, 'pixelrosetta.delivery.v1');
+  assert.equal(manifest.pages.length, 5);
+});
+
+test('batch delivery fails validation when generated source uses a forbidden dependency', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-codegen-policy-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-codegen-policy-'));
+
+  const result = await callPixelRosettaTool('generate_ui_code', {
+    designFile: sketchPath,
+    target: 'vue',
+    vueProfile: 'component',
+    artboardSelection: 'all-pages',
+    pageMode: 'one-file-per-artboard',
+    componentBindingConfig: {
+      componentLibraries: [{ id: 'ant-design-vue', priority: 100 }],
+      threshold: 0.5
+    },
+    semanticPatch: {
+      schemaVersion: 'pixelrosetta.semantic-tagging.v1',
+      tags: [{
+        candidateId: 'tag-candidate-layout-home-title',
+        role: 'button',
+        confidence: 0.99,
+        outputPreference: 'component',
+        evidence: ['forbidden dependency policy fixture']
+      }]
+    },
+    allowedUiLibraries: ['ultron-ui'],
+    forbiddenDependencies: ['ant-design-vue'],
+    outDir
+  });
+
+  assert.equal(result.structuredContent.deliveryStatus, 'failed');
+  assert.ok(result.structuredContent.validation.errors.some((error) => (
+    error.code === 'forbidden_dependency' && error.dependency === 'ant-design-vue'
+  )));
+  assert.ok(result.structuredContent.validation.errors.some((error) => (
+    error.code === 'ui_library_not_allowed' && error.dependency === 'ant-design-vue'
+  )));
+  const manifest = JSON.parse(await readFile(result.structuredContent.deliveryManifestPath, 'utf8'));
+  assert.equal(manifest.deliveryStatus, 'failed');
+});
+
+test('batch delivery integrates pages only inside the requested target module', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-integrate-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-integrate-project-'));
+  const outDir = join(projectRoot, '.pixelrosetta-output');
+
+  const result = await callPixelRosettaTool('generate_ui_code', {
+    designFile: sketchPath,
+    target: 'vue',
+    vueProfile: 'component',
+    artboardSelection: 'all-pages',
+    pageMode: 'one-file-per-artboard',
+    projectRoot,
+    targetModule: 'modules/companyApp',
+    integrate: true,
+    outDir
+  });
+
+  assert.equal(result.structuredContent.deliveryStatus, 'integrated');
+  assert.equal(result.structuredContent.manifest.pages.length, 2);
+  for (const page of result.structuredContent.manifest.pages) {
+    assert.match(page.targetPath, /modules\/companyApp\/views\/.*\.vue$/);
+    assert.equal((await readFile(page.targetPath, 'utf8')).includes('<template>'), true);
+  }
+  const routeManifest = JSON.parse(await readFile(join(projectRoot, 'modules/companyApp/pixelrosetta.routes.json'), 'utf8'));
+  assert.equal(routeManifest.routes.length, 2);
+  const routeModule = await readFile(join(projectRoot, 'modules/companyApp/routes/pixelrosetta.generated.ts'), 'utf8');
+  assert.match(routeModule, /export const pixelRosettaRoutes/);
+  assert.match(routeModule, /import\("\.\.\/views\//);
+
+  const rejected = await callPixelRosettaTool('generate_ui_code', {
+    designFile: sketchPath,
+    target: 'vue',
+    vueProfile: 'component',
+    artboardSelection: 'all-pages',
+    pageMode: 'one-file-per-artboard',
+    projectRoot,
+    targetModule: '../demo',
+    integrate: true,
+    outDir: join(projectRoot, '.pixelrosetta-rejected')
+  });
+  assert.equal(rejected.structuredContent.deliveryStatus, 'failed');
+  assert.ok(rejected.structuredContent.validation.errors.some((error) => error.code === 'invalid_target_module'));
+});
+
+test('delivery integration rejects symlink targets and rolls back partial commits', async () => {
+  const projectRoot = await mkdtemp(join(tmpdir(), 'pixelrosetta-delivery-safe-project-'));
+  const external = await mkdtemp(join(tmpdir(), 'pixelrosetta-delivery-external-'));
+  await mkdir(join(projectRoot, 'modules'), { recursive: true });
+  await symlink(external, join(projectRoot, 'modules/linked'));
+  const sourceDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-delivery-sources-'));
+  const firstSource = join(sourceDir, 'First.vue');
+  const secondSource = join(sourceDir, 'Second.vue');
+  await writeFile(firstSource, '<template>first</template>');
+  await writeFile(secondSource, '<template>second</template>');
+  await assert.rejects(() => integrateDeliveryPages({
+    projectRoot,
+    targetModule: 'modules/linked',
+    pages: [{ sourcePath: firstSource, targetPath: join(projectRoot, 'modules/linked/views/First.vue') }],
+    routes: [],
+    assets: []
+  }), /symbolic link/i);
+
+  const targetViews = join(projectRoot, 'modules/companyApp/views');
+  await mkdir(join(targetViews, 'Second.vue'), { recursive: true });
+  await assert.rejects(() => integrateDeliveryPages({
+    projectRoot,
+    targetModule: 'modules/companyApp',
+    pages: [
+      { sourcePath: firstSource, targetPath: join(targetViews, 'First.vue') },
+      { sourcePath: secondSource, targetPath: join(targetViews, 'Second.vue') }
+    ],
+    routes: [],
+    assets: []
+  }));
+  await assert.rejects(() => readFile(join(targetViews, 'First.vue'), 'utf8'));
 });
 
 test('generate_ui_code MCP tool passes projectRoot to Vue generation', async () => {

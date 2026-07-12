@@ -1,0 +1,4493 @@
+{
+  "schemaVersion": "1.0.0",
+  "metadata": {
+    "source": {
+      "file": "/Users/xuyuanliang/Public/web/xm/product/new-ai-xm/cop-kimicc/plugins-me/PixelRosetta/docs/公司app.sketch",
+      "digest": null,
+      "importer": {
+        "name": "sketch",
+        "version": "1.0.0"
+      }
+    },
+    "page": {
+      "id": "A27018F5-761A-4F10-9FD2-9C7210BCEE4E",
+      "name": "页面 1",
+      "artboardId": "94740998-2B5E-465E-9578-5F947B00FBC5",
+      "artboardName": "登录2备份",
+      "artboardRole": "page"
+    },
+    "resources": {
+      "artboards": [
+        {
+          "id": "E7036251-DF60-4ACA-8773-8FC8514B6A01",
+          "name": "切图",
+          "role": "resource",
+          "x": -403,
+          "y": -690,
+          "width": 790,
+          "height": 3147,
+          "association": "same-page-auto"
+        }
+      ]
+    },
+    "canvas": {
+      "width": 375,
+      "height": 812
+    },
+    "coordinateSystem": {
+      "origin": "top-left",
+      "units": "px"
+    },
+    "exportedAt": "1970-01-01T00:00:00.000Z"
+  },
+  "capabilities": {
+    "rawGeometryComplete": true,
+    "textStylesComplete": true,
+    "assetsExported": true,
+    "componentMappingRun": true,
+    "adapter": "html",
+    "profile": "default"
+  },
+  "tokens": {
+    "colors": [
+      {
+        "id": "color-ffffff",
+        "value": "#ffffff",
+        "sourceLayerIds": [
+          "B333CCCF-B117-488C-B0AA-467C1CDCB759"
+        ]
+      },
+      {
+        "id": "color-d8d8d8",
+        "value": "#d8d8d8",
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8"
+        ]
+      },
+      {
+        "id": "color-000000",
+        "value": "#000000",
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5"
+        ]
+      },
+      {
+        "id": "color-1d2129",
+        "value": "#1d2129",
+        "sourceLayerIds": [
+          "BF54A062-DA8D-4643-A423-BC4F228283A7"
+        ]
+      },
+      {
+        "id": "color-afb9c5",
+        "value": "#afb9c5",
+        "sourceLayerIds": [
+          "3CEB63E0-2817-4F4B-B282-D7C079397BF4"
+        ]
+      }
+    ],
+    "typography": [
+      {
+        "id": "typography-pingfanghk-15-600-15",
+        "fontFamily": "PingFangHK",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "lineHeight": 15,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5"
+        ]
+      },
+      {
+        "id": "typography-pingfangsc-24-600-24",
+        "fontFamily": "PingFangSC",
+        "fontSize": 24,
+        "fontWeight": 600,
+        "lineHeight": 24,
+        "sourceLayerIds": [
+          "BF54A062-DA8D-4643-A423-BC4F228283A7"
+        ]
+      },
+      {
+        "id": "typography-din-18-700-18",
+        "fontFamily": "DIN",
+        "fontSize": 18,
+        "fontWeight": 700,
+        "lineHeight": 18,
+        "sourceLayerIds": [
+          "D9B13B91-B8C1-4D52-8795-BABF8963EB7D"
+        ]
+      },
+      {
+        "id": "typography-pingfangsc-12-400-12",
+        "fontFamily": "PingFangSC",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "lineHeight": 12,
+        "sourceLayerIds": [
+          "3CEB63E0-2817-4F4B-B282-D7C079397BF4",
+          "5E817D1A-663D-47C8-B988-4ED2EC2472D1",
+          "FF879478-F4C0-4134-8297-6860AC86F5A6",
+          "42E10EF4-A562-4B9A-AF9C-18A77529DE5C"
+        ]
+      },
+      {
+        "id": "typography-pingfangsc-16-600-16",
+        "fontFamily": "PingFangSC",
+        "fontSize": 16,
+        "fontWeight": 600,
+        "lineHeight": 16,
+        "sourceLayerIds": [
+          "8BA7BB45-C37B-4FE4-922C-4740493526E5"
+        ]
+      }
+    ],
+    "spacing": [
+      {
+        "id": "spacing-43",
+        "value": 43,
+        "sourceLayerIds": [
+          "CDE8756B-DC59-4133-8457-613DB6DFAFEE",
+          "07D2A238-4611-4E30-B100-FE57A158C6FE"
+        ]
+      },
+      {
+        "id": "spacing-40",
+        "value": 40,
+        "sourceLayerIds": [
+          "07D2A238-4611-4E30-B100-FE57A158C6FE",
+          "596CF9DB-9347-4A77-B2FB-1E4CF4A3C72F",
+          "9D53DAC1-75DD-4609-813C-95A1FA41FD38"
+        ]
+      },
+      {
+        "id": "spacing-25",
+        "value": 25,
+        "sourceLayerIds": [
+          "9D53DAC1-75DD-4609-813C-95A1FA41FD38",
+          "962E10C5-E05F-4C00-92D3-B48A0A1364F7"
+        ]
+      },
+      {
+        "id": "spacing-42",
+        "value": 42,
+        "sourceLayerIds": [
+          "962E10C5-E05F-4C00-92D3-B48A0A1364F7",
+          "C9BA9457-8C3B-4009-822B-95863A442E45"
+        ]
+      },
+      {
+        "id": "spacing-20",
+        "value": 20,
+        "sourceLayerIds": [
+          "C9BA9457-8C3B-4009-822B-95863A442E45",
+          "5E817D1A-663D-47C8-B988-4ED2EC2472D1"
+        ]
+      },
+      {
+        "id": "spacing-109",
+        "value": 109,
+        "sourceLayerIds": [
+          "FF879478-F4C0-4134-8297-6860AC86F5A6",
+          "42E10EF4-A562-4B9A-AF9C-18A77529DE5C"
+        ]
+      },
+      {
+        "id": "spacing-734",
+        "value": 734,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7",
+          "E36A97A3-351A-4FE6-BF2F-00346010B6DE"
+        ]
+      },
+      {
+        "id": "spacing-17",
+        "value": 17,
+        "sourceLayerIds": [
+          "D9B13B91-B8C1-4D52-8795-BABF8963EB7D",
+          "A519985E-B286-4112-822F-9A3B6D779830"
+        ]
+      },
+      {
+        "id": "spacing-24",
+        "value": 24,
+        "sourceLayerIds": [
+          "E2604B49-54EB-43CB-BF83-1589C542E687",
+          "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+        ]
+      }
+    ],
+    "radii": [
+      {
+        "id": "radius-0",
+        "value": 0,
+        "sourceLayerIds": [
+          "2D378CAD-569C-4D85-97EB-B9DFA60FB55F",
+          "B333CCCF-B117-488C-B0AA-467C1CDCB759",
+          "535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1",
+          "ECC88EC3-B19C-4E11-830F-113250F49258",
+          "D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8",
+          "D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6",
+          "997DCDDE-8F02-4C9A-948C-67261FD9FFDB",
+          "B571B3FF-57C3-4C32-A312-223E3C4EFDB6",
+          "CDE8756B-DC59-4133-8457-613DB6DFAFEE",
+          "6284B8C3-A778-44AE-B163-3206C4BE885E",
+          "50FC7928-2688-4A9E-84CD-61C79E02509F",
+          "9A7151FF-10AF-4829-BB4A-7F7E1D69F189",
+          "6A1CD296-D38D-421C-AFC5-16DBB14CCEE6",
+          "80C75C42-9947-45D8-B3EC-E991949182D4"
+        ]
+      },
+      {
+        "id": "radius-3",
+        "value": 3,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741",
+          "D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9"
+        ]
+      },
+      {
+        "id": "radius-1_5",
+        "value": 1.5,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:7138BC78-407F-4FC1-87DE-D730ACBF2308"
+        ]
+      },
+      {
+        "id": "radius-1",
+        "value": 1,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:2525BD0C-1F4E-489B-AE7A-F9D0DBC16BC7",
+          "D1129C05-7285-4492-AB89-C5828E9521E7:65A43957-D2C1-4CB4-A2A2-472F919E9F77",
+          "D1129C05-7285-4492-AB89-C5828E9521E7:F424179E-2F43-45D4-844E-8BEFDC8C56EF",
+          "D1129C05-7285-4492-AB89-C5828E9521E7:DBE28AC6-0E9C-478A-B92D-BAAA65388074",
+          "D1129C05-7285-4492-AB89-C5828E9521E7:A0EED9DC-B183-4716-883F-D33DC311B081"
+        ]
+      },
+      {
+        "id": "radius-22",
+        "value": 22,
+        "sourceLayerIds": [
+          "C9BA9457-8C3B-4009-822B-95863A442E45",
+          "76AEEA7D-8949-4063-948C-C33EEB633145"
+        ]
+      }
+    ],
+    "shadows": [
+      {
+        "id": "shadow-0-6-20-0-7aaaff50",
+        "x": 0,
+        "y": 6,
+        "blur": 20,
+        "spread": 0,
+        "color": "#7aaaff50",
+        "sourceLayerIds": [
+          "50FC7928-2688-4A9E-84CD-61C79E02509F"
+        ]
+      }
+    ],
+    "borders": [
+      {
+        "id": "border-1-000000",
+        "width": 1,
+        "color": "#000000",
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9"
+        ]
+      },
+      {
+        "id": "border-1-2071ff",
+        "width": 1,
+        "color": "#2071ff",
+        "sourceLayerIds": [
+          "A519985E-B286-4112-822F-9A3B6D779830"
+        ]
+      },
+      {
+        "id": "border-1_5-979797",
+        "width": 1.5,
+        "color": "#979797",
+        "sourceLayerIds": [
+          "AB9BD5A3-681B-467D-BCF6-8F91B4AC8DE7",
+          "431C7CF6-8A5B-4052-BC5A-805E303EA46A"
+        ]
+      },
+      {
+        "id": "border-1-e5e6eb",
+        "width": 1,
+        "color": "#e5e6eb",
+        "sourceLayerIds": [
+          "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+        ]
+      },
+      {
+        "id": "border-1_5-333333",
+        "width": 1.5,
+        "color": "#333333",
+        "sourceLayerIds": [
+          "35E668DE-2608-4ACD-B879-DDA273C292A6",
+          "CAEF6C19-039C-4D4C-B1C6-342873143F38",
+          "53131052-6339-4BFC-B2B9-01C9014ED462",
+          "12747C30-1CEC-4A78-863D-ED4F44261FF2",
+          "494E6821-0D5D-4E4D-8746-0DE9940EB95A"
+        ]
+      },
+      {
+        "id": "border-1-ffffff",
+        "width": 1,
+        "color": "#ffffff",
+        "sourceLayerIds": [
+          "0781F984-D505-4456-8F85-A66CD0705D23",
+          "C6F431F4-B244-4851-A252-B7610704407C"
+        ]
+      }
+    ],
+    "opacity": [
+      {
+        "id": "opacity-0_362469627743676",
+        "value": 0.362469627743676,
+        "sourceLayerIds": [
+          "ECC88EC3-B19C-4E11-830F-113250F49258"
+        ]
+      },
+      {
+        "id": "opacity-0_396967569986979",
+        "value": 0.396967569986979,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9"
+        ]
+      },
+      {
+        "id": "opacity-0_4",
+        "value": 0.4,
+        "sourceLayerIds": [
+          "D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6"
+        ]
+      },
+      {
+        "id": "opacity-0_553724016462054",
+        "value": 0.553724016462054,
+        "sourceLayerIds": [
+          "A519985E-B286-4112-822F-9A3B6D779830"
+        ]
+      },
+      {
+        "id": "opacity-0_497750418526786",
+        "value": 0.497750418526786,
+        "sourceLayerIds": [
+          "0781F984-D505-4456-8F85-A66CD0705D23",
+          "C6F431F4-B244-4851-A252-B7610704407C"
+        ]
+      },
+      {
+        "id": "opacity-0_524405343191964",
+        "value": 0.524405343191964,
+        "sourceLayerIds": [
+          "6A1CD296-D38D-421C-AFC5-16DBB14CCEE6"
+        ]
+      },
+      {
+        "id": "opacity-0_30322265625",
+        "value": 0.30322265625,
+        "sourceLayerIds": [
+          "C53F66D8-8E6A-48F1-89C3-70115BF1BCD0"
+        ]
+      }
+    ]
+  },
+  "layoutTree": {
+    "id": "layout-94740998-2B5E-465E-9578-5F947B00FBC5",
+    "sourceLayerIds": [
+      "94740998-2B5E-465E-9578-5F947B00FBC5"
+    ],
+    "type": "frame",
+    "name": "登录2备份",
+    "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 375,
+      "height": 812
+    },
+    "zIndex": 0,
+    "sketchClass": "artboard",
+    "visible": true,
+    "opacity": 1,
+    "rotation": 0,
+    "mask": false,
+    "styles": {},
+    "layoutHints": {
+      "constraints": {
+        "raw": 63,
+        "fixed": {
+          "left": true,
+          "width": true,
+          "right": true,
+          "top": true,
+          "height": true,
+          "bottom": true
+        }
+      },
+      "layoutMode": "freeform"
+    },
+    "children": [
+      {
+        "id": "layout-2D378CAD-569C-4D85-97EB-B9DFA60FB55F",
+        "sourceLayerIds": [
+          "2D378CAD-569C-4D85-97EB-B9DFA60FB55F"
+        ],
+        "type": "group",
+        "name": "编组 9",
+        "geometry": {
+          "x": 0,
+          "y": 0,
+          "width": 375,
+          "height": 812
+        },
+        "zIndex": 0,
+        "sketchClass": "group",
+        "visible": true,
+        "opacity": 1,
+        "rotation": 0,
+        "mask": false,
+        "styles": {
+          "radius": 0
+        },
+        "layoutHints": {
+          "constraints": {
+            "raw": 63,
+            "fixed": {
+              "left": true,
+              "width": true,
+              "right": true,
+              "top": true,
+              "height": true,
+              "bottom": true
+            }
+          },
+          "layoutMode": "freeform"
+        },
+        "children": [
+          {
+            "id": "layout-B333CCCF-B117-488C-B0AA-467C1CDCB759",
+            "sourceLayerIds": [
+              "B333CCCF-B117-488C-B0AA-467C1CDCB759"
+            ],
+            "type": "shape",
+            "name": "蒙版",
+            "geometry": {
+              "x": 0,
+              "y": 0,
+              "width": 375,
+              "height": 812
+            },
+            "zIndex": 0,
+            "sketchClass": "rectangle",
+            "visible": true,
+            "opacity": 1,
+            "rotation": 0,
+            "mask": true,
+            "styles": {
+              "fills": [
+                "#ffffff"
+              ],
+              "radius": 0
+            },
+            "shape": "rounded-rect",
+            "layoutHints": {
+              "constraints": {
+                "raw": 63,
+                "fixed": {
+                  "left": true,
+                  "width": true,
+                  "right": true,
+                  "top": true,
+                  "height": true,
+                  "bottom": true
+                }
+              }
+            },
+            "children": []
+          },
+          {
+            "id": "layout-535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1",
+            "sourceLayerIds": [
+              "535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1"
+            ],
+            "type": "group",
+            "name": "编组 8",
+            "geometry": {
+              "x": 0,
+              "y": 0,
+              "width": 375.5,
+              "height": 812
+            },
+            "zIndex": 1,
+            "sketchClass": "group",
+            "visible": true,
+            "opacity": 1,
+            "rotation": 0,
+            "mask": false,
+            "styles": {
+              "radius": 0
+            },
+            "layoutHints": {
+              "constraints": {
+                "raw": 63,
+                "fixed": {
+                  "left": true,
+                  "width": true,
+                  "right": true,
+                  "top": true,
+                  "height": true,
+                  "bottom": true
+                }
+              },
+              "layoutMode": "freeform"
+            },
+            "children": [
+              {
+                "id": "layout-ECC88EC3-B19C-4E11-830F-113250F49258",
+                "sourceLayerIds": [
+                  "ECC88EC3-B19C-4E11-830F-113250F49258"
+                ],
+                "type": "shape",
+                "name": "矩形",
+                "geometry": {
+                  "x": 2.273736754432321e-13,
+                  "y": 1.13686837721616e-13,
+                  "width": 375,
+                  "height": 812
+                },
+                "zIndex": 0,
+                "sketchClass": "rectangle",
+                "visible": true,
+                "opacity": 0.362469627743676,
+                "rotation": 180,
+                "mask": false,
+                "styles": {
+                  "fills": [
+                    "linear-gradient(180deg,#eff3ff00 0%,#8dbcff 100%)"
+                  ],
+                  "radius": 0
+                },
+                "shape": "rounded-rect",
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  }
+                },
+                "children": []
+              },
+              {
+                "id": "layout-49F548A5-C281-430F-94F5-84AC66C3D5D2",
+                "sourceLayerIds": [
+                  "49F548A5-C281-430F-94F5-84AC66C3D5D2"
+                ],
+                "type": "group",
+                "name": "编组",
+                "geometry": {
+                  "x": 0,
+                  "y": 0,
+                  "width": 375.5,
+                  "height": 812
+                },
+                "zIndex": 1,
+                "sketchClass": "group",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {},
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "layoutMode": "freeform"
+                },
+                "children": [
+                  {
+                    "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7",
+                    "sourceLayerIds": [
+                      "D1129C05-7285-4492-AB89-C5828E9521E7"
+                    ],
+                    "type": "group",
+                    "name": "电量条",
+                    "geometry": {
+                      "x": 0,
+                      "y": 0,
+                      "width": 375,
+                      "height": 44
+                    },
+                    "zIndex": 0,
+                    "sketchClass": "symbolInstance",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {},
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      }
+                    },
+                    "children": [
+                      {
+                        "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8",
+                        "sourceLayerIds": [
+                          "D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8"
+                        ],
+                        "type": "shape",
+                        "name": "矩形",
+                        "geometry": {
+                          "x": 0,
+                          "y": 0,
+                          "width": 375,
+                          "height": 44
+                        },
+                        "zIndex": 0,
+                        "sketchClass": "rectangle",
+                        "visible": false,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "fills": [
+                            "#d8d8d8"
+                          ],
+                          "radius": 0
+                        },
+                        "shape": "rounded-rect",
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "children": []
+                      },
+                      {
+                        "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5",
+                        "sourceLayerIds": [
+                          "D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5"
+                        ],
+                        "type": "text",
+                        "name": "10:20",
+                        "geometry": {
+                          "x": 30,
+                          "y": 11,
+                          "width": 38,
+                          "height": 21
+                        },
+                        "zIndex": 1,
+                        "sketchClass": "text",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "fills": [
+                            "#000000"
+                          ]
+                        },
+                        "text": {
+                          "content": "10:20",
+                          "fontFamily": "PingFangHK",
+                          "fontSize": 15,
+                          "fontWeight": 600,
+                          "lineHeight": 15,
+                          "textAlign": "center",
+                          "letterSpacing": 0
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 41,
+                            "fixed": {
+                              "left": true,
+                              "width": false,
+                              "right": false,
+                              "top": true,
+                              "height": false,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "children": []
+                      },
+                      {
+                        "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+                        "sourceLayerIds": [
+                          "D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38"
+                        ],
+                        "type": "group",
+                        "name": "编组 5",
+                        "geometry": {
+                          "x": 289,
+                          "y": 16,
+                          "width": 68.1900452488688,
+                          "height": 12
+                        },
+                        "zIndex": 2,
+                        "sketchClass": "group",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {},
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 44,
+                            "fixed": {
+                              "left": false,
+                              "width": false,
+                              "right": true,
+                              "top": true,
+                              "height": false,
+                              "bottom": true
+                            }
+                          },
+                          "layoutMode": "freeform"
+                        },
+                        "asset": {
+                          "id": "asset-native-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+                          "type": "image",
+                          "path": "assets/native/D1129C05-7285-4492-AB89-C5828E9521E7-7DD4B6BE-5C2B-44B3-8167-F7258CD46B38.png",
+                          "width": 68.1900452488688,
+                          "height": 12,
+                          "hash": "660f0bbc9876dcde8517d4a1abad3f0089f4ba31",
+                          "sourceLayerIds": [
+                            "D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38"
+                          ],
+                          "generated": true,
+                          "nativeExport": true,
+                          "designExportProvider": "sketchtool",
+                          "displayScale": 2,
+                          "intrinsicSize": {
+                            "width": 137,
+                            "height": 25
+                          },
+                          "replacement": true
+                        },
+                        "children": [
+                          {
+                            "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:E81D7275-1363-44F1-AE26-405D7B2026FE",
+                            "sourceLayerIds": [
+                              "D1129C05-7285-4492-AB89-C5828E9521E7:E81D7275-1363-44F1-AE26-405D7B2026FE"
+                            ],
+                            "type": "shape",
+                            "name": "Wifi",
+                            "geometry": {
+                              "x": 312,
+                              "y": 16,
+                              "width": 16,
+                              "height": 12
+                            },
+                            "zIndex": 0,
+                            "sketchClass": "shapeGroup",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "fills": [
+                                "#000000"
+                              ]
+                            },
+                            "shape": "shape",
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 12,
+                                "fixed": {
+                                  "left": false,
+                                  "width": false,
+                                  "right": true,
+                                  "top": true,
+                                  "height": false,
+                                  "bottom": false
+                                }
+                              },
+                              "layoutMode": "freeform"
+                            },
+                            "children": []
+                          },
+                          {
+                            "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741",
+                            "sourceLayerIds": [
+                              "D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741"
+                            ],
+                            "type": "group",
+                            "name": "编组",
+                            "geometry": {
+                              "x": 333,
+                              "y": 16,
+                              "width": 24.1900452488688,
+                              "height": 12
+                            },
+                            "zIndex": 1,
+                            "sketchClass": "group",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "radius": 3
+                            },
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              },
+                              "layoutMode": "freeform"
+                            },
+                            "children": [
+                              {
+                                "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9",
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9"
+                                ],
+                                "type": "shape",
+                                "name": "矩形",
+                                "geometry": {
+                                  "x": 333,
+                                  "y": 16,
+                                  "width": 21.9004524886878,
+                                  "height": 12
+                                },
+                                "zIndex": 0,
+                                "sketchClass": "rectangle",
+                                "visible": true,
+                                "opacity": 0.396967569986979,
+                                "rotation": 0,
+                                "mask": false,
+                                "styles": {
+                                  "borders": [
+                                    {
+                                      "color": "#000000",
+                                      "width": 1,
+                                      "position": "inside"
+                                    }
+                                  ],
+                                  "radius": 3
+                                },
+                                "shape": "rounded-rect",
+                                "layoutHints": {
+                                  "constraints": {
+                                    "raw": 63,
+                                    "fixed": {
+                                      "left": true,
+                                      "width": true,
+                                      "right": true,
+                                      "top": true,
+                                      "height": true,
+                                      "bottom": true
+                                    }
+                                  }
+                                },
+                                "children": []
+                              },
+                              {
+                                "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:7138BC78-407F-4FC1-87DE-D730ACBF2308",
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:7138BC78-407F-4FC1-87DE-D730ACBF2308"
+                                ],
+                                "type": "shape",
+                                "name": "矩形",
+                                "geometry": {
+                                  "x": 334.9909502262443,
+                                  "y": 18,
+                                  "width": 15.9276018099548,
+                                  "height": 8
+                                },
+                                "zIndex": 1,
+                                "sketchClass": "rectangle",
+                                "visible": true,
+                                "opacity": 1,
+                                "rotation": 0,
+                                "mask": false,
+                                "styles": {
+                                  "fills": [
+                                    "#000000"
+                                  ],
+                                  "radius": 1.5
+                                },
+                                "shape": "rounded-rect",
+                                "layoutHints": {
+                                  "constraints": {
+                                    "raw": 63,
+                                    "fixed": {
+                                      "left": true,
+                                      "width": true,
+                                      "right": true,
+                                      "top": true,
+                                      "height": true,
+                                      "bottom": true
+                                    }
+                                  }
+                                },
+                                "children": []
+                              },
+                              {
+                                "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6",
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6"
+                                ],
+                                "type": "shape",
+                                "name": "矩形",
+                                "geometry": {
+                                  "x": 355.8959276018099,
+                                  "y": 20,
+                                  "width": 1.29411764705882,
+                                  "height": 3.2
+                                },
+                                "zIndex": 2,
+                                "sketchClass": "rectangle",
+                                "visible": true,
+                                "opacity": 0.4,
+                                "rotation": 0,
+                                "mask": false,
+                                "styles": {
+                                  "fills": [
+                                    "#000000"
+                                  ],
+                                  "radius": 0
+                                },
+                                "shape": "rounded-rect",
+                                "layoutHints": {
+                                  "constraints": {
+                                    "raw": 63,
+                                    "fixed": {
+                                      "left": true,
+                                      "width": true,
+                                      "right": true,
+                                      "top": true,
+                                      "height": true,
+                                      "bottom": true
+                                    }
+                                  }
+                                },
+                                "children": []
+                              }
+                            ]
+                          },
+                          {
+                            "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:2525BD0C-1F4E-489B-AE7A-F9D0DBC16BC7",
+                            "sourceLayerIds": [
+                              "D1129C05-7285-4492-AB89-C5828E9521E7:2525BD0C-1F4E-489B-AE7A-F9D0DBC16BC7"
+                            ],
+                            "type": "group",
+                            "name": "编组 2",
+                            "geometry": {
+                              "x": 289,
+                              "y": 16,
+                              "width": 18,
+                              "height": 12
+                            },
+                            "zIndex": 2,
+                            "sketchClass": "group",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "radius": 1
+                            },
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              },
+                              "layoutMode": "freeform"
+                            },
+                            "children": [
+                              {
+                                "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:65A43957-D2C1-4CB4-A2A2-472F919E9F77",
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:65A43957-D2C1-4CB4-A2A2-472F919E9F77"
+                                ],
+                                "type": "shape",
+                                "name": "矩形",
+                                "geometry": {
+                                  "x": 289,
+                                  "y": 24,
+                                  "width": 3,
+                                  "height": 4
+                                },
+                                "zIndex": 0,
+                                "sketchClass": "rectangle",
+                                "visible": true,
+                                "opacity": 1,
+                                "rotation": 0,
+                                "mask": false,
+                                "styles": {
+                                  "fills": [
+                                    "#000000"
+                                  ],
+                                  "radius": 1
+                                },
+                                "shape": "rounded-rect",
+                                "layoutHints": {
+                                  "constraints": {
+                                    "raw": 63,
+                                    "fixed": {
+                                      "left": true,
+                                      "width": true,
+                                      "right": true,
+                                      "top": true,
+                                      "height": true,
+                                      "bottom": true
+                                    }
+                                  }
+                                },
+                                "children": []
+                              },
+                              {
+                                "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:F424179E-2F43-45D4-844E-8BEFDC8C56EF",
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:F424179E-2F43-45D4-844E-8BEFDC8C56EF"
+                                ],
+                                "type": "shape",
+                                "name": "矩形",
+                                "geometry": {
+                                  "x": 294,
+                                  "y": 22,
+                                  "width": 3,
+                                  "height": 6
+                                },
+                                "zIndex": 1,
+                                "sketchClass": "rectangle",
+                                "visible": true,
+                                "opacity": 1,
+                                "rotation": 0,
+                                "mask": false,
+                                "styles": {
+                                  "fills": [
+                                    "#000000"
+                                  ],
+                                  "radius": 1
+                                },
+                                "shape": "rounded-rect",
+                                "layoutHints": {
+                                  "constraints": {
+                                    "raw": 63,
+                                    "fixed": {
+                                      "left": true,
+                                      "width": true,
+                                      "right": true,
+                                      "top": true,
+                                      "height": true,
+                                      "bottom": true
+                                    }
+                                  }
+                                },
+                                "children": []
+                              },
+                              {
+                                "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:DBE28AC6-0E9C-478A-B92D-BAAA65388074",
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:DBE28AC6-0E9C-478A-B92D-BAAA65388074"
+                                ],
+                                "type": "shape",
+                                "name": "矩形",
+                                "geometry": {
+                                  "x": 299,
+                                  "y": 20,
+                                  "width": 3,
+                                  "height": 8
+                                },
+                                "zIndex": 2,
+                                "sketchClass": "rectangle",
+                                "visible": true,
+                                "opacity": 1,
+                                "rotation": 0,
+                                "mask": false,
+                                "styles": {
+                                  "fills": [
+                                    "#000000"
+                                  ],
+                                  "radius": 1
+                                },
+                                "shape": "rounded-rect",
+                                "layoutHints": {
+                                  "constraints": {
+                                    "raw": 63,
+                                    "fixed": {
+                                      "left": true,
+                                      "width": true,
+                                      "right": true,
+                                      "top": true,
+                                      "height": true,
+                                      "bottom": true
+                                    }
+                                  }
+                                },
+                                "children": []
+                              },
+                              {
+                                "id": "layout-D1129C05-7285-4492-AB89-C5828E9521E7:A0EED9DC-B183-4716-883F-D33DC311B081",
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:A0EED9DC-B183-4716-883F-D33DC311B081"
+                                ],
+                                "type": "shape",
+                                "name": "矩形",
+                                "geometry": {
+                                  "x": 304,
+                                  "y": 16,
+                                  "width": 3,
+                                  "height": 12
+                                },
+                                "zIndex": 3,
+                                "sketchClass": "rectangle",
+                                "visible": true,
+                                "opacity": 1,
+                                "rotation": 0,
+                                "mask": false,
+                                "styles": {
+                                  "fills": [
+                                    "#000000"
+                                  ],
+                                  "radius": 1
+                                },
+                                "shape": "rounded-rect",
+                                "layoutHints": {
+                                  "constraints": {
+                                    "raw": 63,
+                                    "fixed": {
+                                      "left": true,
+                                      "width": true,
+                                      "right": true,
+                                      "top": true,
+                                      "height": true,
+                                      "bottom": true
+                                    }
+                                  }
+                                },
+                                "children": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "layout-E36A97A3-351A-4FE6-BF2F-00346010B6DE",
+                    "sourceLayerIds": [
+                      "E36A97A3-351A-4FE6-BF2F-00346010B6DE"
+                    ],
+                    "type": "group",
+                    "name": "栏/Home指示器/iPhone/浅色 - 短",
+                    "geometry": {
+                      "x": 0.5,
+                      "y": 778,
+                      "width": 375,
+                      "height": 34
+                    },
+                    "zIndex": 1,
+                    "sketchClass": "symbolInstance",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {},
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      }
+                    },
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "layout-596CF9DB-9347-4A77-B2FB-1E4CF4A3C72F",
+                "sourceLayerIds": [
+                  "596CF9DB-9347-4A77-B2FB-1E4CF4A3C72F"
+                ],
+                "type": "group",
+                "name": "编组 2",
+                "geometry": {
+                  "x": 48,
+                  "y": 256,
+                  "width": 300,
+                  "height": 66
+                },
+                "zIndex": 2,
+                "sketchClass": "group",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {},
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "layoutMode": "freeform"
+                },
+                "children": [
+                  {
+                    "id": "layout-BF54A062-DA8D-4643-A423-BC4F228283A7",
+                    "sourceLayerIds": [
+                      "BF54A062-DA8D-4643-A423-BC4F228283A7"
+                    ],
+                    "type": "text",
+                    "name": "您好 欢迎登录",
+                    "geometry": {
+                      "x": 48,
+                      "y": 256,
+                      "width": 300,
+                      "height": 66
+                    },
+                    "zIndex": 0,
+                    "sketchClass": "text",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {
+                      "fills": [
+                        "#1d2129"
+                      ]
+                    },
+                    "text": {
+                      "content": "您好\n欢迎登录",
+                      "fontFamily": "PingFangSC",
+                      "fontSize": 24,
+                      "fontWeight": 600,
+                      "lineHeight": 24,
+                      "textAlign": "left",
+                      "letterSpacing": 0.8571428571428572
+                    },
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 47,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": false,
+                          "bottom": true
+                        }
+                      }
+                    },
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "layout-9D53DAC1-75DD-4609-813C-95A1FA41FD38",
+                "sourceLayerIds": [
+                  "9D53DAC1-75DD-4609-813C-95A1FA41FD38"
+                ],
+                "type": "group",
+                "name": "编组 5",
+                "geometry": {
+                  "x": 48,
+                  "y": 362,
+                  "width": 280,
+                  "height": 40
+                },
+                "zIndex": 3,
+                "sketchClass": "group",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {},
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "layoutMode": "freeform"
+                },
+                "children": [
+                  {
+                    "id": "layout-4B9BE4A2-A181-4F86-BA8B-A0809829DC20",
+                    "sourceLayerIds": [
+                      "4B9BE4A2-A181-4F86-BA8B-A0809829DC20"
+                    ],
+                    "type": "group",
+                    "name": "编组 3",
+                    "geometry": {
+                      "x": 48,
+                      "y": 362,
+                      "width": 280,
+                      "height": 40
+                    },
+                    "zIndex": 0,
+                    "sketchClass": "group",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {},
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      },
+                      "layoutMode": "freeform"
+                    },
+                    "children": [
+                      {
+                        "id": "layout-A519985E-B286-4112-822F-9A3B6D779830",
+                        "sourceLayerIds": [
+                          "A519985E-B286-4112-822F-9A3B6D779830"
+                        ],
+                        "type": "shape",
+                        "name": "路径 2",
+                        "geometry": {
+                          "x": 48,
+                          "y": 401,
+                          "width": 280,
+                          "height": 1
+                        },
+                        "zIndex": 0,
+                        "sketchClass": "shapePath",
+                        "visible": true,
+                        "opacity": 0.553724016462054,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "borders": [
+                            {
+                              "color": "#2071ff",
+                              "width": 1,
+                              "position": "center"
+                            }
+                          ]
+                        },
+                        "shape": "path",
+                        "path": {
+                          "type": "path",
+                          "closed": false,
+                          "commands": [
+                            {
+                              "type": "M",
+                              "x": 0,
+                              "y": 0.5
+                            },
+                            {
+                              "type": "L",
+                              "x": 1,
+                              "y": 0.5
+                            }
+                          ]
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "asset": {
+                          "id": "asset-native-A519985E-B286-4112-822F-9A3B6D779830",
+                          "type": "image",
+                          "path": "assets/native/A519985E-B286-4112-822F-9A3B6D779830.png",
+                          "width": 280,
+                          "height": 1,
+                          "hash": "057620f926c45d0934ab2604bf0420e6e180040c",
+                          "sourceLayerIds": [
+                            "A519985E-B286-4112-822F-9A3B6D779830"
+                          ],
+                          "generated": true,
+                          "nativeExport": true,
+                          "designExportProvider": "sketchtool",
+                          "displayScale": 2,
+                          "intrinsicSize": {
+                            "width": 560,
+                            "height": 2
+                          },
+                          "replacement": true
+                        },
+                        "children": []
+                      },
+                      {
+                        "id": "layout-D9B13B91-B8C1-4D52-8795-BABF8963EB7D",
+                        "sourceLayerIds": [
+                          "D9B13B91-B8C1-4D52-8795-BABF8963EB7D"
+                        ],
+                        "type": "text",
+                        "name": "17695655894",
+                        "geometry": {
+                          "x": 48,
+                          "y": 362,
+                          "width": 108,
+                          "height": 22
+                        },
+                        "zIndex": 1,
+                        "sketchClass": "text",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "fills": [
+                            "#1d2129"
+                          ]
+                        },
+                        "text": {
+                          "content": "17695655894",
+                          "fontFamily": "DIN",
+                          "fontSize": 18,
+                          "fontWeight": 700,
+                          "lineHeight": 18,
+                          "textAlign": "left",
+                          "letterSpacing": 0
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 45,
+                            "fixed": {
+                              "left": true,
+                              "width": false,
+                              "right": true,
+                              "top": true,
+                              "height": false,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "children": []
+                      }
+                    ]
+                  },
+                  {
+                    "id": "layout-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+                    "sourceLayerIds": [
+                      "CB39EBE1-1BEE-446B-94E2-8965EF698004"
+                    ],
+                    "type": "group",
+                    "name": "编组 4",
+                    "geometry": {
+                      "x": 320.655605387702,
+                      "y": 370,
+                      "width": 7.07106781186553,
+                      "height": 7.07106781186555
+                    },
+                    "zIndex": 1,
+                    "sketchClass": "group",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {
+                      "fills": [
+                        "#1d2129"
+                      ]
+                    },
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      },
+                      "layoutMode": "freeform"
+                    },
+                    "asset": {
+                      "id": "asset-native-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+                      "type": "image",
+                      "path": "assets/native/CB39EBE1-1BEE-446B-94E2-8965EF698004.png",
+                      "width": 7.07106781186553,
+                      "height": 7.07106781186555,
+                      "hash": "4acbd9689f49f7b84b2e4a34edd57679acf2037f",
+                      "sourceLayerIds": [
+                        "CB39EBE1-1BEE-446B-94E2-8965EF698004"
+                      ],
+                      "generated": true,
+                      "nativeExport": true,
+                      "designExportProvider": "sketchtool",
+                      "displayScale": 2,
+                      "intrinsicSize": {
+                        "width": 15,
+                        "height": 15
+                      },
+                      "replacement": true
+                    },
+                    "children": [
+                      {
+                        "id": "layout-AB9BD5A3-681B-467D-BCF6-8F91B4AC8DE7",
+                        "sourceLayerIds": [
+                          "AB9BD5A3-681B-467D-BCF6-8F91B4AC8DE7"
+                        ],
+                        "type": "shape",
+                        "name": "路径 3",
+                        "geometry": {
+                          "x": 320.655605387702,
+                          "y": 370,
+                          "width": 7.07106781186548,
+                          "height": 7.07106781186555
+                        },
+                        "zIndex": 0,
+                        "sketchClass": "shapePath",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "borders": [
+                            {
+                              "color": "#979797",
+                              "width": 1.5,
+                              "position": "center"
+                            }
+                          ]
+                        },
+                        "shape": "shape",
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "children": []
+                      },
+                      {
+                        "id": "layout-431C7CF6-8A5B-4052-BC5A-805E303EA46A",
+                        "sourceLayerIds": [
+                          "431C7CF6-8A5B-4052-BC5A-805E303EA46A"
+                        ],
+                        "type": "shape",
+                        "name": "路径 3",
+                        "geometry": {
+                          "x": 320.655605387702,
+                          "y": 370,
+                          "width": 7.07106781186553,
+                          "height": 7.07106781186548
+                        },
+                        "zIndex": 1,
+                        "sketchClass": "shapePath",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "borders": [
+                            {
+                              "color": "#979797",
+                              "width": 1.5,
+                              "position": "center"
+                            }
+                          ]
+                        },
+                        "shape": "path",
+                        "path": {
+                          "type": "path",
+                          "closed": false,
+                          "commands": [
+                            {
+                              "type": "M",
+                              "x": 1,
+                              "y": 0
+                            },
+                            {
+                              "type": "L",
+                              "x": 0,
+                              "y": 1
+                            }
+                          ]
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "children": []
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "layout-962E10C5-E05F-4C00-92D3-B48A0A1364F7",
+                "sourceLayerIds": [
+                  "962E10C5-E05F-4C00-92D3-B48A0A1364F7"
+                ],
+                "type": "group",
+                "name": "编组 5",
+                "geometry": {
+                  "x": 48,
+                  "y": 427,
+                  "width": 280,
+                  "height": 35
+                },
+                "zIndex": 4,
+                "sketchClass": "group",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {},
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "layoutMode": "freeform"
+                },
+                "children": [
+                  {
+                    "id": "layout-33DD92CD-ECF0-4A5B-9C9E-A3F22C9618F0",
+                    "sourceLayerIds": [
+                      "33DD92CD-ECF0-4A5B-9C9E-A3F22C9618F0"
+                    ],
+                    "type": "group",
+                    "name": "编组 3",
+                    "geometry": {
+                      "x": 48,
+                      "y": 427,
+                      "width": 280,
+                      "height": 35
+                    },
+                    "zIndex": 0,
+                    "sketchClass": "group",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {},
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      },
+                      "layoutMode": "freeform"
+                    },
+                    "children": [
+                      {
+                        "id": "layout-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+                        "sourceLayerIds": [
+                          "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+                        ],
+                        "type": "shape",
+                        "name": "路径 2",
+                        "geometry": {
+                          "x": 48,
+                          "y": 461,
+                          "width": 280,
+                          "height": 1
+                        },
+                        "zIndex": 0,
+                        "sketchClass": "shapePath",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "borders": [
+                            {
+                              "color": "#e5e6eb",
+                              "width": 1,
+                              "position": "center"
+                            }
+                          ]
+                        },
+                        "shape": "path",
+                        "path": {
+                          "type": "path",
+                          "closed": false,
+                          "commands": [
+                            {
+                              "type": "M",
+                              "x": 0,
+                              "y": 0.5
+                            },
+                            {
+                              "type": "L",
+                              "x": 1,
+                              "y": 0.5
+                            }
+                          ]
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "asset": {
+                          "id": "asset-native-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+                          "type": "image",
+                          "path": "assets/native/37106EA5-6B81-4202-A67F-E3B4EC2F1ED4.png",
+                          "width": 280,
+                          "height": 1,
+                          "hash": "d4f4b8274ca4fc9b98949de111ad68ffb2f3b523",
+                          "sourceLayerIds": [
+                            "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+                          ],
+                          "generated": true,
+                          "nativeExport": true,
+                          "designExportProvider": "sketchtool",
+                          "displayScale": 2,
+                          "intrinsicSize": {
+                            "width": 560,
+                            "height": 2
+                          },
+                          "replacement": true
+                        },
+                        "children": []
+                      },
+                      {
+                        "id": "layout-3CEB63E0-2817-4F4B-B282-D7C079397BF4",
+                        "sourceLayerIds": [
+                          "3CEB63E0-2817-4F4B-B282-D7C079397BF4"
+                        ],
+                        "type": "text",
+                        "name": "请输入密码",
+                        "geometry": {
+                          "x": 48,
+                          "y": 427,
+                          "width": 60,
+                          "height": 17
+                        },
+                        "zIndex": 1,
+                        "sketchClass": "text",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "fills": [
+                            "#afb9c5"
+                          ]
+                        },
+                        "text": {
+                          "content": "请输入密码",
+                          "fontFamily": "PingFangSC",
+                          "fontSize": 12,
+                          "fontWeight": 400,
+                          "lineHeight": 12,
+                          "textAlign": "left",
+                          "letterSpacing": 0
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 45,
+                            "fixed": {
+                              "left": true,
+                              "width": false,
+                              "right": true,
+                              "top": true,
+                              "height": false,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "children": []
+                      },
+                      {
+                        "id": "layout-E2604B49-54EB-43CB-BF83-1589C542E687",
+                        "sourceLayerIds": [
+                          "E2604B49-54EB-43CB-BF83-1589C542E687"
+                        ],
+                        "type": "group",
+                        "name": "预览-关闭_preview-close",
+                        "geometry": {
+                          "x": 317,
+                          "y": 432,
+                          "width": 11,
+                          "height": 5
+                        },
+                        "zIndex": 2,
+                        "sketchClass": "group",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "fills": [
+                            "#1d2129"
+                          ]
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          },
+                          "layoutMode": "freeform"
+                        },
+                        "asset": {
+                          "id": "asset-native-E2604B49-54EB-43CB-BF83-1589C542E687",
+                          "type": "image",
+                          "path": "assets/native/E2604B49-54EB-43CB-BF83-1589C542E687.png",
+                          "width": 11,
+                          "height": 5,
+                          "hash": "721492465462e5417c97e0a35d36922b6d8ffab6",
+                          "sourceLayerIds": [
+                            "E2604B49-54EB-43CB-BF83-1589C542E687"
+                          ],
+                          "generated": true,
+                          "nativeExport": true,
+                          "designExportProvider": "sketchtool",
+                          "displayScale": 2,
+                          "intrinsicSize": {
+                            "width": 22,
+                            "height": 10
+                          },
+                          "replacement": true
+                        },
+                        "children": [
+                          {
+                            "id": "layout-35E668DE-2608-4ACD-B879-DDA273C292A6",
+                            "sourceLayerIds": [
+                              "35E668DE-2608-4ACD-B879-DDA273C292A6"
+                            ],
+                            "type": "shape",
+                            "name": "路径",
+                            "geometry": {
+                              "x": 317.2893839715908,
+                              "y": 432,
+                              "width": 10.418239706858,
+                              "height": 2.54329967700093
+                            },
+                            "zIndex": 0,
+                            "sketchClass": "shapePath",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "borders": [
+                                {
+                                  "color": "#333333",
+                                  "width": 1.5,
+                                  "position": "center"
+                                }
+                              ]
+                            },
+                            "shape": "path",
+                            "path": {
+                              "type": "path",
+                              "closed": false,
+                              "commands": [
+                                {
+                                  "type": "M",
+                                  "x": 0,
+                                  "y": 0
+                                },
+                                {
+                                  "type": "C",
+                                  "x1": 0,
+                                  "y1": 0,
+                                  "x2": 0.173916666666667,
+                                  "y2": 0.7716625,
+                                  "x": 0.07841,
+                                  "y": 0.419425
+                                },
+                                {
+                                  "type": "C",
+                                  "x1": 0.0443461111111111,
+                                  "y1": 0.2938,
+                                  "x2": 0.672805555555556,
+                                  "y2": 1,
+                                  "x": 0.5,
+                                  "y": 1
+                                },
+                                {
+                                  "type": "C",
+                                  "x1": 0.327194444444444,
+                                  "y1": 1,
+                                  "x2": 0.955652777777778,
+                                  "y2": 0.2938,
+                                  "x": 0.921588888888889,
+                                  "y": 0.419425
+                                },
+                                {
+                                  "type": "C",
+                                  "x1": 0.826083333333333,
+                                  "y1": 0.7716625,
+                                  "x2": 1,
+                                  "y2": 0,
+                                  "x": 1,
+                                  "y": 0
+                                }
+                              ]
+                            },
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              }
+                            },
+                            "children": []
+                          },
+                          {
+                            "id": "layout-CAEF6C19-039C-4D4C-B1C6-342873143F38",
+                            "sourceLayerIds": [
+                              "CAEF6C19-039C-4D4C-B1C6-342873143F38"
+                            ],
+                            "type": "shape",
+                            "name": "路径",
+                            "geometry": {
+                              "x": 323.93897016226674,
+                              "y": 434.54329967700096,
+                              "width": 0.599193480918042,
+                              "height": 2.45663674050712
+                            },
+                            "zIndex": 1,
+                            "sketchClass": "shapePath",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "borders": [
+                                {
+                                  "color": "#333333",
+                                  "width": 1.5,
+                                  "position": "center"
+                                }
+                              ]
+                            },
+                            "shape": "path",
+                            "path": {
+                              "type": "path",
+                              "closed": false,
+                              "commands": [
+                                {
+                                  "type": "M",
+                                  "x": 0,
+                                  "y": 0
+                                },
+                                {
+                                  "type": "L",
+                                  "x": 1,
+                                  "y": 1
+                                }
+                              ]
+                            },
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              }
+                            },
+                            "children": []
+                          },
+                          {
+                            "id": "layout-53131052-6339-4BFC-B2B9-01C9014ED462",
+                            "sourceLayerIds": [
+                              "53131052-6339-4BFC-B2B9-01C9014ED462"
+                            ],
+                            "type": "shape",
+                            "name": "路径",
+                            "geometry": {
+                              "x": 326.3629472673957,
+                              "y": 433.70197614384904,
+                              "width": 1.63705273260429,
+                              "height": 1.79836720160736
+                            },
+                            "zIndex": 2,
+                            "sketchClass": "shapePath",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "borders": [
+                                {
+                                  "color": "#333333",
+                                  "width": 1.5,
+                                  "position": "center"
+                                }
+                              ]
+                            },
+                            "shape": "path",
+                            "path": {
+                              "type": "path",
+                              "closed": false,
+                              "commands": [
+                                {
+                                  "type": "M",
+                                  "x": 0,
+                                  "y": 0
+                                },
+                                {
+                                  "type": "L",
+                                  "x": 1,
+                                  "y": 1
+                                }
+                              ]
+                            },
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              }
+                            },
+                            "children": []
+                          },
+                          {
+                            "id": "layout-12747C30-1CEC-4A78-863D-ED4F44261FF2",
+                            "sourceLayerIds": [
+                              "12747C30-1CEC-4A78-863D-ED4F44261FF2"
+                            ],
+                            "type": "shape",
+                            "name": "路径",
+                            "geometry": {
+                              "x": 317,
+                              "y": 433.7019125613571,
+                              "width": 1.63707009633713,
+                              "height": 1.79839899285332
+                            },
+                            "zIndex": 3,
+                            "sketchClass": "shapePath",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "borders": [
+                                {
+                                  "color": "#333333",
+                                  "width": 1.5,
+                                  "position": "center"
+                                }
+                              ]
+                            },
+                            "shape": "path",
+                            "path": {
+                              "type": "path",
+                              "closed": false,
+                              "commands": [
+                                {
+                                  "type": "M",
+                                  "x": 0,
+                                  "y": 1
+                                },
+                                {
+                                  "type": "L",
+                                  "x": 1,
+                                  "y": 0
+                                }
+                              ]
+                            },
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              }
+                            },
+                            "children": []
+                          },
+                          {
+                            "id": "layout-494E6821-0D5D-4E4D-8746-0DE9940EB95A",
+                            "sourceLayerIds": [
+                              "494E6821-0D5D-4E4D-8746-0DE9940EB95A"
+                            ],
+                            "type": "shape",
+                            "name": "路径",
+                            "geometry": {
+                              "x": 320.45184063460755,
+                              "y": 434.5433314682469,
+                              "width": 0.599193480918041,
+                              "height": 2.45666853175309
+                            },
+                            "zIndex": 4,
+                            "sketchClass": "shapePath",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "borders": [
+                                {
+                                  "color": "#333333",
+                                  "width": 1.5,
+                                  "position": "center"
+                                }
+                              ]
+                            },
+                            "shape": "path",
+                            "path": {
+                              "type": "path",
+                              "closed": false,
+                              "commands": [
+                                {
+                                  "type": "M",
+                                  "x": 0,
+                                  "y": 1
+                                },
+                                {
+                                  "type": "L",
+                                  "x": 1,
+                                  "y": 0
+                                }
+                              ]
+                            },
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              }
+                            },
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "layout-5E817D1A-663D-47C8-B988-4ED2EC2472D1",
+                "sourceLayerIds": [
+                  "5E817D1A-663D-47C8-B988-4ED2EC2472D1"
+                ],
+                "type": "text",
+                "name": "其他方式登录",
+                "geometry": {
+                  "x": 48,
+                  "y": 568,
+                  "width": 72,
+                  "height": 17
+                },
+                "zIndex": 5,
+                "sketchClass": "text",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "fills": [
+                    "#afb9c5"
+                  ]
+                },
+                "text": {
+                  "content": "其他方式登录",
+                  "fontFamily": "PingFangSC",
+                  "fontSize": 12,
+                  "fontWeight": 400,
+                  "lineHeight": 12,
+                  "textAlign": "left",
+                  "letterSpacing": 0
+                },
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 45,
+                    "fixed": {
+                      "left": true,
+                      "width": false,
+                      "right": true,
+                      "top": true,
+                      "height": false,
+                      "bottom": true
+                    }
+                  }
+                },
+                "children": []
+              },
+              {
+                "id": "layout-FF879478-F4C0-4134-8297-6860AC86F5A6",
+                "sourceLayerIds": [
+                  "FF879478-F4C0-4134-8297-6860AC86F5A6"
+                ],
+                "type": "text",
+                "name": "忘记密码?",
+                "geometry": {
+                  "x": 273,
+                  "y": 572,
+                  "width": 55,
+                  "height": 17
+                },
+                "zIndex": 6,
+                "sketchClass": "text",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "fills": [
+                    "#afb9c5"
+                  ]
+                },
+                "text": {
+                  "content": "忘记密码?",
+                  "fontFamily": "PingFangSC",
+                  "fontSize": 12,
+                  "fontWeight": 400,
+                  "lineHeight": 12,
+                  "textAlign": "right",
+                  "letterSpacing": 0
+                },
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 45,
+                    "fixed": {
+                      "left": true,
+                      "width": false,
+                      "right": true,
+                      "top": true,
+                      "height": false,
+                      "bottom": true
+                    }
+                  }
+                },
+                "children": []
+              },
+              {
+                "id": "layout-C9BA9457-8C3B-4009-822B-95863A442E45",
+                "sourceLayerIds": [
+                  "C9BA9457-8C3B-4009-822B-95863A442E45"
+                ],
+                "type": "group",
+                "name": "按钮",
+                "geometry": {
+                  "x": 48,
+                  "y": 504,
+                  "width": 280,
+                  "height": 44
+                },
+                "zIndex": 7,
+                "sketchClass": "group",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "radius": 22
+                },
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "layoutMode": "freeform"
+                },
+                "children": [
+                  {
+                    "id": "layout-76AEEA7D-8949-4063-948C-C33EEB633145",
+                    "sourceLayerIds": [
+                      "76AEEA7D-8949-4063-948C-C33EEB633145"
+                    ],
+                    "type": "shape",
+                    "name": "矩形",
+                    "geometry": {
+                      "x": 48,
+                      "y": 504,
+                      "width": 280,
+                      "height": 44
+                    },
+                    "zIndex": 0,
+                    "sketchClass": "rectangle",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {
+                      "fills": [
+                        "linear-gradient(90deg,#1e70ff 0%,#3a81ff 100%)"
+                      ],
+                      "radius": 22
+                    },
+                    "shape": "rounded-rect",
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      }
+                    },
+                    "children": []
+                  },
+                  {
+                    "id": "layout-8BA7BB45-C37B-4FE4-922C-4740493526E5",
+                    "sourceLayerIds": [
+                      "8BA7BB45-C37B-4FE4-922C-4740493526E5"
+                    ],
+                    "type": "text",
+                    "name": "登录",
+                    "geometry": {
+                      "x": 172,
+                      "y": 515,
+                      "width": 32,
+                      "height": 22
+                    },
+                    "zIndex": 1,
+                    "sketchClass": "text",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {
+                      "fills": [
+                        "#ffffff"
+                      ]
+                    },
+                    "text": {
+                      "content": "登录",
+                      "fontFamily": "PingFangSC",
+                      "fontSize": 16,
+                      "fontWeight": 600,
+                      "lineHeight": 16,
+                      "textAlign": "left"
+                    },
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 45,
+                        "fixed": {
+                          "left": true,
+                          "width": false,
+                          "right": true,
+                          "top": true,
+                          "height": false,
+                          "bottom": true
+                        }
+                      }
+                    },
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "layout-997DCDDE-8F02-4C9A-948C-67261FD9FFDB",
+                "sourceLayerIds": [
+                  "997DCDDE-8F02-4C9A-948C-67261FD9FFDB"
+                ],
+                "type": "shape",
+                "name": "矩形",
+                "geometry": {
+                  "x": 0,
+                  "y": 44,
+                  "width": 375,
+                  "height": 44
+                },
+                "zIndex": 8,
+                "sketchClass": "rectangle",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "radius": 0
+                },
+                "shape": "rounded-rect",
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  }
+                },
+                "children": []
+              },
+              {
+                "id": "layout-B571B3FF-57C3-4C32-A312-223E3C4EFDB6",
+                "sourceLayerIds": [
+                  "B571B3FF-57C3-4C32-A312-223E3C4EFDB6"
+                ],
+                "type": "shape",
+                "name": "矩形",
+                "geometry": {
+                  "x": 0,
+                  "y": 44,
+                  "width": 20,
+                  "height": 44
+                },
+                "zIndex": 9,
+                "sketchClass": "rectangle",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "radius": 0
+                },
+                "shape": "rounded-rect",
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  }
+                },
+                "children": []
+              },
+              {
+                "id": "layout-CDE8756B-DC59-4133-8457-613DB6DFAFEE",
+                "sourceLayerIds": [
+                  "CDE8756B-DC59-4133-8457-613DB6DFAFEE"
+                ],
+                "type": "shape",
+                "name": "矩形",
+                "geometry": {
+                  "x": 355,
+                  "y": 44,
+                  "width": 20,
+                  "height": 44
+                },
+                "zIndex": 10,
+                "sketchClass": "rectangle",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "radius": 0
+                },
+                "shape": "rounded-rect",
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  }
+                },
+                "children": []
+              },
+              {
+                "id": "layout-42E10EF4-A562-4B9A-AF9C-18A77529DE5C",
+                "sourceLayerIds": [
+                  "42E10EF4-A562-4B9A-AF9C-18A77529DE5C"
+                ],
+                "type": "text",
+                "name": "账号注册",
+                "geometry": {
+                  "x": 163,
+                  "y": 698,
+                  "width": 50,
+                  "height": 17
+                },
+                "zIndex": 11,
+                "sketchClass": "text",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "fills": [
+                    "#ffffff"
+                  ]
+                },
+                "text": {
+                  "content": "账号注册",
+                  "fontFamily": "PingFangSC",
+                  "fontSize": 12,
+                  "fontWeight": 400,
+                  "lineHeight": 12,
+                  "textAlign": "left",
+                  "letterSpacing": 0.4285714285714285
+                },
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 45,
+                    "fixed": {
+                      "left": true,
+                      "width": false,
+                      "right": true,
+                      "top": true,
+                      "height": false,
+                      "bottom": true
+                    }
+                  }
+                },
+                "children": []
+              },
+              {
+                "id": "layout-0781F984-D505-4456-8F85-A66CD0705D23",
+                "sourceLayerIds": [
+                  "0781F984-D505-4456-8F85-A66CD0705D23"
+                ],
+                "type": "shape",
+                "name": "路径",
+                "geometry": {
+                  "x": 127,
+                  "y": 705.5,
+                  "width": 30,
+                  "height": 1
+                },
+                "zIndex": 12,
+                "sketchClass": "shapePath",
+                "visible": true,
+                "opacity": 0.497750418526786,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "borders": [
+                    {
+                      "color": "#ffffff",
+                      "width": 1,
+                      "position": "center"
+                    }
+                  ]
+                },
+                "shape": "path",
+                "path": {
+                  "type": "path",
+                  "closed": false,
+                  "commands": [
+                    {
+                      "type": "M",
+                      "x": 1,
+                      "y": 0.5
+                    },
+                    {
+                      "type": "L",
+                      "x": 0,
+                      "y": 0.5
+                    }
+                  ]
+                },
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  }
+                },
+                "asset": {
+                  "id": "asset-native-0781F984-D505-4456-8F85-A66CD0705D23",
+                  "type": "image",
+                  "path": "assets/native/0781F984-D505-4456-8F85-A66CD0705D23.png",
+                  "width": 30,
+                  "height": 1,
+                  "hash": "3e96ae7e3c7bf27049597624b5279009bcc5f068",
+                  "sourceLayerIds": [
+                    "0781F984-D505-4456-8F85-A66CD0705D23"
+                  ],
+                  "generated": true,
+                  "nativeExport": true,
+                  "designExportProvider": "sketchtool",
+                  "displayScale": 2,
+                  "intrinsicSize": {
+                    "width": 60,
+                    "height": 2
+                  },
+                  "replacement": true
+                },
+                "children": []
+              },
+              {
+                "id": "layout-C6F431F4-B244-4851-A252-B7610704407C",
+                "sourceLayerIds": [
+                  "C6F431F4-B244-4851-A252-B7610704407C"
+                ],
+                "type": "shape",
+                "name": "路径",
+                "geometry": {
+                  "x": 219,
+                  "y": 705.5,
+                  "width": 30,
+                  "height": 1
+                },
+                "zIndex": 13,
+                "sketchClass": "shapePath",
+                "visible": true,
+                "opacity": 0.497750418526786,
+                "rotation": 0,
+                "mask": false,
+                "styles": {
+                  "borders": [
+                    {
+                      "color": "#ffffff",
+                      "width": 1,
+                      "position": "center"
+                    }
+                  ]
+                },
+                "shape": "path",
+                "path": {
+                  "type": "path",
+                  "closed": false,
+                  "commands": [
+                    {
+                      "type": "M",
+                      "x": 0,
+                      "y": 0.5
+                    },
+                    {
+                      "type": "L",
+                      "x": 1,
+                      "y": 0.5
+                    }
+                  ]
+                },
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  }
+                },
+                "asset": {
+                  "id": "asset-native-C6F431F4-B244-4851-A252-B7610704407C",
+                  "type": "image",
+                  "path": "assets/native/C6F431F4-B244-4851-A252-B7610704407C.png",
+                  "width": 30,
+                  "height": 1,
+                  "hash": "fab2cdcd96d2b24305673e778c1d97ab88e86c37",
+                  "sourceLayerIds": [
+                    "C6F431F4-B244-4851-A252-B7610704407C"
+                  ],
+                  "generated": true,
+                  "nativeExport": true,
+                  "designExportProvider": "sketchtool",
+                  "displayScale": 2,
+                  "intrinsicSize": {
+                    "width": 60,
+                    "height": 2
+                  },
+                  "replacement": true
+                },
+                "children": []
+              },
+              {
+                "id": "layout-07D2A238-4611-4E30-B100-FE57A158C6FE",
+                "sourceLayerIds": [
+                  "07D2A238-4611-4E30-B100-FE57A158C6FE"
+                ],
+                "type": "group",
+                "name": "编组 5",
+                "geometry": {
+                  "x": 145,
+                  "y": 131,
+                  "width": 85,
+                  "height": 85
+                },
+                "zIndex": 14,
+                "sketchClass": "group",
+                "visible": true,
+                "opacity": 1,
+                "rotation": 0,
+                "mask": false,
+                "styles": {},
+                "layoutHints": {
+                  "constraints": {
+                    "raw": 63,
+                    "fixed": {
+                      "left": true,
+                      "width": true,
+                      "right": true,
+                      "top": true,
+                      "height": true,
+                      "bottom": true
+                    }
+                  },
+                  "layoutMode": "freeform"
+                },
+                "asset": {
+                  "id": "asset-native-07D2A238-4611-4E30-B100-FE57A158C6FE",
+                  "type": "image",
+                  "path": "assets/native/07D2A238-4611-4E30-B100-FE57A158C6FE.png",
+                  "width": 85,
+                  "height": 85,
+                  "hash": "c3840324ac8cecb4b9b76dbc70e18d6954bb9d9b",
+                  "sourceLayerIds": [
+                    "07D2A238-4611-4E30-B100-FE57A158C6FE"
+                  ],
+                  "generated": true,
+                  "nativeExport": true,
+                  "designExportProvider": "sketchtool",
+                  "displayScale": 2,
+                  "intrinsicSize": {
+                    "width": 170,
+                    "height": 170
+                  },
+                  "replacement": true
+                },
+                "children": [
+                  {
+                    "id": "layout-6284B8C3-A778-44AE-B163-3206C4BE885E",
+                    "sourceLayerIds": [
+                      "6284B8C3-A778-44AE-B163-3206C4BE885E"
+                    ],
+                    "type": "group",
+                    "name": "编组 7",
+                    "geometry": {
+                      "x": 145,
+                      "y": 131,
+                      "width": 85,
+                      "height": 85
+                    },
+                    "zIndex": 0,
+                    "sketchClass": "group",
+                    "visible": true,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {
+                      "radius": 0
+                    },
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      },
+                      "layoutMode": "freeform"
+                    },
+                    "children": [
+                      {
+                        "id": "layout-50FC7928-2688-4A9E-84CD-61C79E02509F",
+                        "sourceLayerIds": [
+                          "50FC7928-2688-4A9E-84CD-61C79E02509F"
+                        ],
+                        "type": "shape",
+                        "name": "矩形",
+                        "geometry": {
+                          "x": 145,
+                          "y": 131,
+                          "width": 85,
+                          "height": 85
+                        },
+                        "zIndex": 0,
+                        "sketchClass": "rectangle",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "fills": [
+                            "linear-gradient(90deg,#1e70ff 0%,#3a81ff 100%)"
+                          ],
+                          "shadows": [
+                            {
+                              "x": 0,
+                              "y": 6,
+                              "blur": 20,
+                              "spread": 0,
+                              "color": "#7aaaff50"
+                            }
+                          ],
+                          "innerShadows": [
+                            {
+                              "x": 0,
+                              "y": 2,
+                              "blur": 0,
+                              "spread": 0,
+                              "color": "#ffffff48"
+                            }
+                          ],
+                          "radius": 0
+                        },
+                        "shape": "rounded-rect",
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          }
+                        },
+                        "children": []
+                      },
+                      {
+                        "id": "layout-9A7151FF-10AF-4829-BB4A-7F7E1D69F189",
+                        "sourceLayerIds": [
+                          "9A7151FF-10AF-4829-BB4A-7F7E1D69F189"
+                        ],
+                        "type": "group",
+                        "name": "编组 6",
+                        "geometry": {
+                          "x": 167,
+                          "y": 151,
+                          "width": 41,
+                          "height": 44
+                        },
+                        "zIndex": 1,
+                        "sketchClass": "group",
+                        "visible": true,
+                        "opacity": 1,
+                        "rotation": 0,
+                        "mask": false,
+                        "styles": {
+                          "radius": 0
+                        },
+                        "layoutHints": {
+                          "constraints": {
+                            "raw": 63,
+                            "fixed": {
+                              "left": true,
+                              "width": true,
+                              "right": true,
+                              "top": true,
+                              "height": true,
+                              "bottom": true
+                            }
+                          },
+                          "layoutMode": "freeform"
+                        },
+                        "children": [
+                          {
+                            "id": "layout-6A1CD296-D38D-421C-AFC5-16DBB14CCEE6",
+                            "sourceLayerIds": [
+                              "6A1CD296-D38D-421C-AFC5-16DBB14CCEE6"
+                            ],
+                            "type": "shape",
+                            "name": "矩形",
+                            "geometry": {
+                              "x": 180.2647058823529,
+                              "y": 156.94594594594594,
+                              "width": 27.7352941176471,
+                              "height": 38.0540540540541
+                            },
+                            "zIndex": 0,
+                            "sketchClass": "rectangle",
+                            "visible": true,
+                            "opacity": 0.524405343191964,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "fills": [
+                                "linear-gradient(180deg,#ffffff54 0%,#ffffff 100%)"
+                              ],
+                              "radius": 0
+                            },
+                            "shape": "rounded-rect",
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              }
+                            },
+                            "children": []
+                          },
+                          {
+                            "id": "layout-80C75C42-9947-45D8-B3EC-E991949182D4",
+                            "sourceLayerIds": [
+                              "80C75C42-9947-45D8-B3EC-E991949182D4"
+                            ],
+                            "type": "shape",
+                            "name": "矩形",
+                            "geometry": {
+                              "x": 167,
+                              "y": 151,
+                              "width": 27.7352941176471,
+                              "height": 38.0540540540541
+                            },
+                            "zIndex": 1,
+                            "sketchClass": "rectangle",
+                            "visible": true,
+                            "opacity": 1,
+                            "rotation": 0,
+                            "mask": false,
+                            "styles": {
+                              "fills": [
+                                "linear-gradient(180deg,#8db7ff 0%,#ffffff 100%)"
+                              ],
+                              "radius": 0
+                            },
+                            "shape": "rounded-rect",
+                            "layoutHints": {
+                              "constraints": {
+                                "raw": 63,
+                                "fixed": {
+                                  "left": true,
+                                  "width": true,
+                                  "right": true,
+                                  "top": true,
+                                  "height": true,
+                                  "bottom": true
+                                }
+                              }
+                            },
+                            "children": []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "layout-C53F66D8-8E6A-48F1-89C3-70115BF1BCD0",
+                    "sourceLayerIds": [
+                      "C53F66D8-8E6A-48F1-89C3-70115BF1BCD0"
+                    ],
+                    "type": "shape",
+                    "name": "路径",
+                    "geometry": {
+                      "x": 171.1253936788602,
+                      "y": 153.5192027327254,
+                      "width": 34.7492126422796,
+                      "height": 39.9615945345493
+                    },
+                    "zIndex": 1,
+                    "sketchClass": "shapePath",
+                    "visible": false,
+                    "opacity": 0.30322265625,
+                    "rotation": 360,
+                    "mask": false,
+                    "styles": {
+                      "fills": [
+                        "linear-gradient(180deg,#ffffff 0%,#ffffff00 100%)"
+                      ]
+                    },
+                    "shape": "shape",
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      }
+                    },
+                    "children": []
+                  },
+                  {
+                    "id": "layout-C07D2729-0D34-461D-8093-EAC812EF5C32",
+                    "sourceLayerIds": [
+                      "C07D2729-0D34-461D-8093-EAC812EF5C32"
+                    ],
+                    "type": "shape",
+                    "name": "形状",
+                    "geometry": {
+                      "x": 169,
+                      "y": 162,
+                      "width": 38,
+                      "height": 24
+                    },
+                    "zIndex": 2,
+                    "sketchClass": "shapeGroup",
+                    "visible": false,
+                    "opacity": 1,
+                    "rotation": 0,
+                    "mask": false,
+                    "styles": {
+                      "fills": [
+                        "linear-gradient(180deg,#ffffff83 0%,#ffffff 100%)"
+                      ]
+                    },
+                    "shape": "polygon",
+                    "path": {
+                      "type": "polygon",
+                      "closed": true,
+                      "points": [
+                        {
+                          "x": 0,
+                          "y": 1
+                        },
+                        {
+                          "x": 0,
+                          "y": 0
+                        },
+                        {
+                          "x": 0.275280898876405,
+                          "y": 0
+                        },
+                        {
+                          "x": 0.707865168539327,
+                          "y": 0.602528089887641
+                        },
+                        {
+                          "x": 0.713483146067416,
+                          "y": 0.602528089887641
+                        },
+                        {
+                          "x": 0.713483146067416,
+                          "y": 0
+                        },
+                        {
+                          "x": 1,
+                          "y": 0
+                        },
+                        {
+                          "x": 1,
+                          "y": 1
+                        },
+                        {
+                          "x": 0.730337078651686,
+                          "y": 1
+                        },
+                        {
+                          "x": 0.292134831460674,
+                          "y": 0.398876404494382
+                        },
+                        {
+                          "x": 0.286516853932585,
+                          "y": 0.398876404494382
+                        },
+                        {
+                          "x": 0.286516853932585,
+                          "y": 1
+                        }
+                      ]
+                    },
+                    "layoutHints": {
+                      "constraints": {
+                        "raw": 63,
+                        "fixed": {
+                          "left": true,
+                          "width": true,
+                          "right": true,
+                          "top": true,
+                          "height": true,
+                          "bottom": true
+                        }
+                      },
+                      "layoutMode": "freeform"
+                    },
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "componentTree": {
+    "id": "component-94740998-2B5E-465E-9578-5F947B00FBC5",
+    "role": "Page",
+    "target": "html.main",
+    "confidence": 1,
+    "selectedRuleId": "root.page",
+    "sourceLayerIds": [
+      "94740998-2B5E-465E-9578-5F947B00FBC5"
+    ],
+    "props": {},
+    "children": [
+      {
+        "id": "component-2D378CAD-569C-4D85-97EB-B9DFA60FB55F",
+        "role": "Container",
+        "target": "html.div",
+        "confidence": 0.58,
+        "selectedRuleId": "heuristic.container",
+        "sourceLayerIds": [
+          "2D378CAD-569C-4D85-97EB-B9DFA60FB55F"
+        ],
+        "props": {},
+        "children": [
+          {
+            "id": "component-B333CCCF-B117-488C-B0AA-467C1CDCB759",
+            "role": "Unmapped",
+            "target": null,
+            "confidence": 0,
+            "selectedRuleId": null,
+            "sourceLayerIds": [
+              "B333CCCF-B117-488C-B0AA-467C1CDCB759"
+            ],
+            "props": {},
+            "children": [],
+            "candidates": [],
+            "unmapped": true
+          },
+          {
+            "id": "component-535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1",
+            "role": "Container",
+            "target": "html.div",
+            "confidence": 0.58,
+            "selectedRuleId": "heuristic.container",
+            "sourceLayerIds": [
+              "535C952C-2D09-4ACD-B1D5-CBFB4E9F40A1"
+            ],
+            "props": {},
+            "children": [
+              {
+                "id": "component-ECC88EC3-B19C-4E11-830F-113250F49258",
+                "role": "Unmapped",
+                "target": null,
+                "confidence": 0,
+                "selectedRuleId": null,
+                "sourceLayerIds": [
+                  "ECC88EC3-B19C-4E11-830F-113250F49258"
+                ],
+                "props": {},
+                "children": [],
+                "candidates": [],
+                "unmapped": true
+              },
+              {
+                "id": "component-49F548A5-C281-430F-94F5-84AC66C3D5D2",
+                "role": "Container",
+                "target": "html.div",
+                "confidence": 0.58,
+                "selectedRuleId": "heuristic.container",
+                "sourceLayerIds": [
+                  "49F548A5-C281-430F-94F5-84AC66C3D5D2"
+                ],
+                "props": {},
+                "children": [
+                  {
+                    "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7",
+                    "role": "Container",
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "selectedRuleId": "heuristic.container",
+                    "sourceLayerIds": [
+                      "D1129C05-7285-4492-AB89-C5828E9521E7"
+                    ],
+                    "props": {},
+                    "children": [
+                      {
+                        "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8",
+                        "role": "Unmapped",
+                        "target": null,
+                        "confidence": 0,
+                        "selectedRuleId": null,
+                        "sourceLayerIds": [
+                          "D1129C05-7285-4492-AB89-C5828E9521E7:42C020E5-1F23-40BE-9D94-BEA205E205E8"
+                        ],
+                        "props": {},
+                        "children": [],
+                        "candidates": [],
+                        "unmapped": true
+                      },
+                      {
+                        "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5",
+                        "role": "Text",
+                        "target": "html.p",
+                        "confidence": 0.72,
+                        "selectedRuleId": "heuristic.text",
+                        "sourceLayerIds": [
+                          "D1129C05-7285-4492-AB89-C5828E9521E7:0346FE43-7AB2-4CD6-A921-548DBCFA80D5"
+                        ],
+                        "props": {
+                          "text": "10:20"
+                        },
+                        "children": [],
+                        "candidates": [
+                          {
+                            "target": "html.p",
+                            "confidence": 0.72,
+                            "ruleId": "heuristic.text",
+                            "reason": "Text layer with literal content"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+                        "role": "Container",
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "selectedRuleId": "heuristic.container",
+                        "sourceLayerIds": [
+                          "D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38"
+                        ],
+                        "props": {},
+                        "children": [
+                          {
+                            "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:E81D7275-1363-44F1-AE26-405D7B2026FE",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "D1129C05-7285-4492-AB89-C5828E9521E7:E81D7275-1363-44F1-AE26-405D7B2026FE"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          },
+                          {
+                            "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741",
+                            "role": "Container",
+                            "target": "html.div",
+                            "confidence": 0.58,
+                            "selectedRuleId": "heuristic.container",
+                            "sourceLayerIds": [
+                              "D1129C05-7285-4492-AB89-C5828E9521E7:15F77897-EC25-440B-8C8D-874E0DE3A741"
+                            ],
+                            "props": {},
+                            "children": [
+                              {
+                                "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9",
+                                "role": "Unmapped",
+                                "target": null,
+                                "confidence": 0,
+                                "selectedRuleId": null,
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:549D94CE-5E49-4F30-AF41-AA23C76947F9"
+                                ],
+                                "props": {},
+                                "children": [],
+                                "candidates": [],
+                                "unmapped": true
+                              },
+                              {
+                                "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:7138BC78-407F-4FC1-87DE-D730ACBF2308",
+                                "role": "Unmapped",
+                                "target": null,
+                                "confidence": 0,
+                                "selectedRuleId": null,
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:7138BC78-407F-4FC1-87DE-D730ACBF2308"
+                                ],
+                                "props": {},
+                                "children": [],
+                                "candidates": [],
+                                "unmapped": true
+                              },
+                              {
+                                "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6",
+                                "role": "Unmapped",
+                                "target": null,
+                                "confidence": 0,
+                                "selectedRuleId": null,
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:E7A0594F-545F-4EBA-A254-B58F050001C6"
+                                ],
+                                "props": {},
+                                "children": [],
+                                "candidates": [],
+                                "unmapped": true
+                              }
+                            ],
+                            "candidates": [
+                              {
+                                "target": "html.div",
+                                "confidence": 0.58,
+                                "ruleId": "heuristic.container",
+                                "reason": "Grouping layer with child nodes"
+                              }
+                            ]
+                          },
+                          {
+                            "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:2525BD0C-1F4E-489B-AE7A-F9D0DBC16BC7",
+                            "role": "Container",
+                            "target": "html.div",
+                            "confidence": 0.58,
+                            "selectedRuleId": "heuristic.container",
+                            "sourceLayerIds": [
+                              "D1129C05-7285-4492-AB89-C5828E9521E7:2525BD0C-1F4E-489B-AE7A-F9D0DBC16BC7"
+                            ],
+                            "props": {},
+                            "children": [
+                              {
+                                "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:65A43957-D2C1-4CB4-A2A2-472F919E9F77",
+                                "role": "Unmapped",
+                                "target": null,
+                                "confidence": 0,
+                                "selectedRuleId": null,
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:65A43957-D2C1-4CB4-A2A2-472F919E9F77"
+                                ],
+                                "props": {},
+                                "children": [],
+                                "candidates": [],
+                                "unmapped": true
+                              },
+                              {
+                                "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:F424179E-2F43-45D4-844E-8BEFDC8C56EF",
+                                "role": "Unmapped",
+                                "target": null,
+                                "confidence": 0,
+                                "selectedRuleId": null,
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:F424179E-2F43-45D4-844E-8BEFDC8C56EF"
+                                ],
+                                "props": {},
+                                "children": [],
+                                "candidates": [],
+                                "unmapped": true
+                              },
+                              {
+                                "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:DBE28AC6-0E9C-478A-B92D-BAAA65388074",
+                                "role": "Unmapped",
+                                "target": null,
+                                "confidence": 0,
+                                "selectedRuleId": null,
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:DBE28AC6-0E9C-478A-B92D-BAAA65388074"
+                                ],
+                                "props": {},
+                                "children": [],
+                                "candidates": [],
+                                "unmapped": true
+                              },
+                              {
+                                "id": "component-D1129C05-7285-4492-AB89-C5828E9521E7:A0EED9DC-B183-4716-883F-D33DC311B081",
+                                "role": "Unmapped",
+                                "target": null,
+                                "confidence": 0,
+                                "selectedRuleId": null,
+                                "sourceLayerIds": [
+                                  "D1129C05-7285-4492-AB89-C5828E9521E7:A0EED9DC-B183-4716-883F-D33DC311B081"
+                                ],
+                                "props": {},
+                                "children": [],
+                                "candidates": [],
+                                "unmapped": true
+                              }
+                            ],
+                            "candidates": [
+                              {
+                                "target": "html.div",
+                                "confidence": 0.58,
+                                "ruleId": "heuristic.container",
+                                "reason": "Grouping layer with child nodes"
+                              }
+                            ]
+                          }
+                        ],
+                        "candidates": [
+                          {
+                            "target": "html.div",
+                            "confidence": 0.58,
+                            "ruleId": "heuristic.container",
+                            "reason": "Grouping layer with child nodes"
+                          }
+                        ]
+                      }
+                    ],
+                    "candidates": [
+                      {
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "ruleId": "heuristic.container",
+                        "reason": "Grouping layer with child nodes"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "component-E36A97A3-351A-4FE6-BF2F-00346010B6DE",
+                    "role": "Container",
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "selectedRuleId": "heuristic.container",
+                    "sourceLayerIds": [
+                      "E36A97A3-351A-4FE6-BF2F-00346010B6DE"
+                    ],
+                    "props": {},
+                    "children": [],
+                    "candidates": [
+                      {
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "ruleId": "heuristic.container",
+                        "reason": "Grouping layer with child nodes"
+                      }
+                    ]
+                  }
+                ],
+                "candidates": [
+                  {
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "ruleId": "heuristic.container",
+                    "reason": "Grouping layer with child nodes"
+                  }
+                ]
+              },
+              {
+                "id": "component-596CF9DB-9347-4A77-B2FB-1E4CF4A3C72F",
+                "role": "Container",
+                "target": "html.div",
+                "confidence": 0.58,
+                "selectedRuleId": "heuristic.container",
+                "sourceLayerIds": [
+                  "596CF9DB-9347-4A77-B2FB-1E4CF4A3C72F"
+                ],
+                "props": {},
+                "children": [
+                  {
+                    "id": "component-BF54A062-DA8D-4643-A423-BC4F228283A7",
+                    "role": "Text",
+                    "target": "html.p",
+                    "confidence": 0.72,
+                    "selectedRuleId": "heuristic.text",
+                    "sourceLayerIds": [
+                      "BF54A062-DA8D-4643-A423-BC4F228283A7"
+                    ],
+                    "props": {
+                      "text": "您好\n欢迎登录"
+                    },
+                    "children": [],
+                    "candidates": [
+                      {
+                        "target": "html.p",
+                        "confidence": 0.72,
+                        "ruleId": "heuristic.text",
+                        "reason": "Text layer with literal content"
+                      }
+                    ]
+                  }
+                ],
+                "candidates": [
+                  {
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "ruleId": "heuristic.container",
+                    "reason": "Grouping layer with child nodes"
+                  }
+                ]
+              },
+              {
+                "id": "component-9D53DAC1-75DD-4609-813C-95A1FA41FD38",
+                "role": "Container",
+                "target": "html.div",
+                "confidence": 0.58,
+                "selectedRuleId": "heuristic.container",
+                "sourceLayerIds": [
+                  "9D53DAC1-75DD-4609-813C-95A1FA41FD38"
+                ],
+                "props": {},
+                "children": [
+                  {
+                    "id": "component-4B9BE4A2-A181-4F86-BA8B-A0809829DC20",
+                    "role": "Container",
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "selectedRuleId": "heuristic.container",
+                    "sourceLayerIds": [
+                      "4B9BE4A2-A181-4F86-BA8B-A0809829DC20"
+                    ],
+                    "props": {},
+                    "children": [
+                      {
+                        "id": "component-A519985E-B286-4112-822F-9A3B6D779830",
+                        "role": "Unmapped",
+                        "target": null,
+                        "confidence": 0,
+                        "selectedRuleId": null,
+                        "sourceLayerIds": [
+                          "A519985E-B286-4112-822F-9A3B6D779830"
+                        ],
+                        "props": {},
+                        "children": [],
+                        "candidates": [],
+                        "unmapped": true
+                      },
+                      {
+                        "id": "component-D9B13B91-B8C1-4D52-8795-BABF8963EB7D",
+                        "role": "Text",
+                        "target": "html.p",
+                        "confidence": 0.72,
+                        "selectedRuleId": "heuristic.text",
+                        "sourceLayerIds": [
+                          "D9B13B91-B8C1-4D52-8795-BABF8963EB7D"
+                        ],
+                        "props": {
+                          "text": "17695655894"
+                        },
+                        "children": [],
+                        "candidates": [
+                          {
+                            "target": "html.p",
+                            "confidence": 0.72,
+                            "ruleId": "heuristic.text",
+                            "reason": "Text layer with literal content"
+                          }
+                        ]
+                      }
+                    ],
+                    "candidates": [
+                      {
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "ruleId": "heuristic.container",
+                        "reason": "Grouping layer with child nodes"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "component-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+                    "role": "Container",
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "selectedRuleId": "heuristic.container",
+                    "sourceLayerIds": [
+                      "CB39EBE1-1BEE-446B-94E2-8965EF698004"
+                    ],
+                    "props": {},
+                    "children": [
+                      {
+                        "id": "component-AB9BD5A3-681B-467D-BCF6-8F91B4AC8DE7",
+                        "role": "Unmapped",
+                        "target": null,
+                        "confidence": 0,
+                        "selectedRuleId": null,
+                        "sourceLayerIds": [
+                          "AB9BD5A3-681B-467D-BCF6-8F91B4AC8DE7"
+                        ],
+                        "props": {},
+                        "children": [],
+                        "candidates": [],
+                        "unmapped": true
+                      },
+                      {
+                        "id": "component-431C7CF6-8A5B-4052-BC5A-805E303EA46A",
+                        "role": "Unmapped",
+                        "target": null,
+                        "confidence": 0,
+                        "selectedRuleId": null,
+                        "sourceLayerIds": [
+                          "431C7CF6-8A5B-4052-BC5A-805E303EA46A"
+                        ],
+                        "props": {},
+                        "children": [],
+                        "candidates": [],
+                        "unmapped": true
+                      }
+                    ],
+                    "candidates": [
+                      {
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "ruleId": "heuristic.container",
+                        "reason": "Grouping layer with child nodes"
+                      }
+                    ]
+                  }
+                ],
+                "candidates": [
+                  {
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "ruleId": "heuristic.container",
+                    "reason": "Grouping layer with child nodes"
+                  }
+                ]
+              },
+              {
+                "id": "component-962E10C5-E05F-4C00-92D3-B48A0A1364F7",
+                "role": "Container",
+                "target": "html.div",
+                "confidence": 0.58,
+                "selectedRuleId": "heuristic.container",
+                "sourceLayerIds": [
+                  "962E10C5-E05F-4C00-92D3-B48A0A1364F7"
+                ],
+                "props": {},
+                "children": [
+                  {
+                    "id": "component-33DD92CD-ECF0-4A5B-9C9E-A3F22C9618F0",
+                    "role": "Container",
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "selectedRuleId": "heuristic.container",
+                    "sourceLayerIds": [
+                      "33DD92CD-ECF0-4A5B-9C9E-A3F22C9618F0"
+                    ],
+                    "props": {},
+                    "children": [
+                      {
+                        "id": "component-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+                        "role": "Unmapped",
+                        "target": null,
+                        "confidence": 0,
+                        "selectedRuleId": null,
+                        "sourceLayerIds": [
+                          "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+                        ],
+                        "props": {},
+                        "children": [],
+                        "candidates": [],
+                        "unmapped": true
+                      },
+                      {
+                        "id": "component-3CEB63E0-2817-4F4B-B282-D7C079397BF4",
+                        "role": "Text",
+                        "target": "html.p",
+                        "confidence": 0.72,
+                        "selectedRuleId": "heuristic.text",
+                        "sourceLayerIds": [
+                          "3CEB63E0-2817-4F4B-B282-D7C079397BF4"
+                        ],
+                        "props": {
+                          "text": "请输入密码"
+                        },
+                        "children": [],
+                        "candidates": [
+                          {
+                            "target": "html.p",
+                            "confidence": 0.72,
+                            "ruleId": "heuristic.text",
+                            "reason": "Text layer with literal content"
+                          }
+                        ]
+                      },
+                      {
+                        "id": "component-E2604B49-54EB-43CB-BF83-1589C542E687",
+                        "role": "Container",
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "selectedRuleId": "heuristic.container",
+                        "sourceLayerIds": [
+                          "E2604B49-54EB-43CB-BF83-1589C542E687"
+                        ],
+                        "props": {},
+                        "children": [
+                          {
+                            "id": "component-35E668DE-2608-4ACD-B879-DDA273C292A6",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "35E668DE-2608-4ACD-B879-DDA273C292A6"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          },
+                          {
+                            "id": "component-CAEF6C19-039C-4D4C-B1C6-342873143F38",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "CAEF6C19-039C-4D4C-B1C6-342873143F38"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          },
+                          {
+                            "id": "component-53131052-6339-4BFC-B2B9-01C9014ED462",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "53131052-6339-4BFC-B2B9-01C9014ED462"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          },
+                          {
+                            "id": "component-12747C30-1CEC-4A78-863D-ED4F44261FF2",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "12747C30-1CEC-4A78-863D-ED4F44261FF2"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          },
+                          {
+                            "id": "component-494E6821-0D5D-4E4D-8746-0DE9940EB95A",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "494E6821-0D5D-4E4D-8746-0DE9940EB95A"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          }
+                        ],
+                        "candidates": [
+                          {
+                            "target": "html.div",
+                            "confidence": 0.58,
+                            "ruleId": "heuristic.container",
+                            "reason": "Grouping layer with child nodes"
+                          }
+                        ]
+                      }
+                    ],
+                    "candidates": [
+                      {
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "ruleId": "heuristic.container",
+                        "reason": "Grouping layer with child nodes"
+                      }
+                    ]
+                  }
+                ],
+                "candidates": [
+                  {
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "ruleId": "heuristic.container",
+                    "reason": "Grouping layer with child nodes"
+                  }
+                ]
+              },
+              {
+                "id": "component-5E817D1A-663D-47C8-B988-4ED2EC2472D1",
+                "role": "Text",
+                "target": "html.p",
+                "confidence": 0.72,
+                "selectedRuleId": "heuristic.text",
+                "sourceLayerIds": [
+                  "5E817D1A-663D-47C8-B988-4ED2EC2472D1"
+                ],
+                "props": {
+                  "text": "其他方式登录"
+                },
+                "children": [],
+                "candidates": [
+                  {
+                    "target": "html.p",
+                    "confidence": 0.72,
+                    "ruleId": "heuristic.text",
+                    "reason": "Text layer with literal content"
+                  }
+                ]
+              },
+              {
+                "id": "component-FF879478-F4C0-4134-8297-6860AC86F5A6",
+                "role": "Text",
+                "target": "html.p",
+                "confidence": 0.72,
+                "selectedRuleId": "heuristic.text",
+                "sourceLayerIds": [
+                  "FF879478-F4C0-4134-8297-6860AC86F5A6"
+                ],
+                "props": {
+                  "text": "忘记密码?"
+                },
+                "children": [],
+                "candidates": [
+                  {
+                    "target": "html.p",
+                    "confidence": 0.72,
+                    "ruleId": "heuristic.text",
+                    "reason": "Text layer with literal content"
+                  }
+                ]
+              },
+              {
+                "id": "component-C9BA9457-8C3B-4009-822B-95863A442E45",
+                "role": "Container",
+                "target": "html.div",
+                "confidence": 0.58,
+                "selectedRuleId": "heuristic.container",
+                "sourceLayerIds": [
+                  "C9BA9457-8C3B-4009-822B-95863A442E45"
+                ],
+                "props": {},
+                "children": [
+                  {
+                    "id": "component-76AEEA7D-8949-4063-948C-C33EEB633145",
+                    "role": "Unmapped",
+                    "target": null,
+                    "confidence": 0,
+                    "selectedRuleId": null,
+                    "sourceLayerIds": [
+                      "76AEEA7D-8949-4063-948C-C33EEB633145"
+                    ],
+                    "props": {},
+                    "children": [],
+                    "candidates": [],
+                    "unmapped": true
+                  },
+                  {
+                    "id": "component-8BA7BB45-C37B-4FE4-922C-4740493526E5",
+                    "role": "Text",
+                    "target": "html.p",
+                    "confidence": 0.72,
+                    "selectedRuleId": "heuristic.text",
+                    "sourceLayerIds": [
+                      "8BA7BB45-C37B-4FE4-922C-4740493526E5"
+                    ],
+                    "props": {
+                      "text": "登录"
+                    },
+                    "children": [],
+                    "candidates": [
+                      {
+                        "target": "html.p",
+                        "confidence": 0.72,
+                        "ruleId": "heuristic.text",
+                        "reason": "Text layer with literal content"
+                      }
+                    ]
+                  }
+                ],
+                "candidates": [
+                  {
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "ruleId": "heuristic.container",
+                    "reason": "Grouping layer with child nodes"
+                  }
+                ]
+              },
+              {
+                "id": "component-997DCDDE-8F02-4C9A-948C-67261FD9FFDB",
+                "role": "Unmapped",
+                "target": null,
+                "confidence": 0,
+                "selectedRuleId": null,
+                "sourceLayerIds": [
+                  "997DCDDE-8F02-4C9A-948C-67261FD9FFDB"
+                ],
+                "props": {},
+                "children": [],
+                "candidates": [],
+                "unmapped": true
+              },
+              {
+                "id": "component-B571B3FF-57C3-4C32-A312-223E3C4EFDB6",
+                "role": "Unmapped",
+                "target": null,
+                "confidence": 0,
+                "selectedRuleId": null,
+                "sourceLayerIds": [
+                  "B571B3FF-57C3-4C32-A312-223E3C4EFDB6"
+                ],
+                "props": {},
+                "children": [],
+                "candidates": [],
+                "unmapped": true
+              },
+              {
+                "id": "component-CDE8756B-DC59-4133-8457-613DB6DFAFEE",
+                "role": "Unmapped",
+                "target": null,
+                "confidence": 0,
+                "selectedRuleId": null,
+                "sourceLayerIds": [
+                  "CDE8756B-DC59-4133-8457-613DB6DFAFEE"
+                ],
+                "props": {},
+                "children": [],
+                "candidates": [],
+                "unmapped": true
+              },
+              {
+                "id": "component-42E10EF4-A562-4B9A-AF9C-18A77529DE5C",
+                "role": "Text",
+                "target": "html.p",
+                "confidence": 0.72,
+                "selectedRuleId": "heuristic.text",
+                "sourceLayerIds": [
+                  "42E10EF4-A562-4B9A-AF9C-18A77529DE5C"
+                ],
+                "props": {
+                  "text": "账号注册"
+                },
+                "children": [],
+                "candidates": [
+                  {
+                    "target": "html.p",
+                    "confidence": 0.72,
+                    "ruleId": "heuristic.text",
+                    "reason": "Text layer with literal content"
+                  }
+                ]
+              },
+              {
+                "id": "component-0781F984-D505-4456-8F85-A66CD0705D23",
+                "role": "Unmapped",
+                "target": null,
+                "confidence": 0,
+                "selectedRuleId": null,
+                "sourceLayerIds": [
+                  "0781F984-D505-4456-8F85-A66CD0705D23"
+                ],
+                "props": {},
+                "children": [],
+                "candidates": [],
+                "unmapped": true
+              },
+              {
+                "id": "component-C6F431F4-B244-4851-A252-B7610704407C",
+                "role": "Unmapped",
+                "target": null,
+                "confidence": 0,
+                "selectedRuleId": null,
+                "sourceLayerIds": [
+                  "C6F431F4-B244-4851-A252-B7610704407C"
+                ],
+                "props": {},
+                "children": [],
+                "candidates": [],
+                "unmapped": true
+              },
+              {
+                "id": "component-07D2A238-4611-4E30-B100-FE57A158C6FE",
+                "role": "Container",
+                "target": "html.div",
+                "confidence": 0.58,
+                "selectedRuleId": "heuristic.container",
+                "sourceLayerIds": [
+                  "07D2A238-4611-4E30-B100-FE57A158C6FE"
+                ],
+                "props": {},
+                "children": [
+                  {
+                    "id": "component-6284B8C3-A778-44AE-B163-3206C4BE885E",
+                    "role": "Container",
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "selectedRuleId": "heuristic.container",
+                    "sourceLayerIds": [
+                      "6284B8C3-A778-44AE-B163-3206C4BE885E"
+                    ],
+                    "props": {},
+                    "children": [
+                      {
+                        "id": "component-50FC7928-2688-4A9E-84CD-61C79E02509F",
+                        "role": "Unmapped",
+                        "target": null,
+                        "confidence": 0,
+                        "selectedRuleId": null,
+                        "sourceLayerIds": [
+                          "50FC7928-2688-4A9E-84CD-61C79E02509F"
+                        ],
+                        "props": {},
+                        "children": [],
+                        "candidates": [],
+                        "unmapped": true
+                      },
+                      {
+                        "id": "component-9A7151FF-10AF-4829-BB4A-7F7E1D69F189",
+                        "role": "Container",
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "selectedRuleId": "heuristic.container",
+                        "sourceLayerIds": [
+                          "9A7151FF-10AF-4829-BB4A-7F7E1D69F189"
+                        ],
+                        "props": {},
+                        "children": [
+                          {
+                            "id": "component-6A1CD296-D38D-421C-AFC5-16DBB14CCEE6",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "6A1CD296-D38D-421C-AFC5-16DBB14CCEE6"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          },
+                          {
+                            "id": "component-80C75C42-9947-45D8-B3EC-E991949182D4",
+                            "role": "Unmapped",
+                            "target": null,
+                            "confidence": 0,
+                            "selectedRuleId": null,
+                            "sourceLayerIds": [
+                              "80C75C42-9947-45D8-B3EC-E991949182D4"
+                            ],
+                            "props": {},
+                            "children": [],
+                            "candidates": [],
+                            "unmapped": true
+                          }
+                        ],
+                        "candidates": [
+                          {
+                            "target": "html.div",
+                            "confidence": 0.58,
+                            "ruleId": "heuristic.container",
+                            "reason": "Grouping layer with child nodes"
+                          }
+                        ]
+                      }
+                    ],
+                    "candidates": [
+                      {
+                        "target": "html.div",
+                        "confidence": 0.58,
+                        "ruleId": "heuristic.container",
+                        "reason": "Grouping layer with child nodes"
+                      }
+                    ]
+                  },
+                  {
+                    "id": "component-C53F66D8-8E6A-48F1-89C3-70115BF1BCD0",
+                    "role": "Unmapped",
+                    "target": null,
+                    "confidence": 0,
+                    "selectedRuleId": null,
+                    "sourceLayerIds": [
+                      "C53F66D8-8E6A-48F1-89C3-70115BF1BCD0"
+                    ],
+                    "props": {},
+                    "children": [],
+                    "candidates": [],
+                    "unmapped": true
+                  },
+                  {
+                    "id": "component-C07D2729-0D34-461D-8093-EAC812EF5C32",
+                    "role": "Unmapped",
+                    "target": null,
+                    "confidence": 0,
+                    "selectedRuleId": null,
+                    "sourceLayerIds": [
+                      "C07D2729-0D34-461D-8093-EAC812EF5C32"
+                    ],
+                    "props": {},
+                    "children": [],
+                    "candidates": [],
+                    "unmapped": true
+                  }
+                ],
+                "candidates": [
+                  {
+                    "target": "html.div",
+                    "confidence": 0.58,
+                    "ruleId": "heuristic.container",
+                    "reason": "Grouping layer with child nodes"
+                  }
+                ]
+              }
+            ],
+            "candidates": [
+              {
+                "target": "html.div",
+                "confidence": 0.58,
+                "ruleId": "heuristic.container",
+                "reason": "Grouping layer with child nodes"
+              }
+            ]
+          }
+        ],
+        "candidates": [
+          {
+            "target": "html.div",
+            "confidence": 0.58,
+            "ruleId": "heuristic.container",
+            "reason": "Grouping layer with child nodes"
+          }
+        ]
+      }
+    ],
+    "candidates": []
+  },
+  "assets": [
+    {
+      "id": "asset-E75150D9-EAAF-43A4-A03D-48CAE21420C1",
+      "type": "image",
+      "path": "assets/0a4b475a1b804f4394adda96787be4fea8a5b73d.png",
+      "width": 334.975539830258,
+      "height": 127,
+      "hash": "images/0a4b475a1b804f4394adda96787be4fea8a5b73d.png",
+      "sourceLayerIds": [
+        "E75150D9-EAAF-43A4-A03D-48CAE21420C1"
+      ]
+    },
+    {
+      "id": "asset-7A78BB57-E0E8-4ECA-8464-BCC99BBD6CFC",
+      "type": "image",
+      "path": "assets/46afa7280ab174ea980411c5d7f3e7b59639b531.png",
+      "width": 88.8,
+      "height": 88.8,
+      "hash": "images/46afa7280ab174ea980411c5d7f3e7b59639b531.png",
+      "sourceLayerIds": [
+        "7A78BB57-E0E8-4ECA-8464-BCC99BBD6CFC"
+      ]
+    },
+    {
+      "id": "asset-0F5217ED-8BD5-41AA-ACDB-212BD9FA6DFC",
+      "type": "image",
+      "path": "assets/379f7bdc29151e94c40e73190b01ced92ebacedc.png",
+      "width": 710.230769230769,
+      "height": 112,
+      "hash": "images/379f7bdc29151e94c40e73190b01ced92ebacedc.png",
+      "sourceLayerIds": [
+        "0F5217ED-8BD5-41AA-ACDB-212BD9FA6DFC"
+      ]
+    },
+    {
+      "id": "asset-651BA9A5-B361-4C0D-8422-5DBB3764B7EC",
+      "type": "image",
+      "path": "assets/9831ecb39a6f2876380c128311b170107d573a3c.png",
+      "width": 391.824120603015,
+      "height": 474,
+      "hash": "images/9831ecb39a6f2876380c128311b170107d573a3c.png",
+      "sourceLayerIds": [
+        "651BA9A5-B361-4C0D-8422-5DBB3764B7EC"
+      ]
+    },
+    {
+      "id": "asset-46789216-3DA4-44DA-A81B-077016B4757B",
+      "type": "image",
+      "path": "assets/402f509addc696ed051fa978d911537708c21809.png",
+      "width": 599.389629907947,
+      "height": 899,
+      "hash": "images/402f509addc696ed051fa978d911537708c21809.png",
+      "sourceLayerIds": [
+        "46789216-3DA4-44DA-A81B-077016B4757B"
+      ]
+    },
+    {
+      "id": "asset-native-D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38",
+      "type": "image",
+      "path": "assets/native/D1129C05-7285-4492-AB89-C5828E9521E7-7DD4B6BE-5C2B-44B3-8167-F7258CD46B38.png",
+      "width": 68.1900452488688,
+      "height": 12,
+      "hash": "660f0bbc9876dcde8517d4a1abad3f0089f4ba31",
+      "sourceLayerIds": [
+        "D1129C05-7285-4492-AB89-C5828E9521E7:7DD4B6BE-5C2B-44B3-8167-F7258CD46B38"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 137,
+        "height": 25
+      }
+    },
+    {
+      "id": "asset-native-A519985E-B286-4112-822F-9A3B6D779830",
+      "type": "image",
+      "path": "assets/native/A519985E-B286-4112-822F-9A3B6D779830.png",
+      "width": 280,
+      "height": 1,
+      "hash": "057620f926c45d0934ab2604bf0420e6e180040c",
+      "sourceLayerIds": [
+        "A519985E-B286-4112-822F-9A3B6D779830"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 560,
+        "height": 2
+      }
+    },
+    {
+      "id": "asset-native-CB39EBE1-1BEE-446B-94E2-8965EF698004",
+      "type": "image",
+      "path": "assets/native/CB39EBE1-1BEE-446B-94E2-8965EF698004.png",
+      "width": 7.07106781186553,
+      "height": 7.07106781186555,
+      "hash": "4acbd9689f49f7b84b2e4a34edd57679acf2037f",
+      "sourceLayerIds": [
+        "CB39EBE1-1BEE-446B-94E2-8965EF698004"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 15,
+        "height": 15
+      }
+    },
+    {
+      "id": "asset-native-37106EA5-6B81-4202-A67F-E3B4EC2F1ED4",
+      "type": "image",
+      "path": "assets/native/37106EA5-6B81-4202-A67F-E3B4EC2F1ED4.png",
+      "width": 280,
+      "height": 1,
+      "hash": "d4f4b8274ca4fc9b98949de111ad68ffb2f3b523",
+      "sourceLayerIds": [
+        "37106EA5-6B81-4202-A67F-E3B4EC2F1ED4"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 560,
+        "height": 2
+      }
+    },
+    {
+      "id": "asset-native-E2604B49-54EB-43CB-BF83-1589C542E687",
+      "type": "image",
+      "path": "assets/native/E2604B49-54EB-43CB-BF83-1589C542E687.png",
+      "width": 11,
+      "height": 5,
+      "hash": "721492465462e5417c97e0a35d36922b6d8ffab6",
+      "sourceLayerIds": [
+        "E2604B49-54EB-43CB-BF83-1589C542E687"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 22,
+        "height": 10
+      }
+    },
+    {
+      "id": "asset-native-0781F984-D505-4456-8F85-A66CD0705D23",
+      "type": "image",
+      "path": "assets/native/0781F984-D505-4456-8F85-A66CD0705D23.png",
+      "width": 30,
+      "height": 1,
+      "hash": "3e96ae7e3c7bf27049597624b5279009bcc5f068",
+      "sourceLayerIds": [
+        "0781F984-D505-4456-8F85-A66CD0705D23"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 60,
+        "height": 2
+      }
+    },
+    {
+      "id": "asset-native-C6F431F4-B244-4851-A252-B7610704407C",
+      "type": "image",
+      "path": "assets/native/C6F431F4-B244-4851-A252-B7610704407C.png",
+      "width": 30,
+      "height": 1,
+      "hash": "fab2cdcd96d2b24305673e778c1d97ab88e86c37",
+      "sourceLayerIds": [
+        "C6F431F4-B244-4851-A252-B7610704407C"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 60,
+        "height": 2
+      }
+    },
+    {
+      "id": "asset-native-07D2A238-4611-4E30-B100-FE57A158C6FE",
+      "type": "image",
+      "path": "assets/native/07D2A238-4611-4E30-B100-FE57A158C6FE.png",
+      "width": 85,
+      "height": 85,
+      "hash": "c3840324ac8cecb4b9b76dbc70e18d6954bb9d9b",
+      "sourceLayerIds": [
+        "07D2A238-4611-4E30-B100-FE57A158C6FE"
+      ],
+      "generated": true,
+      "nativeExport": true,
+      "designExportProvider": "sketchtool",
+      "displayScale": 2,
+      "intrinsicSize": {
+        "width": 170,
+        "height": 170
+      }
+    }
+  ],
+  "resourceBindings": [],
+  "diagnostics": []
+}

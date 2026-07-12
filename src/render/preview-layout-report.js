@@ -36,6 +36,7 @@ function previewLayoutFromResponsiveResult(result) {
     direction: result.strategy === 'flex-row' ? 'row' : 'column',
     gap: Number.isFinite(Number(result.gap)) ? Number(result.gap) : null,
     padding: result.padding ?? null,
+    alignItems: result.alignItems ?? null,
     source: layoutSource(result.reasons),
     confidence,
     grid: result.grid ?? null,
@@ -142,6 +143,7 @@ function reportEntryForNode(node, layout) {
     confidence: layout.confidence,
     ...(layout.gap !== null ? { gap: layout.gap } : {}),
     ...(layout.padding ? { padding: layout.padding } : {}),
+    ...(layout.alignItems ? { alignItems: layout.alignItems } : {}),
     ...(layout.grid ? {
       rowCount: layout.grid.rowCount,
       columnCount: layout.grid.columnCount

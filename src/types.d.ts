@@ -106,6 +106,8 @@ export interface NormalizedTextStyle {
   verticalAlign?: 'top' | 'middle' | 'bottom' | string;
   letterSpacing?: number;
   textDecorations?: Array<'underline' | 'line-through' | string>;
+  postScriptName?: string;
+  variableAxes?: Record<string, number>;
   runs?: NormalizedTextRun[];
 }
 
@@ -119,6 +121,8 @@ export interface NormalizedTextRun {
   letterSpacing?: number;
   textDecorations?: Array<'underline' | 'line-through' | string>;
   color?: string;
+  postScriptName?: string;
+  variableAxes?: Record<string, number>;
 }
 
 export interface NormalizedAssetRef {
@@ -198,6 +202,7 @@ export interface NormalizedDesign {
   root: NormalizedDesignNode;
   layerCount: number;
   assets: Asset[];
+  unsupportedSketchFacts?: UnsupportedSketchFact[];
   diagnostics: Diagnostic[];
 }
 
@@ -264,8 +269,11 @@ export interface ResourceBinding {
 }
 
 export interface UnsupportedSketchFact extends Partial<SourceTrace> {
-  category?: string;
-  reason?: string;
+  sourceKind: string;
+  category: string;
+  reason: string;
+  productionImpact: 'required' | 'conditional' | 'informational';
+  evidenceRefs?: string[];
 }
 
 export interface MappingRule {
@@ -552,7 +560,46 @@ export interface DesignExportProvider {
   packageName?: string;
   exportLayer?(input: DesignExportLayerInput): DesignExportResult | Uint8Array | Promise<DesignExportResult | Uint8Array | null> | null;
   exportArtboard?(input: DesignExportArtboardInput): DesignExportResult | Uint8Array | Promise<DesignExportResult | Uint8Array | null> | null;
+  version?(input?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
+  assertProvenance?(input?: { signal?: AbortSignal }): Promise<Record<string, unknown>>;
 }
+
+export interface ResolvedNativeEvidenceFile {
+  relativePath: string;
+  path: string;
+  byteLength: number;
+  sha256: string;
+  width?: number;
+  height?: number;
+  artboardId?: string;
+  layerId?: string;
+  coveredSourceIds?: string[];
+}
+
+export interface NativeEvidenceValidation {
+  schemaVersion: 'pixelrosetta.native-evidence-validation.v1';
+  status: 'pass' | 'blocked';
+  inputHashes: { designSha256: string; manifestSha256: string; manifestSemanticSha256: string; checksumsSha256: string };
+  manifest: Record<string, unknown> | null;
+  references: ResolvedNativeEvidenceFile[];
+  assets: ResolvedNativeEvidenceFile[];
+  fonts: Array<ResolvedNativeEvidenceFile & { postScriptName: string }>;
+  diagnostics: ProductionDiagnostic[];
+}
+
+export function createNativeEvidenceProvider(validation: NativeEvidenceValidation): DesignExportProvider;
+export interface NativeEvidenceExecutionContext { signal?: AbortSignal; cleanupScope?: ProductionCleanupScope; }
+export interface NativeEvidenceFontGrant { postScriptName: string; sha256: string; spdxLicenseId: string; grantId: string; grantTextSha256: string; scope: 'ui-delivery'; }
+export interface NativeEvidencePackInput { designFile: string; outDir: string; selection: { pageIds?: string[]; artboardIds: string[] }; fontSources?: string[]; redistributeFonts?: NativeEvidenceFontGrant[]; }
+export interface NativeEvidenceValidationInput { designFile: string; packDir: string; selection?: { pageIds?: string[]; artboardIds?: string[] }; fontSources?: string[]; }
+export function createNativeEvidencePack(input: NativeEvidencePackInput, context?: NativeEvidenceExecutionContext): Promise<{ packDir: string | null; validation: NativeEvidenceValidation }>;
+export function validateNativeEvidencePack(input: NativeEvidenceValidationInput, context?: NativeEvidenceExecutionContext): Promise<NativeEvidenceValidation>;
+export type SketchFactStatus = 'exact' | 'native-asset' | 'semantic-equivalent' | 'out-of-scope' | 'unsupported';
+export interface SketchFact { id: string; sourceLayerIds: string[]; category: string; sourceKind: string; targetKind: string | null; status: SketchFactStatus; productionImpact: 'required' | 'conditional' | 'informational'; sourcePath: string; evidenceRefs: string[]; diagnosticRefs: string[]; }
+export interface SketchFactLedger { schemaVersion: 'pixelrosetta.sketch-fact-ledger.v1'; status: 'complete' | 'incomplete'; source: Record<string, unknown>; selection: { artboardIds: string[] }; facts: SketchFact[]; summary: Record<string, number>; diagnosticIds: string[]; }
+export function buildSketchFactLedger(options: Record<string, unknown>): SketchFactLedger;
+export function validateSketchFactLedger(ledger: SketchFactLedger, context?: Record<string, unknown>): { valid: boolean; diagnostics: ProductionDiagnostic[] };
+export function verifyCompilerDecisionCoverage(input: { ledger: SketchFactLedger; decisions?: Array<{ factIds?: string[]; evidenceRefs?: string[]; diagnosticRefs?: string[] }> }): { status: 'pass' | 'blocked'; uncoveredFactIds: string[]; diagnostics: ProductionDiagnostic[] };
 
 export interface DesignExportManifestAsset {
   path: string;
@@ -580,6 +627,9 @@ export interface SketchtoolDesignExportProviderOptions {
   timeoutMs?: number;
   optional?: boolean;
   allowBareCommand?: boolean;
+  maxOutputBytes?: number;
+  signal?: AbortSignal;
+  cleanupScope?: ProductionCleanupScope;
 }
 
 export interface DesignExportProviderLoaderOptions {
@@ -588,6 +638,7 @@ export interface DesignExportProviderLoaderOptions {
   provider?: string;
   sketchtoolPath?: string;
   exportRootDir?: string;
+  nativeEvidenceValidation?: NativeEvidenceValidation;
 }
 
 export type OptionalFidelityProviderName =
@@ -1806,6 +1857,30 @@ export function validatePageSpec(spec: unknown, options?: ValidationOptions): Va
 
 export function inspectDesignFile(filePath: string | URL): Promise<Record<string, unknown>>;
 export function parseDesignFile(filePath: string | URL, options?: DesignSelectionOptions): Promise<NormalizedDesign>;
+export interface NativeEvidenceFontInventoryEntry {
+  family: string;
+  postScriptName: string;
+  weight: number;
+  style: string;
+  variableAxes: Record<string, number>;
+  sourceLayerIds: string[];
+  availability: 'available' | 'missing';
+  redistributionStatus: 'not-authorized' | 'authorized';
+  expectedSha256?: string;
+  path?: string;
+  byteLength?: number;
+  sha256?: string;
+}
+export function inspectEvidencePng(bytes: Buffer, options?: { maxPixels?: number; signal?: AbortSignal }): {
+  width: number;
+  height: number;
+  bitDepth: number;
+  colorType: number;
+  colorSpace: 'srgb';
+  alphaBounds: { x: number; y: number; width: number; height: number };
+  visiblePixelCount: number;
+};
+export function collectSketchFontInventory(design: NormalizedDesign): NativeEvidenceFontInventoryEntry[];
 export function createSemanticTaggingRequestFromDesign(
   filePath: string | URL,
   options?: CreateSemanticTaggingRequestFromDesignOptions

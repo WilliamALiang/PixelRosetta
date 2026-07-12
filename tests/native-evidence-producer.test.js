@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { PNG } from 'pngjs';
+
+import { stableJson } from '../src/codegen/artifacts.js';
+import { crc32 } from '../src/security/crc32.js';
+import { createNativeEvidenceProducerForTest } from '../src/production/evidence/produce-pack-core.js';
+import { createNativeEvidenceValidatorForTest } from '../src/production/evidence/validate-pack-core.js';
+import { verifyProducerAttestation } from '../src/production/evidence/trust.js';
+import { minimalSketchArchive } from './helpers/sketch-archive.js';
+import { inspectTestFont, writeTestFont } from './helpers/font-fixture.js';
+
+const digest = (character) => `sha256:${character.repeat(64)}`;
+function png(width, height) { const image = new PNG({ width, height, colorType: 6 }); image.data[3] = 255; const raw = PNG.sync.write(image, { colorType: 6, inputColorType: 6 }); const type = Buffer.from('sRGB'); const data = Buffer.from([0]); const length = Buffer.alloc(4); length.writeUInt32BE(1); const checksum = Buffer.alloc(4); checksum.writeUInt32BE(crc32(Buffer.concat([type, data]))); return Buffer.concat([raw.subarray(0, 33), length, type, data, checksum, raw.subarray(33)]); }
+const renderer = { bundleIdentifier: 'com.bohemiancoding.sketch3', teamIdentifier: 'TEAMID1234', designatedRequirement: 'fixture', rendererPolicySha256: digest('a'), sketchAppVersion: '100.2', sketchBuild: '12345', sketchtoolVersion: '100.2.1', executableSha256: digest('b') };
+const buildIdentity = { pixelRosettaVersion: '1.0.0', commit: 'c'.repeat(40), packageJsonSha256: digest('d'), buildAttestationSha256: digest('e'), trustedEvidenceProducerPolicySha256: digest('f'), pixelRosettaBuild: { mode: 'release', builderId: 'fixture-ci', sourceDateEpoch: 0 } };
+
+function producer(validatePack) {
+  return createNativeEvidenceProducerForTest({
+    resolveTrustedRenderer: async () => renderer,
+    loadBuildIdentity: async () => buildIdentity,
+    loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: png(1440 * scale, 900 * scale) }), exportLayer: async () => null, assertProvenance: async () => renderer }),
+    signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }),
+    validatePack,
+    clock: () => new Date('2026-07-10T00:00:00.000Z')
+  });
+}
+
+test('producer validates staging, atomically publishes, and validates published bytes again', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-pass-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, minimalSketchArchive()); const seen = [];
+  const result = await producer(async ({ packDir }) => { seen.push(packDir); for (const name of ['manifest.json', 'producer-attestation.json', 'producer-attestation.sig', 'checksums.json']) await readFile(join(packDir, name)); return { status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }; })({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
+  assert.equal(result.packDir, outDir); assert.equal(seen.length, 2); assert.match(seen[0], /\.tmp-/); assert.equal(seen[1], outDir); assert.equal(JSON.parse(await readFile(join(outDir, 'manifest.json'))).producer.teamIdentifier, 'TEAMID1234');
+});
+
+test('blocked staging validation leaves no consumable output or temporary directory', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-block-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, minimalSketchArchive());
+  const result = await producer(async () => ({ status: 'blocked', references: [], assets: [], fonts: [], diagnostics: [{ code: 'production.fixture' }] }))({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
+  assert.equal(result.packDir, null); assert.deepEqual((await readdir(root)).filter((name) => name.startsWith('pack')), []);
+});
+
+test('producer output passes the real twelve-stage validator with detached trust', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-real-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); const fontDir = join(root, 'fonts'); await writeFile(designFile, minimalSketchArchive()); await writeTestFont(fontDir, { postScriptName: 'Inter-Bold', family: 'Inter', subfamily: 'Bold' }); await writeTestFont(fontDir, { postScriptName: 'Inter-SemiBold', family: 'Inter', subfamily: 'SemiBold' });
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519'); const spki = publicKey.export({ type: 'spki', format: 'der' }); const keyId = `fixture:${createHash('sha256').update(spki).digest('hex')}`;
+  const policy = { keys: [{ keyId, algorithm: 'ed25519', publicKeySpkiBase64: spki.toString('base64'), status: 'active', allowedBuilderIds: ['fixture-ci'], allowedRendererTeamIds: ['TEAMID1234'], allowedBundleIdentifiers: ['com.bohemiancoding.sketch3'] }], revokedAttestationSha256: [] };
+  const validator = createNativeEvidenceValidatorForTest({ loadConsumerTrust: async () => ({ policy }), verifyProducerAttestation, inspectFontFile: inspectTestFont });
+  const produce = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: async () => renderer, loadBuildIdentity: async () => buildIdentity, loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: png(1440 * scale, 900 * scale) }), exportLayer: async () => ({ bytes: png(336, 96) }), assertProvenance: async () => renderer }), inspectFontFile: inspectTestFont, signProducerAttestation: async ({ attestation }) => { const attestationBytes = Buffer.from(`${stableJson(attestation)}\n`); return { keyId, attestationBytes, signatureBytes: Buffer.from(`${sign(null, attestationBytes, privateKey).toString('base64')}\n`) }; }, validatePack: validator, clock: () => new Date('2026-07-10T00:00:00.000Z') });
+  const result = await produce({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [fontDir], redistributeFonts: [] });
+  assert.equal(result.validation.status, 'pass', result.validation.diagnostics.map(({ code }) => code).join(', ')); assert.equal(result.validation.references.length, 2); assert.deepEqual(result.validation.fonts.map(({ postScriptName }) => postScriptName), ['Inter-Bold', 'Inter-SemiBold']);
+});

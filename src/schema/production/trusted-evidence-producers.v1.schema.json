@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pixelrosetta.trusted-evidence-producers.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "policyVersion", "keys", "revokedAttestationSha256"],
+  "properties": {
+    "schemaVersion": { "const": "pixelrosetta.trusted-evidence-producers.v1" },
+    "policyVersion": { "type": "string", "minLength": 1 },
+    "keys": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["keyId", "algorithm", "publicKeySpkiBase64", "status", "allowedBuilderIds", "allowedRendererTeamIds", "allowedBundleIdentifiers"], "properties": { "keyId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" }, "algorithm": { "const": "ed25519" }, "publicKeySpkiBase64": { "type": "string", "minLength": 1 }, "status": { "enum": ["active", "revoked"] }, "allowedBuilderIds": { "$ref": "#/$defs/nonEmptyStringSet" }, "allowedRendererTeamIds": { "$ref": "#/$defs/nonEmptyStringSet" }, "allowedBundleIdentifiers": { "$ref": "#/$defs/nonEmptyStringSet" } } } },
+    "revokedAttestationSha256": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" } }
+  },
+  "$defs": { "nonEmptyStringSet": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } } }
+}

@@ -1,72 +1,9 @@
-import { deflateRawSync } from 'node:zlib';
+import { createZipArchive } from './zip-archive.js';
 
 export const SKETCH_BITMAP_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=',
   'base64'
 );
-
-function createZipArchive(entries, method = 0) {
-  const localParts = [];
-  const centralParts = [];
-  let offset = 0;
-
-  for (const [name, content] of entries) {
-    const nameBuffer = Buffer.from(name);
-    const raw = Buffer.isBuffer(content) ? content : Buffer.from(content);
-    const compressed = method === 8 ? deflateRawSync(raw) : raw;
-
-    const local = Buffer.alloc(30 + nameBuffer.length);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(0, 6);
-    local.writeUInt16LE(method, 8);
-    local.writeUInt16LE(0, 10);
-    local.writeUInt16LE(0, 12);
-    local.writeUInt32LE(0, 14);
-    local.writeUInt32LE(compressed.length, 18);
-    local.writeUInt32LE(raw.length, 22);
-    local.writeUInt16LE(nameBuffer.length, 26);
-    local.writeUInt16LE(0, 28);
-    nameBuffer.copy(local, 30);
-    localParts.push(local, compressed);
-
-    const central = Buffer.alloc(46 + nameBuffer.length);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt16LE(0, 8);
-    central.writeUInt16LE(method, 10);
-    central.writeUInt16LE(0, 12);
-    central.writeUInt16LE(0, 14);
-    central.writeUInt32LE(0, 16);
-    central.writeUInt32LE(compressed.length, 20);
-    central.writeUInt32LE(raw.length, 24);
-    central.writeUInt16LE(nameBuffer.length, 28);
-    central.writeUInt16LE(0, 30);
-    central.writeUInt16LE(0, 32);
-    central.writeUInt16LE(0, 34);
-    central.writeUInt16LE(0, 36);
-    central.writeUInt32LE(0, 38);
-    central.writeUInt32LE(offset, 42);
-    nameBuffer.copy(central, 46);
-    centralParts.push(central);
-
-    offset += local.length + compressed.length;
-  }
-
-  const centralDirectory = Buffer.concat(centralParts);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(0, 4);
-  end.writeUInt16LE(0, 6);
-  end.writeUInt16LE(entries.length, 8);
-  end.writeUInt16LE(entries.length, 10);
-  end.writeUInt32LE(centralDirectory.length, 12);
-  end.writeUInt32LE(offset, 16);
-  end.writeUInt16LE(0, 20);
-
-  return Buffer.concat([...localParts, centralDirectory, end]);
-}
 
 function sketchDocument(pageRefs = ['pages/page-home']) {
   return {
@@ -200,6 +137,35 @@ function gradientCardLayer() {
             stops: [
               { position: 0, color: { red: 0.145, green: 0.388, blue: 0.922, alpha: 1 } },
               { position: 1, color: { red: 0.494, green: 0.227, blue: 0.929, alpha: 1 } }
+            ]
+          }
+        }
+      ]
+    },
+    layers: []
+  };
+}
+
+function colorFillWithStaleGradientLayer() {
+  return {
+    _class: 'shapeGroup',
+    do_objectID: 'color-fill-stale-gradient',
+    name: 'Color Fill With Stale Gradient',
+    frame: { x: 920, y: 240, width: 180, height: 72 },
+    fixedRadius: 12,
+    style: {
+      fills: [
+        {
+          isEnabled: true,
+          fillType: 0,
+          color: { red: 1, green: 1, blue: 1, alpha: 1 },
+          gradient: {
+            gradientType: 0,
+            from: '{0.5, 0}',
+            to: '{0.5, 1}',
+            stops: [
+              { position: 0, color: { red: 1, green: 1, blue: 1, alpha: 1 } },
+              { position: 1, color: { red: 0, green: 0, blue: 0, alpha: 1 } }
             ]
           }
         }
@@ -991,6 +957,7 @@ function sketchPage({
   includeRotatedShape = false,
   includeCenteredText = false,
   includeGradientFill = false,
+  includeColorFillWithStaleGradient = false,
   includeRadialGradient = false,
   includeMultiFillCard = false,
   includeMultiBorderCard = false,
@@ -1104,6 +1071,9 @@ function sketchPage({
   if (includeGradientFill) {
     artboardLayers.push(gradientCardLayer());
   }
+  if (includeColorFillWithStaleGradient) {
+    artboardLayers.push(colorFillWithStaleGradientLayer());
+  }
   if (includeRadialGradient) {
     artboardLayers.push(radialGradientGlowLayer());
   }
@@ -1199,7 +1169,7 @@ function sketchPage({
   };
 }
 
-export function minimalSketchArchive() {
+export function minimalSketchArchive({ meta } = {}) {
   const document = {
     _class: 'document',
     pages: [{ _class: 'MSJSONFileReference', _ref: 'pages/page-home' }]
@@ -1207,7 +1177,8 @@ export function minimalSketchArchive() {
 
   return createZipArchive([
     ['document.json', JSON.stringify(document)],
-    ['pages/page-home.json', JSON.stringify(sketchPage())]
+    ['pages/page-home.json', JSON.stringify(sketchPage())],
+    ...(meta ? [['meta.json', JSON.stringify(meta)]] : [])
   ], 8);
 }
 
@@ -1456,6 +1427,49 @@ export function sketchArchiveWithSliceSheetFirst() {
     ['document.json', JSON.stringify(sketchDocument(['pages/page-company-app']))],
     ['pages/page-company-app.json', JSON.stringify(page)],
     ['images/slice-logo.png', SKETCH_BITMAP_PNG]
+  ], 8);
+}
+
+export function sketchArchiveWithFivePageArtboards() {
+  const names = ['Launch', 'Login', 'Home', 'Profile', 'AllPages'];
+  const page = {
+    _class: 'page',
+    do_objectID: 'page-company-five',
+    name: 'Company App',
+    layers: [
+      {
+        _class: 'artboard',
+        do_objectID: 'artboard-slice-sheet-five',
+        name: '切图',
+        frame: { x: -500, y: -700, width: 790, height: 3147 },
+        layers: []
+      },
+      ...names.map((name, index) => ({
+        _class: 'artboard',
+        do_objectID: `artboard-${name.toLowerCase()}`,
+        name,
+        frame: { x: index * 415, y: 0, width: 375, height: 812 },
+        layers: [{
+          _class: 'text',
+          do_objectID: `${name.toLowerCase()}-title`,
+          name: `${name} Title`,
+          frame: { x: 24, y: 96, width: 180, height: 24 },
+          attributedString: {
+            string: name,
+            attributes: [{
+              location: 0,
+              length: name.length,
+              attributes: { MSAttributedStringFontAttribute: { attributes: { name: 'Inter-Medium', size: 16 } } }
+            }]
+          },
+          layers: []
+        }]
+      }))
+    ]
+  };
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-company-five']))],
+    ['pages/page-company-five.json', JSON.stringify(page)]
   ], 8);
 }
 
@@ -1963,6 +1977,13 @@ export function sketchArchiveWithGradientFill() {
   ], 8);
 }
 
+export function sketchArchiveWithColorFillAndStaleGradient() {
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument())],
+    ['pages/page-home.json', JSON.stringify(sketchPage({ includeColorFillWithStaleGradient: true }))]
+  ], 8);
+}
+
 export function sketchArchiveWithRadialGradient() {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],
@@ -2131,5 +2152,20 @@ export function sketchArchiveWithLayoutHints() {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],
     ['pages/page-home.json', JSON.stringify(sketchPage({ includeLayoutHints: true }))]
+  ], 8);
+}
+
+export function sketchArchiveWithUnknownLayerClass() {
+  const page = {
+    _class: 'page', do_objectID: 'page-unknown-class', name: 'Unknown Class Page',
+    layers: [{
+      _class: 'artboard', do_objectID: 'artboard-unknown-class', name: 'Unknown Class Artboard',
+      frame: { x: 0, y: 0, width: 375, height: 812 },
+      layers: [{ _class: 'futureSketchWidget', do_objectID: 'future-widget', name: 'Future Widget', frame: { x: 24, y: 40, width: 160, height: 48 }, style: { fills: [] }, layers: [] }]
+    }]
+  };
+  return createZipArchive([
+    ['document.json', JSON.stringify(sketchDocument(['pages/page-unknown-class']))],
+    ['pages/page-unknown-class.json', JSON.stringify(page)]
   ], 8);
 }

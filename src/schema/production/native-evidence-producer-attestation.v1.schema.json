@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pixelrosetta.native-evidence-producer-attestation.v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "source", "selection", "producer", "indexHashes", "evidenceRootSha256", "manifestCoreSha256", "issuedAt"],
+  "properties": {
+    "schemaVersion": { "const": "pixelrosetta.native-evidence-producer-attestation.v1" },
+    "source": { "type": "object", "additionalProperties": false, "required": ["designSha256", "byteLength", "sketchDocument"], "properties": { "designSha256": { "$ref": "#/$defs/hash" }, "byteLength": { "type": "integer", "minimum": 1 }, "sketchDocument": { "type": "object" } } },
+    "selection": { "type": "object", "additionalProperties": false, "required": ["pageIds", "artboardIds"], "properties": { "pageIds": { "$ref": "#/$defs/stringSet" }, "artboardIds": { "$ref": "#/$defs/nonEmptyStringSet" } } },
+    "producer": { "type": "object", "additionalProperties": false, "required": ["bundleIdentifier", "teamIdentifier", "designatedRequirement", "rendererPolicySha256", "sketchAppVersion", "sketchBuild", "sketchtoolVersion", "executableSha256", "pixelRosettaVersion", "commit", "packageJsonSha256", "buildAttestationSha256", "trustedEvidenceProducerPolicySha256", "pixelRosettaBuild"], "properties": {
+      "bundleIdentifier": { "type": "string", "minLength": 1 }, "teamIdentifier": { "type": "string", "pattern": "^[A-Z0-9]{10}$" }, "designatedRequirement": { "type": "string", "minLength": 1 }, "rendererPolicySha256": { "$ref": "#/$defs/hash" }, "sketchAppVersion": { "$ref": "#/$defs/version" }, "sketchBuild": { "$ref": "#/$defs/version" }, "sketchtoolVersion": { "$ref": "#/$defs/version" }, "executableSha256": { "$ref": "#/$defs/hash" }, "pixelRosettaVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$" }, "commit": { "type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$" }, "packageJsonSha256": { "$ref": "#/$defs/hash" }, "buildAttestationSha256": { "$ref": "#/$defs/hash" }, "trustedEvidenceProducerPolicySha256": { "$ref": "#/$defs/hash" }, "pixelRosettaBuild": { "type": "object", "additionalProperties": false, "required": ["mode", "builderId", "sourceDateEpoch"], "properties": { "mode": { "const": "release" }, "builderId": { "type": "string", "minLength": 1 }, "sourceDateEpoch": { "type": "integer", "minimum": 0 } } }
+    } },
+    "indexHashes": { "type": "object", "additionalProperties": false, "required": ["layerIndex", "fonts", "exportDiagnostics"], "properties": { "layerIndex": { "$ref": "#/$defs/hash" }, "fonts": { "$ref": "#/$defs/hash" }, "exportDiagnostics": { "$ref": "#/$defs/hash" } } },
+    "evidenceRootSha256": { "$ref": "#/$defs/hash" }, "manifestCoreSha256": { "$ref": "#/$defs/hash" }, "issuedAt": { "type": "string", "format": "date-time" }
+  },
+  "$defs": { "hash": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }, "version": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.(?:0|[1-9][0-9]*))*$" }, "stringSet": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }, "nonEmptyStringSet": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } } }
+}

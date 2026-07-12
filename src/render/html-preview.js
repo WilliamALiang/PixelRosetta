@@ -24,9 +24,29 @@ function firstFill(node) {
   return node.styles?.fills?.[0];
 }
 
+function hasContainerPaintEvidence(node) {
+  const styles = node.styles ?? {};
+  return typeof styles.radius === 'number' ||
+    (styles.borders ?? []).length > 0 ||
+    (styles.shadows ?? []).length > 0 ||
+    (styles.innerShadows ?? []).length > 0 ||
+    Number(styles.blur?.radius ?? 0) > 0 ||
+    (styles.fills ?? []).some((fill) => String(fill).trim().startsWith('url('));
+}
+
+function shouldPaintBackground(node) {
+  if (node.type !== 'group') {
+    return true;
+  }
+  if ((node.children ?? []).length === 0) {
+    return true;
+  }
+  return hasContainerPaintEvidence(node);
+}
+
 function backgroundStyle(node) {
   const fills = node.styles?.fills ?? [];
-  if (fills.length === 0) {
+  if (fills.length === 0 || !shouldPaintBackground(node)) {
     return '';
   }
   const styles = [`background:${fills.join(',')};`];
@@ -157,6 +177,19 @@ function paddingStyle(padding) {
   return `padding:${px(top)} ${px(right)} ${px(bottom)} ${px(left)};`;
 }
 
+function alignItemsStyle(value) {
+  if (value === 'center') {
+    return 'align-items:center;';
+  }
+  if (value === 'end') {
+    return 'align-items:flex-end;';
+  }
+  if (value === 'start') {
+    return 'align-items:flex-start;';
+  }
+  return '';
+}
+
 function stackLayoutStyle(layout) {
   if (!layout) {
     return '';
@@ -173,7 +206,8 @@ function stackLayoutStyle(layout) {
     'display:flex;',
     `flex-direction:${layout.direction};`,
     layout.gap !== null ? `gap:${px(layout.gap)};` : '',
-    paddingStyle(layout.padding)
+    paddingStyle(layout.padding),
+    alignItemsStyle(layout.alignItems)
   ].filter(Boolean).join('');
 }
 
@@ -188,17 +222,44 @@ function previewLayout(node, layoutMap) {
   return layoutMap?.get(node.id) ?? null;
 }
 
-function textVerticalAlignmentStyle(value) {
-  if (value === 'middle') {
-    return 'display:flex;align-items:center;';
+function textJustifyContentStyle(value) {
+  if (value === 'center') {
+    return 'justify-content:center;';
   }
-  if (value === 'bottom') {
-    return 'display:flex;align-items:flex-end;';
-  }
-  if (value === 'top') {
-    return 'display:flex;align-items:flex-start;';
+  if (value === 'right' || value === 'end') {
+    return 'justify-content:flex-end;';
   }
   return '';
+}
+
+function textVerticalAlignmentStyle(value, textAlign) {
+  if (value === 'middle') {
+    return ['display:flex;', 'align-items:center;', textJustifyContentStyle(textAlign)].filter(Boolean).join('');
+  }
+  if (value === 'bottom') {
+    return ['display:flex;', 'align-items:flex-end;', textJustifyContentStyle(textAlign)].filter(Boolean).join('');
+  }
+  if (value === 'top') {
+    return ['display:flex;', 'align-items:flex-start;', textJustifyContentStyle(textAlign)].filter(Boolean).join('');
+  }
+  return '';
+}
+
+function inferredSingleLineTextAlignmentStyle(node, metrics) {
+  const text = node.text ?? {};
+  if (text.verticalAlign) {
+    return '';
+  }
+  const content = String(text.content ?? node.name ?? '');
+  if (content.includes('\n')) {
+    return '';
+  }
+  const height = Number(node.geometry?.height ?? 0);
+  const lineHeight = Number(metrics.lineHeight ?? text.fontSize ?? 0);
+  if (!height || !lineHeight || height - lineHeight < 2) {
+    return '';
+  }
+  return ['display:flex;', 'align-items:center;', textJustifyContentStyle(text.textAlign)].filter(Boolean).join('');
 }
 
 function localGeometry(node, parent) {
@@ -297,7 +358,9 @@ function textStyle(node, parent = null, options = {}) {
     styles.push(`text-align:${text.textAlign};`);
   }
   if (text.verticalAlign) {
-    styles.push(textVerticalAlignmentStyle(text.verticalAlign));
+    styles.push(textVerticalAlignmentStyle(text.verticalAlign, text.textAlign));
+  } else {
+    styles.push(inferredSingleLineTextAlignmentStyle(node, metrics));
   }
   if (typeof text.letterSpacing === 'number') {
     styles.push(`letter-spacing:${px(text.letterSpacing)};`);
@@ -409,6 +472,54 @@ function svgPathAttributes(node) {
 
 function isReplacementAssetNode(node) {
   return Boolean(node.asset?.replacement);
+}
+
+function geometryKey(node) {
+  const geometry = node.geometry ?? {};
+  return [
+    Number(Number(geometry.x ?? 0).toFixed(2)),
+    Number(Number(geometry.y ?? 0).toFixed(2)),
+    Number(Number(geometry.width ?? 0).toFixed(2)),
+    Number(Number(geometry.height ?? 0).toFixed(2))
+  ].join(':');
+}
+
+function canonicalReplacementName(node) {
+  const styleSegments = new Set(['bold', 'linear', 'outline', 'twotone', 'bulk', 'broken']);
+  return String(node.name ?? '')
+    .toLowerCase()
+    .split(/[\\/]+/)
+    .filter(Boolean)
+    .filter((segment) => !styleSegments.has(segment))
+    .join('/');
+}
+
+function replacementDedupeKey(node) {
+  if (!isReplacementAssetNode(node)) {
+    return null;
+  }
+  const canonicalName = canonicalReplacementName(node);
+  if (!canonicalName) {
+    return null;
+  }
+  return `${geometryKey(node)}:${canonicalName}`;
+}
+
+function dedupeRenderableChildren(children = []) {
+  const rendered = [];
+  const replacementIndexes = new Map();
+  for (const child of children) {
+    const key = replacementDedupeKey(child);
+    if (key && replacementIndexes.has(key)) {
+      rendered[replacementIndexes.get(key)] = child;
+      continue;
+    }
+    if (key) {
+      replacementIndexes.set(key, rendered.length);
+    }
+    rendered.push(child);
+  }
+  return rendered;
 }
 
 function renderImageNode(node, assetMap, sourceId, parent = null, extraClass = '', options = {}) {
@@ -556,7 +667,7 @@ function childLayoutOptions(parent, child, layoutMap) {
 }
 
 function renderTreeChildren(node, assetMap, layoutMap = null) {
-  return (node.children ?? [])
+  return dedupeRenderableChildren(node.children ?? [])
     .filter((child) => child.visible !== false)
     .filter((child) => !isEmptyNoPaintHelperNode(child, node))
     .map((child) => renderTreeNode(child, node, assetMap, childLayoutOptions(node, child, layoutMap), layoutMap))

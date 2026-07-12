@@ -39,9 +39,20 @@ export function isGenericResourceName(value) {
 }
 
 export function resourceSizeRatioClose(left = {}, right = {}) {
-  const widthRatio = Math.abs((left.width ?? 0) - (right.width ?? 0)) / Math.max(left.width ?? 0, right.width ?? 0, 1);
-  const heightRatio = Math.abs((left.height ?? 0) - (right.height ?? 0)) / Math.max(left.height ?? 0, right.height ?? 0, 1);
-  return widthRatio <= 0.4 && heightRatio <= 0.4;
+  const leftWidth = Number(left.width ?? 0);
+  const leftHeight = Number(left.height ?? 0);
+  const rightWidth = Number(right.width ?? 0);
+  const rightHeight = Number(right.height ?? 0);
+  if (leftWidth <= 0 || leftHeight <= 0 || rightWidth <= 0 || rightHeight <= 0) {
+    return false;
+  }
+
+  const widthRatio = Math.abs(leftWidth - rightWidth) / Math.max(leftWidth, rightWidth);
+  const heightRatio = Math.abs(leftHeight - rightHeight) / Math.max(leftHeight, rightHeight);
+  const leftAspect = leftWidth / leftHeight;
+  const rightAspect = rightWidth / rightHeight;
+  const aspectRatio = Math.abs(leftAspect - rightAspect) / Math.max(leftAspect, rightAspect);
+  return widthRatio <= 0.25 && heightRatio <= 0.25 && aspectRatio <= 0.15;
 }
 
 function pageLayerId(node = {}) {
@@ -71,10 +82,8 @@ function matchForNode(node, resourceCandidates) {
   if (matches.length === 0) {
     return null;
   }
-  return matches.find((candidate) => candidate.asset && resourceSizeRatioClose(node.geometry, candidate.geometry)) ??
-    matches.find((candidate) => candidate.asset) ??
-    matches.find((candidate) => resourceSizeRatioClose(node.geometry, candidate.geometry)) ??
-    null;
+  const closeMatches = matches.filter((candidate) => resourceSizeRatioClose(node.geometry, candidate.geometry));
+  return closeMatches.find((candidate) => candidate.asset) ?? closeMatches[0] ?? null;
 }
 
 function bindingForMatch(node, match, provider) {

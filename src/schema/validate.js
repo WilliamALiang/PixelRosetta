@@ -175,8 +175,26 @@ export function validatePageSpec(spec, options = {}) {
     validateAssets(spec.assets, diagnostics);
   }
 
+  if (spec.factLedger) {
+    const ledgerValidation = validateSketchFactLedger(spec.factLedger);
+    if (!ledgerValidation.valid) {
+      diagnostics.push(...ledgerValidation.diagnostics.map((item) => ({
+        ...item,
+        code: item.code === 'production.fact.ledgerInvalid' ? item.code : item.code
+      })));
+    }
+  } else if (options.production === true) {
+    diagnostics.push(diagnostic(
+      'production.fact.ledgerMissing',
+      'block',
+      'Production Page Spec requires a valid Sketch Fact Ledger.',
+      'factLedger'
+    ));
+  }
+
   return {
-    valid: diagnostics.every((item) => item.severity !== 'error' && item.code !== 'mapping.lowConfidence'),
+    valid: diagnostics.every((item) => !['error', 'block'].includes(item.severity) && item.code !== 'mapping.lowConfidence'),
     diagnostics
   };
 }
+import { validateSketchFactLedger } from '../production/facts/ledger.js';

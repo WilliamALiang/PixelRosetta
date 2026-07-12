@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 
 import { readNormalizedDesign, toFilePath } from './normalized.js';
-import { readZipEntries } from './zip.js';
+import { openZipArchive } from './zip.js';
+import { evaluateSketchCompatibility, readSketchFormat } from '../production/facts/compatibility.js';
 
 // v1 EN: Sketch importing normalizes supported layer facts while preserving source ids.
 // v1 中文：Sketch 导入器把已支持的图层事实规范化，同时保留 source id。
@@ -107,6 +108,20 @@ function textDecorations(run) {
   return decorations;
 }
 
+function attachExactFontFacts(style, font) {
+  if (typeof font.name === 'string' && font.name) {
+    style.postScriptName = font.name;
+  }
+  if (font.variationAxes && typeof font.variationAxes === 'object' && !Array.isArray(font.variationAxes)) {
+    style.variableAxes = Object.fromEntries(
+      Object.entries(font.variationAxes)
+        .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
+        .sort(([left], [right]) => left.localeCompare(right))
+    );
+  }
+  return style;
+}
+
 function textRunStyle(sourceText, range) {
   const run = range.attributes ?? {};
   const font = run.MSAttributedStringFontAttribute?.attributes ?? {};
@@ -133,7 +148,7 @@ function textRunStyle(sourceText, range) {
   if (color) {
     style.color = color;
   }
-  return style;
+  return attachExactFontFacts(style, font);
 }
 
 function textStyle(layer) {
@@ -171,7 +186,7 @@ function textStyle(layer) {
     style.runs = ranges.map((range) => textRunStyle(style.content, range));
   }
 
-  return style;
+  return attachExactFontFacts(style, font);
 }
 
 function textStyles(layer) {
@@ -259,7 +274,18 @@ function sketchGradientToCss(fill) {
   return undefined;
 }
 
+function isGradientFill(fill) {
+  return fill?.fillType === 1 || fill?.fillType === 'gradient';
+}
+
+function isImageFill(fill) {
+  return fill?.fillType === 4 || fill?.fillType === 'pattern' || fill?.fillType === 'image';
+}
+
 function imageFillAsset(layer, fill, index) {
+  if (!isImageFill(fill)) {
+    return undefined;
+  }
   const sourceEntry = fill.image?._ref;
   if (!sourceEntry) {
     return undefined;
@@ -284,7 +310,10 @@ function sketchFillToCss(fill, layer, index) {
   if (imageAsset) {
     return `url(${imageAsset.path})`;
   }
-  return sketchGradientToCss(fill) ?? sketchColorToHex(fill.color);
+  if (isGradientFill(fill)) {
+    return sketchGradientToCss(fill) ?? sketchColorToHex(fill.color);
+  }
+  return sketchColorToHex(fill.color);
 }
 
 function artboardBackgroundFill(layer) {
@@ -307,6 +336,20 @@ function isShapeLayerClass(layer) {
 
 function isSliceLayer(layer) {
   return layer?._class === 'slice';
+}
+
+const SUPPORTED_SKETCH_LAYER_CLASSES = new Set(['artboard', 'symbolInstance', 'group', 'text', 'shapeGroup', 'rectangle', 'oval', 'shapePath', 'slice', 'bitmap']);
+
+function recordUnsupportedLayerClass(layer, context) {
+  if (!SUPPORTED_SKETCH_LAYER_CLASSES.has(layer?._class)) {
+    context.unsupportedSketchFacts?.push({
+      sourceLayerIds: layer?.do_objectID ? [layer.do_objectID] : [],
+      sourceKind: layer?._class ?? 'missing',
+      category: 'layer.class',
+      reason: 'unknown-sketch-class',
+      productionImpact: 'required'
+    });
+  }
 }
 
 function parsePathPoint(point) {
@@ -936,10 +979,13 @@ function convertLayer(layer, parentOffset = { x: 0, y: 0 }, index = 0, context =
     };
   }
 
+  recordUnsupportedLayerClass(layer, context);
   return {
     ...base,
-    type: 'group',
-    styles: layerStyles(layer)
+    type: 'unsupported',
+    unsupportedSketchClass: layer._class ?? 'missing-class',
+    styles: {},
+    children: []
   };
 }
 
@@ -1279,7 +1325,9 @@ function artboardLocalOffset(artboard) {
 }
 
 async function readSketchArchive(absolutePath, options = {}) {
-  const entries = await readZipEntries(absolutePath);
+  const archive = await openZipArchive(absolutePath, { limits: options.limits, signal: options.signal });
+  const entries = new Map();
+  for (const entry of archive.entries) entries.set(entry.name, await archive.readEntry(entry.name));
   const document = parseJsonEntry(entries, 'document.json');
   const { ref: pageRef, page } = selectSketchPage(document, entries, options);
   const artboard = selectSketchArtboard(page, options);
@@ -1287,20 +1335,25 @@ async function readSketchArchive(absolutePath, options = {}) {
 
   const symbolMasters = collectSymbolMasters(document, entries);
   const diagnostics = [];
-  const root = convertLayer(artboard, artboardLocalOffset(artboard), 0, { symbolMasters, diagnostics });
+  const unsupportedSketchFacts = [];
+  const conversionContext = { symbolMasters, diagnostics, unsupportedSketchFacts };
+  const root = convertLayer(artboard, artboardLocalOffset(artboard), 0, conversionContext);
   const resourceRoots = resourceArtboards.map((resourceArtboard, index) => (
-    convertLayer(resourceArtboard, artboardLocalOffset(resourceArtboard), index, { symbolMasters, diagnostics })
+    convertLayer(resourceArtboard, artboardLocalOffset(resourceArtboard), index, conversionContext)
   ));
   const assets = uniqueAssets([
     ...collectAssets(root, entries),
     ...resourceRoots.flatMap((resourceRoot) => collectAssets(resourceRoot, entries))
   ]);
-  return {
+  const meta = entries.has('meta.json') ? JSON.parse(entries.get('meta.json').toString('utf8')) : null;
+  const result = {
     schemaVersion: 'sketch-archive-1.0.0',
     sourceFile: absolutePath,
     source: {
-      file: absolutePath,
-      digest: null
+      file: archive.source.filePath,
+      digest: archive.source.sha256,
+      byteLength: archive.source.byteLength,
+      meta
     },
     importer: SKETCH_IMPORTER,
     page: {
@@ -1320,8 +1373,15 @@ async function readSketchArchive(absolutePath, options = {}) {
     root,
     layerCount: countLayers(root),
     assets,
+    unsupportedSketchFacts,
     diagnostics
   };
+  const sketchFormat = readSketchFormat(meta ?? {});
+  result.sketchFormat = sketchFormat;
+  result.compatibility = evaluateSketchCompatibility(sketchFormat);
+  const rawPages = (document.pages ?? []).map((reference) => reference?._ref ? parseJsonEntry(entries, pageEntryName(reference._ref)) : null).filter(Boolean);
+  Object.defineProperty(result, 'sketchSource', { value: Object.freeze({ meta, document, pages: Object.freeze(rawPages) }), enumerable: false });
+  return result;
 }
 
 export function sketchUnsupportedDesign(filePath) {

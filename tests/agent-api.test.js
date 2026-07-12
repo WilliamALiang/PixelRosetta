@@ -23,11 +23,18 @@ test('agent API package export exposes stable schema versions and helpers', () =
   assert.equal(typeof agentApi.compileThemeStrategy, 'function');
   assert.equal(typeof agentApi.validateCompositionAgentDecisionPatch, 'function');
   assert.equal(typeof agentApi.createSemanticTaggingRequest, 'function');
+  assert.equal(typeof agentApi.createNativeEvidencePack, 'function');
+  assert.equal(typeof agentApi.validateNativeEvidencePack, 'function');
   assert.equal(typeof agentApi.createSemanticTaggingRequestFromDesign, 'function');
   assert.equal(typeof agentApi.validateSemanticTaggingPatch, 'function');
   assert.equal(typeof agentApi.applySemanticTagsToPageSpec, 'function');
   assert.equal(typeof agentApi.runSemanticTaggingLoop, 'function');
   assert.equal(typeof agentApi.summarizeSemanticTaggingCoverage, 'function');
+  assert.equal(agentApi.PRODUCTION_REQUEST_SCHEMA_VERSION, 'pixelrosetta.production-request.v1');
+  assert.equal(typeof agentApi.verifyProductionRequest, 'function');
+  assert.equal(typeof agentApi.inspectProductionReadiness, 'function');
+  assert.equal(typeof agentApi.deliverUiPackage, 'function');
+  assert.equal(typeof agentApi.resumeDeliveryJob, 'function');
 });
 
 test('agent API helpers return JSON-serializable local reports', () => {

@@ -26,6 +26,8 @@ import { runHtmlRepairLoop } from './repair/loop.js';
 import { createRepairPlan } from './repair/plan.js';
 import { writePreviewArtifacts } from './render/preview-artifacts.js';
 import { validatePageSpec } from './schema/validate.js';
+import { deliverUiPackage, inspectProductionReadiness, resumeDeliveryJob } from './production/index.js';
+import { createNativeEvidencePack, validateNativeEvidencePack } from './agent-api.js';
 import {
   applySemanticTagsToPageSpec,
   createSemanticTaggingRequest,
@@ -88,6 +90,19 @@ function designSelectionOptions(args) {
     ...optionalRepeatedFlag(args, '--resource-artboard-id', 'resourceArtboardIds'),
     ...optionalRepeatedFlag(args, '--resource-artboard-name', 'resourceArtboardNames')
   };
+}
+
+function productionRequestFromArgs(args, commandName) {
+  const designFile = args[0]; const outDir = readFlag(args, '--out'); const artboardIds = readRepeatedFlag(args, '--artboard-id'); const packPath = readFlag(args, '--pack');
+  if (!designFile || !outDir || artboardIds.length === 0) throw new Error(`${commandName} requires <design-file> --artboard-id <id> --out <dir>`);
+  return { schemaVersion: 'pixelrosetta.production-request.v1', designFile, selection: { artboardIds }, nativeEvidence: { mode: packPath ? 'pack' : 'auto', packPath }, target: { framework: 'vue', language: 'typescript', outputKind: 'ui-package' }, fontSources: readRepeatedFlag(args, '--font-source'), policyFile: readFlag(args, '--policy-file'), outDir };
+}
+function productionExitCode(status) { if (status === 'ready' || status === 'pass') return 0; if (status === 'blocked') return 2; return 1; }
+function printProductionResult(result) { printJson(result); process.exitCode = productionExitCode(result.status); }
+export function createCliAbortController(processLike = process) {
+  const controller = new AbortController(); const abort = () => controller.abort(new Error('CLI termination requested'));
+  processLike.once('SIGINT', abort); processLike.once('SIGTERM', abort);
+  return { signal: controller.signal, dispose() { processLike.removeListener('SIGINT', abort); processLike.removeListener('SIGTERM', abort); } };
 }
 
 async function designExportOptions(args, designFile, outDir) {
@@ -186,6 +201,8 @@ function usage() {
       'pixelrosetta export <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --out <dir>',
       'pixelrosetta preview <design-file> --profile <profile> --artboard-name <name> --artboard-selection all-pages|all-artboards --design-export-manifest <file> --design-export-provider auto|sketchtool --sketchtool-path <path> --semantic-patch <file> --debug-flat-preview --out <dir>',
       'pixelrosetta native-pack <design-file.sketch> --artboard-name <name> --artboard-selection all-pages|all-artboards --sketchtool-path <path> --out <dir>',
+      'pixelrosetta native-pack-v2 <design.sketch> --artboard-id <id> --out <dir> [--font-source <dir>] [--redistribute-font <grant.json>]',
+      'pixelrosetta validate-native-pack <design.sketch> --pack <dir> [--artboard-id <id>] [--font-source <dir>]',
       'pixelrosetta screenshot <preview-html> --out <dir> --width <px> --height <px>',
       'pixelrosetta diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
       'pixelrosetta analyze-diff <actual-png> <expected-png> --out <dir> --threshold <ratio>',
@@ -204,7 +221,10 @@ function usage() {
       'pixelrosetta semantic-request-design <design-file> --artboard-name <name> --out <dir>',
       'pixelrosetta semantic-validate <semantic-tagging-request-json> <semantic-tags-json> --out <dir>',
       'pixelrosetta semantic-apply <page-spec-json> --patch <semantic-tags-json> --out <dir>',
-      'pixelrosetta validate <page-spec-file>'
+      'pixelrosetta validate <page-spec-file>',
+      'pixelrosetta production-inspect <design.sketch> --artboard-id <id> --pack <dir> --font-source <dir> --policy-file <file> --out <dir>',
+      'pixelrosetta production-deliver <design.sketch> --artboard-id <id> --pack <dir> --font-source <dir> --policy-file <file> --out <dir>',
+      'pixelrosetta production-resume --job-file <delivery-job.json>'
     ]
   };
 }
@@ -739,6 +759,49 @@ async function repairLoopCommand(args) {
 
 export async function runCli(argv = process.argv.slice(2)) {
   const [command, ...args] = argv;
+
+  if (command === 'native-pack-v2') {
+    const forbidden = ['--producer-commit', '--pixelrosetta-version', '--sketch-app-version', '--sketch-build', '--sketchtool-version', '--sketchtool-sha256', '--sketchtool-path', '--sketch-bundle-path', '--renderer-policy', '--trusted-install-root', '--team-identifier', '--designated-requirement'];
+    if (args.some((arg) => forbidden.some((flag) => arg === flag || arg.startsWith(`${flag}=`)))) throw new Error('native-pack-v2 producer identity flags are forbidden; provenance is measured.');
+    const designFile = args[0]; const outDir = readFlag(args, '--out'); const artboardIds = readRepeatedFlag(args, '--artboard-id');
+    if (!designFile || !outDir || !artboardIds.length) throw new Error('native-pack-v2 requires <design.sketch>, --artboard-id <id>, and --out <dir>');
+    const grants = []; for (const path of readRepeatedFlag(args, '--redistribute-font')) grants.push(await readJsonArtifact(path));
+    const cancellation = createCliAbortController();
+    try { printJson(await createNativeEvidencePack({ designFile, outDir, selection: { artboardIds }, fontSources: readRepeatedFlag(args, '--font-source'), redistributeFonts: grants }, { signal: cancellation.signal })); }
+    finally { cancellation.dispose(); }
+    return;
+  }
+
+  if (command === 'validate-native-pack') {
+    const designFile = args[0]; const packDir = readFlag(args, '--pack'); const artboardIds = readRepeatedFlag(args, '--artboard-id');
+    if (!designFile || !packDir) throw new Error('validate-native-pack requires <design.sketch> and --pack <dir>');
+    const cancellation = createCliAbortController();
+    try { printJson(await validateNativeEvidencePack({ designFile, packDir, ...(artboardIds.length ? { selection: { artboardIds } } : {}), fontSources: readRepeatedFlag(args, '--font-source') }, { signal: cancellation.signal })); }
+    finally { cancellation.dispose(); }
+    return;
+  }
+
+  if (command === 'production-inspect') {
+    const cancellation = createCliAbortController();
+    try { printProductionResult(await inspectProductionReadiness(productionRequestFromArgs(args, command), { signal: cancellation.signal })); }
+    finally { cancellation.dispose(); }
+    return;
+  }
+
+  if (command === 'production-deliver') {
+    const cancellation = createCliAbortController();
+    try { printProductionResult(await deliverUiPackage(productionRequestFromArgs(args, command), { signal: cancellation.signal })); }
+    finally { cancellation.dispose(); }
+    return;
+  }
+
+  if (command === 'production-resume') {
+    const jobFile = readFlag(args, '--job-file'); if (!jobFile) throw new Error('production-resume requires --job-file <delivery-job.json>');
+    const cancellation = createCliAbortController();
+    try { printProductionResult(await resumeDeliveryJob({ jobFile }, { signal: cancellation.signal })); }
+    finally { cancellation.dispose(); }
+    return;
+  }
 
   if (command === 'inspect') {
     await inspectCommand(args);

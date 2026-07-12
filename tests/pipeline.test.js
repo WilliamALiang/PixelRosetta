@@ -11,6 +11,7 @@ import {
   parseDesignFile
 } from '../src/core/pipeline.js';
 import { validatePageSpec } from '../src/schema/validate.js';
+import { minimalSketchArchive, sketchArchiveWithUnknownLayerClass } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
 const PNG_BYTES = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -18,6 +19,25 @@ const TRANSPARENT_RGBA_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAC0lEQVR4nGNgQAcAABIAAXfx+gAAAAAASUVORK5CYII=',
   'base64'
 );
+
+test('exportPageSpec propagates unsupported Sketch class facts', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-page-spec-unknown-class-'));
+  const sketchPath = join(outDir, 'unknown-class.sketch');
+  await writeFile(sketchPath, sketchArchiveWithUnknownLayerClass());
+  const spec = await exportPageSpec(sketchPath, { assetOutDir: outDir });
+  assert.deepEqual(spec.unsupportedSketchFacts, [{ sourceLayerIds: ['future-widget'], sourceKind: 'futureSketchWidget', category: 'layer.class', reason: 'unknown-sketch-class', productionImpact: 'required' }]);
+  assert.equal(findBySourceId(spec.layoutTree, 'future-widget') !== null, true);
+});
+
+test('production Page Spec embeds a fail-closed Sketch Fact Ledger', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-production-ledger-'));
+  const designFile = join(root, 'design.sketch'); await writeFile(designFile, minimalSketchArchive({ meta: { appVersion:'100.2', version:146, compatibilityVersion:99, build:12345 } }));
+  const spec = await exportPageSpec(designFile, { production:true, artboardId:'artboard-home' });
+  assert.equal(spec.factLedger.schemaVersion, 'pixelrosetta.sketch-fact-ledger.v1');
+  assert.equal(spec.factLedger.status, 'incomplete');
+  assert.equal(spec.capabilities.factLedgerComplete, false);
+  assert.ok(spec.diagnostics.some(({ code }) => code === 'production.sketch.matrixUnproven'));
+});
 
 function findBySourceId(node, sourceId) {
   if (node.sourceLayerIds?.includes(sourceId)) {
@@ -210,6 +230,18 @@ test('exportPageSpec does not duplicate page vector raster assets for replaced d
   assert.equal(generatedAssets.length, 1);
   assert.equal(parent.asset.path, 'assets/generated/vector-parent.png');
   assert.equal(child.asset, undefined);
+  assert.deepEqual(
+    spec.diagnostics.filter((diagnostic) => diagnostic.code === 'assetExport.vectorRasterFallbackUsed'),
+    [{
+      code: 'assetExport.vectorRasterFallbackUsed',
+      severity: 'warning',
+      message: '1 resource was rasterized through @resvg/resvg-js instead of native Sketch export.',
+      provider: '@resvg/resvg-js',
+      count: 1,
+      sampleLayerIds: ['vector-parent'],
+      suggestion: 'Use designExportProvider=sketchtool or provide a native design export manifest when designer-authored PNG output is expected.'
+    }]
+  );
   assert.deepEqual(await readFile(join(outDir, 'assets/generated/vector-parent.png')), PNG_BYTES);
 });
 

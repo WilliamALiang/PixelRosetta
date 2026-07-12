@@ -111,3 +111,26 @@ export {
   AGENT_WORKFLOW_REPORT_SCHEMA_VERSION,
   runAgentWorkflow
 } from './workflow/agent-workflow.js';
+
+export {
+  DELIVERY_JOB_SCHEMA_VERSION,
+  DELIVERY_MANIFEST_SCHEMA_VERSION,
+  PRODUCTION_DIAGNOSTIC_SCHEMA_VERSION,
+  PRODUCTION_POLICY_SCHEMA_VERSION,
+  PRODUCTION_READINESS_SCHEMA_VERSION,
+  PRODUCTION_REPORT_SCHEMA_VERSION,
+  PRODUCTION_REQUEST_SCHEMA_VERSION,
+  appendProductionJobLog,
+  createProductionCleanupScope,
+  deliverUiPackage,
+  emitAnonymousAggregateTelemetry,
+  inspectProductionReadiness,
+  resumeDeliveryJob,
+  validateProductionArtifact,
+  validateProductionReadiness,
+  verifyProductionRequest
+} from './production/index.js';
+
+export { produceNativeEvidencePack as createNativeEvidencePack } from './production/evidence/produce-pack.js';
+export { validateNativeEvidencePack } from './production/evidence/validate-pack.js';
+export { SKETCH_FACT_REGISTRY, SKETCH_FACT_REGISTRY_VERSION, buildSketchFactLedger, capabilitiesFromFactLedger, validateSketchFactLedger, verifyCompilerDecisionCoverage } from './production/index.js';

@@ -101,6 +101,19 @@ test('accepts a valid Agent Page Spec v1 document', () => {
   assert.deepEqual(result.diagnostics, []);
 });
 
+test('production validation requires a complete valid Fact Ledger', () => {
+  const missing = validatePageSpec(validSpec(), { production: true });
+  assert.equal(missing.valid, false);
+  assert.equal(missing.diagnostics.some((item) => item.code === 'production.fact.ledgerMissing'), true);
+
+  const malformed = validatePageSpec(validSpec({
+    factLedger: { schemaVersion: 'pixelrosetta.sketch-fact-ledger.v1' },
+    unsupportedSketchFacts: []
+  }));
+  assert.equal(malformed.valid, false);
+  assert.equal(malformed.diagnostics.some((item) => item.code === 'production.fact.ledgerInvalid'), true);
+});
+
 test('rejects a spec without schemaVersion', () => {
   const spec = validSpec();
   delete spec.schemaVersion;

@@ -47,10 +47,23 @@ import {
   sketchArchiveWithTextCompositeVectorResource,
   sketchArchiveWithTranslucentGroup,
   sketchArchiveWithVectorOnlyResource,
-  sketchArchiveWithVerticalCenterText
+  sketchArchiveWithVerticalCenterText,
+  sketchArchiveWithUnknownLayerClass
 } from './helpers/sketch-archive.js';
 
 const fixturePath = new URL('../fixtures/normalized/home.json', import.meta.url);
+
+test('preserves an unknown Sketch class and records a required unsupported fact', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-unknown-class-'));
+  const sketchPath = join(outDir, 'unknown-class.sketch');
+  await writeFile(sketchPath, sketchArchiveWithUnknownLayerClass());
+  const design = await parseDesignFile(sketchPath);
+  const unknownNode = findSourceNode(design.root, 'future-widget');
+  assert.equal(unknownNode.type, 'unsupported');
+  assert.equal(unknownNode.unsupportedSketchClass, 'futureSketchWidget');
+  assert.equal(unknownNode.sketchClass, 'futureSketchWidget');
+  assert.deepEqual(design.unsupportedSketchFacts, [{ sourceLayerIds: ['future-widget'], sourceKind: 'futureSketchWidget', category: 'layer.class', reason: 'unknown-sketch-class', productionImpact: 'required' }]);
+});
 
 function findSourceNode(node, sourceId) {
   if (node.sourceId === sourceId) {
@@ -107,6 +120,14 @@ test('parses binary .sketch archives into normalized Design AST', async () => {
   assert.deepEqual(ast.root.children[1].children[0].geometry, { x: 96, y: 196, width: 168, height: 48 });
   assert.equal(summary.layerCount, 5);
   assert.deepEqual(ast.diagnostics, []);
+});
+
+test('binds Sketch source byte identity before parsing archive JSON', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-identity-')); const sketchPath = join(outDir, 'identity.sketch'); await writeFile(sketchPath, minimalSketchArchive());
+  const design = await parseDesignFile(sketchPath);
+  assert.match(design.source.digest, /^sha256:[a-f0-9]{64}$/);
+  assert.equal(design.source.byteLength > 0, true);
+  assert.equal(design.source.file, sketchPath);
 });
 
 test('inspectDesignFile reports all Sketch pages and artboards', async () => {
@@ -1011,6 +1032,7 @@ test('preserves italic font style from binary .sketch archives', async () => {
   assert.equal(note.type, 'text');
   assert.equal(note.text.content, 'Fine print');
   assert.equal(note.text.fontFamily, 'Inter');
+  assert.equal(note.text.postScriptName, 'Inter-Italic');
   assert.equal(note.text.fontStyle, 'italic');
   assert.equal(note.text.fontWeight, 400);
 });
@@ -1032,7 +1054,8 @@ test('preserves multiple attributed text runs from binary .sketch archives', asy
       fontSize: 20,
       fontWeight: 400,
       lineHeight: 28,
-      color: '#111827'
+      color: '#111827',
+      postScriptName: 'Inter-Regular'
     },
     {
       content: '20%',
@@ -1043,7 +1066,8 @@ test('preserves multiple attributed text runs from binary .sketch archives', asy
       lineHeight: 28,
       letterSpacing: 0.5,
       textDecorations: ['underline'],
-      color: '#dc2626'
+      color: '#dc2626',
+      postScriptName: 'Inter-BoldItalic'
     }
   ]);
 });

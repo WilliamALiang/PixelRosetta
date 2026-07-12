@@ -1,0 +1,23 @@
+[
+  {
+    "code": "designExport.emptyRaster",
+    "severity": "warning",
+    "message": "Native design export returned a fully transparent raster for E4751454-069F-4CD8-93CB-0EF89BCB7061.",
+    "provider": "sketchtool",
+    "layerId": "E4751454-069F-4CD8-93CB-0EF89BCB7061",
+    "pageLayerId": "92B0BE2F-F055-451C-81ED-69A1784869C7",
+    "resourceLayerId": "E4751454-069F-4CD8-93CB-0EF89BCB7061",
+    "assetPath": "/Users/xuyuanliang/Public/web/xm/product/new-ai-xm/cop-kimicc/plugins-me/PixelRosetta/output/companyApp-personal/.pixelrosetta-sketchtool-export/E4751454-069F-4CD8-93CB-0EF89BCB7061/E4751454-069F-4CD8-93CB-0EF89BCB7061@2x.png"
+  },
+  {
+    "code": "assetExport.vectorRasterFallbackUsed",
+    "severity": "warning",
+    "message": "1 resource was rasterized through @resvg/resvg-js instead of native Sketch export.",
+    "provider": "@resvg/resvg-js",
+    "count": 1,
+    "sampleLayerIds": [
+      "92B0BE2F-F055-451C-81ED-69A1784869C7"
+    ],
+    "suggestion": "Use designExportProvider=sketchtool or provide a native design export manifest when designer-authored PNG output is expected."
+  }
+]
