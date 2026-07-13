@@ -51,6 +51,16 @@ test('producer canonicalizes untagged renderer PNGs before recording evidence', 
   assert.equal(inspectEvidencePng(await readFile(join(outDir, 'reference', 'artboard-home@1x.png'))).colorSpace, 'srgb');
 });
 
+test('producer records effect-expanded layer pixels without rewriting the Sketch source frame', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-effects-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, minimalSketchArchive());
+  const produce = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: async () => renderer, loadBuildIdentity: async () => buildIdentity, loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: png(1440 * scale, 900 * scale) }), exportLayer: async () => ({ bytes: png(340, 100) }), assertProvenance: async () => renderer }), signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }), validatePack: async () => ({ status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }), clock: () => new Date('2026-07-10T00:00:00.000Z') });
+  await produce({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
+  const layer = JSON.parse(await readFile(join(outDir, 'layer-index.json'))).layers[0];
+  assert.deepEqual(layer.sourceFrame, { x: 96, y: 196, width: 168, height: 48 });
+  assert.deepEqual(layer.exportedPixels, { width: 340, height: 100 });
+  assert.deepEqual(layer.cropRect, { x: 0, y: 0, width: 170, height: 50 });
+});
+
 test('producer output with an embedded PNG passes the real twelve-stage validator with detached trust', async () => {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-real-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); const fontDir = join(root, 'fonts'); await writeFile(designFile, sketchArchiveWithBitmap(png(1, 1))); await writeTestFont(fontDir, { postScriptName: 'Inter-Bold', family: 'Inter', subfamily: 'Bold' }); await writeTestFont(fontDir, { postScriptName: 'Inter-SemiBold', family: 'Inter', subfamily: 'SemiBold' });
   const { privateKey, publicKey } = generateKeyPairSync('ed25519'); const spki = publicKey.export({ type: 'spki', format: 'der' }); const keyId = `fixture:${createHash('sha256').update(spki).digest('hex')}`;
