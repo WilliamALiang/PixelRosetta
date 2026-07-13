@@ -89,6 +89,7 @@ export function collectNativeEvidenceRequirements(design, selection = {}) {
   const byLayer = new Map();
   for (const root of roots) {
     const visit = (node, parent = null) => {
+      if (node.visible === false) return;
       const containsMask = (node.children ?? []).some((child) => child.mask === true && child.visible !== false);
       const value = containsMask
         ? maskCompositeRequirement(node, root.node.sourceId)

@@ -33,6 +33,14 @@ test('structured native coverage includes the visible subtree and hidden nodes a
   assert.deepEqual(result[0].coveredSourceIds, ['label', 'native']);
 });
 
+test('native evidence excludes otherwise visible descendants of a hidden ancestor', () => {
+  const hiddenGroup = node({ sourceId: 'hidden-group', visible: false, children: [
+    node({ sourceId: 'blur-under-hidden-parent', type: 'shape', styles: { blur: { radius: 24 } } })
+  ] });
+  const result = collectNativeEvidenceRequirements({ root: node({ sourceId: 'artboard', children: [hiddenGroup] }) });
+  assert.deepEqual(result, []);
+});
+
 test('mask evidence exports the containing composite instead of the transparent clipping path', () => {
   const mask = node({ sourceId: 'clip', type: 'shape', mask: true });
   const content = node({ sourceId: 'content', type: 'shape' });
