@@ -61,13 +61,13 @@ test('producer records effect-expanded layer pixels without rewriting the Sketch
   assert.deepEqual(layer.cropRect, { x: 0, y: 0, width: 170, height: 50 });
 });
 
-test('producer accepts one-pixel Sketch rounding differences for bitmap exports', async () => {
+test('producer accepts bounded Sketch raster edge padding for bitmap exports', async () => {
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-bitmap-rounding-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, sketchArchiveWithBitmap(png(1, 1)));
-  const produce = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: async () => renderer, loadBuildIdentity: async () => buildIdentity, loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: png(1440 * scale, 900 * scale) }), exportLayer: async ({ layerId }) => ({ bytes: layerId === 'logo-image' ? png(129, 128) : png(340, 100) }), assertProvenance: async () => renderer }), signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }), validatePack: async () => ({ status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }), clock: () => new Date('2026-07-10T00:00:00.000Z') });
+  const produce = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: async () => renderer, loadBuildIdentity: async () => buildIdentity, loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: png(1440 * scale, 900 * scale) }), exportLayer: async ({ layerId }) => ({ bytes: layerId === 'logo-image' ? png(130, 130) : png(340, 100) }), assertProvenance: async () => renderer }), signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }), validatePack: async () => ({ status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }), clock: () => new Date('2026-07-10T00:00:00.000Z') });
   await produce({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
   const layer = JSON.parse(await readFile(join(outDir, 'layer-index.json'))).layers.find(({ layerId }) => layerId === 'logo-image');
   assert.ok(layer, 'bitmap export should be recorded');
-  assert.deepEqual(layer.exportedPixels, { width: 129, height: 128 });
+  assert.deepEqual(layer.exportedPixels, { width: 130, height: 130 });
 });
 
 test('producer accepts effect-expanded pixels for a masked subtree', async () => {
