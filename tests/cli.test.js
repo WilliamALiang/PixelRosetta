@@ -343,7 +343,7 @@ test('preview can use sketchtool as the native design export provider', async ()
   assert.deepEqual(loggedArgs[0].slice(0, 3), ['export', 'layers', sketchPath]);
   assert.ok(loggedArgs[0].includes('--item=resource-product-card'));
   assert.ok(loggedArgs[0].includes('--formats=png'));
-  assert.ok(loggedArgs[0].includes('--cropped=YES'));
+  assert.ok(loggedArgs[0].includes('--cropped=NO'));
   assert.deepEqual(await readFile(join(outDir, 'assets/native/resource-product-card.png')), SKETCH_BITMAP_PNG);
 
   const replayDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-cli-native-manifest-replay-'));

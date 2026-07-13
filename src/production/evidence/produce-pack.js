@@ -3,6 +3,7 @@ import { loadSketchtoolDesignExportProvider } from '../../core/sketchtool-export
 import { loadPixelRosettaBuildIdentity } from '../build-identity.js';
 import { signWithFixedEvidenceProducerIdentity } from './attestation.js';
 import { createNativeEvidenceProducerForTest } from './produce-pack-core.js';
+import { convertMacOsPngToSrgb } from './srgb-converter.js';
 import { discoverTrustedSketchRenderer } from './trusted-renderer.js';
 import { validateNativeEvidencePack } from './validate-pack.js';
 
@@ -15,7 +16,7 @@ async function loadTrustedExporter(options) {
   } });
 }
 
-const productionProducer = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: discoverTrustedSketchRenderer, loadBuildIdentity: loadPixelRosettaBuildIdentity, loadExporter: loadTrustedExporter, signProducerAttestation: signWithFixedEvidenceProducerIdentity, validatePack: validateNativeEvidencePack, clock: () => new Date() });
+const productionProducer = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: discoverTrustedSketchRenderer, loadBuildIdentity: loadPixelRosettaBuildIdentity, loadExporter: loadTrustedExporter, convertPngToSrgb: convertMacOsPngToSrgb, signProducerAttestation: signWithFixedEvidenceProducerIdentity, validatePack: validateNativeEvidencePack, clock: () => new Date() });
 
 const PUBLIC_PRODUCER_KEYS = new Set(['designFile', 'outDir', 'selection', 'fontSources', 'redistributeFonts']);
 const PUBLIC_RUNTIME_KEYS = new Set(['signal', 'cleanupScope']);

@@ -9,6 +9,7 @@ import { PNG } from 'pngjs';
 import { stableJson } from '../src/codegen/artifacts.js';
 import { crc32 } from '../src/security/crc32.js';
 import { createNativeEvidenceProducerForTest } from '../src/production/evidence/produce-pack-core.js';
+import { inspectEvidencePng } from '../src/production/evidence/png.js';
 import { createNativeEvidenceValidatorForTest } from '../src/production/evidence/validate-pack-core.js';
 import { verifyProducerAttestation } from '../src/production/evidence/trust.js';
 import { minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
@@ -40,6 +41,14 @@ test('blocked staging validation leaves no consumable output or temporary direct
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-block-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, minimalSketchArchive());
   const result = await producer(async () => ({ status: 'blocked', references: [], assets: [], fonts: [], diagnostics: [{ code: 'production.fixture' }] }))({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
   assert.equal(result.packDir, null); assert.deepEqual((await readdir(root)).filter((name) => name.startsWith('pack')), []);
+});
+
+test('producer canonicalizes untagged renderer PNGs before recording evidence', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-srgb-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, minimalSketchArchive());
+  const image = new PNG({ width: 1440, height: 900, colorType: 6 }); image.data[3] = 255; const untagged = PNG.sync.write(image, { colorType: 6, inputColorType: 6 });
+  const produce = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: async () => renderer, loadBuildIdentity: async () => buildIdentity, loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: scale === 1 ? untagged : (() => { const twice = new PNG({ width: 2880, height: 1800, colorType: 6 }); twice.data[3] = 255; return PNG.sync.write(twice, { colorType: 6, inputColorType: 6 }); })() }), exportLayer: async () => null, assertProvenance: async () => renderer }), signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }), validatePack: async () => ({ status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }), clock: () => new Date('2026-07-10T00:00:00.000Z') });
+  await produce({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
+  assert.equal(inspectEvidencePng(await readFile(join(outDir, 'reference', 'artboard-home@1x.png'))).colorSpace, 'srgb');
 });
 
 test('producer output with an embedded PNG passes the real twelve-stage validator with detached trust', async () => {

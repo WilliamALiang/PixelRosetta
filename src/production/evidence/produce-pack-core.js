@@ -8,7 +8,7 @@ import { ProductionCancelledError, isProductionCancellation, throwIfProductionCa
 import { createProductionDiagnostic } from '../diagnostics.js';
 import { attestationPayload, canonicalEvidenceRoot } from './attestation.js';
 import { collectSketchFontInventory, inspectFontFaces, resolveEvidenceFonts } from './fonts.js';
-import { inspectEvidencePng } from './png.js';
+import { inspectEvidencePng, normalizeEvidencePng } from './png.js';
 import { collectNativeEvidenceRequirements } from './requirements.js';
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
@@ -30,15 +30,15 @@ async function validatePaths(designFile, outDir) {
 async function mkdirTree(root) { await mkdir(root); for (const name of ['reference', 'layers', 'fonts', 'assets']) await mkdir(join(root, name)); }
 async function writePackFile(root, relativePath, bytes, signal) { throwIfProductionCancelled(signal); const path = join(root, ...relativePath.split('/')); await writeFile(path, bytes, { mode: 0o644, signal }); return { path: relativePath, byteLength: bytes.length, sha256: sha256(bytes) }; }
 
-async function exportReferences(exporter, root, artboards, signal, diagnostics) {
+async function exportReferences(exporter, root, artboards, signal, diagnostics, normalizePng, convertPngToSrgb) {
   const output = [];
   for (const artboard of artboards) {
     const references = [];
     for (const scale of [1, 2]) {
       try {
-        const exported = await exporter.exportArtboard({ artboardId: artboard.sourceId, scale, signal }); if (!exported?.bytes) throw new Error('renderer returned no artboard bytes');
-        const inspected = inspectEvidencePng(exported.bytes, { signal }); const width = Math.round(artboard.geometry.width * scale); const height = Math.round(artboard.geometry.height * scale); if (inspected.width !== width || inspected.height !== height) throw new Error('renderer artboard dimensions mismatch');
-        references.push({ scale, ...await writePackFile(root, `reference/${safeSegment(artboard.sourceId)}@${scale}x.png`, exported.bytes, signal), width, height });
+        const exported = await exporter.exportArtboard({ artboardId: artboard.sourceId, scale, signal }); if (!exported?.bytes) throw new Error('renderer returned no artboard bytes'); const bytes = await normalizePng(exported.bytes, { convertToSrgb: convertPngToSrgb, signal });
+        const inspected = inspectEvidencePng(bytes, { signal }); const width = Math.round(artboard.geometry.width * scale); const height = Math.round(artboard.geometry.height * scale); if (inspected.width !== width || inspected.height !== height) throw new Error('renderer artboard dimensions mismatch');
+        references.push({ scale, ...await writePackFile(root, `reference/${safeSegment(artboard.sourceId)}@${scale}x.png`, bytes, signal), width, height });
       } catch (error) { if (isProductionCancellation(error, signal) || String(error.code ?? '').startsWith('production.environment.')) throw error; diagnostics.push(producerBlock('production.evidence.referenceExportInvalid', error.message, [artboard.sourceId])); }
     }
     output.push({ artboardId: artboard.sourceId, width: artboard.geometry.width, height: artboard.geometry.height, referenceScales: [1, 2], references });
@@ -46,24 +46,24 @@ async function exportReferences(exporter, root, artboards, signal, diagnostics) 
   return output.sort((a, b) => a.artboardId.localeCompare(b.artboardId));
 }
 
-async function exportLayers(exporter, root, requirements, signal, diagnostics) {
+async function exportLayers(exporter, root, requirements, signal, diagnostics, normalizePng, convertPngToSrgb) {
   const output = [];
   for (const required of requirements) {
     try {
-      const exported = await exporter.exportLayer({ layerId: required.layerId, sourceLayerIds: required.coveredSourceIds, scale: 2, signal }); if (!exported?.bytes) throw new Error('renderer returned no layer bytes');
-      const inspected = inspectEvidencePng(exported.bytes, { signal }); const expected = { width: Math.round(required.sourceFrame.width * 2), height: Math.round(required.sourceFrame.height * 2) }; if (inspected.width !== expected.width || inspected.height !== expected.height) throw new Error('renderer layer dimensions mismatch');
-      output.push({ ...required, exportedPixels: expected, exportScale: 2, cropRect: { x: 0, y: 0, width: required.sourceFrame.width, height: required.sourceFrame.height }, alphaBounds: inspected.alphaBounds, contentType: 'image/png', ...await writePackFile(root, `layers/${safeSegment(required.layerId)}@2x.png`, exported.bytes, signal) });
+      const exported = await exporter.exportLayer({ layerId: required.layerId, sourceLayerIds: required.coveredSourceIds, scale: 2, signal }); if (!exported?.bytes) throw new Error('renderer returned no layer bytes'); const bytes = await normalizePng(exported.bytes, { convertToSrgb: convertPngToSrgb, signal });
+      const inspected = inspectEvidencePng(bytes, { signal }); const expected = { width: Math.round(required.sourceFrame.width * 2), height: Math.round(required.sourceFrame.height * 2) }; if (inspected.width !== expected.width || inspected.height !== expected.height) throw new Error('renderer layer dimensions mismatch');
+      output.push({ ...required, exportedPixels: expected, exportScale: 2, cropRect: { x: 0, y: 0, width: required.sourceFrame.width, height: required.sourceFrame.height }, alphaBounds: inspected.alphaBounds, contentType: 'image/png', ...await writePackFile(root, `layers/${safeSegment(required.layerId)}@2x.png`, bytes, signal) });
     } catch (error) { if (isProductionCancellation(error, signal) || String(error.code ?? '').startsWith('production.environment.')) throw error; diagnostics.push(producerBlock('production.evidence.layerExportInvalid', error.message, required.coveredSourceIds)); }
   }
   return output.sort((a, b) => `${a.artboardId}\0${a.layerId}`.localeCompare(`${b.artboardId}\0${b.layerId}`));
 }
 
-async function copyAssets(root, design, signal, diagnostics) {
+async function copyAssets(root, design, signal, diagnostics, normalizePng, convertPngToSrgb) {
   const output = [];
   for (const asset of [...(design.assets ?? [])].sort((a, b) => a.id.localeCompare(b.id))) {
     const extension = extname(asset.path ?? '').toLowerCase(); if (!IMAGE_EXTENSIONS.has(extension) || !Buffer.isBuffer(asset.bytes)) { diagnostics.push(producerBlock('production.evidence.embeddedAssetUnavailable', `Embedded asset bytes unavailable: ${asset.id}`, asset.sourceLayerIds)); continue; }
-    const dimensions = extension === '.png' ? (() => { const inspected = inspectEvidencePng(asset.bytes, { signal }); return { width: inspected.width, height: inspected.height }; })() : {};
-    output.push({ assetId: asset.id, contentType: extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg', sourceLayerIds: [...(asset.sourceLayerIds ?? [])].sort(), ...dimensions, ...await writePackFile(root, `assets/${safeSegment(asset.id)}${extension}`, asset.bytes, signal) });
+    const bytes = extension === '.png' ? await normalizePng(asset.bytes, { convertToSrgb: convertPngToSrgb, signal }) : asset.bytes; const dimensions = extension === '.png' ? (() => { const inspected = inspectEvidencePng(bytes, { signal }); return { width: inspected.width, height: inspected.height }; })() : {};
+    output.push({ assetId: asset.id, contentType: extension === '.png' ? 'image/png' : extension === '.webp' ? 'image/webp' : 'image/jpeg', sourceLayerIds: [...(asset.sourceLayerIds ?? [])].sort(), ...dimensions, ...await writePackFile(root, `assets/${safeSegment(asset.id)}${extension}`, bytes, signal) });
   }
   return output;
 }
@@ -110,7 +110,7 @@ async function writeContracts(root, context) {
   await writeFile(join(root, 'manifest.json'), jsonBytes(manifest)); await writeChecksums(root, context.signal);
 }
 
-export function createNativeEvidenceProducerForTest({ resolveTrustedRenderer, loadBuildIdentity, loadExporter, inspectFontFile = inspectFontFaces, signProducerAttestation, validatePack, clock = () => new Date() }) {
+export function createNativeEvidenceProducerForTest({ resolveTrustedRenderer, loadBuildIdentity, loadExporter, inspectFontFile = inspectFontFaces, normalizePng = normalizeEvidencePng, convertPngToSrgb, signProducerAttestation, validatePack, clock = () => new Date() }) {
   for (const [name, value] of Object.entries({ resolveTrustedRenderer, loadBuildIdentity, loadExporter, signProducerAttestation, validatePack })) if (typeof value !== 'function') throw new TypeError(`${name} is required by the test producer factory`);
   return async function produce(input, { signal, cleanupScope } = {}) {
     throwIfProductionCancelled(signal); if (!Array.isArray(input.selection?.artboardIds) || !input.selection.artboardIds.length) throw new Error('Native evidence production requires at least one artboard ID.');
@@ -120,7 +120,7 @@ export function createNativeEvidenceProducerForTest({ resolveTrustedRenderer, lo
       unregister = cleanupScope?.register({ stageId: 'native-evidence-producer', resourceKind: 'native-export-dir', cleanup: () => rm(cleanupPath, { recursive: true, force: true }) }) ?? (() => {});
       const design = await parseDesignFile(paths.designFile, { ...input.selection, signal, cleanupScope }); const artboards = design.selectedRoots ?? [design.root]; const requirements = collectNativeEvidenceRequirements(design, input.selection);
       const producerDir = join(temporaryDir, '.producer'); const exporter = await loadExporter({ designFile: paths.designFile, trustedRenderer: renderer, exportRootDir: producerDir, signal, cleanupScope });
-      const diagnostics = []; const references = await exportReferences(exporter, temporaryDir, artboards, signal, diagnostics); const layers = await exportLayers(exporter, temporaryDir, requirements, signal, diagnostics); const assets = await copyAssets(temporaryDir, design, signal, diagnostics); const fontResult = await resolveAndCopyFonts(temporaryDir, design, input, inspectFontFile, signal); diagnostics.push(...fontResult.diagnostics);
+      const diagnostics = []; const references = await exportReferences(exporter, temporaryDir, artboards, signal, diagnostics, normalizePng, convertPngToSrgb); const layers = await exportLayers(exporter, temporaryDir, requirements, signal, diagnostics, normalizePng, convertPngToSrgb); const assets = await copyAssets(temporaryDir, design, signal, diagnostics, normalizePng, convertPngToSrgb); const fontResult = await resolveAndCopyFonts(temporaryDir, design, input, inspectFontFile, signal); diagnostics.push(...fontResult.diagnostics);
       await exporter.assertProvenance?.({ signal }); const confirmedBuild = await loadBuildIdentity({ signal }); if (stableJson(confirmedBuild) !== stableJson(buildIdentity)) { const error = new Error('Build identity changed during production'); error.code = 'production.environment.buildIdentityUnavailable'; throw error; }
       await rm(producerDir, { recursive: true, force: true }); await writeContracts(temporaryDir, { design, input, references, layers, assets, fonts: fontResult.fonts, grants: fontResult.grants, diagnostics, renderer, buildIdentity, signProducerAttestation, clock, signal });
       const validationInput = { designFile: paths.designFile, packDir: temporaryDir, selection: input.selection, fontSources: input.fontSources ?? [] }; const validation = await validatePack(validationInput, { signal, cleanupScope });

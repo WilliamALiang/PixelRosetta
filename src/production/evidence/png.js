@@ -24,6 +24,17 @@ function inspectIcc(data) {
   return 'srgb';
 }
 
+function iccProfileName(data) {
+  const separator = data.indexOf(0);
+  if (separator < 1 || separator > 79) throw invalid('malformed iCCP profile name');
+  return data.subarray(0, separator).toString('latin1').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function pngChunk(type, data) {
+  const typeBytes = Buffer.from(type, 'ascii'); const length = Buffer.alloc(4); length.writeUInt32BE(data.length); const checksum = Buffer.alloc(4); checksum.writeUInt32BE(crc32(Buffer.concat([typeBytes, data])));
+  return Buffer.concat([length, typeBytes, data, checksum]);
+}
+
 function chunks(bytes, signal) {
   const result = [];
   let offset = 8;
@@ -75,4 +86,23 @@ export function inspectEvidencePng(bytes, { maxPixels = DEFAULT_INPUT_LIMITS.max
   }
   if (!visiblePixelCount) throw new Error('PNG is fully transparent');
   return { width, height, bitDepth, colorType, colorSpace: 'srgb', alphaBounds: { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 }, visiblePixelCount };
+}
+
+export async function normalizeEvidencePng(bytes, { convertToSrgb, maxPixels = DEFAULT_INPUT_LIMITS.maxDecodedRasterPixels, signal } = {}) {
+  throwIfProductionCancelled(signal);
+  if (!Buffer.isBuffer(bytes) || !bytes.subarray(0, 8).equals(SIGNATURE)) throw new Error('Invalid PNG signature');
+  const scanned = chunks(bytes, signal); const declarations = scanned.filter(({ type }) => type === 'sRGB' || type === 'iCCP');
+  const requiresConversion = declarations.some(({ type, data }) => type === 'iCCP' && iccProfileName(data) !== 'srgb iec61966-2.1');
+  let source = bytes;
+  if (requiresConversion) {
+    if (typeof convertToSrgb !== 'function') throw invalid('non-sRGB ICC profile requires color conversion');
+    source = await convertToSrgb(bytes, { signal }); throwIfProductionCancelled(signal);
+    if (!Buffer.isBuffer(source)) throw invalid('color converter returned no PNG bytes');
+  }
+  const sourceChunks = chunks(source, signal); const ihdr = sourceChunks[0].data; const width = ihdr.readUInt32BE(0); const height = ihdr.readUInt32BE(4);
+  if (!width || !height || BigInt(width) * BigInt(height) > BigInt(maxPixels)) throw new Error('PNG decoded pixel limit exceeded');
+  let decoded;
+  try { decoded = PNG.sync.read(source, { skipRescale: true, colorType: 6 }); } catch (error) { throw invalid(`pixel decode failed: ${error.message}`); }
+  const encoded = PNG.sync.write(decoded, { colorType: 6, inputColorType: 6 });
+  return Buffer.concat([encoded.subarray(0, 33), pngChunk('sRGB', Buffer.from([0])), encoded.subarray(33)]);
 }
