@@ -225,7 +225,7 @@ export async function loadSketchtoolDesignExportProvider({
             '--use-id-for-name=YES',
             '--overwriting=YES',
             '--trimmed=NO',
-            '--cropped=YES'
+            '--cropped=NO'
           ], `sketchtool-layer-${safeFileSegment(itemId)}`);
         } catch (error) {
           lastError = error;

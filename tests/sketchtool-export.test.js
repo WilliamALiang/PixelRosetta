@@ -49,6 +49,7 @@ test('sketchtool provider requests retina-scale PNG exports by default', async (
 
   assert.equal(result.scale, 2);
   assert.ok(loggedArgs[0].includes('--scales=2'));
+  assert.ok(loggedArgs[0].includes('--cropped=NO'), 'layer evidence must preserve the logical layer frame');
 });
 
 test('sketchtool provider honors per-artboard scale for native 1x and 2x evidence', async () => {
