@@ -1934,11 +1934,11 @@ export function sketchArchiveWithBitmap(pngBytes = SKETCH_BITMAP_PNG) {
   ], 8);
 }
 
-export function sketchArchiveWithMaskedBitmap() {
+export function sketchArchiveWithMaskedBitmap(pngBytes = SKETCH_BITMAP_PNG) {
   return createZipArchive([
     ['document.json', JSON.stringify(sketchDocument())],
     ['pages/page-home.json', JSON.stringify(sketchPage({ includeMaskedBitmap: true }))],
-    ['images/avatar-mask.png', SKETCH_BITMAP_PNG]
+    ['images/avatar-mask.png', pngBytes]
   ], 8);
 }
 

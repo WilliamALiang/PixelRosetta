@@ -12,7 +12,7 @@ import { createNativeEvidenceProducerForTest } from '../src/production/evidence/
 import { inspectEvidencePng } from '../src/production/evidence/png.js';
 import { createNativeEvidenceValidatorForTest } from '../src/production/evidence/validate-pack-core.js';
 import { verifyProducerAttestation } from '../src/production/evidence/trust.js';
-import { minimalSketchArchive, sketchArchiveWithBitmap } from './helpers/sketch-archive.js';
+import { minimalSketchArchive, sketchArchiveWithBitmap, sketchArchiveWithMaskedBitmap } from './helpers/sketch-archive.js';
 import { inspectTestFont, writeTestFont } from './helpers/font-fixture.js';
 
 const digest = (character) => `sha256:${character.repeat(64)}`;
@@ -59,6 +59,25 @@ test('producer records effect-expanded layer pixels without rewriting the Sketch
   assert.deepEqual(layer.sourceFrame, { x: 96, y: 196, width: 168, height: 48 });
   assert.deepEqual(layer.exportedPixels, { width: 340, height: 100 });
   assert.deepEqual(layer.cropRect, { x: 0, y: 0, width: 170, height: 50 });
+});
+
+test('producer accepts one-pixel Sketch rounding differences for bitmap exports', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-bitmap-rounding-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, sketchArchiveWithBitmap(png(1, 1)));
+  const produce = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: async () => renderer, loadBuildIdentity: async () => buildIdentity, loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: png(1440 * scale, 900 * scale) }), exportLayer: async ({ layerId }) => ({ bytes: layerId === 'logo-image' ? png(129, 128) : png(340, 100) }), assertProvenance: async () => renderer }), signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }), validatePack: async () => ({ status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }), clock: () => new Date('2026-07-10T00:00:00.000Z') });
+  await produce({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
+  const layer = JSON.parse(await readFile(join(outDir, 'layer-index.json'))).layers.find(({ layerId }) => layerId === 'logo-image');
+  assert.ok(layer, 'bitmap export should be recorded');
+  assert.deepEqual(layer.exportedPixels, { width: 129, height: 128 });
+});
+
+test('producer accepts effect-expanded pixels for a masked subtree', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-mask-effects-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, sketchArchiveWithMaskedBitmap(png(1, 1)));
+  const produce = createNativeEvidenceProducerForTest({ resolveTrustedRenderer: async () => renderer, loadBuildIdentity: async () => buildIdentity, loadExporter: async () => ({ exportArtboard: async ({ scale }) => ({ bytes: png(1440 * scale, 900 * scale) }), exportLayer: async ({ layerId }) => ({ bytes: layerId === 'masked-avatar' ? png(160, 160) : layerId === 'masked-avatar-photo' ? png(192, 144) : png(340, 100) }), assertProvenance: async () => renderer }), signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }), validatePack: async () => ({ status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }), clock: () => new Date('2026-07-10T00:00:00.000Z') });
+  await produce({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
+  const layer = JSON.parse(await readFile(join(outDir, 'layer-index.json'))).layers.find(({ layerId }) => layerId === 'masked-avatar');
+  assert.ok(layer, 'masked subtree export should be recorded');
+  assert.deepEqual(layer.exportedPixels, { width: 160, height: 160 });
+  assert.deepEqual(layer.sourceFrame, { x: 1280, y: 320, width: 72, height: 72 });
 });
 
 test('producer output with an embedded PNG passes the real twelve-stage validator with detached trust', async () => {
