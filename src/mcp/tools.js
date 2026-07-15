@@ -43,6 +43,7 @@ import { createNativeEvidencePack, validateNativeEvidencePack } from '../agent-a
 import { generateUiPackage } from '../codegen/vue/package-compiler.js';
 import { createIntegrationPlan } from '../codegen/vue/integration-plan.js';
 import { verifyUiPackage } from '../production/verification/verify-package.js';
+import { withArtifactIndex } from './artifact-index.js';
 
 // v2/v3 EN: MCP tools are thin wrappers; core modules own parsing, rendering, diffing, and repair behavior.
 // v2/v3 中文：MCP 工具保持薄封装；解析、渲染、diff 和修复逻辑由核心模块负责。
@@ -551,7 +552,7 @@ async function readJsonArtifact(filePath) {
 }
 
 function toolResult(structuredContent) {
-  return { structuredContent };
+  return { structuredContent: withArtifactIndex(structuredContent) };
 }
 
 const KNOWN_UI_LIBRARIES = new Set(['ant-design-vue', 'vant', 'ultron-ui', 'element-plus', 'naive-ui', '@arco-design/web-vue']);

@@ -575,7 +575,12 @@ test('validate_page_spec returns validation diagnostics for artifacts', async ()
     pageSpecFile: exportResult.structuredContent.pageSpecPath
   });
 
-  assert.deepEqual(result.structuredContent, { valid: true, diagnostics: [] });
+  assert.deepEqual(result.structuredContent, {
+    valid: true,
+    diagnostics: [],
+    artifactSchemaVersion: 'pixelrosetta.artifacts.v1',
+    artifacts: []
+  });
 });
 
 test('evaluate_integration_quality MCP tool evaluates v6 integration pack quality', async () => {
