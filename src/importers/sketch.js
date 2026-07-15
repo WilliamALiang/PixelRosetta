@@ -1191,6 +1191,36 @@ function selectSketchArtboard(page, options = {}) {
     .sort((left, right) => right.score - left.score)[0].layer;
 }
 
+function selectSketchTargets(document, entries, options = {}) {
+  const pages = sketchPages(document, entries);
+  if (pages.length === 0) {
+    throw new Error('Sketch document.json does not reference a page');
+  }
+  const eligiblePages = pages.filter((candidate) => pageMatchesSelection(candidate.page, candidate.ref, options));
+  if (eligiblePages.length === 0) {
+    const available = pages.map((candidate) => candidate.page.name ?? pageIdFromRef(candidate.ref)).join(', ');
+    throw new Error(`Sketch page selection did not match any page. Available pages: ${available}`);
+  }
+  const ids = selectionValues(options.artboardId, options.pageArtboardId, options.artboardIds, options.pageArtboardIds);
+  const names = selectionValues(options.artboardName, options.pageArtboardName, options.artboardNames, options.pageArtboardNames);
+  if (ids.length === 0 && names.length === 0) {
+    const selectedPage = eligiblePages[0];
+    return [{ ...selectedPage, artboard: selectSketchArtboard(selectedPage.page, options) }];
+  }
+  const targets = eligiblePages.flatMap((candidate) => (candidate.page.layers ?? [])
+    .filter((layer) => layer._class === 'artboard' && artboardMatchesSelection(layer, options))
+    .map((artboard) => ({ ...candidate, artboard })));
+  const matchedIds = new Set(targets.map(({ artboard }) => artboard.do_objectID));
+  const matchedNames = new Set(targets.map(({ artboard }) => artboard.name));
+  if (ids.some((id) => !matchedIds.has(id)) || names.some((name) => !matchedNames.has(name))) {
+    const available = eligiblePages.flatMap(({ page }) => (page.layers ?? [])
+      .filter((layer) => layer._class === 'artboard')
+      .map((layer) => `${layer.name ?? layer.do_objectID} (${layer.do_objectID})`)).join(', ');
+    throw new Error(`Sketch artboard selection did not match every requested artboard. Available artboards: ${available}`);
+  }
+  return targets;
+}
+
 function resourceArtboardMatchesSelection(layer, options = {}) {
   const ids = selectionValues(options.resourceArtboardId, options.resourceArtboardIds);
   const names = selectionValues(options.resourceArtboardName, options.resourceArtboardNames);
@@ -1329,20 +1359,22 @@ async function readSketchArchive(absolutePath, options = {}) {
   const entries = new Map();
   for (const entry of archive.entries) entries.set(entry.name, await archive.readEntry(entry.name));
   const document = parseJsonEntry(entries, 'document.json');
-  const { ref: pageRef, page } = selectSketchPage(document, entries, options);
-  const artboard = selectSketchArtboard(page, options);
-  const resourceArtboards = selectResourceArtboards(page, artboard, options);
+  const targets = selectSketchTargets(document, entries, options);
+  const [{ ref: pageRef, page, artboard }] = targets;
+  const resourceArtboards = targets.flatMap((target) => selectResourceArtboards(target.page, target.artboard, options))
+    .filter((candidate, index, values) => values.findIndex((value) => value.do_objectID === candidate.do_objectID) === index);
 
   const symbolMasters = collectSymbolMasters(document, entries);
   const diagnostics = [];
   const unsupportedSketchFacts = [];
   const conversionContext = { symbolMasters, diagnostics, unsupportedSketchFacts };
-  const root = convertLayer(artboard, artboardLocalOffset(artboard), 0, conversionContext);
+  const selectedRoots = targets.map((target, index) => convertLayer(target.artboard, artboardLocalOffset(target.artboard), index, conversionContext));
+  const root = selectedRoots[0];
   const resourceRoots = resourceArtboards.map((resourceArtboard, index) => (
     convertLayer(resourceArtboard, artboardLocalOffset(resourceArtboard), index, conversionContext)
   ));
   const assets = uniqueAssets([
-    ...collectAssets(root, entries),
+    ...selectedRoots.flatMap((selectedRoot) => collectAssets(selectedRoot, entries)),
     ...resourceRoots.flatMap((resourceRoot) => collectAssets(resourceRoot, entries))
   ]);
   const meta = entries.has('meta.json') ? JSON.parse(entries.get('meta.json').toString('utf8')) : null;
@@ -1364,6 +1396,8 @@ async function readSketchArchive(absolutePath, options = {}) {
       artboardRole: sketchArtboardRole(artboard)
     },
     pages: documentPagesMetadata(document, entries),
+    selectedPageIds: [...new Set(targets.map((target) => target.page.do_objectID ?? pageIdFromRef(target.ref)))],
+    selectedRoots,
     resources: resourceMetadata(resourceArtboards),
     resourceRoots,
     canvas: {
@@ -1371,7 +1405,7 @@ async function readSketchArchive(absolutePath, options = {}) {
       height: root.geometry.height
     },
     root,
-    layerCount: countLayers(root),
+    layerCount: selectedRoots.reduce((count, selectedRoot) => count + countLayers(selectedRoot), 0),
     assets,
     unsupportedSketchFacts,
     diagnostics

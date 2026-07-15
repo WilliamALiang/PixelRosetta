@@ -153,6 +153,24 @@ test('inspectDesignFile reports all Sketch pages and artboards', async () => {
   });
 });
 
+test('parseDesignFile retains every explicitly selected Sketch artboard across pages', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-multi-selection-'));
+  const sketchPath = join(outDir, 'multi.sketch');
+  await writeFile(sketchPath, sketchArchiveWithMultipleArtboards());
+
+  const ast = await parseDesignFile(sketchPath, {
+    artboardIds: ['artboard-home', 'artboard-login', 'artboard-settings']
+  });
+
+  assert.deepEqual(ast.selectedRoots.map(({ sourceId }) => sourceId), [
+    'artboard-home',
+    'artboard-login',
+    'artboard-settings'
+  ]);
+  assert.deepEqual(ast.selectedPageIds, ['page-home', 'page-settings']);
+  assert.equal(ast.root, ast.selectedRoots[0]);
+});
+
 test('inspectDesignFile classifies Sketch page artboards and resource artboards', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-artboard-role-'));
   const sketchPath = join(outDir, 'company.sketch');

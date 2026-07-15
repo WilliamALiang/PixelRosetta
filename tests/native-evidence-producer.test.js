@@ -12,7 +12,7 @@ import { createNativeEvidenceProducerForTest } from '../src/production/evidence/
 import { inspectEvidencePng } from '../src/production/evidence/png.js';
 import { createNativeEvidenceValidatorForTest } from '../src/production/evidence/validate-pack-core.js';
 import { verifyProducerAttestation } from '../src/production/evidence/trust.js';
-import { minimalSketchArchive, sketchArchiveWithBitmap, sketchArchiveWithMaskedBitmap } from './helpers/sketch-archive.js';
+import { minimalSketchArchive, sketchArchiveWithBitmap, sketchArchiveWithMaskedBitmap, sketchArchiveWithMultipleArtboards } from './helpers/sketch-archive.js';
 import { inspectTestFont, writeTestFont } from './helpers/font-fixture.js';
 
 const digest = (character) => `sha256:${character.repeat(64)}`;
@@ -35,6 +35,53 @@ test('producer validates staging, atomically publishes, and validates published 
   const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-pass-')); const designFile = join(root, 'design.sketch'); const outDir = join(root, 'pack'); await writeFile(designFile, minimalSketchArchive()); const seen = [];
   const result = await producer(async ({ packDir }) => { seen.push(packDir); for (const name of ['manifest.json', 'producer-attestation.json', 'producer-attestation.sig', 'checksums.json']) await readFile(join(packDir, name)); return { status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }; })({ designFile, outDir, selection: { artboardIds: ['artboard-home'] }, fontSources: [], redistributeFonts: [] });
   assert.equal(result.packDir, outDir); assert.equal(seen.length, 2); assert.match(seen[0], /\.tmp-/); assert.equal(seen[1], outDir); const recorded = JSON.parse(await readFile(join(outDir, 'manifest.json'))).producer; assert.equal(recorded.teamIdentifier, 'TEAMID1234'); assert.equal(recorded.bundlePath, undefined); assert.equal(recorded.toolPath, undefined);
+});
+
+test('producer emits native references for every selected Sketch artboard', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'pixelrosetta-producer-multi-artboard-'));
+  const designFile = join(root, 'design.sketch');
+  const outDir = join(root, 'pack');
+  await writeFile(designFile, sketchArchiveWithMultipleArtboards());
+  const exported = [];
+  const produce = createNativeEvidenceProducerForTest({
+    resolveTrustedRenderer: async () => renderer,
+    loadBuildIdentity: async () => buildIdentity,
+    loadExporter: async () => ({
+      exportArtboard: async ({ artboardId, scale }) => {
+        exported.push(`${artboardId}@${scale}x`);
+        return { bytes: png(375 * scale, 812 * scale) };
+      },
+      exportLayer: async () => null,
+      assertProvenance: async () => renderer
+    }),
+    signProducerAttestation: async ({ attestation }) => ({ keyId: 'fixture:key', attestationBytes: Buffer.from(`${stableJson(attestation)}\n`), signatureBytes: Buffer.from('ZmFrZQ==\n') }),
+    validatePack: async () => ({ status: 'pass', references: [], assets: [], fonts: [], diagnostics: [] }),
+    clock: () => new Date('2026-07-10T00:00:00.000Z')
+  });
+
+  await produce({
+    designFile,
+    outDir,
+    selection: { artboardIds: ['artboard-home', 'artboard-login', 'artboard-settings'] },
+    fontSources: [],
+    redistributeFonts: []
+  });
+
+  const manifest = JSON.parse(await readFile(join(outDir, 'manifest.json')));
+  assert.deepEqual(manifest.selection.pageIds, ['page-home', 'page-settings']);
+  assert.deepEqual(manifest.artboards.map(({ artboardId }) => artboardId), [
+    'artboard-home',
+    'artboard-login',
+    'artboard-settings'
+  ]);
+  assert.deepEqual(exported.sort(), [
+    'artboard-home@1x',
+    'artboard-home@2x',
+    'artboard-login@1x',
+    'artboard-login@2x',
+    'artboard-settings@1x',
+    'artboard-settings@2x'
+  ]);
 });
 
 test('blocked staging validation leaves no consumable output or temporary directory', async () => {
