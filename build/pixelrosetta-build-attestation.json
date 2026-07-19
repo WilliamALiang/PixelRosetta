@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "pixelrosetta.build-attestation.v1",
+  "packageName": "pixelrosetta",
+  "packageVersion": "1.0.0",
+  "commit": "b459ab92f475848184669d5e88497bb45d45b2f9",
+  "packageJsonSha256": "sha256:72ed453c8c783ddc613dcfb1626252a405e12ac57b8f8127ab7b9f9acd36bef1",
+  "trustedEvidenceProducerPolicySha256": "sha256:0f1e34c6e4e2ef92e6a8bbc7a0ca198714c0642d157264614bbefeacc86cc09d",
+  "build": {
+    "mode": "release",
+    "builderId": "local-canonical-phase-a",
+    "sourceDateEpoch": 1784121299
+  }
+}

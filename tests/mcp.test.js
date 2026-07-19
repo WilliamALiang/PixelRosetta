@@ -73,6 +73,38 @@ test('exports the v1 MCP tool definitions', () => {
   }
 });
 
+test('production MCP tools use Ark-compatible JSON schemas', () => {
+  const productionToolNames = [
+    'inspect_production_readiness',
+    'deliver_ui_package',
+    'resume_delivery_job',
+    'generate_ui_package',
+    'create_integration_plan',
+    'verify_ui_package',
+    'create_native_evidence_pack',
+    'validate_native_evidence_pack'
+  ];
+
+  function assertCompatibleSchema(schema, path) {
+    assert.equal('const' in schema, false, `${path} must not use const`);
+    assert.equal(Array.isArray(schema.type), false, `${path}.type must be a single JSON type`);
+    if (schema.type === 'array') assert.ok(schema.items, `${path} must define array items`);
+    if (schema.type === 'object') assert.ok(schema.properties, `${path} must define object properties`);
+    if (schema.properties) {
+      for (const [name, property] of Object.entries(schema.properties)) {
+        assertCompatibleSchema(property, `${path}.properties.${name}`);
+      }
+    }
+    if (schema.items) assertCompatibleSchema(schema.items, `${path}.items`);
+  }
+
+  for (const name of productionToolNames) {
+    const tool = pixelRosettaTools.find((candidate) => candidate.name === name);
+    assert.ok(tool);
+    assertCompatibleSchema(tool.inputSchema, name);
+  }
+});
+
 test('production MCP tools expose closed schemas and blocked structured content', async () => {
   for (const name of ['inspect_production_readiness', 'deliver_ui_package']) {
     const tool = pixelRosettaTools.find((candidate) => candidate.name === name); assert.ok(tool);
