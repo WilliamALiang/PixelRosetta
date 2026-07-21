@@ -311,3 +311,23 @@ test('render_ui_screenshot MCP tool writes a preview screenshot artifact', async
   assert.deepEqual(screenshotResult.structuredContent.viewport, { width: 390, height: 844 });
   await assertScreenshotResult(screenshotResult.structuredContent, join(screenshotOutDir, 'preview.png'));
 });
+
+test('render_ui_screenshot rejects a missing guessed path with exact preview candidates', async () => {
+  const previewOutDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-visual-missing-preview-'));
+  const candidatePath = join(previewOutDir, 'preview-artboard-123.html');
+  await writeFile(candidatePath, '<!doctype html><title>candidate</title>', 'utf8');
+
+  await assert.rejects(
+    capturePreviewScreenshot({
+      previewPath: join(previewOutDir, 'page-artboard-123', 'preview.html'),
+      outDir: join(previewOutDir, 'screenshots')
+    }),
+    (error) => {
+      assert.equal(error.code, 'PREVIEW_FILE_NOT_FOUND');
+      assert.equal(error.requestedPath, join(previewOutDir, 'page-artboard-123', 'preview.html'));
+      assert.deepEqual(error.candidates, [candidatePath]);
+      assert.match(error.message, /Use the exact previewPath returned by render_ui_preview/);
+      return true;
+    }
+  );
+});

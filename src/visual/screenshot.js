@@ -1,5 +1,5 @@
-import { mkdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { access, mkdir, readdir } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const defaultViewport = { width: 390, height: 844 };
@@ -64,11 +64,45 @@ async function waitForLocalAssets(page) {
   });
 }
 
+async function assertPreviewFileExists(previewPath) {
+  const resolvedPreviewPath = resolve(previewPath);
+  try {
+    await access(resolvedPreviewPath);
+    return resolvedPreviewPath;
+  } catch {
+    let candidates = [];
+    const requestedDirectory = dirname(resolvedPreviewPath);
+    const candidateDirectories = [...new Set([requestedDirectory, dirname(requestedDirectory)])];
+    for (const candidateDirectory of candidateDirectories) {
+      try {
+        candidates.push(...(await readdir(candidateDirectory))
+          .filter((name) => /^preview(?:-[^/]+)?\.html$/i.test(name))
+          .map((name) => join(candidateDirectory, name)));
+      } catch {
+        // A guessed nested directory may not exist; inspect its parent before giving up.
+      }
+    }
+    candidates = [...new Set(candidates)].sort().slice(0, 8);
+    const candidateText = candidates.length > 0
+      ? `\nAvailable preview artifacts:\n${candidates.map((candidate) => `- ${candidate}`).join('\n')}`
+      : '\nNo PixelRosetta preview artifacts were found in the requested directory.';
+    const error = new Error(
+      `PREVIEW_FILE_NOT_FOUND: ${resolvedPreviewPath}${candidateText}\n` +
+      'Use the exact previewPath returned by render_ui_preview; do not guess preview.html, index.html, or page-*/preview.html.'
+    );
+    error.code = 'PREVIEW_FILE_NOT_FOUND';
+    error.requestedPath = resolvedPreviewPath;
+    error.candidates = candidates;
+    throw error;
+  }
+}
+
 export async function capturePreviewScreenshot({ previewPath, outDir, viewport = defaultViewport }) {
   // v2 EN: Keep screenshot artifacts deterministic: fixed viewport, local file URL, deviceScaleFactor 1.
   // v2 中文：保持截图产物确定性：固定视口、本地文件 URL、deviceScaleFactor 为 1。
   const normalizedViewport = normalizeViewport(viewport);
   const screenshotPath = join(outDir, 'preview.png');
+  const resolvedPreviewPath = await assertPreviewFileExists(previewPath);
   await mkdir(outDir, { recursive: true });
 
   const playwright = await loadPlaywright();
@@ -95,7 +129,7 @@ export async function capturePreviewScreenshot({ previewPath, outDir, viewport =
       viewport: normalizedViewport,
       deviceScaleFactor: 1
     });
-    await page.goto(pathToFileURL(resolve(previewPath)).href, { waitUntil: 'networkidle' });
+    await page.goto(pathToFileURL(resolvedPreviewPath).href, { waitUntil: 'networkidle' });
     await waitForLocalAssets(page);
     await page.screenshot({ path: screenshotPath, fullPage: false });
   } finally {

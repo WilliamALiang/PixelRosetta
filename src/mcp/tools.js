@@ -188,7 +188,10 @@ export const pixelRosettaTools = [
       type: 'object',
       required: ['previewPath', 'outDir'],
       properties: {
-        previewPath: { type: 'string', description: 'Path to a PixelRosetta preview.html artifact.' },
+        previewPath: {
+          type: 'string',
+          description: 'Exact previewPath returned by render_ui_preview. Batch previews are named preview-<artboardId>.html; never guess preview.html, index.html, or page-*/preview.html.'
+        },
         outDir: outDirProperty,
         viewport: {
           type: 'object',
@@ -689,7 +692,15 @@ async function writePageSpecBatchArtifacts(batch, outDir, {
   };
   const manifestPath = join(outDir, 'page-spec.manifest.json');
   await writeJsonArtifact(manifestPath, manifest);
-  return { manifestPath, pageCount: items.length, items };
+  const previewPaths = items
+    .map((item) => item.previewPath)
+    .filter((path) => typeof path === 'string' && path.length > 0);
+  return {
+    manifestPath,
+    pageCount: items.length,
+    items,
+    ...(previewPaths.length > 0 ? { previewPaths } : {})
+  };
 }
 
 function generatorForTarget(target) {

@@ -574,8 +574,10 @@ selects them with high confidence. Low-confidence icon bindings carry an
 `assetFallback.required` marker so downstream agents preserve the design source
 rendering or asset instead of substituting a visibly different library icon.
 
-`render_ui_screenshot` and the `screenshot` CLI command render an existing
-`preview.html` into `preview.png` using a deterministic viewport. Screenshot
+`render_ui_screenshot` and the `screenshot` CLI command render the exact
+`previewPath` returned by `render_ui_preview` into `preview.png` using a deterministic viewport.
+Batch previews are named `preview-<artboardId>.html`; callers must not guess
+`preview.html`, `index.html`, or `page-*/preview.html`. Screenshot
 capture requires local Playwright/browser support; unsupported environments
 return structured diagnostics instead of silently guessing.
 

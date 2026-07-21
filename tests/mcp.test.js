@@ -594,6 +594,18 @@ test('render_ui_preview selects Sketch artboards by name and export_page_spec ca
   });
   const manifest = JSON.parse(await readFile(batchResult.structuredContent.manifestPath, 'utf8'));
   assert.deepEqual(manifest.items.map((item) => item.artboardName), ['登录备份切图', '首页备份']);
+
+  const batchPreviewDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-preview-batch-'));
+  const batchPreviewResult = await callPixelRosettaTool('render_ui_preview', {
+    designFile: sketchPath,
+    artboardSelection: 'all-pages',
+    outDir: batchPreviewDir
+  });
+  assert.deepEqual(
+    batchPreviewResult.structuredContent.previewPaths,
+    batchPreviewResult.structuredContent.items.map((item) => item.previewPath)
+  );
+  assert.ok(batchPreviewResult.structuredContent.previewPaths.every((path) => /preview-[^/]+\.html$/.test(path)));
 });
 
 test('validate_page_spec returns validation diagnostics for artifacts', async () => {
