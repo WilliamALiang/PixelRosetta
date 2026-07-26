@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 
 import { validateComponentAdapter } from '../codegen/adapters/validate.js';
@@ -251,7 +252,7 @@ export const pixelRosettaTools = [
         pageMode: {
           type: 'string',
           enum: ['single', 'one-file-per-artboard'],
-          description: 'Generate one package per selected page artboard when set to one-file-per-artboard.'
+          description: 'Generate one package per selected page artboard. Multiple explicit selections always use one-file-per-artboard.'
         },
         componentBindingConfig: {
           type: 'object',
@@ -338,6 +339,8 @@ export const pixelRosettaTools = [
           description: 'Optional Vue Component Binding Protocol v1 config. Use componentLibraries for mixed Ant Design Vue, Vant, and project-local adapters.'
         },
         projectRoot: { type: 'string', description: 'Optional Vue project root for read-only project-aware binding.' },
+        allowedUiLibraries: { type: 'array', items: { type: 'string' }, description: 'UI libraries allowed during Vue component binding.' },
+        forbiddenDependencies: { type: 'array', items: { type: 'string' }, description: 'Dependencies excluded during Vue component binding.' },
         integrationPack: { type: 'boolean', description: 'When true, write v6 Vue Project Integration Pack artifacts for dry-run review.' },
         bindingMemoryFile: { type: 'string', description: 'Optional component-map.generated.json file to reuse previous project binding choices.' }
       }
@@ -642,6 +645,85 @@ function artifactSegment(value, index) {
     .replace(/^-+|-+$/g, '') || `item-${index + 1}`;
 }
 
+function normalizedDeliveryAssetPath(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const normalized = value.trim().replaceAll('\\', '/');
+  if (normalized.startsWith('/') || /^[A-Za-z]:\//.test(normalized)) return null;
+  const parts = normalized.split('/').filter((part) => part && part !== '.');
+  if (parts.length === 0 || parts.includes('..')) return null;
+  return parts.join('/');
+}
+
+async function collectBatchDeliveryAssets(batch, outDir, targetRoot) {
+  const records = new Map();
+  const errors = [];
+  for (const item of batch.items) {
+    for (const asset of item.spec.assets ?? []) {
+      const relativePath = normalizedDeliveryAssetPath(asset.path);
+      if (!relativePath) {
+        errors.push({
+          code: 'invalid_asset_path',
+          artboardId: item.artboardId,
+          assetId: asset.id ?? null,
+          path: asset.path ?? null
+        });
+        continue;
+      }
+      const current = records.get(relativePath) ?? {
+        relativePath,
+        sourcePath: join(outDir, ...relativePath.split('/')),
+        artboardIds: new Set(),
+        pageIds: new Set(),
+        assetIds: new Set(),
+        declaredHashes: new Set()
+      };
+      current.artboardIds.add(item.artboardId);
+      if (item.pageId) current.pageIds.add(item.pageId);
+      if (asset.id) current.assetIds.add(asset.id);
+      if (asset.hash) current.declaredHashes.add(asset.hash);
+      records.set(relativePath, current);
+    }
+  }
+
+  const assets = [];
+  for (const record of records.values()) {
+    if (record.declaredHashes.size > 1) {
+      errors.push({
+        code: 'conflicting_asset_definition',
+        path: record.relativePath,
+        hashes: [...record.declaredHashes]
+      });
+      continue;
+    }
+    try {
+      const stat = await lstat(record.sourcePath);
+      if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('asset is not a regular file');
+      const bytes = await readFile(record.sourcePath);
+      assets.push({
+        pageId: [...record.pageIds][0] ?? null,
+        pageIds: [...record.pageIds],
+        artboardIds: [...record.artboardIds],
+        assetIds: [...record.assetIds],
+        relativePath: record.relativePath,
+        sourcePath: record.sourcePath,
+        targetPath: targetRoot
+          ? join(targetRoot, 'views', ...record.relativePath.split('/'))
+          : null,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        byteLength: bytes.length
+      });
+    } catch (error) {
+      errors.push({
+        code: 'missing_asset_source',
+        path: record.relativePath,
+        sourcePath: record.sourcePath,
+        message: error instanceof Error ? error.message : String(error)
+      });
+    }
+  }
+  return { assets, errors };
+}
+
 async function writePageSpecBatchArtifacts(batch, outDir, {
   includePreview = false,
   includeDebugFlatPreview = false,
@@ -881,7 +963,7 @@ async function generateTool(args) {
   const exportOptions = await designExportOptions(args);
   const semanticOptions = await semanticPatchOptions(args);
   const selectionOptions = designSelectionOptions(args);
-  if (args.pageMode === 'one-file-per-artboard' && needsBatchExport(selectionOptions)) {
+  if (needsBatchExport(selectionOptions)) {
     const batch = await exportPageSpecBatch(args.designFile, {
       profile: args.profile ?? 'default',
       assetOutDir: args.outDir,
@@ -889,6 +971,7 @@ async function generateTool(args) {
       ...exportOptions,
       ...semanticOptions
     });
+    const pageSpecArtifacts = await writePageSpecBatchArtifacts(batch, args.outDir);
     const generator = generatorForTarget(target);
     const items = [];
     for (const [index, item] of batch.items.entries()) {
@@ -901,7 +984,9 @@ async function generateTool(args) {
           componentBindingConfig: args.componentBindingConfig ?? null,
           projectRoot: args.projectRoot ?? null,
           integrationPack: Boolean(args.integrationPack),
-          bindingMemoryFile: args.bindingMemoryFile ?? null
+          bindingMemoryFile: args.bindingMemoryFile ?? null,
+          allowedUiLibraries: args.allowedUiLibraries ?? [],
+          forbiddenDependencies: args.forbiddenDependencies ?? []
         })
         : await generator(item.spec, {
           outDir: pageOutDir,
@@ -967,6 +1052,10 @@ async function generateTool(args) {
         validation.valid = false;
       }
     }
+    const assetCollection = await collectBatchDeliveryAssets(batch, args.outDir, targetRoot);
+    validation.errors.push(...assetCollection.errors);
+    validation.valid = validation.errors.length === 0;
+    const deliveryAssets = assetCollection.assets;
     const pages = items.map((item, index) => {
       const source = item.files.find((file) => typeof file.path === 'string' && file.path.endsWith('App.vue'))?.path;
       const fileName = stablePageName(item.artboardName, index);
@@ -977,7 +1066,9 @@ async function generateTool(args) {
         sourcePath: source ?? null,
         targetPath: targetRoot ? join(targetRoot, 'views', fileName) : null,
         route: `/${String(item.artboardId ?? `page-${index + 1}`).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase()}`,
-        assets: item.files.filter((file) => typeof file.path === 'string' && !/\.(vue|[cm]?[jt]sx?|json)$/i.test(file.path)).map((file) => file.path),
+        assets: deliveryAssets
+          .filter((asset) => asset.artboardIds.includes(item.artboardId))
+          .map((asset) => asset.sourcePath),
         validation: { valid: Boolean(source) }
       };
     });
@@ -992,12 +1083,7 @@ async function generateTool(args) {
       validation.valid = false;
     }
     const routes = pages.map((page) => ({ pageId: page.pageId, path: page.route, targetPath: page.targetPath }));
-    const deliveryAssets = targetRoot ? pages.flatMap((page) => page.assets.map((sourcePath) => ({
-      pageId: page.pageId,
-      sourcePath,
-      targetPath: join(targetRoot, 'assets', basename(sourcePath))
-    }))) : [];
-    const assetTargets = deliveryAssets.map((asset) => asset.targetPath);
+    const assetTargets = deliveryAssets.map((asset) => asset.targetPath).filter(Boolean);
     for (const targetPath of new Set(assetTargets.filter((candidate, index) => assetTargets.indexOf(candidate) !== index))) {
       validation.errors.push({ code: 'duplicate_asset_target', targetPath });
       validation.valid = false;
@@ -1042,6 +1128,8 @@ async function generateTool(args) {
       deliveryManifestPath,
       pageCount: items.length,
       items,
+      pageSpecManifestPath: pageSpecArtifacts.manifestPath,
+      pageSpecItems: pageSpecArtifacts.items,
       manifest: deliveryManifest,
       validation
     });
@@ -1063,7 +1151,9 @@ async function generateTool(args) {
       componentBindingConfig: args.componentBindingConfig ?? null,
       projectRoot: args.projectRoot ?? null,
       integrationPack: Boolean(args.integrationPack),
-      bindingMemoryFile: args.bindingMemoryFile ?? null
+      bindingMemoryFile: args.bindingMemoryFile ?? null,
+      allowedUiLibraries: args.allowedUiLibraries ?? [],
+      forbiddenDependencies: args.forbiddenDependencies ?? []
     })
     : await generator(spec, {
       outDir: args.outDir,
@@ -1130,12 +1220,20 @@ async function convertDesignToReactTool(args) {
 async function convertDesignToCodeTool(args) {
   await mkdir(args.outDir, { recursive: true });
   const target = args.target ?? 'react';
+  const selectionOptions = designSelectionOptions(args);
+  if (needsBatchExport(selectionOptions)) {
+    return generateTool({
+      ...args,
+      target,
+      pageMode: 'one-file-per-artboard'
+    });
+  }
   const exportOptions = await designExportOptions(args);
   const semanticOptions = await semanticPatchOptions(args);
   const spec = await exportPageSpec(args.designFile, {
     profile: args.profile ?? 'default',
     assetOutDir: args.outDir,
-    ...designSelectionOptions(args),
+    ...selectionOptions,
     ...exportOptions,
     ...semanticOptions
   });
@@ -1153,7 +1251,9 @@ async function convertDesignToCodeTool(args) {
       componentBindingConfig: args.componentBindingConfig ?? null,
       projectRoot: args.projectRoot ?? null,
       integrationPack: Boolean(args.integrationPack),
-      bindingMemoryFile: args.bindingMemoryFile ?? null
+      bindingMemoryFile: args.bindingMemoryFile ?? null,
+      allowedUiLibraries: args.allowedUiLibraries ?? [],
+      forbiddenDependencies: args.forbiddenDependencies ?? []
     })
     : await generator(spec, {
       outDir: args.outDir,

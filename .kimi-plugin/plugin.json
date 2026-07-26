@@ -1,6 +1,6 @@
 {
   "name": "pixelrosetta",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Sketch-to-code and design-to-agent-spec tooling for high-fidelity UI implementation.",
   "author": {
     "name": "PixelRosetta Team"

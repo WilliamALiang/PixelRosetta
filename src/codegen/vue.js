@@ -40,6 +40,26 @@ import { resolveTextMetrics } from '../visual/font-metrics.js';
 
 const builtInAdapters = [antDesignVueAdapter, vantAdapter];
 
+const defaultComponentBindingConfig = {
+  componentLibraries: [
+    { id: 'ant-design-vue', priority: 80 },
+    { id: 'vant', priority: 60 }
+  ],
+  threshold: 0.82
+};
+
+function componentBindingConfigForPolicy(componentBindingConfig, allowedUiLibraries, forbiddenDependencies) {
+  const config = componentBindingConfig ?? defaultComponentBindingConfig;
+  const allowed = new Set((allowedUiLibraries ?? []).filter((value) => typeof value === 'string' && value.trim()));
+  const forbidden = new Set((forbiddenDependencies ?? []).filter((value) => typeof value === 'string' && value.trim()));
+  return {
+    ...config,
+    componentLibraries: (config.componentLibraries ?? []).filter(({ id }) => (
+      id && !forbidden.has(id) && (allowed.size === 0 || allowed.has(id))
+    ))
+  };
+}
+
 function renderVueText(node) {
   return renderPlainText(node, escapeHtml);
 }
@@ -429,7 +449,9 @@ export async function generateVueUi(spec, {
   bindingMemoryFile = null,
   feedbackMemoryFile = null,
   responsiveCss = false,
-  responsiveBreakpoints = false
+  responsiveBreakpoints = false,
+  allowedUiLibraries = [],
+  forbiddenDependencies = []
 } = {}) {
   await mkdir(outDir, { recursive: true });
   const appPath = join(outDir, 'App.vue');
@@ -488,13 +510,12 @@ export async function generateVueUi(spec, {
     assetPolicy,
     textMetrics
   });
-  const config = normalizeBindingConfig(componentBindingConfig ?? {
-    componentLibraries: [
-      { id: 'ant-design-vue', priority: 80 },
-      { id: 'vant', priority: 60 }
-    ],
-    threshold: 0.82
-  });
+  const effectiveBindingConfig = componentBindingConfigForPolicy(
+    componentBindingConfig,
+    allowedUiLibraries,
+    forbiddenDependencies
+  );
+  const config = normalizeBindingConfig(effectiveBindingConfig);
   const projectContext = profile === 'component' && projectRoot
     ? await scanVueProject({ projectRoot })
     : null;
@@ -514,7 +535,7 @@ export async function generateVueUi(spec, {
     adapters,
     designTokens,
     projectContext,
-    config: componentBindingConfig ?? {}
+    config: effectiveBindingConfig
   });
   const semanticNodes = semanticTreeFromPageSpec(spec, { filterNoise: profile === 'component' });
   const bindingMemory = integrationPack && projectContext

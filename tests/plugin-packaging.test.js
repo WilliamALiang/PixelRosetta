@@ -29,7 +29,7 @@ test('Codex plugin manifest exposes PixelRosetta as an installable plugin', asyn
   const manifest = await readJson(pluginManifestPath);
 
   assert.equal(manifest.name, 'pixelrosetta');
-  assert.equal(manifest.version, '1.0.0');
+  assert.equal(manifest.version, '1.0.2');
   assert.equal(manifest.skills, './skills/');
   assert.equal(manifest.mcpServers, './.mcp.json');
   assert.equal(manifest.interface.displayName, 'PixelRosetta');
@@ -75,6 +75,15 @@ test('PixelRosetta plugin skill has valid frontmatter and MCP guidance', async (
   assert.match(skill, /all generated artifacts/i);
   assert.match(skill, /explicitly requested delivery directory/i);
   assert.match(skill, /Vue Component Libraries/);
+  assert.match(skill, /Project-Direct Vue Delivery/);
+  assert.match(skill, /must not call `generate_ui_code` or `convert_design_to_code`/);
+  assert.match(skill, /write the final Vue files directly into the requested target project/i);
+  assert.match(skill, /must not create or copy an intermediate candidate `App\.vue`/);
+  assert.match(skill, /Do not guess, invent, or leave placeholder asset paths/);
+  assert.match(skill, /Preflight project-direct host capabilities before expensive design work/);
+  assert.match(skill, /do not repeatedly search for a missing tool/);
+  assert.match(skill, /PixelRosetta cannot grant host file-system or process permissions/);
+  assert.match(skill, /must stop rather than loop on tool discovery or permission requests/);
 });
 
 test('Aurade plugin manifest exposes the PixelRosetta MCP server through plugin bin', async () => {
@@ -134,7 +143,7 @@ test('Claude plugin metadata and marketplace expose PixelRosetta', async () => {
   const marketplace = await readJson(claudeMarketplacePath);
 
   assert.equal(manifest.name, 'pixelrosetta');
-  assert.equal(manifest.version, '1.0.0');
+  assert.equal(manifest.version, '1.0.2');
   assert.ok(manifest.keywords.includes('sketch'));
   assert.equal(marketplace.name, 'pixelrosetta-dev');
   assert.equal(marketplace.plugins[0].source, './');

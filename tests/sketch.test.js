@@ -28,6 +28,7 @@ import {
   sketchArchiveWithDashedBorder,
   sketchArchiveWithDirectVectorResource,
   sketchArchiveWithEmptyResourceMatch,
+  sketchArchiveWithFivePageArtboards,
   sketchArchiveWithLargeCompositeVectorResource,
   sketchArchiveWithMultipleBorders,
   sketchArchiveWithMultipleFills,
@@ -677,6 +678,36 @@ test('exportPageSpecBatch exports all Sketch page artboards without rendering re
     'artboard-home-backup'
   ]);
   assert.ok(batch.items.every((item) => item.spec.assets.some((asset) => asset.path === 'assets/slice-logo.png')));
+});
+
+test('exportPageSpecBatch exports each explicitly selected Sketch artboard instead of reusing the first match', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-explicit-batch-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithFivePageArtboards());
+
+  const batch = await exportPageSpecBatch(sketchPath, {
+    artboardIds: ['artboard-home', 'artboard-profile'],
+    assetOutDir: outDir
+  });
+
+  assert.deepEqual(batch.items.map((item) => item.artboardId), ['artboard-home', 'artboard-profile']);
+  assert.deepEqual(batch.items.map((item) => item.spec.metadata.page.artboardId), ['artboard-home', 'artboard-profile']);
+  assert.deepEqual(batch.items.map((item) => item.spec.layoutTree.sourceLayerIds[0]), ['artboard-home', 'artboard-profile']);
+});
+
+test('exportPageSpec gives an explicit singular artboard selector precedence over plural selectors', async () => {
+  const outDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-sketch-singular-precedence-'));
+  const sketchPath = join(outDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithFivePageArtboards());
+
+  const spec = await exportPageSpec(sketchPath, {
+    artboardId: 'artboard-profile',
+    artboardIds: ['artboard-home', 'artboard-profile'],
+    assetOutDir: outDir
+  });
+
+  assert.equal(spec.metadata.page.artboardId, 'artboard-profile');
+  assert.equal(spec.layoutTree.sourceLayerIds[0], 'artboard-profile');
 });
 
 test('parses bitmap assets from binary .sketch archives with public preview paths', async () => {

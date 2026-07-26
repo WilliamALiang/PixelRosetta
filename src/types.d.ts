@@ -1132,6 +1132,8 @@ export interface GenerateVueUiOptions {
   feedbackMemoryFile?: string | null;
   responsiveCss?: boolean;
   responsiveBreakpoints?: boolean;
+  allowedUiLibraries?: string[];
+  forbiddenDependencies?: string[];
 }
 
 export interface GenerateVueUiResult {

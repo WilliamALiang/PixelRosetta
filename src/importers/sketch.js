@@ -1156,9 +1156,23 @@ function selectSketchPage(document, entries, options = {}) {
   return selected;
 }
 
+function selectedArtboardIds(options = {}) {
+  const singular = selectionValues(options.artboardId, options.pageArtboardId);
+  return singular.length > 0
+    ? singular
+    : selectionValues(options.artboardIds, options.pageArtboardIds);
+}
+
+function selectedArtboardNames(options = {}) {
+  const singular = selectionValues(options.artboardName, options.pageArtboardName);
+  return singular.length > 0
+    ? singular
+    : selectionValues(options.artboardNames, options.pageArtboardNames);
+}
+
 function artboardMatchesSelection(layer, options = {}) {
-  const ids = selectionValues(options.artboardId, options.pageArtboardId, options.artboardIds, options.pageArtboardIds);
-  const names = selectionValues(options.artboardName, options.pageArtboardName, options.artboardNames, options.pageArtboardNames);
+  const ids = selectedArtboardIds(options);
+  const names = selectedArtboardNames(options);
 
   if (ids.length === 0 && names.length === 0) {
     return false;
@@ -1180,8 +1194,7 @@ function selectSketchArtboard(page, options = {}) {
     return explicitlySelected;
   }
 
-  if (selectionValues(options.artboardId, options.pageArtboardId, options.artboardIds, options.pageArtboardIds,
-    options.artboardName, options.pageArtboardName, options.artboardNames, options.pageArtboardNames).length > 0) {
+  if (selectedArtboardIds(options).length > 0 || selectedArtboardNames(options).length > 0) {
     const available = selectable.map((layer) => `${layer.name ?? layer.do_objectID} (${layer.do_objectID})`).join(', ');
     throw new Error(`Sketch artboard selection did not match any artboard. Available artboards: ${available}`);
   }
@@ -1201,8 +1214,8 @@ function selectSketchTargets(document, entries, options = {}) {
     const available = pages.map((candidate) => candidate.page.name ?? pageIdFromRef(candidate.ref)).join(', ');
     throw new Error(`Sketch page selection did not match any page. Available pages: ${available}`);
   }
-  const ids = selectionValues(options.artboardId, options.pageArtboardId, options.artboardIds, options.pageArtboardIds);
-  const names = selectionValues(options.artboardName, options.pageArtboardName, options.artboardNames, options.pageArtboardNames);
+  const ids = selectedArtboardIds(options);
+  const names = selectedArtboardNames(options);
   if (ids.length === 0 && names.length === 0) {
     const selectedPage = eligiblePages[0];
     return [{ ...selectedPage, artboard: selectSketchArtboard(selectedPage.page, options) }];

@@ -17,31 +17,59 @@ node ./src/cli.js --help
 
 Do not reimplement Sketch parsing, component mapping, theme analysis, or guarded repair logic manually when PixelRosetta tools can produce the artifact.
 
+## Delivery Modes
+
+Choose the delivery mode before calling a code-generation tool:
+
+- **Project-direct mode is the default** when the user names an existing Vue repository, module, view directory, route file, or exact application file to implement.
+- **Artifact-generation mode** applies only when the user explicitly asks for a standalone generated package, candidate SFC, integration pack, framework-neutral code artifact, or code output without a writable target project.
+
+Do not select artifact-generation mode merely because PixelRosetta exposes code-generation tools.
+
 ## Workflow
+
+0. Preflight project-direct host capabilities before expensive design work.
+   Confirm that the host exposes normal file-reading, file-editing, and asset-copy capabilities and that its active permission policy authorizes the exact target project paths. If the target repository requires a scaffold, formatter, type check, build, or screenshot command, also confirm that a shell/process tool is callable before exporting Page Specs or native assets. Capability names are host-specific: use tools already exposed by the host, but do not repeatedly search for a missing tool, request the same denied permission again, or treat a bypass flag as proof that a `never` policy is writable. This preflight must not create probe files or modify the project. If a required capability is absent or the policy denies the target, stop before factual export and report the host capability blocker; PixelRosetta cannot grant host file-system or process permissions.
 
 1. Inspect the design first.
    Use `inspect_design_file` for source summary and diagnostics.
 
-2. Run Aurade semantic tagging before preview or code generation.
-   For Sketch preview, Vue/React/HTML generation, or component binding work, call `create_design_semantic_tagging_request` with the same design selection first. Set `outDir` to a dedicated directory inside the agent workspace (for example `.pixelrosetta/<task-id>/`) or to a system temporary directory. You must not write transient semantic artifacts into the PixelRosetta plugin source directory or the design source directory. Use Aurade's current model to classify each important candidate into a bounded `semanticPatch` with `outputPreference` values such as `dom`, `component`, `asset`, `image`, `icon`, or `background`. Then validate the patch with `validate_semantic_tagging_patch` when a patch file is available, or pass the inline `semanticPatch` directly to `export_page_spec`, `render_ui_preview`, `generate_ui_code`, or `convert_design_to_code`; PixelRosetta validates inline patches during export.
+2. Run Aurade semantic tagging before preview or implementation.
+   Call `create_design_semantic_tagging_request` with the same design selection. Set `outDir` to a dedicated factual-artifact directory inside the agent workspace, for example `.pixelrosetta/<task-id>/facts`, or to a system temporary directory. You must not write transient semantic artifacts into the PixelRosetta plugin source directory or the design source directory. Use Aurade's current model to classify each important candidate into a bounded `semanticPatch`, then validate it with `validate_semantic_tagging_patch` when a patch file is available.
 
-3. Export the factual contract.
-   Use `export_page_spec` with the validated `semanticPatchFile` or inline `semanticPatch` to create the Page Spec before code generation or repair. If the user explicitly asks for raw deterministic export, skip semantic tagging and state that the run is raw.
+3. Export and validate the factual contract.
+   Use `export_page_spec` with the validated `semanticPatchFile` or inline `semanticPatch`. For visual work, use `render_ui_preview` and the manifest-declared reference artifacts. Confirm that every requested artboard produced the matching Page Spec and that every referenced asset exists before editing application code. If the user explicitly asks for raw deterministic export, skip semantic tagging and state that the run is raw.
 
-4. Generate implementation artifacts.
-   Use `generate_ui_code` or `convert_design_to_code`. For Vue projects, set the target to Vue and pass `projectRoot` when the user has an existing repository.
+4. Inspect the target project in project-direct mode.
+   Read the target module's existing Vue files, routes, layout wrappers, local components, theme tokens, asset conventions, aliases, and package policy. Build an explicit mapping from each selected artboard id to its final Vue path, route change, and asset destination. User-provided mappings take priority.
 
-5. Prefer project-aware component binding.
-   If a project exists, let PixelRosetta scan project themes, component libraries, existing adapters, and style policy before deciding whether to use library components, theme tokens, shared overrides, or local generated markup.
+5. Deliver through the selected mode.
+   In project-direct mode, follow the rules in **Project-Direct Vue Delivery** below. In artifact-generation mode, use `generate_ui_code` or `convert_design_to_code` and keep all generated source inside the requested artifact directory.
 
-6. Use theme-first styling.
-   Existing project theme sources have priority. If the component library theme can express a design difference, use theme tokens or existing theme source repair before shared style overrides. Shared overrides are for residual differences, and per-component deep overrides are last resort.
+6. Verify the delivered implementation.
+   Run the target project's relevant formatter, type check, tests, or build when available. Render the actual implemented project page and compare it with the design reference when the environment supports it. Do not claim completion when required assets are missing, selected artboards are duplicated, forbidden dependencies appear, or the target project cannot resolve the written files.
 
-7. Verify quality before editing target code.
-   Use `evaluate_integration_quality`, `create_agent_handoff`, and visual evidence where available. Use `create_guarded_repair_plan` before modifying an existing project.
+## Project-Direct Vue Delivery
 
-8. Apply repairs only through explicit guarded actions.
-   Use `apply_guarded_repair` with accepted repair IDs. Prefer dry-run first for risky project edits.
+When the user requests implementation in an existing Vue project or module, the agent must not call `generate_ui_code` or `convert_design_to_code`. PixelRosetta supplies the Page Spec, design facts, assets, semantic evidence, and preview; the agent owns the final project-specific Vue implementation.
+
+Project-direct mode requires the host to authorize writes to the final project paths. PixelRosetta does not elevate the host's file-system policy. If file editing or asset copying is denied, or if a repository-mandated scaffold/build command is unavailable, the agent must stop rather than loop on tool discovery or permission requests, generate a candidate elsewhere, or handwrite an unverified substitute.
+
+After validating those factual artifacts:
+
+1. Write the final Vue files directly into the requested target project with the host's normal file-editing tools.
+2. Reuse the project's existing wrappers, components, route structure, aliases, theme tokens, formatting, and naming conventions.
+3. Copy only manifest-declared assets to the project's established asset location, preserving traceability from the Page Spec.
+4. Apply route and module wiring in the project's existing files only when the user requested that integration.
+5. Prefer one bounded edit batch after validation. The agent must not create or copy an intermediate candidate `App.vue` before writing the final project file.
+
+Do not guess, invent, or leave placeholder asset paths. Do not translate a failed PixelRosetta export into handwritten substitute content. If the factual contract is incomplete or inconsistent, stop before modifying the target project and report the blocking diagnostics.
+
+Project-direct mode bypasses only the generic Vue candidate SFC. It does not bypass design inspection, semantic tagging, Page Spec validation, real asset export, project-convention inspection, or final build and visual verification.
+
+## Artifact-Generation and Guarded Repair
+
+Use `generate_ui_code`, `convert_design_to_code`, integration packs, quality reports, handoff artifacts, and guarded repair tools only for standalone artifact delivery or when the user explicitly asks for those workflows. Keep conversion non-mutating until an explicit guarded apply step is requested.
 
 ## Aurade Semantic Tagging Workflow
 
@@ -68,12 +96,12 @@ Prefer `dom` or `component` for text, buttons, form controls, cards, lists, tabs
 
 ## Vue Component Libraries
 
-When the target is Vue, prefer PixelRosetta's component binding protocol and adapters. It supports multi-library mapping, slot-aware composition, style override policy, theme-first decisions, and adapter validation. Do not assume a single global `componentLibrary`; allow mixed libraries when the project and design evidence justify it.
+In project-direct mode, inspect and reuse the target project's actual Vue components and adapters instead of asking PixelRosetta to generate a generic binding candidate. Existing project theme sources have priority. Use theme tokens or existing theme sources before shared overrides, and use per-component deep overrides only as a last resort. Do not introduce a UI library that is absent from or forbidden by the target project.
 
 ## Output Discipline
 
-Place all generated artifacts in a dedicated directory inside the agent workspace, a system temporary directory, or an explicitly requested delivery directory. Do not infer an output location from the plugin installation path or the design file location, and do not write into the PixelRosetta plugin source directory unless the user explicitly requests that exact delivery location.
+Place all generated artifacts, including PixelRosetta factual artifacts, in a dedicated directory inside the agent workspace, a system temporary directory, or an explicitly requested delivery directory. Do not infer an output location from the plugin installation path or the design file location, and do not write into the PixelRosetta plugin source directory unless the user explicitly requests that exact delivery location.
 
-Use a task-specific workspace directory such as `.pixelrosetta/<task-id>/` for artifacts that should remain available to the agent. Use the system temporary directory for disposable intermediate artifacts. Write generated application code into the target project only when the user requested project integration or selected that delivery directory.
+Use a task-specific workspace directory such as `.pixelrosetta/<task-id>/facts` for Page Specs, semantic evidence, previews, reports, and exported assets that should remain available to the agent. Use the system temporary directory for disposable factual artifacts. In project-direct mode, write application source only to the exact target project paths authorized by the user; never place candidate Vue source in the factual-artifact directory.
 
-Return artifact paths and concise summaries. Avoid embedding large generated files into chat when PixelRosetta has already written them to disk.
+Return the factual artifact paths, changed project paths, verification results, and any honest blockers. Avoid embedding large artifacts into chat when PixelRosetta has already written them to disk.

@@ -1,6 +1,6 @@
 {
   "name": "pixelrosetta",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "license": "Apache-2.0",
   "packageManager": "pnpm@10.32.1",
   "description": "High-fidelity Sketch-to-code for AI agents, generating structured Vue, React, HTML, assets, and implementation specs via MCP and CLI.",

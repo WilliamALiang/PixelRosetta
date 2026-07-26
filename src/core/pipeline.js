@@ -1432,6 +1432,32 @@ function selectedBatchTargets(summary, options = {}) {
   return targets;
 }
 
+const BATCH_TARGET_SELECTION_KEYS = [
+  'pageId',
+  'pageName',
+  'artboardSelection',
+  'artboardId',
+  'pageArtboardId',
+  'artboardIds',
+  'pageArtboardIds',
+  'artboardName',
+  'pageArtboardName',
+  'artboardNames',
+  'pageArtboardNames'
+];
+
+function optionsForBatchTarget(options, target) {
+  const targetOptions = { ...options };
+  for (const key of BATCH_TARGET_SELECTION_KEYS) {
+    delete targetOptions[key];
+  }
+  return {
+    ...targetOptions,
+    pageId: target.pageId,
+    artboardId: target.artboardId
+  };
+}
+
 export async function exportPageSpecBatch(filePath, options = {}) {
   const summary = await inspectDesignFile(filePath);
   if (summary.importer !== 'sketch') {
@@ -1458,11 +1484,11 @@ export async function exportPageSpecBatch(filePath, options = {}) {
 
   const items = [];
   for (const target of targets) {
-    const spec = await exportPageSpec(filePath, {
-      ...options,
-      pageId: target.pageId,
-      artboardId: target.artboardId
-    });
+    const spec = await exportPageSpec(filePath, optionsForBatchTarget(options, target));
+    const exportedArtboardId = selectionValue(spec.metadata?.page?.artboardId);
+    if (exportedArtboardId !== target.artboardId) {
+      throw new Error(`Sketch batch target mismatch: requested ${target.artboardId}, exported ${exportedArtboardId ?? 'unknown'}`);
+    }
     items.push({ ...target, spec });
   }
 

@@ -1075,7 +1075,30 @@ test('generate_ui_code emits one Vue package per page artboard in batch mode', a
   assert.equal(manifest.pages.length, 5);
 });
 
-test('batch delivery fails validation when generated source uses a forbidden dependency', async () => {
+test('multiple explicit artboard ids automatically use batch generation across MCP entry points', async () => {
+  const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-explicit-batch-source-'));
+  const sketchPath = join(sketchDir, 'company.sketch');
+  await writeFile(sketchPath, sketchArchiveWithFivePageArtboards());
+
+  for (const toolName of ['generate_ui_code', 'convert_design_to_code']) {
+    const outDir = await mkdtemp(join(tmpdir(), `pixelrosetta-mcp-explicit-batch-${toolName}-`));
+    const result = await callPixelRosettaTool(toolName, {
+      designFile: sketchPath,
+      target: 'vue',
+      artboardIds: ['artboard-home', 'artboard-profile'],
+      outDir
+    });
+
+    assert.equal(result.structuredContent.pageCount, 2);
+    assert.deepEqual(
+      result.structuredContent.items.map((item) => item.artboardId),
+      ['artboard-home', 'artboard-profile']
+    );
+    assert.equal(result.structuredContent.pageSpecItems.length, 2);
+  }
+});
+
+test('batch delivery applies UI library policy before generation', async () => {
   const sketchDir = await mkdtemp(join(tmpdir(), 'pixelrosetta-mcp-codegen-policy-source-'));
   const sketchPath = join(sketchDir, 'company.sketch');
   await writeFile(sketchPath, sketchArchiveWithSliceSheetFirst());
@@ -1106,15 +1129,17 @@ test('batch delivery fails validation when generated source uses a forbidden dep
     outDir
   });
 
-  assert.equal(result.structuredContent.deliveryStatus, 'failed');
-  assert.ok(result.structuredContent.validation.errors.some((error) => (
-    error.code === 'forbidden_dependency' && error.dependency === 'ant-design-vue'
-  )));
-  assert.ok(result.structuredContent.validation.errors.some((error) => (
-    error.code === 'ui_library_not_allowed' && error.dependency === 'ant-design-vue'
-  )));
+  assert.equal(result.structuredContent.deliveryStatus, 'generated');
+  assert.deepEqual(result.structuredContent.validation.errors, []);
+  for (const item of result.structuredContent.items) {
+    const sourcePath = item.files.find((file) => file.path.endsWith('App.vue')).path;
+    assert.equal((await readFile(sourcePath, 'utf8')).includes('ant-design-vue'), false);
+  }
   const manifest = JSON.parse(await readFile(result.structuredContent.deliveryManifestPath, 'utf8'));
-  assert.equal(manifest.deliveryStatus, 'failed');
+  assert.equal(manifest.deliveryStatus, 'generated');
+  assert.equal(manifest.dependencies.includes('ant-design-vue'), false);
+  assert.equal(manifest.assets.length, 1);
+  assert.equal(manifest.assets[0].targetPath, null);
 });
 
 test('batch delivery integrates pages only inside the requested target module', async () => {
@@ -1138,9 +1163,16 @@ test('batch delivery integrates pages only inside the requested target module', 
 
   assert.equal(result.structuredContent.deliveryStatus, 'integrated');
   assert.equal(result.structuredContent.manifest.pages.length, 2);
+  assert.equal(result.structuredContent.manifest.assets.length, 1);
+  assert.equal(result.structuredContent.manifest.assets[0].relativePath, 'assets/slice-logo.png');
+  assert.equal(
+    (await readFile(join(projectRoot, 'modules/companyApp/views/assets/slice-logo.png'))).equals(SKETCH_BITMAP_PNG),
+    true
+  );
   for (const page of result.structuredContent.manifest.pages) {
     assert.match(page.targetPath, /modules\/companyApp\/views\/.*\.vue$/);
-    assert.equal((await readFile(page.targetPath, 'utf8')).includes('<template>'), true);
+    const source = await readFile(page.targetPath, 'utf8');
+    assert.equal(source.includes('<template>'), true);
   }
   const routeManifest = JSON.parse(await readFile(join(projectRoot, 'modules/companyApp/pixelrosetta.routes.json'), 'utf8'));
   assert.equal(routeManifest.routes.length, 2);
