@@ -44,6 +44,7 @@ import { createNativeEvidencePack, validateNativeEvidencePack } from '../agent-a
 import { generateUiPackage } from '../codegen/vue/package-compiler.js';
 import { createIntegrationPlan } from '../codegen/vue/integration-plan.js';
 import { verifyUiPackage } from '../production/verification/verify-package.js';
+import { verifyProjectDelivery } from '../project-delivery/verify.js';
 import { withArtifactIndex } from './artifact-index.js';
 
 // v2/v3 EN: MCP tools are thin wrappers; core modules own parsing, rendering, diffing, and repair behavior.
@@ -547,6 +548,56 @@ export const pixelRosettaTools = [
     inputSchema: { type: 'object', additionalProperties: false, required: ['designFile', 'artboardIds', 'outDir'], properties: { designFile: { type: 'string' }, artboardIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 } }, outDir: outDirProperty, fontSources: { type: 'array', items: { type: 'string' } }, redistributeFonts: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['postScriptName', 'sha256', 'spdxLicenseId', 'grantId', 'grantTextSha256', 'scope'], properties: { postScriptName: { type: 'string', minLength: 1 }, sha256: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' }, spdxLicenseId: { type: 'string', minLength: 1 }, grantId: { type: 'string', minLength: 1 }, grantTextSha256: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' }, scope: { type: 'string', enum: ['ui-delivery'] } } } } } }
   },
   { name: 'validate_native_evidence_pack', description: 'Validate every checksum, native raster, layer, and exact font fact in a Native Evidence Pack V2.', inputSchema: { type: 'object', additionalProperties: false, required: ['designFile', 'packDir'], properties: { designFile: { type: 'string' }, packDir: { type: 'string' }, artboardIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 } }, fontSources: { type: 'array', items: { type: 'string' } } } } }
+  ,{
+    name: 'verify_project_delivery',
+    description: 'Fail-closed completion gate for project-direct Vue work: run a real build, visit real HTTP pages, capture screenshots, and emit a machine-generated receipt.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['projectRoot', 'sourceFiles', 'build', 'routes', 'outDir'],
+      properties: {
+        projectRoot: { type: 'string', description: 'Absolute target project root.' },
+        sourceFiles: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', minLength: 1 }, description: 'Project source files implemented for this delivery, relative to projectRoot or absolute paths inside it.' },
+        build: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['executable', 'args'],
+          properties: {
+            executable: { type: 'string', enum: ['npm', 'npx', 'pnpm', 'yarn', 'bun'] },
+            args: { type: 'array', minItems: 1, items: { type: 'string' } },
+            cwd: { type: 'string', description: 'Optional build directory inside projectRoot.' },
+            timeoutMs: { type: 'integer', minimum: 1, maximum: 1800000 },
+            maxOutputBytes: { type: 'integer', minimum: 1024, maximum: 10485760 }
+          }
+        },
+        routes: {
+          type: 'array',
+          minItems: 1,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'url', 'expectedText'],
+            properties: {
+              id: { type: 'string', minLength: 1 },
+              url: { type: 'string', minLength: 1 },
+              readySelector: { type: 'string', minLength: 1 },
+              expectedText: { type: 'string', minLength: 1, description: 'Distinctive text that uniquely identifies this implemented page.' }
+            }
+          }
+        },
+        outDir: outDirProperty,
+        viewport: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            width: { type: 'integer', minimum: 320, maximum: 4096 },
+            height: { type: 'integer', minimum: 320, maximum: 4096 }
+          }
+        },
+        navigationTimeoutMs: { type: 'integer', minimum: 1, maximum: 180000 }
+      }
+    }
+  }
 ];
 
 async function writeJsonArtifact(filePath, value) {
@@ -1417,6 +1468,10 @@ export async function callPixelRosettaTool(name, args = {}, context = {}) {
   if (name === 'generate_ui_package') return toolResult(await generateUiPackage({ pageSpecs: await Promise.all(args.pageSpecFiles.map(readJsonArtifact)), factLedger: await readJsonArtifact(args.factLedgerFile), designFile: args.designFile, nativeEvidencePackDir: args.nativeEvidencePackDir, selection: args.selection, fontSources: args.fontSources, outDir: args.outDir }, { signal: context.signal, cleanupScope: context.cleanupScope }));
   if (name === 'create_integration_plan') return toolResult(createIntegrationPlan(args));
   if (name === 'verify_ui_package') { const request = await readJsonArtifact(args.requestFile); return toolResult(await verifyUiPackage({ packageDir: request.packageDir ?? request.packageRoot })); }
+  if (name === 'verify_project_delivery') return toolResult(await verifyProjectDelivery(args, {
+    signal: context.signal,
+    cleanupScope: context.cleanupScope
+  }));
 
   throw new Error(`Unknown PixelRosetta MCP tool: ${name}`);
 }

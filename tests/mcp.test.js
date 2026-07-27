@@ -63,7 +63,8 @@ test('exports the v1 MCP tool definitions', () => {
       'create_integration_plan',
       'verify_ui_package',
       'create_native_evidence_pack',
-      'validate_native_evidence_pack'
+      'validate_native_evidence_pack',
+      'verify_project_delivery'
     ]
   );
 
@@ -82,7 +83,8 @@ test('production MCP tools use Ark-compatible JSON schemas', () => {
     'create_integration_plan',
     'verify_ui_package',
     'create_native_evidence_pack',
-    'validate_native_evidence_pack'
+    'validate_native_evidence_pack',
+    'verify_project_delivery'
   ];
 
   function assertCompatibleSchema(schema, path) {

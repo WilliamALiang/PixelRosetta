@@ -47,7 +47,7 @@ Do not select artifact-generation mode merely because PixelRosetta exposes code-
    In project-direct mode, follow the rules in **Project-Direct Vue Delivery** below. In artifact-generation mode, use `generate_ui_code` or `convert_design_to_code` and keep all generated source inside the requested artifact directory.
 
 6. Verify the delivered implementation.
-   Run the target project's relevant formatter, type check, tests, or build when available. Render the actual implemented project page and compare it with the design reference when the environment supports it. Do not claim completion when required assets are missing, selected artboards are duplicated, forbidden dependencies appear, or the target project cannot resolve the written files.
+   In project-direct mode, call `verify_project_delivery` after the last source edit. Pass the real project build command, every implemented page URL, one unique design-derived `expectedText` assertion per page, the exact implemented source files, and a dedicated evidence directory. Completion requires the tool's machine-generated receipt to have `status: "pass"`. The tool runs the build, visits the actual HTTP pages in Playwright, rejects route redirects, runtime errors, development error overlays, missing page-specific text, and duplicate screenshots, captures non-empty screenshots, hashes the implemented source files, and writes `pixelrosetta-project-delivery-receipt.json`. A handwritten Markdown/JSON report, claimed command output, pre-existing screenshot, static PixelRosetta preview, or model summary is not completion evidence. If this tool is unavailable or returns `blocked`, report the task as incomplete and preserve its diagnostics; do not claim success.
 
 ## Project-Direct Vue Delivery
 
@@ -66,6 +66,15 @@ After validating those factual artifacts:
 Do not guess, invent, or leave placeholder asset paths. Do not translate a failed PixelRosetta export into handwritten substitute content. If the factual contract is incomplete or inconsistent, stop before modifying the target project and report the blocking diagnostics.
 
 Project-direct mode bypasses only the generic Vue candidate SFC. It does not bypass design inspection, semantic tagging, Page Spec validation, real asset export, project-convention inspection, or final build and visual verification.
+
+The project-direct completion gate is fail-closed:
+
+1. Run `verify_project_delivery` only after all application source edits are finished.
+2. Use the repository's real build script. Help output, dry runs, lint-only commands, and agent-authored summaries do not satisfy the build gate.
+3. Provide the real served HTTP(S) URL and a unique, design-derived `expectedText` for each implemented page. A generated static preview, a redirected fallback page, shared generic text, or duplicated screenshot is not the implemented application page.
+4. Keep every screenshot path returned by the gate and return the receipt path to the user.
+5. Treat any non-zero build exit, inaccessible page, HTTP error, browser console/page error, Vite/Webpack/Next error overlay, missing expected content, or missing/empty screenshot as `blocked`.
+6. Do not edit, replace, or recreate the receipt to turn a blocked result into a pass. Re-run the gate after fixing the project.
 
 ## Artifact-Generation and Guarded Repair
 
@@ -104,4 +113,4 @@ Place all generated artifacts, including PixelRosetta factual artifacts, in a de
 
 Use a task-specific workspace directory such as `.pixelrosetta/<task-id>/facts` for Page Specs, semantic evidence, previews, reports, and exported assets that should remain available to the agent. Use the system temporary directory for disposable factual artifacts. In project-direct mode, write application source only to the exact target project paths authorized by the user; never place candidate Vue source in the factual-artifact directory.
 
-Return the factual artifact paths, changed project paths, verification results, and any honest blockers. Avoid embedding large artifacts into chat when PixelRosetta has already written them to disk.
+Return the factual artifact paths, changed project paths, the `verify_project_delivery` receipt path and screenshot paths, and any honest blockers. Avoid embedding large artifacts into chat when PixelRosetta has already written them to disk. In project-direct mode, never use a prose report as a substitute for the passing receipt.

@@ -29,7 +29,7 @@ test('Codex plugin manifest exposes PixelRosetta as an installable plugin', asyn
   const manifest = await readJson(pluginManifestPath);
 
   assert.equal(manifest.name, 'pixelrosetta');
-  assert.equal(manifest.version, '1.0.2');
+  assert.equal(manifest.version, '1.0.4');
   assert.equal(manifest.skills, './skills/');
   assert.equal(manifest.mcpServers, './.mcp.json');
   assert.equal(manifest.interface.displayName, 'PixelRosetta');
@@ -143,7 +143,7 @@ test('Claude plugin metadata and marketplace expose PixelRosetta', async () => {
   const marketplace = await readJson(claudeMarketplacePath);
 
   assert.equal(manifest.name, 'pixelrosetta');
-  assert.equal(manifest.version, '1.0.2');
+  assert.equal(manifest.version, '1.0.4');
   assert.ok(manifest.keywords.includes('sketch'));
   assert.equal(marketplace.name, 'pixelrosetta-dev');
   assert.equal(marketplace.plugins[0].source, './');
